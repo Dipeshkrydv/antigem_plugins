@@ -1,12 +1,11 @@
 ---
 name: gemini-storyboard-director
-description: >-
-  Advanced multimodal storyboard director and cinematic choreography engine on Google Flow. Inspired by philschmid/gemini-samples. Use when the user requests cinematic prompt expansion, multimodal narrative breakdown, complex camera moves (crane, drone, orbit), lighting design, or narrative emotional beats.
+description: "Advanced multimodal storyboard director and cinematic choreography engine on Google Flow (v1.2.5). Inspired by philschmid/gemini-samples. Use when the user requests cinematic prompt expansion, multimodal narrative breakdown, complex camera moves (crane, drone, orbit), lighting design, or narrative emotional beats."
 ---
 
 # Gemini Multimodal Storyboard Director Skill
 
-> **DeepX Google Flow Studio plugin:** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode auto-switches to Agent Mode on Google 'unusual activity' blocks.
+> **DeepX Google Flow Studio plugin (v1.2.5):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
 
 Based on Google DeepMind & Gemini multimodal storytelling samples from `philschmid/gemini-samples`.
 

@@ -1,7 +1,7 @@
 ---
 name: deepx_google_flow
-description: "DeepX Google Flow Studio & DeepX MCP (v1.2.4): generate images and videos on Google Flow from chat with zero setup. Supports instant 11ms MCP tool execution, Google Flow Agent panel recognition, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly. Agent Mode splits >24 prompts into parts of ≤24 pasted back-to-back with 100% autopilot. Standard mode auto-switches to Agent Mode when Google shows an 'unusual activity / extension' error. Use for any image, video, storyboard, bulk batch, character, reference, asset search, upscale or 'DeepX' / 'Google Flow' / 'deepx mcp' / 'deepx-mcp' / 'Nano Banana' / 'Veo' / 'Omni' request."
-version: 1.2.4
+description: "DeepX Google Flow Studio & DeepX MCP (v1.2.5): generate images and videos on Google Flow from chat with zero setup. Supports instant 11ms MCP tool execution, Google Flow Agent panel recognition, reliable bidirectional Agent <-> Standard mode switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly. Agent Mode splits >24 prompts into parts of ≤24 pasted back-to-back with 100% autopilot. Standard mode automatically exits Agent Mode and auto-switches back to Agent Mode when Google shows an 'unusual activity / extension' error. Use for any image, video, storyboard, bulk batch, character, reference, asset search, upscale or 'DeepX' / 'Google Flow' / 'deepx mcp' / 'deepx-mcp' / 'Nano Banana' / 'Veo' / 'Omni' request."
+version: 1.2.5
 ---
 
 # DeepX Google Flow Studio — Instant Production Playbook
@@ -45,12 +45,13 @@ Rules:
 - Returns a job: `total_parts`, `parts[]` (status per part), `approvals`, `media_ids` (new media in the project). Big jobs take minutes: keep polling `deepx_job_status`.
 Details: read `agent-mode.md` in this skill's folder.
 
-## ⚡ 2b. Speed & reliability (v1.2.4 — fixed Nov 22 2026)
+## ⚡ 2b. Speed & reliability (v1.2.5 — bidirectional Agent ↔ Standard switching)
+- **Reliable Agent ↔ Standard mode switching**: `deepx_flow_agent_toggle {active:true|false}` and Standard mode's automatic `ensureStandardMode` handle the Nov 2026 spark switch, expanded Agent side panels (`flow-agent-side-panel` / `.agent-panel-animation-container`), and legacy Agent pills. Switching back to Standard closes expanded Agent side panels, flips off the spark switch/pill, invalidates stale settings caches, waits cleanly for the Standard prompt box and `Settings trigger`, and excludes `button.settings-trigger-button` from Agent settings.
 - **Instant paste**: the prompt is pasted in one shot (clipboard paste → insertText → paragraph write), and verified head + tail + length (never half-pasted, never doubled). Agent Settings / Agent Instructions panels are **closed automatically** before pasting, so "Prompt box not found" no longer happens.
 - **Instant send**: trusted tap on Send → DOM click → Enter, each checked within ~1.5 s (was up to 10 s). If Flow still ignores it, the panel is closed, the prompt re-pasted and sent once more.
 - **Fast ordered downloads**: Agent Mode downloads each finished part **in parallel (8 at a time) while the next part is generating**. Files are saved as `001_…`, `002_…` (zero-padded, prompt order) in `~/flow-media/`; late images are matched to their empty slot, not dumped as extras. `job.files` comes back sorted. Set `download_concurrency` (1–12) to change speed.
 - **Bulk download of existing media**: one call `deepx_download_media {media_ids:[...], folder, prefix?, start_index?, type?}` downloads them all in parallel with ordered names. **Never** call download once per image.
-- Do **not** paste prompts yourself with browser taps or `browser_eval_js`; the tools now do it correctly. Only if a tool reports an error twice, call `deepx_flow_agent_status` once and tell the user.
+- Do **not** paste prompts or switch Agent/Standard mode yourself with browser taps or `browser_eval_js`; the tools serialize toggles and handle both UIs automatically. Only if a tool reports an error twice, call `deepx_flow_agent_status` once and tell the user.
 
 ## 🎯 3. Standard mode + automatic Agent fallback
 - Runs on AntiGem's native Flow engine: exact model, ratio, count, references, frames; a request guard; downloaded files per item.

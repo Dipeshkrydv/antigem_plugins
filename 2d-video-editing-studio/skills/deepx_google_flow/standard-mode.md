@@ -1,7 +1,7 @@
 # Standard mode (without Agent) + automatic fallback
 
 ## Engine
-AntiGem's native Google Flow engine: it configures image/video mode, model, aspect, output count, duration and resolution. It attaches references or start/end frames, pastes the prompt, taps Send with a trusted touch, verifies the outgoing request with a guard, then collects media IDs and files (`~/flow-media/flow_<id>.jpg|mp4`).
+AntiGem's native Google Flow engine: if Agent Mode (spark switch, Agent pill, or expanded Agent side panel) was active, it closes the panel, flips Agent off, invalidates stale settings caches, and waits for the main Standard prompt box and `Settings trigger` before proceeding. It then configures image/video mode, model, aspect, output count, duration and resolution, attaches references or start/end frames, pastes the prompt into the main composer (never the Agent side panel), taps Send with a trusted touch, verifies the outgoing request with a guard, and collects media IDs and files (`~/flow-media/flow_<id>.jpg|mp4`).
 
 Limits: ≤500 prompts per call; `count` 1–4 outputs per prompt.
 - Image models: Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.

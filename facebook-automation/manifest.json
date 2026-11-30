@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "facebook-automation",
   "name": "Facebook Automation & SEO Studio",
-  "version": "1.8.4",
-  "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.4): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question → autopilot, automatic Agent fallback on unusual-activity blocks).",
+  "version": "1.8.5",
+  "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.5): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -760,7 +760,7 @@
     },
     {
       "name": "deepx_flow_agent_status",
-      "description": "Google Flow Agent Mode pill status on the current canvas (found / active / busy).",
+      "description": "Check whether Google Flow Agent Mode is active, which UI control is used (spark switch, Agent pill, or expanded Agent side panel), standard_trigger readiness, sub_editor state, and the latest quick answer.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -769,7 +769,7 @@
     },
     {
       "name": "deepx_flow_agent_toggle",
-      "description": "Turn Google Flow Agent Mode on or off (omit active to toggle).",
+      "description": "Turn Google Flow Agent on or off cleanly (omit active to toggle). Works reliably with the spark switch inside the prompt box, the older Agent pill, and expanded Agent side panels — waits for Standard composer and Settings trigger when turning off.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 23) {
+        if (!window.__agFlow || window.__agFlow.v !== 24) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -57,11 +57,31 @@
               });
               return best;
             }
+            var SIDE_PANEL_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"]';
+            function isPromptBoxHost(el) {
+              return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
+            }
+            function openAgentPanelEl() {
+              var list = document.querySelectorAll(SIDE_PANEL_SEL + ', [class*="agent-chat"]');
+              for (var i = 0; i < list.length; i++) {
+                var el = list[i];
+                if (isPromptBoxHost(el) || !shown(el)) continue;
+                var r = el.getBoundingClientRect();
+                if (r.width >= 120 && r.height >= 80) return el;
+              }
+              return null;
+            }
             function promptEl() {
-              var el = document.querySelector('div.ProseMirror[contenteditable="true"]');
-              if (el && shown(el)) return el;
+              var pmList = document.querySelectorAll('div.ProseMirror[contenteditable="true"]');
+              for (var i = 0; i < pmList.length; i++) {
+                if (shown(pmList[i]) && !pmList[i].closest(SIDE_PANEL_SEL) && !pmList[i].closest('.agent-panel-prompt-box')) return pmList[i];
+              }
               var list = document.querySelectorAll('[contenteditable="true"], textarea');
-              for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
+              for (var j = 0; j < list.length; j++) {
+                if (shown(list[j]) && !list[j].closest(SIDE_PANEL_SEL) && !list[j].closest('.agent-panel-prompt-box')) return list[j];
+              }
+              for (var k = 0; k < pmList.length; k++) if (shown(pmList[k])) return pmList[k];
+              for (var m = 0; m < list.length; m++) if (shown(list[m])) return list[m];
               return null;
             }
             // The settings popover is the CDK overlay pane that contains radios
@@ -90,6 +110,10 @@
             // The prompt bar: the nearest container of the prompt box that also holds "Start generation".
             // Chips elsewhere (e.g. an image's info panel listing its own ingredients) must never be counted.
             function promptRoot() {
+              var boxes = document.querySelectorAll('flow-prompt-box, flow-base-prompt-box');
+              for (var k = 0; k < boxes.length; k++) {
+                if (shown(boxes[k]) && !boxes[k].closest(SIDE_PANEL_SEL) && !boxes[k].classList.contains('agent-panel-prompt-box')) return boxes[k];
+              }
               var pm = promptEl();
               if (!pm) return null;
               var box = pm.closest('flow-prompt-box') || pm.closest('flow-base-prompt-box');
@@ -105,7 +129,10 @@
             }
             function chips() {
               // Same custom-element query as flow_mcp: hosts may use display: contents and have no rect.
-              var pBox = document.querySelector('flow-prompt-box, flow-base-prompt-box');
+              var boxes = Array.from(document.querySelectorAll('flow-prompt-box, flow-base-prompt-box'));
+              var pBox = boxes.find(function (b) { return shown(b) && !b.closest(SIDE_PANEL_SEL) && !b.classList.contains('agent-panel-prompt-box'); })
+                || boxes.find(function (b) { return !b.closest(SIDE_PANEL_SEL) && !b.classList.contains('agent-panel-prompt-box'); })
+                || boxes[0] || null;
               if (!pBox) return [];
               var custom = Array.from(pBox.querySelectorAll('flow-ingredient-chip'));
               return custom.length ? custom : Array.from(pBox.querySelectorAll('[aria-label="Ingredient"], [aria-label="Image ingredient"]'));
@@ -234,23 +261,96 @@
               return { found: false };
             }
 
-            // ---------- Agent mode (the pill's aria-pressed is the source of truth) ----------
+            // ---------- Agent mode (spark switch, Agent pill, and expanded side panel) ----------
+            var AGENT_TOGGLE_REJECT_RE = /instruction|setting|option|expand|collapse|close|session|menu|history|chat|approve|reject|add ingredient|add media|generate|submit/i;
+            var AGENT_TOGGLE_LABEL_RE = /^(?:agent(?:\s*\(?beta\)?|\s*new)?|agent mode|flow agent|google flow agent|(?:turn (?:on|off)|toggle|enable|disable|enter|exit|use|switch (?:to|off|out of)) (?:the )?(?:flow )?agent(?: mode)?|turn (?:flow )?agent (?:on|off))$/i;
+            function iconTxt(el) {
+              if (!el || !el.querySelectorAll) return '';
+              var ics = el.querySelectorAll('mat-icon, i, svg, [class*="icon"]');
+              var out = '';
+              for (var i = 0; i < ics.length; i++) out += ' ' + norm(ics[i].textContent);
+              return out.toLowerCase();
+            }
+            function isNoiseNode(el) {
+              return !!(el && el.closest && el.closest('flow-agent-chat-message, flow-agent-message, .agent-message-container, flow-grid-tile-container, flow-tile-container, .cdk-overlay-pane, mat-dialog-container, nav, header'));
+            }
             function agentPill() {
-              var list = document.querySelectorAll('button[aria-pressed]');
-              for (var i = 0; i < list.length; i++) {
-                if (shown(list[i]) && /(^|\s)agent\s*$/i.test(norm(list[i].innerText || list[i].textContent))) return list[i];
+              var root = promptRoot();
+              var scopes = root ? [root, document] : [document];
+              for (var s = 0; s < scopes.length; s++) {
+                var list = scopes[s].querySelectorAll("button[role='switch'], [role='switch'], mat-slide-toggle, mat-mdc-slide-toggle, .mat-mdc-slide-toggle, .mdc-switch, button.agent-mode-chip, button.agent-chip, button.agent-toggle, button.spark-toggle, [class*='agent-mode-chip'], [class*='agent-switch'], [class*='agent-toggle'], [class*='spark-switch'], [class*='spark-toggle'], button[aria-pressed], button, [role='button'], mat-chip, mat-chip-option, mat-button-toggle");
+                for (var i = 0; i < list.length; i++) {
+                  var el = list[i];
+                  if (!shown(el) || isNoiseNode(el)) continue;
+                  var aria = norm((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('mattooltip') || el.getAttribute('title') || ''));
+                  var txt = norm(el.innerText || el.textContent).replace(/\b(?:spark|auto_awesome|magic_button|wand_stars|close)\b/gi, '').trim();
+                  if (AGENT_TOGGLE_REJECT_RE.test(aria) || AGENT_TOGGLE_REJECT_RE.test(txt)) continue;
+                  var ic = iconTxt(el);
+                  var cls = String(el.className || '').toLowerCase();
+                  if (AGENT_TOGGLE_LABEL_RE.test(aria) || AGENT_TOGGLE_LABEL_RE.test(txt) || /(^|\s)agent(\s+mode)?\s*$/i.test(txt)) {
+                    return el.matches("button, [role='switch'], [role='button']") ? el : (el.querySelector("button[role='switch'], [role='switch'], button, input[type='checkbox']") || el);
+                  }
+                  if (!/article_spark|tune|settings|arrow_forward|send|arrow_upward/.test(ic) &&
+                      (/agent|spark|brainstorm/i.test(aria) || /(^|\s)(spark|auto_awesome|magic_button|wand_stars)(\s|$)/.test(ic) || /(agent|spark)[-_]?(switch|toggle)|agent-mode-chip/.test(cls))) {
+                    return el.matches("button, [role='switch'], [role='button']") ? el : (el.querySelector("button[role='switch'], [role='switch'], button, input[type='checkbox']") || el);
+                  }
+                }
               }
               return null;
             }
+            function pillChecked(p) {
+              if (!p) return false;
+              var cls = String(p.className || '');
+              var sel = p.getAttribute('aria-pressed') || p.getAttribute('aria-selected') || p.getAttribute('aria-checked');
+              var dataState = (p.getAttribute('data-state') || '').toLowerCase();
+              var host = p.closest && p.closest('mat-slide-toggle, .mat-mdc-slide-toggle, .mdc-switch, mat-button-toggle, mat-chip-option');
+              var hostCls = host ? String(host.className || '') : '';
+              var hostSel = host ? (host.getAttribute('aria-pressed') || host.getAttribute('aria-selected') || host.getAttribute('aria-checked')) : null;
+              var box = p.matches && p.matches("input[type='checkbox']") ? p : (p.querySelector && p.querySelector("input[type='checkbox']"));
+              if (box && box.checked) return true;
+              if (/mat-mdc-slide-toggle-checked|mat-checked|mdc-switch--selected|mdc-switch--checked|mat-button-toggle-checked|mat-mdc-button-toggle-checked|mdc-evolution-chip--selected/.test(cls + ' ' + hostCls)) return true;
+              if (/(^|\s)(on|checked|is-on|agent-on|toggle-on)(\s|$)/.test(cls)) return true;
+              if (dataState === 'on' || dataState === 'checked' || p.getAttribute('data-active') === 'true' || p.getAttribute('data-selected') === 'true') return true;
+              if (sel === 'true' || hostSel === 'true' || cls.indexOf('agent-mode-chip-checked') >= 0 || /(^|\s)(active|selected)(\s|$)/.test(cls) || cls.indexOf('mat-mdc-tab-active') >= 0) return true;
+              if (sel === 'false' || hostSel === 'false' || dataState === 'off' || dataState === 'unchecked') return false;
+              return false;
+            }
             function agentState() {
               var pill = agentPill();
-              return { found: !!pill, on: !!pill && pill.getAttribute('aria-pressed') === 'true',
-                instructions: !!byAria('Agent instructions'), panel: !!byAria('Start new session') };
+              var panelEl = openAgentPanelEl();
+              var hasAgentPrompt = false;
+              var apBoxes = document.querySelectorAll('flow-agent-prompt-box, .agent-prompt-box');
+              for (var i = 0; i < apBoxes.length; i++) if (shown(apBoxes[i])) { hasAgentPrompt = true; break; }
+              var hasInstr = !!byAria('Agent instructions');
+              var da = window.__deepxAgent && typeof window.__deepxAgent.status === 'function' ? window.__deepxAgent.status() : null;
+              var on = !!(panelEl || (pill ? pillChecked(pill) : (hasAgentPrompt || hasInstr)) || (da && da.active));
+              return { found: !!(pill || panelEl || (da && da.found)), on: on,
+                instructions: hasInstr, panel: !!(panelEl || byAria('Start new session')) };
             }
-            function agentOff() {
+            async function agentOff() {
+              if (window.__deepxAgent && typeof window.__deepxAgent.setAgent === 'function') {
+                try { await window.__deepxAgent.setAgent(false); } catch (e) {}
+              }
+              var panelEl = openAgentPanelEl();
+              if (panelEl || byAria('Start new session')) {
+                var closeScope = panelEl || document.querySelector('.agent-panel-header, flow-agent-side-panel, .agent-side-panel, ' + SIDE_PANEL_SEL);
+                if (closeScope) {
+                  var closeBtn = closeScope.querySelector('button[aria-label="Close"], button[aria-label*="close" i], button[aria-label*="collapse" i]');
+                  if (!closeBtn) {
+                    var btns = closeScope.querySelectorAll('button');
+                    for (var i = 0; i < btns.length; i++) {
+                      if (shown(btns[i]) && /right_panel_close|collapse_content|close/i.test(iconTxt(btns[i]))) { closeBtn = btns[i]; break; }
+                    }
+                  }
+                  if (closeBtn && shown(closeBtn)) {
+                    clickEl(closeBtn);
+                    for (var w = 0; w < 12 && openAgentPanelEl(); w++) await new Promise(function (r) { setTimeout(r, 40); });
+                  }
+                }
+              }
               var pill = agentPill();
-              if (pill && pill.getAttribute('aria-pressed') === 'true') pill.click();
-              if (byAria('Start new session')) { var close = byAria('Close'); if (close) close.click(); }
+              if (pill && pillChecked(pill)) clickEl(pill);
+              invalidateSettings();
               return agentState();
             }
 
@@ -445,7 +545,7 @@
                 settingsTrigger: !!trigger,
                 settingsText: trigger ? norm(trigger.innerText || trigger.textContent) : null,
                 agentInstructions: !!byAria('Agent instructions'),
-                agentOn: (function () { var p = agentPill(); return !!p && p.getAttribute('aria-pressed') === 'true'; })(),
+                agentOn: agentState().on,
                 newProject: !!byText('new\\s*project'),
                 signIn: !!byText('^\\s*(sign\\s*in|log\\s*in)\\b', 'a, button, [role="button"]'),
                 account: (function () {
@@ -464,7 +564,7 @@
             }
             function aria(name) { var el = byAria(name); return el ? point(el) : { found: false }; }
             function text(pattern, sel) { var el = byText(pattern, sel); return el ? point(el) : { found: false }; }
-            function agentToggle() { var el = byText('^\\s*(\\S+\\s+)?agent\\s*$'); return el ? point(el) : { found: false }; }
+            function agentToggle() { var el = agentPill() || byText('^\\s*(\\S+\\s+)?agent\\s*$'); return el ? point(el) : { found: false }; }
             function radio(pattern) {
               var root = pane();
               if (!root) return { found: false };
@@ -595,8 +695,9 @@
             }
             function cachedSettings(key) {
               var c = settingsCache;
-              return { matches: !!c && c.key === key && c.path === location.pathname &&
-                c.root === promptRoot() && c.fingerprint === settingsFingerprint() &&
+              var fp = settingsFingerprint();
+              return { matches: !!c && !!fp && !agentState().on && c.key === key && c.path === location.pathname &&
+                c.root === promptRoot() && c.fingerprint === fp &&
                 !pane() && !menu() && !picker(), cost: c ? c.cost : null };
             }
             function rememberSettings(key, value) {
@@ -607,6 +708,7 @@
             function invalidateSettings() { settingsCache = null; return { ok: true }; }
 
             function configureSettingsFast(isVideo, targetRatio, targetDuration, targetCount, targetModel) {
+              if (agentState().on) return { success: false, reason: 'Agent mode is active' };
               var trigger = document.querySelector("button[aria-label='Settings trigger'], button.settings-trigger-button");
               var trigText = (trigger ? (trigger.innerText || '') : '').toLowerCase();
               var cleanRatio = (targetRatio || '').replace(':', '_').replace('/', '_');
@@ -692,14 +794,11 @@
                 }, interval);
               });
 
-              const getPromptChips = () => {
-                const pBox = document.querySelector("flow-prompt-box, flow-base-prompt-box");
-                return pBox ? Array.from(pBox.querySelectorAll("flow-ingredient-chip")) : [];
-              };
+              const getPromptChips = () => chips();
 
               // Clear stale/excess chips in prompt box if explicitly requested
               if (doClear || targets.includes(":clear_stale")) {
-                const pBox = document.querySelector("flow-prompt-box, flow-base-prompt-box");
+                const pBox = promptRoot() || document.querySelector("flow-prompt-box, flow-base-prompt-box");
                 if (pBox) {
                   pBox.querySelectorAll("flow-ingredient-chip").forEach(chip => {
                     const overlay = chip.querySelector(".hover-icon-overlay, mat-icon.hover-icon") || chip.querySelector("button");
@@ -924,7 +1023,7 @@
 
             function fastInsertPrompt(text) {
               // Text insertion sequence from flow_mcp's fastFillAndSubmitPrompt.
-              var box = document.querySelector("div.ProseMirror, flow-rich-text-editor div[role='textbox'], div[contenteditable='true']");
+              var box = promptEl() || document.querySelector("div.ProseMirror, flow-rich-text-editor div[role='textbox'], div[contenteditable='true']");
               if (!box) return { success: false, reason: 'Prompt box not found' };
               box.focus();
               document.execCommand('selectAll', false, null);
@@ -1276,7 +1375,7 @@
             }
 
             return {
-              v: 23,
+              v: 24,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
               modelButton: modelButton, menuItem: menuItem, menuItems: menuItems, cost: cost, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,

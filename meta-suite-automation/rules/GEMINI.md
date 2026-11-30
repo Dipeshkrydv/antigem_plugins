@@ -138,7 +138,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 1. Call the tool. It **checks the Google Flow login itself**. On `LOGIN_REQUIRED`, tell the user its one message (sign in to Google in the Flow tab of the AntiGem browser) and stop until they reply. If signed in, it continues.
 2. On `ASK_GENERATION_MODE`, ask ONE multiple-choice question: **"Agent Mode or Standard mode (without Agent)?"** Then call again with `generation_mode`. Ask it once per request. Several assets in one request share the answer.
 3. Poll `deepx_job_status {job_id, wait_seconds:30}` until `done`. Take `files[0].path` and pipe it straight into `fb_publish` / `fb_publish_reel` / `fb_publish_story` / `fb_schedule`. **NEVER ask "should I post the generated image?"**
-- Agent Mode sends ≤24 prompts per part back-to-back. Standard mode switches to Agent Mode automatically on Google "unusual activity" / extension errors. Do not stop, cancel or retry by hand.
+- Agent Mode sends ≤24 prompts per part back-to-back. Standard mode cleanly exits any active Agent Mode / side panel (`ensureStandardMode`), waits for `Settings trigger`, and switches to Agent Mode automatically on Google "unusual activity" / extension errors (`deepx_flow_agent_toggle {active:true|false}` is also available). Do not stop, cancel, toggle via `browser_eval_js`, or retry by hand.
 - `deepx_generate` (any prompt list, image or video) and `deepx_meta_status` (login check) are also available.
 
 ## 3.1 Mandatory Python Trend Search Engine for Viral Discovery (COMPULSORY)

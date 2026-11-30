@@ -1,17 +1,18 @@
 ---
 name: 2D Video Editing Studio
-description: Master Autonomous Video Director & Production Engine (v3.2) for broadcast-quality 2D explainers, documentaries, and animations with Anti-Offline Server Shield, direct in-memory FFmpeg streaming, and high-speed render presets.
-version: 3.5.3
+description: Master Autonomous Video Director & Production Engine (v3.5.6) for broadcast-quality 2D explainers, documentaries, and animations with Anti-Offline Server Shield, direct in-memory FFmpeg streaming, high-speed render presets, and built-in DeepX Google Flow (v1.2.5 bidirectional Agent <-> Standard mode switching).
+version: 3.5.6
 ---
 
-# 2D Video Editing Studio — Master Video Director (v3.2)
+# 2D Video Editing Studio — Master Video Director (v3.5.6)
 
-Transform ideas, scripts, and concepts into broadcast-grade 2D video explainers across 5 core genres:
-1. **Vox Documentary Explainer** (Tactile paper, halftone dot screens, giant stats, Polaroids with pushpins)
+Transform ideas, scripts, and concepts into broadcast-grade 2D video explainers across 6 official styles:
+1. **Vox / Box Paper Collage** (Tactile paper, halftone dot screens, giant stats, Polaroids with pushpins)
 2. **Stickman / Modern Storytelling** (YouTuber comic stickman in streetwear, selective color environments)
 3. **Sticker / Pop-Art Cutouts** (Die-cut white vinyl contours, 2-tier soft ambient shadows, satirical parodies)
 4. **Suspense Noir / True Crime** (Chiaroscuro lighting, redaction bars, CCTV timestamps, evidence boards)
-5. **Retro 8-Bit Arcade** (Pixel-art backdrops, RPG double-border dialogue boxes, HP bars)
+5. **Hand-Drawn Doodle** (Crayon doodles on warm paper, strict 3-crayon palette, drawn-on reveals)
+6. **Retro 8-Bit Arcade** (Pixel-art backdrops, RPG double-border dialogue boxes, HP bars)
 
 ## 🛡️ Anti-Offline Server Shield & High-Speed Rendering (v3.2)
 - **Zero "Server Offline" Disconnections**: The engine yields CPU control every 10 frames (`time.sleep(0.001)`), keeping WebSocket and Node.js ping/pong heartbeats alive during long renders on mobile/Termux.
@@ -48,13 +49,14 @@ python studio.py selftest --quick
   CARTESIA_API_KEY=... python3 studio.py autopilot --voice anuj --lang hi --fast --mode agent   # --mode = user's last answer
   ```
 
-## Google Flow Asset Generation (built-in DeepX engine, ONLY path)
-Never use any other Google Flow extension, `flow-auto`, or the old `ws://127.0.0.1:8792` bridge. Never tell the user to paste prompts, generate or download in Google Flow by hand.
+## Google Flow Asset Generation (built-in DeepX engine v1.2.5, ONLY path)
+Never use any other Google Flow extension, `flow-auto`, or the old `ws://127.0.0.1:8792` bridge. Never tell the user to paste prompts, toggle modes manually, generate, or download in Google Flow by hand.
 1. **Login check:** `deepx_check_login`. If it returns `LOGIN_REQUIRED`, tell the user its one message (sign in to Google in the Flow tab of the AntiGem browser) and stop until they reply. If logged in, continue silently.
 2. **Last question:** after the script and voice setup, ask one multiple-choice question: **"Generate the visual assets with Agent Mode or without Agent Mode?"** No questions after this; the rest is autopilot.
 3. After `python studio.py prompts` has written ELEMENTS.tsv, call **`studio_generate_assets {project_dir, generation_mode}`** (`agent` = with Agent Mode, `standard` = without). Poll `deepx_job_status {job_id, wait_seconds:30}` until done. Files land in `elements/raw/<name>.<ext>`.
-   - Agent Mode: prompts are pasted into Google Flow Agent, ≤24 per part, back-to-back, auto-approved.
-   - Without Agent: exact per-asset generation. On a Google "unusual activity" / extension error it switches to Agent Mode automatically. Do not cancel or stop.
+   - Agent Mode: switches Flow Agent on cleanly (closes blocking panels, verifies spark switch / pill), pastes prompts in parts of ≤24 back-to-back, and auto-approves credits.
+   - Without Agent: `ensureStandardMode` automatically closes any open Agent side panel, turns off the spark switch/pill, invalidates stale settings cache, and waits for `Settings trigger` + main prompt box before exact per-asset generation. On a Google "unusual activity" / extension error it switches to Agent Mode automatically. Do not cancel or stop.
+   - Bidirectional switch tool: `deepx_flow_agent_toggle {active:true|false}` & `deepx_flow_agent_status` (serialized per tab).
    - `missing` not empty → call it again (only missing assets are generated). `all_done` → continue.
 4. Continue: `python studio.py key` → `check` → `mix` → `render`. (CLI autopilot: `python studio.py autopilot ... --mode agent|standard`.)
 

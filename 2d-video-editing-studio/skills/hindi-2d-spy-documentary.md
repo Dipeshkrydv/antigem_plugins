@@ -1,12 +1,13 @@
 ---
 name: hindi-2d-spy-documentary
-description: >-
-  Complete 2D Hindi Spy & Intelligence Documentary Production Engine on Google Flow. Specializes in ISI vs RAW, Ajit Doval, military history, and covert operations. Covers Part 1 Topic Radar (formats F1-F6, market data, Nextlev/vidIQ research, Hinglish title rules, saturation checks, content guardrails) and Part 2 Production Director (Character Sheet creation with Disney-Pixar + Anime cel-shaded 2D conversion, uniform accuracy, South Asian ethnicity descriptors, and sequential zero-omission Scene Breakdown with strict 20-30 word Story Lines, running batch tracker, and 2D prompt JSON). Use when the user requests 2D documentary scripts, ISI vs RAW topics, Topic Radar, Character Sheet, or 2D animation scene breakdowns.
+description: "Complete 2D Hindi Spy & Intelligence Documentary Production Engine on Google Flow (v1.2.5). Specializes in ISI vs RAW, Ajit Doval, military history, and covert operations with Topic Radar, Character Sheet creation, and sequential Scene Breakdown + Agent/Standard auto-download."
 ---
 
 # 2D Hindi Spy & Intelligence Documentary Production Engine (ISI vs RAW)
 
-A specialized production pipeline for high-performing Hindi 2D-animation intelligence and historical documentaries on Google Flow (Veo 3.1 & Imagen 3 / 🍌 Nano Banana 2.1).
+> **DeepX Google Flow Studio plugin (v1.2.5):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
+
+A specialized production pipeline for high-performing Hindi 2D-animation intelligence and historical documentaries on Google Flow (Veo 3.1 / Omni Flash & 🍌 Nano Banana 2.1 / Imagen 3).
 
 ---
 
@@ -254,14 +255,13 @@ To prevent video editor order mismatch and eliminate slow manual downloading, as
    - Alphabetical sorting in Finder, Explorer, or editing software will ALWAYS match the narrative script sequence 1:1.
 
 2. **Google Flow Agent Mode Execution**:
-   - When dispatching via `flow_agent_dispatch` or `flow_agent_batch_queue`:
-     - Pass `auto_download: true` and `download_folder: "deepx_renders/<project_name>"`.
-     - The engine monitors the canvas, auto-approves credit dialogs, waits for Flow Agent completion, and automatically harvests and downloads all completed scene tiles in strict chronological order.
+   - When dispatching via `deepx_generate {generation_mode: "agent"}`, `flow_agent_dispatch`, or `flow_agent_batch_queue`:
+     - Pass `auto_download: true` (default) and `download_folder: "deepx_renders/<project_name>"`.
+     - The engine switches Flow Agent Mode on cleanly, monitors the canvas, auto-approves credit dialogs, waits for Flow Agent completion across ≤24-item parts, and harvests/downloads all completed scene tiles in strict chronological order.
 
-3. **Standard Mode Execution (Autopilot / Batch)**:
-   - When dispatching via `deepx_rapid_storyboard_autopilot` or `deepx_rapid_batch_dispatch`:
-     - Pass `auto_download: true`.
-     - The engine automatically downloads each completed clip with its zero-padded numeric prefix into the project folder.
+3. **Standard Mode Execution (Autopilot / Batch + Bidirectional Switching)**:
+   - When dispatching via `deepx_generate {generation_mode: "standard"}`, `flow_batch_generate`, `deepx_rapid_storyboard_autopilot`, or `deepx_rapid_batch_dispatch`:
+     - The engine automatically exits any open Agent Mode / spark switch / side panel, waits for Standard `Settings trigger`, and downloads each completed clip with its zero-padded numeric prefix into the project folder (auto-switching to Agent Mode if Google blocks standard requests).
 
 4. **Zero Manual Download Burden**:
    - The user must NEVER be asked to manually find, click, or download tiles from Google Flow. The pipeline handles rendering, verification, and orderly auto-download end-to-end.
@@ -276,5 +276,5 @@ When this skill is invoked:
    - Build Disney-Pixar + Anime 2D Character Sheet upfront with ethnicity safeguards and uniform details.
    - Pre-count sentences and announce total scene count.
    - Sequentially deliver Scene Breakdown in batches of 5 with strict 20–30 word Story Lines, `#01_scene_01` tags, and running progress tracker.
-   - Attach reference cards (`@character_handle`) and dispatch renders to Google Flow via DeepX Flow Bridge in **Agent Mode** or **Standard Mode** with `auto_download: true` enabled.
+   - Attach reference cards (`@character_handle`) and dispatch renders via the built-in DeepX Google Flow engine (`deepx_generate` in **Agent Mode** or **Standard Mode**) with `auto_download: true` enabled.
    - Ensure all generated media files auto-download with strict zero-padded orderly filenames for seamless drag-and-drop into the video editing timeline.

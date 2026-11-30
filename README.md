@@ -1,17 +1,23 @@
 # 🎬 Deepesh Autonomous Studios & AntiGem Plugins Repository
 
 [![AntiGem Compatible](https://img.shields.io/badge/AntiGem-Plugins_Ready-brightgreen.svg)](https://github.com/Dipeshkrydv/2d-video-editing-skill)
-[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.5_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
-[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.4-blue.svg)](./facebook-automation)
-[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.4-purple.svg)](./meta-suite-automation)
-[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.4_(Spark_Agent_%26_Semantic_Search)-orange.svg)](./deepx-google-flow)
+[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.6_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
+[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.5-blue.svg)](./facebook-automation)
+[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.5-purple.svg)](./meta-suite-automation)
+[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.5_(Bidirectional_Mode_Switch)-orange.svg)](./deepx-google-flow)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes the **2D Video Editing Studio (v3.5.5: 6 Official Styles, Voice-Synced Assets & Curated Zero-Duplicate SFX Library)**, **Facebook Automation & SEO Studio (v1.8.4)**, **Meta Suite Page Management (v2.9.4)**, and **DeepX Google Flow Studio (v1.2.4)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes the **2D Video Editing Studio (v3.5.6: 6 Official Styles, Voice-Synced Assets & Curated Zero-Duplicate SFX Library)**, **Facebook Automation & SEO Studio (v1.8.5)**, **Meta Suite Page Management (v2.9.5)**, and **DeepX Google Flow Studio (v1.2.5)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
+
+### 000. DeepX Engine v1.2.5: Reliable Bidirectional Agent ↔ Standard Mode Switching (All 4 Plugins)
+- **Fixes Agent Mode ↔ Standard Mode transitions** across **DeepX Google Flow Studio (v1.2.5)**, **2D Video Editing Studio (v3.5.6)**, **Facebook Automation (v1.8.5)**, and **Meta Suite Page Management (v2.9.5)**.
+- **MAIN-world Agent controller (`deepx-agent-page.js` v11)**: Reliable expanded side-panel detection (`flow-agent-side-panel` / `.agent-panel-animation-container`), spark-switch / legacy pill deactivation, visible non-panel composer preference, Standard `button.settings-trigger-button` exclusion from Agent settings, and sub-editor guards.
+- **Native Flow helper (`page-helpers.js` v24) + `FlowClient.ensureStandardMode`**: Closing Agent Mode automatically shuts expanded side panels, toggles spark switch/pill off, invalidates stale settings caches, waits cleanly for Standard `Settings trigger` + main composer readiness, and serializes `flow_agent_toggle` / `flow_agent_configure` / `flow_agent_set_instructions` calls (`deepx-agent.js`).
+- **Skills & Playbooks synced** across all 4 plugins (`deepx-mcp`, `deepx-google-flow`, `2d_video_editing_studio`, `google_flow_rapid_dispatch`, `hindi-2d-spy-documentary`, `gemini-storyboard-director`, `matanyone-video-matting`, `retro-8bit-arcade-style`, `vox-doc`, `stickman-hybrid`, `xdeepfreevideogeneration`, `facebook-automation`, `facebook-seo`, `meta-suite-automation`, `meta-autopilot`).
 
 ### 00. 2D Video Editing Studio v3.5.5: Curated Zero-Duplicate SFX Library & `CATALOG.tsv`
 - Replaced legacy SFX with **223 curated, deduplicated, single-hit Foley SFX** across 6 categories (`camera/`, `click/`, `pop/`, `riser/`, `ui/`, `whoosh/`), indexed with loudness offsets and peak timings in `2d-video-editing-studio/audio/CATALOG.tsv`.

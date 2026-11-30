@@ -275,6 +275,26 @@ export class FlowClient {
       this.pending++; return outcome;
     } finally { await this.js(tabId,'s.clearExpect()'); }
   }
+  async ensureStandardMode(tabId, { requireSettingsTrigger = true } = {}) {
+    const check = () => this.js(tabId, '({agent:s.agentState(),ui:s.ui()})').catch(() => null);
+    let cur = await check();
+    const ready = st => st && !st.agent?.on && !st.ui?.agentOn && !!st.ui?.prompt && (!requireSettingsTrigger || !!st.ui?.settingsTrigger);
+    if (ready(cur)) return cur;
+    await this.js(tabId, 's.agentOff()').catch(() => null);
+    await this.js(tabId, 's.invalidateSettings()').catch(() => null);
+    const deadline = Date.now() + 2800;
+    let retried = false;
+    while (Date.now() < deadline) {
+      cur = await check();
+      if (ready(cur)) return cur;
+      if (!retried && Date.now() > deadline - 1800 && (cur?.agent?.on || cur?.ui?.agentOn)) {
+        retried = true;
+        await this.js(tabId, 's.agentOff()').catch(() => null);
+      }
+      await sleep(80);
+    }
+    return cur;
+  }
   async submit(job) {
     const req = job.request, tabId = await this.tab(); job.tabId = tabId; await this.begin(tabId);
     try {
@@ -283,7 +303,7 @@ export class FlowClient {
         const expectation=this.expectation(req,[],null,null);
         const fast=await this.evaluate(tabId,async(req,expectation)=>{
           const s=window.__agFlow;if(!s)return null;
-          const ui=s.ui();if(!ui.projectId||req.project_id&&ui.projectId!==req.project_id||ui.path!=='/project/'+ui.projectId||ui.agentOn||s.chipIds().length)return null;
+          const ui=s.ui();if(!ui.projectId||req.project_id&&ui.projectId!==req.project_id||ui.path!=='/project/'+ui.projectId||ui.agentOn||!ui.settingsTrigger||!ui.prompt||s.chipIds().length)return null;
           const key=JSON.stringify([req.video,req.model,req.aspect,req.resolution,req.duration,req.count,false]);
           const cached=s.cachedSettings(key);if(!cached.matches)return null;
           if(req.budget&&cached.cost!=null&&!req.dry_run&&req.budget.used+cached.cost>req.budget.limit)throw new Error('Skipped: max_credits would be exceeded');
@@ -297,7 +317,7 @@ export class FlowClient {
       }
       job.fast_path=false;
       job.stage = 'opening project'; const projectId = await this.project(tabId,req.project_id,req.new_project); job.project_id=projectId;this.currentProjectId=projectId;
-      await this.js(tabId,'s.agentOff()');
+      await this.ensureStandardMode(tabId);
       job.stage='resolving references'; const refs=[]; for(const ref of req.references) refs.push(await this.resolveReference(tabId,ref));
       const start=req.start_frame ? await this.resolveReference(tabId,req.start_frame) : null, end=req.end_frame ? await this.resolveReference(tabId,req.end_frame) : null;
       const ids=[...refs,...[start,end].filter(Boolean)], library=ids.length ? await this.contents(tabId,projectId,true) : [];
@@ -351,7 +371,7 @@ export class FlowClient {
       const up=req.action.startsWith('upscale');
       if(up){await this.page(tabId,media.projectId);job.knownMedia=(await this.contents(tabId,media.projectId)).map(m=>m.mediaId);return await this.send(tabId,{rpcs:[req.video?RPC.UPSCALE_VIDEO:RPC.UPSCALE_IMAGE],mediaId:req.media_id,dryRun:req.dry_run},()=>this.tileAction(tabId,media.title || req.media_id,['Download',req.video?req.resolution:req.resolution+' Upscaled']));}
       if(req.action==='extend'&&!media.modelKey?.startsWith('veo'))throw new Error('Extend requires a Veo clip; use extract_frame and start_frame for Omni');
-      await this.page(tabId,media.projectId,`/edit/${media.workflowId}`);await this.js(tabId,'s.agentOff()');
+      await this.page(tabId,media.projectId,`/edit/${media.workflowId}`);await this.ensureStandardMode(tabId,{requireSettingsTrigger:false});
       if(req.action==='extend'){await this.wait(async()=> (await this.js(tabId,"s.clickAria('Add clip')")).ok,8000);await this.wait(async()=> (await this.js(tabId,"s.menuClick('Extend')")).ok,4000);}
       if(!req.video){const versions=(await this.contents(tabId,media.projectId)).filter(m=>m.workflowId===media.workflowId);if(versions.at(-1)?.mediaId!==req.media_id){await this.js(tabId,'s.openHistory()');const count=(await this.js(tabId,'s.historyCount()')).count;let found=false;for(let i=count-1;i>=0;i--){await this.js(tabId,`s.historyClick(${i})`);try{await this.wait(async()=> (await this.js(tabId,'s.mainImageId()')).id===req.media_id,1500);found=true;break;}catch{}}if(!found)throw new Error('Requested image version was not found');}}
       await this.clear(tabId);await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`);

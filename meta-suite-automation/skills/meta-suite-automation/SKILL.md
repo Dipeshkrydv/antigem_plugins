@@ -1,9 +1,9 @@
 ---
 name: meta-suite-automation
-description: "Meta Suite Page Management (v2.9.3): post, schedule and batch-publish photos, carousels, Reels (9:16), long videos (16:9) and Stories to the Facebook Page THROUGH META BUSINESS SUITE (business.facebook.com), with custom Reel/video thumbnails, native Business Suite scheduling, and assets from the built-in DeepX Google Flow engine. Before any upload, ask in ONE instant question round: timing (now / exact time / start + gap), thumbnail for videos (Google Flow / user image / none), and caption approval. Batches never stop until every post is done."
+description: "Meta Suite Page Management (v2.9.5): post, schedule and batch-publish photos, carousels, Reels (9:16), long videos (16:9) and Stories to the Facebook Page THROUGH META BUSINESS SUITE (business.facebook.com), with custom Reel/video thumbnails, native Business Suite scheduling, and assets from the built-in DeepX Google Flow engine (v1.2.5 bidirectional Agent <-> Standard mode switching). Before any upload, ask in ONE instant question round: timing (now / exact time / start + gap), thumbnail for videos (Google Flow / user image / none), and caption approval. Batches never stop until every post is done."
 ---
 
-# Meta Suite Page Management (v2.9.3): Meta Business Suite engine
+# Meta Suite Page Management (v2.9.5): Meta Business Suite engine
 
 This plugin posts to the user's Facebook Page **only through Meta Business Suite** (`business.facebook.com`).
 The plugin drives Business Suite itself and **locks the screen** while it works ("AI is working").
@@ -101,7 +101,7 @@ The tools enforce this. If something is missing they return `needs_user_input` w
 3. If the user chose Flow: `deepx_meta_generate_thumbnail` (9:16 or 16:9).
 4. `fb_publish_reel` with `thumbnail_path`.
 
-**Google Flow generation mode:** the DeepX tools ask "Agent Mode or Standard?" once (`ASK_GENERATION_MODE`). Standard mode switches to Agent Mode by itself if Google shows an unusual-activity block. If Standard fails with "Flow settings button was not found", the Flow Agent pill is on: run `deepx_flow_agent_toggle {active:false}` and retry.
+**Google Flow generation mode (DeepX v1.2.5):** the DeepX tools ask "Agent Mode or Standard?" once (`ASK_GENERATION_MODE`). Standard mode automatically exits any open Agent Mode (spark switch, Agent pill, or expanded Agent side panel), invalidates stale settings caches, and waits cleanly for the Standard prompt box and `Settings trigger` before configuring/generating — and auto-switches to Agent Mode if Google shows an unusual-activity block. You can also switch explicitly via `deepx_flow_agent_toggle {active:true|false}` (`deepx_flow_agent_status` reports `active`, `control`, and `standard_trigger`).
 
 ---
 

@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Master Autonomous Meta Suite Production Engine (v2.9.4): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question → autopilot, automatic Agent fallback on unusual-activity blocks).",
+  "description": "Master Autonomous Meta Suite Production Engine (v2.9.5): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
   "entrypoint": "mcp_server/server.py",
   "host_permissions": [
     "*://*.business.facebook.com/*",
@@ -24,10 +24,10 @@
   ],
   "icon": "icon.png",
   "icons": {
-    "128": "icon.png",
     "16": "icon.png",
     "32": "icon.png",
-    "48": "icon.png"
+    "48": "icon.png",
+    "128": "icon.png"
   },
   "id": "meta-suite-automation",
   "keywords": [
@@ -1707,7 +1707,7 @@
       "name": "deepx_get_options"
     },
     {
-      "description": "Google Flow Agent Mode pill status on the current canvas (found / active / busy).",
+      "description": "Check whether Google Flow Agent Mode is active, which UI control is used (spark switch, Agent pill, or expanded Agent side panel), standard_trigger readiness, sub_editor state, and the latest quick answer.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -1716,7 +1716,7 @@
       "name": "deepx_flow_agent_status"
     },
     {
-      "description": "Turn Google Flow Agent Mode on or off (omit active to toggle).",
+      "description": "Turn Google Flow Agent on or off cleanly (omit active to toggle). Works reliably with the spark switch inside the prompt box, the older Agent pill, and expanded Agent side panels — waits for Standard composer and Settings trigger when turning off.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2224,6 +2224,6 @@
   ],
   "skills": "skills",
   "tool_count": 49,
-  "version": "2.9.4",
+  "version": "2.9.5",
   "worker": "worker.js"
 }

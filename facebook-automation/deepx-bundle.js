@@ -31,7 +31,7 @@ const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
-const HELPER_VERSION = 23;
+const HELPER_VERSION = 24;
 
 return { RPC, HELPER_VERSION };
 })();
@@ -314,6 +314,26 @@ class FlowClient {
       this.pending++; return outcome;
     } finally { await this.js(tabId,'s.clearExpect()'); }
   }
+  async ensureStandardMode(tabId, { requireSettingsTrigger = true } = {}) {
+    const check = () => this.js(tabId, '({agent:s.agentState(),ui:s.ui()})').catch(() => null);
+    let cur = await check();
+    const ready = st => st && !st.agent?.on && !st.ui?.agentOn && !!st.ui?.prompt && (!requireSettingsTrigger || !!st.ui?.settingsTrigger);
+    if (ready(cur)) return cur;
+    await this.js(tabId, 's.agentOff()').catch(() => null);
+    await this.js(tabId, 's.invalidateSettings()').catch(() => null);
+    const deadline = Date.now() + 2800;
+    let retried = false;
+    while (Date.now() < deadline) {
+      cur = await check();
+      if (ready(cur)) return cur;
+      if (!retried && Date.now() > deadline - 1800 && (cur?.agent?.on || cur?.ui?.agentOn)) {
+        retried = true;
+        await this.js(tabId, 's.agentOff()').catch(() => null);
+      }
+      await sleep(80);
+    }
+    return cur;
+  }
   async submit(job) {
     const req = job.request, tabId = await this.tab(); job.tabId = tabId; await this.begin(tabId);
     try {
@@ -322,7 +342,7 @@ class FlowClient {
         const expectation=this.expectation(req,[],null,null);
         const fast=await this.evaluate(tabId,async(req,expectation)=>{
           const s=window.__agFlow;if(!s)return null;
-          const ui=s.ui();if(!ui.projectId||req.project_id&&ui.projectId!==req.project_id||ui.path!=='/project/'+ui.projectId||ui.agentOn||s.chipIds().length)return null;
+          const ui=s.ui();if(!ui.projectId||req.project_id&&ui.projectId!==req.project_id||ui.path!=='/project/'+ui.projectId||ui.agentOn||!ui.settingsTrigger||!ui.prompt||s.chipIds().length)return null;
           const key=JSON.stringify([req.video,req.model,req.aspect,req.resolution,req.duration,req.count,false]);
           const cached=s.cachedSettings(key);if(!cached.matches)return null;
           if(req.budget&&cached.cost!=null&&!req.dry_run&&req.budget.used+cached.cost>req.budget.limit)throw new Error('Skipped: max_credits would be exceeded');
@@ -336,7 +356,7 @@ class FlowClient {
       }
       job.fast_path=false;
       job.stage = 'opening project'; const projectId = await this.project(tabId,req.project_id,req.new_project); job.project_id=projectId;this.currentProjectId=projectId;
-      await this.js(tabId,'s.agentOff()');
+      await this.ensureStandardMode(tabId);
       job.stage='resolving references'; const refs=[]; for(const ref of req.references) refs.push(await this.resolveReference(tabId,ref));
       const start=req.start_frame ? await this.resolveReference(tabId,req.start_frame) : null, end=req.end_frame ? await this.resolveReference(tabId,req.end_frame) : null;
       const ids=[...refs,...[start,end].filter(Boolean)], library=ids.length ? await this.contents(tabId,projectId,true) : [];
@@ -390,7 +410,7 @@ class FlowClient {
       const up=req.action.startsWith('upscale');
       if(up){await this.page(tabId,media.projectId);job.knownMedia=(await this.contents(tabId,media.projectId)).map(m=>m.mediaId);return await this.send(tabId,{rpcs:[req.video?RPC.UPSCALE_VIDEO:RPC.UPSCALE_IMAGE],mediaId:req.media_id,dryRun:req.dry_run},()=>this.tileAction(tabId,media.title || req.media_id,['Download',req.video?req.resolution:req.resolution+' Upscaled']));}
       if(req.action==='extend'&&!media.modelKey?.startsWith('veo'))throw new Error('Extend requires a Veo clip; use extract_frame and start_frame for Omni');
-      await this.page(tabId,media.projectId,`/edit/${media.workflowId}`);await this.js(tabId,'s.agentOff()');
+      await this.page(tabId,media.projectId,`/edit/${media.workflowId}`);await this.ensureStandardMode(tabId,{requireSettingsTrigger:false});
       if(req.action==='extend'){await this.wait(async()=> (await this.js(tabId,"s.clickAria('Add clip')")).ok,8000);await this.wait(async()=> (await this.js(tabId,"s.menuClick('Extend')")).ok,4000);}
       if(!req.video){const versions=(await this.contents(tabId,media.projectId)).filter(m=>m.workflowId===media.workflowId);if(versions.at(-1)?.mediaId!==req.media_id){await this.js(tabId,'s.openHistory()');const count=(await this.js(tabId,'s.historyCount()')).count;let found=false;for(let i=count-1;i>=0;i--){await this.js(tabId,`s.historyClick(${i})`);try{await this.wait(async()=> (await this.js(tabId,'s.mainImageId()')).id===req.media_id,1500);found=true;break;}catch{}}if(!found)throw new Error('Requested image version was not found');}}
       await this.clear(tabId);await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`);
@@ -1585,11 +1605,12 @@ Flow Agent supports persistent project guidelines:
 - **@character Tagging**: Characters saved in Flow's Character Studio are automatically referenced using \`@handle\` (e.g. \`@sam_detective\`, \`@maya\`). Flow Agent binds the corresponding reference card across scenes.
 - **Terminal Frame Chaining**: For continuous video sequences, DeepX can extract in-memory HTML5 Canvas video terminal frames to anchor sequential visual continuity.
 
-### 6. Selecting & Disconnecting Flow Agent (Nov 2026 UI)
+### 6. Selecting & Disconnecting Flow Agent (Nov 2026 UI + v1.2.5 Mode Switch)
 - **Spark switch**: Google Flow Agent is now a **spark switch inside the prompt box, next to the generate button**. Flip it on at any time to brainstorm ideas, generate batches of images or videos, or organize the project. DeepX finds it automatically (older canvases with the \`button.agent-mode-chip\` pill still work).
 - **Quick answers above the prompt box**: Agent replies and updates appear right above the prompt box. "Read more" or "Use side panel" opens the full chat; DeepX opens the side panel automatically when an approval or question is waiting (\`deepx_flow_agent_open_chat\` does it on demand).
 - **Faster model**: Flow upgraded the Agent model for faster responses and better reliability on multi-step creative tasks; the Tool Builder (custom Flow Tools) improved coding quality and precise edits.
-- **Disconnect / Exit Agent Mode**: flip the spark switch off. DeepX restores the standard prompt box, settings trigger, and manual model selectors.
+- **Bidirectional Agent ↔ Standard Switching (v1.2.5)**: Switching back to Standard Mode closes any expanded Agent side panel (\`flow-agent-side-panel\` / \`.agent-panel-animation-container\`), deactivates the spark switch/Agent pill, invalidates stale settings caches, and waits cleanly for the Standard prompt box and \`Settings trigger\` before configuring or generating. \`deepx_flow_agent_status\` reports \`standard_trigger\`, \`sub_editor\`, and \`in_project\`.
+- **Disconnect / Exit Agent Mode**: toggle via \`deepx_flow_agent_toggle {active:false}\` (or automatic \`ensureStandardMode\` on any Standard generation) to restore the standard prompt box, settings trigger, and manual model selectors cleanly without page reloads.
 
 ### 6b. Project Asset Search (Nov 2026)
 - Search inside a project by name, prompt text, **or by describing what the asset looks like or is about**.
@@ -1651,7 +1672,7 @@ __m['deepx-agent'] = (function () {
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 const AGENT_MAX_PER_PART = 24;
-const AGENT_PAGE_VERSION = 6;
+const AGENT_PAGE_VERSION = 11;
 const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 /**
@@ -1932,9 +1953,11 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
 
   async function prepare(tabId, cfg = {}) {
     const steps = [];
+    await client.js(tabId, 's.invalidateSettings()').catch(() => {});
     const on = await page(tabId, 'setAgent', true);
     steps.push({ step: 'agent_mode_on', ...on });
-    if (!on?.active) throw new Error(on?.error || 'Could not switch Google Flow to Agent Mode. Open a project canvas and try again.');
+    if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not switch Google Flow to Agent Mode. Open a project canvas and try again.');
+    await client.js(tabId, 's.invalidateSettings()').catch(() => {});
     await sleep(300);
     const conf = await page(tabId, 'configure', {
       autopilot: cfg.autopilot !== false,
@@ -2085,18 +2108,51 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
   return {
     page, canvasTab, prepare, submit, waitIdle, startWatcher, stopWatcher, runAgentJob,
     async status() { const tabId = await canvasTab(); return page(tabId, 'status'); },
-    async toggle(active) { const tabId = await canvasTab(); return page(tabId, 'setAgent', active ?? null); },
-    async configure(cfg) { const tabId = await canvasTab(); await page(tabId, 'setAgent', true); return page(tabId, 'configure', cfg); },
-    async setInstructions(text, title) { const tabId = await canvasTab(); await page(tabId, 'setAgent', true); return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' }); },
-    async openChat() { const tabId = await canvasTab(); return page(tabId, 'openFullChat'); },
+    async toggle(active) {
+      return client.exclusive(async () => {
+        const tabId = await canvasTab();
+        const res = await page(tabId, 'setAgent', active ?? null);
+        await client.js(tabId, 's.invalidateSettings()').catch(() => {});
+        if (res && !res.active) {
+          let ui = await client.js(tabId, 's.ui()').catch(() => null);
+          const until = Date.now() + 1800;
+          while (Date.now() < until && !(ui?.prompt && (ui?.settingsTrigger || res.sub_editor))) {
+            await sleep(80);
+            ui = await client.js(tabId, 's.ui()').catch(() => null);
+          }
+          return { ...res, standard_ready: !!(ui?.prompt && (ui?.settingsTrigger || res.sub_editor)), settings_trigger: !!ui?.settingsTrigger };
+        }
+        return res;
+      });
+    },
+    async configure(cfg) {
+      return client.exclusive(async () => {
+        const tabId = await canvasTab();
+        const on = await page(tabId, 'setAgent', true);
+        if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
+        await client.js(tabId, 's.invalidateSettings()').catch(() => {});
+        return page(tabId, 'configure', cfg);
+      });
+    },
+    async setInstructions(text, title) {
+      return client.exclusive(async () => {
+        const tabId = await canvasTab();
+        const on = await page(tabId, 'setAgent', true);
+        if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
+        return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' });
+      });
+    },
+    async openChat() { return client.exclusive(async () => { const tabId = await canvasTab(); return page(tabId, 'openFullChat'); }); },
     async searchAssets(query, opts = {}) {
       if (!String(query || '').trim()) throw new Error('query is required (a name, prompt text, or a description like "red sports car at sunset").');
-      const tabId = await canvasTab(opts.projectId);
-      const res = await page(tabId, 'searchAssets', String(query), { waitMs: opts.waitMs, limit: opts.limit });
-      if (opts.clear) await page(tabId, 'clearSearch').catch(() => {});
-      return { ...res, note: 'Exact matches = name/prompt text matches. Similar results = Flow semantic matches on the image/video content (color, subject, mood).' };
+      return client.exclusive(async () => {
+        const tabId = await canvasTab(opts.projectId);
+        const res = await page(tabId, 'searchAssets', String(query), { waitMs: opts.waitMs, limit: opts.limit });
+        if (opts.clear) await page(tabId, 'clearSearch').catch(() => {});
+        return { ...res, note: 'Exact matches = name/prompt text matches. Similar results = Flow semantic matches on the image/video content (color, subject, mood).' };
+      });
     },
-    async approveAll(keywords) { const tabId = await canvasTab(); const r = await page(tabId, 'approve', keywords || '', true); if (r?.needs_reply && r.reply) { await submit(tabId, r.reply); return { ...r, replied: true }; } return r; },
+    async approveAll(keywords) { return client.exclusive(async () => { const tabId = await canvasTab(); const r = await page(tabId, 'approve', keywords || '', true); if (r?.needs_reply && r.reply) { await submit(tabId, r.reply); return { ...r, replied: true }; } return r; }); },
     async blockMark(tabId) { return page(tabId, 'blockMark').catch(() => ({ texts: [] })); },
     async blockScan(tabId, mark) { return page(tabId, 'blockScan', mark || { texts: [] }).catch(() => ({ blocked: false, texts: [] })); },
     awaitJobs
@@ -2626,7 +2682,10 @@ async function execute(tool, args = {}) {
       return res;
     }
     case 'flow_agent_status': case 'deepx_flow_agent_status': return agent.status();
-    case 'flow_agent_toggle': case 'deepx_flow_agent_toggle': return agent.toggle(args.active ?? args.enable);
+    case 'flow_agent_toggle': case 'deepx_flow_agent_toggle': {
+      const m = args.mode != null ? normMode(args.mode) : null;
+      return agent.toggle(args.active ?? args.enable ?? (m ? m === 'agent' : null));
+    }
     case 'flow_agent_configure': case 'deepx_flow_agent_configure': {
       const media = args.media_type === 'image' ? 'image' : 'video';
       return agent.configure({ autopilot: args.autopilot !== false, aspectRatio: args.aspect_ratio, quality: args.quality, agentVideoModel: media === 'video' || args.video_model ? agentVideoModel(args.video_model) : null, agentImageModel: media === 'image' || args.image_model ? agentImageModel(args.image_model) : null });

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "deepx-google-flow",
   "name": "DeepX Google Flow Studio (DeepX MCP)",
-  "version": "1.2.4",
-  "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.4): the complete DeepX Flow extension as an AntiGem MCP plugin — no side panel. Instant 11ms fast-path execution, full Google Flow Agent panel recognition, checks Google login, asks Agent Mode vs Standard mode before every generation; Agent Mode auto-splits big batches into ≤24-item parts pasted back-to-back with 100% autopilot approvals; Standard mode runs on AntiGem's native Flow engine and auto-switches to Agent Mode when Google shows an unusual-activity / extension block. Includes storyboard analyzer, characters, references, scene chaining, upscale, downloads and all deepx_* / flow_* tools. Google Flow Nov 2026 update — Agent panel detection, prompt box spark switch, quick answers with auto side panel, and semantic project asset search (exact + similar results).",
+  "version": "1.2.5",
+  "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.5): the complete DeepX Flow extension as an AntiGem MCP plugin — no side panel. Instant 11ms fast-path execution, full Google Flow Agent panel recognition, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching; Agent Mode auto-splits big batches into ≤24-item parts pasted back-to-back with 100% autopilot approvals; Standard mode runs on AntiGem's native Flow engine and auto-switches to Agent Mode when Google shows an unusual-activity / extension block. Includes storyboard analyzer, characters, references, scene chaining, upscale, downloads and all deepx_* / flow_* tools. Google Flow Nov 2026 update — Agent panel detection, prompt box spark switch, quick answers with auto side panel, and semantic project asset search (exact + similar results).",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -293,7 +293,7 @@
     },
     {
       "name": "flow_agent_status",
-      "description": "Google Flow Agent Mode pill status on the current canvas (found / active / busy). Also reports which control was found (spark_switch / agent_pill) and the latest quick Agent answer shown above the prompt box.",
+      "description": "Check whether Google Flow Agent Mode is active, which UI control is used (spark switch, Agent pill, or expanded Agent side panel), standard_trigger readiness, sub_editor state, and the latest quick answer.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -302,7 +302,7 @@
     },
     {
       "name": "deepx_flow_agent_status",
-      "description": "Google Flow Agent Mode pill status on the current canvas (found / active / busy). Also reports which control was found (spark_switch / agent_pill) and the latest quick Agent answer shown above the prompt box.",
+      "description": "Check whether Google Flow Agent Mode is active, which UI control is used (spark switch, Agent pill, or expanded Agent side panel), standard_trigger readiness, sub_editor state, and the latest quick answer.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -311,7 +311,7 @@
     },
     {
       "name": "flow_agent_toggle",
-      "description": "Turn Google Flow Agent on or off (omit active to toggle). Works with the new spark switch inside the prompt box (next to the generate button) and the older Agent pill.",
+      "description": "Turn Google Flow Agent on or off cleanly (omit active to toggle). Works reliably with the spark switch inside the prompt box, the older Agent pill, and expanded Agent side panels — waits for Standard composer and Settings trigger when turning off.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -325,7 +325,7 @@
     },
     {
       "name": "deepx_flow_agent_toggle",
-      "description": "Turn Google Flow Agent on or off (omit active to toggle). Works with the new spark switch inside the prompt box (next to the generate button) and the older Agent pill.",
+      "description": "Turn Google Flow Agent on or off cleanly (omit active to toggle). Works reliably with the spark switch inside the prompt box, the older Agent pill, and expanded Agent side panels — waits for Standard composer and Settings trigger when turning off.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -1,4 +1,8 @@
-# DeepX Google Flow Studio (AntiGem plugin) — v1.2.0
+# DeepX Google Flow Studio (AntiGem plugin) — v1.2.5
+
+## What's new in v1.2.5 (Bidirectional Agent ↔ Standard Mode Switching)
+- **Reliable Agent ↔ Standard switching**: `deepx-agent-page.js` v11 + `page-helpers.js` v24 + `FlowClient.ensureStandardMode` detect spark switches, legacy Agent pills, and expanded Agent side panels accurately; close side panels before turning Agent off; invalidate stale settings caches; exclude Standard `Settings trigger` from Agent settings; and serialize interactive `deepx_flow_agent_*` calls.
+- **v1.2.4 engine**: Instant verified paste, ~1.5s send confirmation, and parallel order-preserving downloads (`8` concurrent).
 
 ## What's new in v1.2.0 (Google Flow Nov 2026 update)
 - **Agent spark switch**: Agent Mode now flips Flow's new spark switch inside the prompt box (next to the generate button). The old Agent pill still works.

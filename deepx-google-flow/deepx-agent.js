@@ -4,7 +4,7 @@
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 export const AGENT_MAX_PER_PART = 24;
-export const AGENT_PAGE_VERSION = 6;
+export const AGENT_PAGE_VERSION = 11;
 export const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 /**
@@ -285,9 +285,11 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
 
   async function prepare(tabId, cfg = {}) {
     const steps = [];
+    await client.js(tabId, 's.invalidateSettings()').catch(() => {});
     const on = await page(tabId, 'setAgent', true);
     steps.push({ step: 'agent_mode_on', ...on });
-    if (!on?.active) throw new Error(on?.error || 'Could not switch Google Flow to Agent Mode. Open a project canvas and try again.');
+    if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not switch Google Flow to Agent Mode. Open a project canvas and try again.');
+    await client.js(tabId, 's.invalidateSettings()').catch(() => {});
     await sleep(300);
     const conf = await page(tabId, 'configure', {
       autopilot: cfg.autopilot !== false,
@@ -438,18 +440,51 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
   return {
     page, canvasTab, prepare, submit, waitIdle, startWatcher, stopWatcher, runAgentJob,
     async status() { const tabId = await canvasTab(); return page(tabId, 'status'); },
-    async toggle(active) { const tabId = await canvasTab(); return page(tabId, 'setAgent', active ?? null); },
-    async configure(cfg) { const tabId = await canvasTab(); await page(tabId, 'setAgent', true); return page(tabId, 'configure', cfg); },
-    async setInstructions(text, title) { const tabId = await canvasTab(); await page(tabId, 'setAgent', true); return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' }); },
-    async openChat() { const tabId = await canvasTab(); return page(tabId, 'openFullChat'); },
+    async toggle(active) {
+      return client.exclusive(async () => {
+        const tabId = await canvasTab();
+        const res = await page(tabId, 'setAgent', active ?? null);
+        await client.js(tabId, 's.invalidateSettings()').catch(() => {});
+        if (res && !res.active) {
+          let ui = await client.js(tabId, 's.ui()').catch(() => null);
+          const until = Date.now() + 1800;
+          while (Date.now() < until && !(ui?.prompt && (ui?.settingsTrigger || res.sub_editor))) {
+            await sleep(80);
+            ui = await client.js(tabId, 's.ui()').catch(() => null);
+          }
+          return { ...res, standard_ready: !!(ui?.prompt && (ui?.settingsTrigger || res.sub_editor)), settings_trigger: !!ui?.settingsTrigger };
+        }
+        return res;
+      });
+    },
+    async configure(cfg) {
+      return client.exclusive(async () => {
+        const tabId = await canvasTab();
+        const on = await page(tabId, 'setAgent', true);
+        if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
+        await client.js(tabId, 's.invalidateSettings()').catch(() => {});
+        return page(tabId, 'configure', cfg);
+      });
+    },
+    async setInstructions(text, title) {
+      return client.exclusive(async () => {
+        const tabId = await canvasTab();
+        const on = await page(tabId, 'setAgent', true);
+        if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
+        return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' });
+      });
+    },
+    async openChat() { return client.exclusive(async () => { const tabId = await canvasTab(); return page(tabId, 'openFullChat'); }); },
     async searchAssets(query, opts = {}) {
       if (!String(query || '').trim()) throw new Error('query is required (a name, prompt text, or a description like "red sports car at sunset").');
-      const tabId = await canvasTab(opts.projectId);
-      const res = await page(tabId, 'searchAssets', String(query), { waitMs: opts.waitMs, limit: opts.limit });
-      if (opts.clear) await page(tabId, 'clearSearch').catch(() => {});
-      return { ...res, note: 'Exact matches = name/prompt text matches. Similar results = Flow semantic matches on the image/video content (color, subject, mood).' };
+      return client.exclusive(async () => {
+        const tabId = await canvasTab(opts.projectId);
+        const res = await page(tabId, 'searchAssets', String(query), { waitMs: opts.waitMs, limit: opts.limit });
+        if (opts.clear) await page(tabId, 'clearSearch').catch(() => {});
+        return { ...res, note: 'Exact matches = name/prompt text matches. Similar results = Flow semantic matches on the image/video content (color, subject, mood).' };
+      });
     },
-    async approveAll(keywords) { const tabId = await canvasTab(); const r = await page(tabId, 'approve', keywords || '', true); if (r?.needs_reply && r.reply) { await submit(tabId, r.reply); return { ...r, replied: true }; } return r; },
+    async approveAll(keywords) { return client.exclusive(async () => { const tabId = await canvasTab(); const r = await page(tabId, 'approve', keywords || '', true); if (r?.needs_reply && r.reply) { await submit(tabId, r.reply); return { ...r, replied: true }; } return r; }); },
     async blockMark(tabId) { return page(tabId, 'blockMark').catch(() => ({ texts: [] })); },
     async blockScan(tabId, mark) { return page(tabId, 'blockScan', mark || { texts: [] }).catch(() => ({ blocked: false, texts: [] })); },
     awaitJobs

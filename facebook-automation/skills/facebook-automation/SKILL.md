@@ -1,10 +1,10 @@
 ---
 name: facebook-automation
-description: "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.3). Anti-Comment Firewall (strictly never posts into comments), Dedicated Feed Posts (Text/Photo/Carousel/Video), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Thumbnail/Cover Uploader (Edit Video -> Thumbnail & Reel Cover panel), Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch."
-version: 1.8.3
+description: "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.5). Anti-Comment Firewall (strictly never posts into comments), Dedicated Feed Posts (Text/Photo/Carousel/Video), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Thumbnail/Cover Uploader (Edit Video -> Thumbnail & Reel Cover panel), Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), Built-in DeepX Google Flow Engine (v1.2.5 bidirectional Agent <-> Standard switching), and Zero-Overthinking 1-Call Dispatch."
+version: 1.8.5
 ---
 
-# Facebook Automation & SEO Studio — Phone (Mobile + Desktop-on-Phone) & Desktop Precision Engine (v1.8.3)
+# Facebook Automation & SEO Studio — Phone (Mobile + Desktop-on-Phone) & Desktop Precision Engine (v1.8.5)
 
 ## ⚡ 0. ZERO OVERTHINKING, ZERO FILE-PROBING & EXACT 1-CALL ROUTING LAW
 
@@ -78,7 +78,7 @@ Every Feed Post, Photo, Carousel, Feed Video, and Reel caption MUST preserve cle
         - `LOGIN_REQUIRED` → tell the user its one message (sign in to Google in the Flow tab of the AntiGem browser) and stop until they reply. If logged in it continues by itself.
         - `ASK_GENERATION_MODE` → ask ONE multiple-choice question: **"Agent Mode or Standard mode (without Agent)?"** Then call again with `generation_mode`.
      2. Poll `deepx_job_status {job_id, wait_seconds:30}` until `done`, then pass `files[0].path` as `thumbnail_path` (or in `media_paths` for an AI post design).
-     - Standard mode switches to Agent Mode automatically if Google shows an "unusual activity" / extension error. Do not stop or retry by hand.
+     - Bidirectional Agent ↔ Standard mode switching (`deepx_flow_agent_toggle {active:true|false}` and automatic `ensureStandardMode`): Standard mode closes expanded Agent side panels, flips off the spark switch/pill, invalidates stale caches, and waits cleanly for Standard `Settings trigger`, while automatically switching to Agent Mode if Google shows an "unusual activity" / extension error. Do not stop, toggle manually via `browser_eval_js`, or retry by hand.
 4. **AI Post Designs / Images / Short Clips:** use the same `deepx_generate` flow (`media_type:"video"` for clips). Batches of more than 24 prompts are split into parts of ≤24 automatically in Agent Mode.
 
 ---

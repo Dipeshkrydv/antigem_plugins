@@ -518,7 +518,10 @@ async function execute(tool, args = {}) {
       return res;
     }
     case 'flow_agent_status': case 'deepx_flow_agent_status': return agent.status();
-    case 'flow_agent_toggle': case 'deepx_flow_agent_toggle': return agent.toggle(args.active ?? args.enable);
+    case 'flow_agent_toggle': case 'deepx_flow_agent_toggle': {
+      const m = args.mode != null ? normMode(args.mode) : null;
+      return agent.toggle(args.active ?? args.enable ?? (m ? m === 'agent' : null));
+    }
     case 'flow_agent_configure': case 'deepx_flow_agent_configure': {
       const media = args.media_type === 'image' ? 'image' : 'video';
       return agent.configure({ autopilot: args.autopilot !== false, aspectRatio: args.aspect_ratio, quality: args.quality, agentVideoModel: media === 'video' || args.video_model ? agentVideoModel(args.video_model) : null, agentImageModel: media === 'image' || args.image_model ? agentImageModel(args.image_model) : null });
