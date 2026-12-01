@@ -100,6 +100,29 @@
         "antigem"
       ],
       "toolCount": 94
+    },
+    {
+      "name": "deepdoc",
+      "source": "./deepdoc",
+      "displayName": "DeepDoc · Documentary & Ad Video Studio",
+      "description": "Standalone AntiGem skill & Python production engine focused primarily on multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with CHAR_XX + LOC_XX reference locking, Smooth V-Zoom, mixed xfade transitions, 18 caption animations & 12-Gate QA — plus Brand Commercial & Product Ad production (9:16 + 16:9 dual masters, contoured transparent logo bugs, Whisper-synced Baloo 2 karaoke pills & low-SFX mix).",
+      "version": "1.0.0",
+      "icon": "icon.svg",
+      "author": {
+        "name": "Dipesh Kr Yadav"
+      },
+      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+      "keywords": [
+        "deepdoc",
+        "documentary",
+        "commercial-ads",
+        "google-flow",
+        "deepx",
+        "smooth-vzoom",
+        "ffmpeg",
+        "captions",
+        "antigem-skill"
+      ]
     }
   ]
 }

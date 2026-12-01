@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""
+DeepDoc — Unified Documentary & Commercial Ad Backend CLI Orchestrator (v1.0.0).
+
+Subcommands:
+  setup            Initialize project workspace & DeepX Google Flow setup blueprint
+  voice            Synthesize neural VO (Cartesia / Gemini AI Studio / ElevenLabs / OpenAI / edge-tts) + word-match sync
+  script           Run Multi-Niche 7-Act Script, Character/Environment Bible & Zero-Loss Slicer
+  prompts          Run Detailed Cinema Video/Image Prompt Architect + Anti-Dummy-Error Sanitizer
+  deepx-plan       Build 4-Pass DeepX Google Flow MCP Batch Queue (Agent <=24/part & Standard)
+  verify-media     Verify all downloaded DeepX video/image files exist & are non-corrupt
+  timeline         Generate Die-Cut Cutout PNGs + Multi-Layer ASS Captions + V-Zoom + SFX/BGM
+  preview          Export interactive HTML storyboard & pacing preview
+  qa               Execute strict 12-Gate Quality Assurance Audit
+  render           Parallel FFmpeg Autopilot (w/ ASS caption burn) OR Clip Polish MCP v1
+  autopilot        Run setup -> (optional voice) -> script -> prompts -> deepx-plan -> timeline -> preview -> qa -> render
+  niches           List all 7 supported documentary niches
+  styles           List all 4 supported visual style presets
+  caption-styles   List all 7 supported documentary animated caption presets
+  voice-providers  Inspect configured TTS providers (Cartesia, Gemini AI Studio, ElevenLabs, OpenAI, Edge, macOS)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Dict
+
+from core.captions import CAPTION_STYLES, resolve_caption_style
+from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, verify_downloaded_media
+from core.niches import list_niches, list_visual_styles
+from core.prompt_architect import build_prompt_pack
+from core.render_pipeline import build_master_timeline, execute_render, export_storyboard_preview_html, run_12_gate_qa
+from core.script_agent import run_script_agent
+from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, generate_voiceover, get_voice_provider_status
+
+DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
+STYLE_CHOICES = ["cinematic_2d", "vox_collage", "noir_dossier", "minimal_editorial"]
+CAPTION_STYLE_CHOICES = list(CAPTION_STYLES.keys())
+EMOTION_CHOICES = list(EMOTION_MAP.keys())
+PROVIDER_CHOICES = list(VOICE_PROVIDERS)
+ALIGN_CHOICES = ["auto", "match", "acoustic", "whisper"]
+
+
+def load_json(path: Path) -> Dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_json(path: Path, data: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def resolve_assets_root(path_str: str | None) -> Path | None:
+    """Resolve the shared audio/fonts asset library automatically when --assets-root is omitted."""
+    if path_str:
+        return Path(path_str).expanduser().resolve()
+    here = Path(__file__).resolve().parent
+    candidates = [
+        here,
+        here.parent / "2d-video-editing-studio",
+        Path.home() / "extensions" / "2d-video-editing-studio",
+        Path.home() / ".gemini" / "config" / "skills" / "2d-video-editing-studio",
+    ]
+    for c in candidates:
+        if (c / "audio").is_dir() and (c / "fonts").is_dir():
+            return c
+    return None
+
+
+def resolve_manifest(path_str: str | None) -> Dict[str, Any]:
+    candidates = [
+        Path(path_str) if path_str else None,
+        DEFAULT_MANIFEST,
+        Path(__file__).resolve().parent / "assets_manifest.json",
+        Path("skills/deepdoc/assets_manifest.json"),
+    ]
+    for c in candidates:
+        if c and c.exists():
+            return load_json(c)
+    raise FileNotFoundError("assets_manifest.json not found. Pass --manifest explicitly.")
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    setup = build_deepx_setup_checklist(proj, project_id=args.project_id or proj.name, aspect_ratio=args.aspect)
+    print(f"[setup] OK: project={setup['project_id']} dir={setup['project_dir']} deepx_v={setup['deepx_version_required']}")
+    return 0
+
+
+def cmd_voice(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    script_text = Path(args.script).read_text(encoding="utf-8")
+    res = generate_voiceover(
+        script_text=script_text,
+        project_dir=proj,
+        language=args.language,
+        voice=args.voice,
+        provider=args.provider,
+        emotion=getattr(args, "emotion", "neutral"),
+        align_mode=getattr(args, "align", "auto"),
+    )
+    print(
+        f"[voice] OK: provider={res['provider']} model={res.get('provider_model', res['provider'])} "
+        f"emotion={res.get('emotion', 'neutral')} align={res.get('alignment_method', 'syllable_weighted')} "
+        f"duration={res['duration_sec']}s words={res['word_count']} audio={res['audio_path']}"
+    )
+    return 0
+
+
+def cmd_script(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    script_text = Path(args.script).read_text(encoding="utf-8")
+    default_vo_words = proj / "plans" / "vo_words.json"
+    vo_words_path = Path(args.vo_words) if args.vo_words else (default_vo_words if default_vo_words.exists() else None)
+    vo_words = load_json(vo_words_path) if vo_words_path else None
+    pkg = run_script_agent(
+        script_text=script_text,
+        topic=args.topic or proj.name.replace("_", " ").title(),
+        niche=args.niche,
+        mode=args.mode,
+        language=args.language,
+        aspect_ratio=args.aspect,
+        video_ratio=max(0.35, min(0.75, args.video_ratio)),
+        vo_words=vo_words,  # type: ignore[arg-type]
+        visual_style=args.style,
+        video_model=args.video_model,
+    )
+    out = proj / "plans" / "script_package.json"
+    save_json(out, pkg)
+    print(
+        f"[script] OK: niche={pkg['niche']} style={pkg['visual_style']} mode={pkg['mode']} beats={pkg['total_beats']} "
+        f"words={pkg['total_words']} runtime={pkg['estimated_runtime_sec']}s "
+        f"video={pkg['video_beats']} vzoom_img={pkg['vzoom_image_beats']} "
+        f"cutouts={pkg['cutout_evidence_count']} zero_loss={pkg['zero_narration_loss_verified']}"
+    )
+    return 0 if pkg["zero_narration_loss_verified"] else 2
+
+
+def cmd_prompts(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    pack = build_prompt_pack(pkg)
+    out = proj / "plans" / "prompt_pack.json"
+    save_json(out, pack)
+    print(
+        f"[prompts] OK: niche={pack['niche']} style={pack.get('visual_style', 'cinematic_2d')} "
+        f"prompts={pack['total_prompts']} thumbnails={len(pack['thumbnail_prompts'])} "
+        f"auto_fixes={pack['sanitizer_total_auto_fixes']} zero_dummy_errors={pack['zero_dummy_errors_verified']}"
+    )
+    return 0 if pack["zero_dummy_errors_verified"] else 2
+
+
+def cmd_deepx_plan(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    pack = load_json(proj / "plans" / "prompt_pack.json")
+    plan = build_deepx_batch_plan(
+        prompt_pack=pack,
+        character_bible=pkg["character_bible"],
+        project_id=args.project_id or proj.name,
+        flow_project_id=args.flow_project_id,
+        generation_mode=args.generation_mode,
+        aspect_ratio=pkg["aspect_ratio"],
+        clip_mode=pkg["mode"],
+        environment_library=pkg.get("environment_library"),
+    )
+    out = proj / "plans" / "deepx_batch_plan.json"
+    save_json(out, plan)
+    s = plan["summary"]
+    print(
+        f"[deepx-plan] OK: mode={plan['generation_mode']} chars={s['characters_to_lock']} "
+        f"img_beats={s['vzoom_image_beats']} ({s['image_agent_parts']} parts) "
+        f"vid_beats={s['hero_video_beats']} ({s['video_agent_parts']} parts) thumbs={s['thumbnail_concepts']}"
+    )
+    return 0
+
+
+def cmd_verify_media(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    res = verify_downloaded_media(pkg, proj / "media" / "clips")
+    print(
+        f"[verify-media] expected={res['total_expected']} present={res['present_count']} "
+        f"missing={res['missing_count']} corrupt={res['corrupt_count']} ready={res['ready_for_render']}"
+    )
+    return 0 if res["ready_for_render"] else 1
+
+
+def cmd_timeline(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    pack = load_json(proj / "plans" / "prompt_pack.json")
+    manifest = resolve_manifest(args.manifest)
+    assets_root = resolve_assets_root(args.assets_root)
+    default_vo_words = proj / "plans" / "vo_words.json"
+    vo_words_arg = getattr(args, "vo_words", None)
+    vo_words_path = Path(vo_words_arg) if vo_words_arg else (default_vo_words if default_vo_words.exists() else None)
+    vo_words = load_json(vo_words_path) if vo_words_path else None
+    cap_style = resolve_caption_style(getattr(args, "caption_style", "vox_highlight"))
+    timeline = build_master_timeline(
+        script_pkg=pkg,
+        prompt_pack=pack,
+        manifest=manifest,
+        project_dir=proj,
+        project_id=args.project_id or proj.name,
+        preset=args.preset,
+        vo_audio_path=args.vo_audio or str(proj / "media" / "audio" / "voiceover.mp3"),
+        assets_root=assets_root,
+        caption_style=cap_style,
+        vo_words=vo_words,  # type: ignore[arg-type]
+        text_anim=getattr(args, "text_anim", "auto"),
+        cutout_anim=getattr(args, "cutout_anim", "auto"),
+        transition_mode=getattr(args, "transition_mode", "mixed"),
+    )
+    out = proj / "plans" / "master_timeline.json"
+    save_json(out, timeline)
+    print(
+        f"[timeline] OK: niche={timeline['niche']} style={timeline.get('visual_style', 'cinematic_2d')} "
+        f"captions={timeline.get('caption_style', 'none')}({len(timeline.get('captions', {}).get('events', []))}) "
+        f"beats={timeline['beat_count']} xfade={timeline.get('xfade_count', 0)} cutouts={timeline['cutout_count']} low_sfx={timeline['sfx_count']} "
+        f"bgm_beds={len(timeline['audio_plan']['bgm_track'])} overlays={timeline['typography_count']}"
+    )
+    return 0
+
+
+def cmd_preview(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    pack = load_json(proj / "plans" / "prompt_pack.json")
+    timeline = load_json(proj / "plans" / "master_timeline.json")
+    out_html = Path(args.output) if getattr(args, "output", None) and str(args.output).endswith(".html") else (proj / "output" / "storyboard_preview.html")
+    path = export_storyboard_preview_html(pkg, pack, timeline, out_html)
+    print(f"[preview] OK: storyboard_html={path}")
+    return 0
+
+
+def cmd_qa(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    pack = load_json(proj / "plans" / "prompt_pack.json")
+    timeline = load_json(proj / "plans" / "master_timeline.json")
+    manifest = resolve_manifest(args.manifest)
+    report = run_12_gate_qa(pkg, pack, timeline, manifest)
+    out = proj / "output" / "qa_report.json"
+    save_json(out, report)
+    print(f"[qa] niche={report['niche']} mode={report['mode']} score={report['passed_gates']}/{report['total_gates']} all_passed={report['all_passed']}")
+    for g in report["gates"]:
+        tag = "PASS" if g["passed"] else "FAIL"
+        print(f"  [{tag}] {g['id']} {g['name']}: {g['detail']}")
+    return 0 if (report["all_passed"] or not args.strict) else 1
+
+
+def cmd_render(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    timeline = load_json(proj / "plans" / "master_timeline.json")
+    default_out = proj / "output" / ("clip_polish_job.json" if args.backend == "clip-polish-mcp" else "final_master.mp4")
+    out_path = Path(args.output) if args.output else default_out
+    assets_root = resolve_assets_root(args.assets_root)
+    res = execute_render(
+        timeline=timeline,
+        output_path=out_path,
+        backend=args.backend,
+        assets_root=assets_root,
+        dry_run=args.dry_run,
+        workers=args.workers,
+        resume=not args.no_resume,
+    )
+    print(f"[render] OK: {json.dumps(res)}")
+    if args.dry_run and args.backend == "ffmpeg":
+        return 0 if res.get("live_ffmpeg_vzoom_and_cutout_smoke", {}).get("passed") else 2
+    return 0
+
+
+def cmd_autopilot(args: argparse.Namespace) -> int:
+    steps = [cmd_setup]
+    if getattr(args, "with_voice", False):
+        steps.append(cmd_voice)
+    steps.extend([cmd_script, cmd_prompts, cmd_deepx_plan, cmd_timeline, cmd_preview, cmd_qa, cmd_render])
+    for fn in steps:
+        rc = fn(args)
+        if rc != 0:
+            return rc
+    return 0
+
+
+def cmd_niches(_args: argparse.Namespace) -> int:
+    for n in list_niches():
+        print(f"  - {n['id']:13s} | {n['display_name']}")
+    return 0
+
+
+def cmd_styles(_args: argparse.Namespace) -> int:
+    for s in list_visual_styles():
+        print(f"  - {s['id']:18s} | {s['display_name']}")
+    return 0
+
+
+def cmd_caption_styles(_args: argparse.Namespace) -> int:
+    for cid, cinfo in CAPTION_STYLES.items():
+        print(f"  - {cid:18s} | {cinfo['display_name']}: {cinfo['description']}")
+    return 0
+
+
+def cmd_voice_providers(_args: argparse.Namespace) -> int:
+    for pid, pinfo in get_voice_provider_status().items():
+        state = "READY" if pinfo["configured"] else "NO_KEY/BIN"
+        print(f"  - {pid:12s} | {state:10s} | models={','.join(pinfo['models'])} | voices={','.join(pinfo['voices'][:6])}")
+    return 0
+
+
+TEXT_ANIM_CHOICES = [
+    "auto", "mixed", "fade", "type", "smooth_popup", "blur_in",
+    "bounce_left", "bounce_right", "wipe_right", "wipe_left", "slide_up", "flicker",
+]
+CUTOUT_ANIM_CHOICES = ["auto", "slide_fade_up", "slide_up_slow", "fade_in"]
+TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Video Project Multi-Niche Autopilot Engine Backend CLI (v1.4.0)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def add_common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--project", required=True, help="Project directory path")
+        sp.add_argument("--project-id", default=None, help="Project slug ID")
+
+    sp_setup = sub.add_parser("setup")
+    add_common(sp_setup)
+    sp_setup.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
+    sp_setup.set_defaults(func=cmd_setup)
+
+    sp_voice = sub.add_parser("voice")
+    add_common(sp_voice)
+    sp_voice.add_argument("--script", required=True)
+    sp_voice.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english"])
+    sp_voice.add_argument("--voice", default="anuj", help=f"Voice alias ({', '.join(CARTESIA_VOICES.keys())}), Gemini voice (Charon/Kore/Puck), or provider UUID")
+    sp_voice.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
+    sp_voice.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
+    sp_voice.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
+    sp_voice.set_defaults(func=cmd_voice)
+
+    sp_script = sub.add_parser("script")
+    add_common(sp_script)
+    sp_script.add_argument("--script", required=True)
+    sp_script.add_argument("--topic", default=None)
+    sp_script.add_argument("--niche", default="auto")
+    sp_script.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
+    sp_script.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
+    sp_script.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english"])
+    sp_script.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
+    sp_script.add_argument("--video-ratio", type=float, default=0.65)
+    sp_script.add_argument("--video-model", default=None)
+    sp_script.add_argument("--vo-words", default=None)
+    sp_script.set_defaults(func=cmd_script)
+
+    sp_prompts = sub.add_parser("prompts")
+    add_common(sp_prompts)
+    sp_prompts.set_defaults(func=cmd_prompts)
+
+    sp_dx = sub.add_parser("deepx-plan")
+    add_common(sp_dx)
+    sp_dx.add_argument("--generation-mode", default="agent", choices=["agent", "standard"])
+    sp_dx.add_argument("--flow-project-id", default=None)
+    sp_dx.set_defaults(func=cmd_deepx_plan)
+
+    sp_vm = sub.add_parser("verify-media")
+    add_common(sp_vm)
+    sp_vm.set_defaults(func=cmd_verify_media)
+
+    sp_tl = sub.add_parser("timeline")
+    add_common(sp_tl)
+    sp_tl.add_argument("--manifest", default=None)
+    sp_tl.add_argument("--preset", default="1080p", choices=["turbo", "fast", "1080p", "4k"])
+    sp_tl.add_argument("--vo-audio", default=None)
+    sp_tl.add_argument("--vo-words", default=None)
+    sp_tl.add_argument("--caption-style", default="vox_highlight", choices=CAPTION_STYLE_CHOICES)
+    sp_tl.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
+    sp_tl.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
+    sp_tl.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
+    sp_tl.add_argument("--assets-root", default=None)
+    sp_tl.set_defaults(func=cmd_timeline)
+
+    sp_prev = sub.add_parser("preview")
+    add_common(sp_prev)
+    sp_prev.add_argument("--output", default=None)
+    sp_prev.set_defaults(func=cmd_preview)
+
+    sp_qa = sub.add_parser("qa")
+    add_common(sp_qa)
+    sp_qa.add_argument("--manifest", default=None)
+    sp_qa.add_argument("--strict", action="store_true")
+    sp_qa.set_defaults(func=cmd_qa)
+
+    sp_ren = sub.add_parser("render")
+    add_common(sp_ren)
+    sp_ren.add_argument("--output", default=None)
+    sp_ren.add_argument("--backend", default="ffmpeg", choices=["ffmpeg", "clip-polish-mcp"])
+    sp_ren.add_argument("--assets-root", default=None)
+    sp_ren.add_argument("--workers", type=int, default=0)
+    sp_ren.add_argument("--no-resume", action="store_true")
+    sp_ren.add_argument("--dry-run", action="store_true")
+    sp_ren.set_defaults(func=cmd_render)
+
+    sp_auto = sub.add_parser("autopilot")
+    add_common(sp_auto)
+    sp_auto.add_argument("--script", required=True)
+    sp_auto.add_argument("--topic", default=None)
+    sp_auto.add_argument("--niche", default="auto")
+    sp_auto.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
+    sp_auto.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
+    sp_auto.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english"])
+    sp_auto.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
+    sp_auto.add_argument("--video-ratio", type=float, default=0.65)
+    sp_auto.add_argument("--video-model", default=None)
+    sp_auto.add_argument("--vo-words", default=None)
+    sp_auto.add_argument("--with-voice", action="store_true")
+    sp_auto.add_argument("--voice", default="anuj")
+    sp_auto.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
+    sp_auto.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
+    sp_auto.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
+    sp_auto.add_argument("--generation-mode", default="agent", choices=["agent", "standard"])
+    sp_auto.add_argument("--flow-project-id", default=None)
+    sp_auto.add_argument("--manifest", default=None)
+    sp_auto.add_argument("--preset", default="1080p", choices=["turbo", "fast", "1080p", "4k"])
+    sp_auto.add_argument("--caption-style", default="vox_highlight", choices=CAPTION_STYLE_CHOICES)
+    sp_auto.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
+    sp_auto.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
+    sp_auto.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
+    sp_auto.add_argument("--vo-audio", default=None)
+    sp_auto.add_argument("--assets-root", default=None)
+    sp_auto.add_argument("--workers", type=int, default=0)
+    sp_auto.add_argument("--no-resume", action="store_true")
+    sp_auto.add_argument("--strict", action="store_true")
+    sp_auto.add_argument("--output", default=None)
+    sp_auto.add_argument("--backend", default="ffmpeg", choices=["ffmpeg", "clip-polish-mcp"])
+    sp_auto.add_argument("--dry-run", action="store_true")
+    sp_auto.set_defaults(func=cmd_autopilot)
+
+    sp_n = sub.add_parser("niches")
+    sp_n.set_defaults(func=cmd_niches)
+
+    sp_s = sub.add_parser("styles")
+    sp_s.set_defaults(func=cmd_styles)
+
+    sp_cs = sub.add_parser("caption-styles")
+    sp_cs.set_defaults(func=cmd_caption_styles)
+
+    sp_vp = sub.add_parser("voice-providers")
+    sp_vp.set_defaults(func=cmd_voice_providers)
+    return p
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

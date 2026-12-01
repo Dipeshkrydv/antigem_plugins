@@ -1,0 +1,433 @@
+"""
+Backend Subsystem 1: DeepX Google Flow Extension Setup, Batch Planner & Media Bridge.
+
+Responsibilities:
+  - Generates deterministic DeepX Google Flow v1.2.5 setup & execution manifests
+    (strictly matching verified Dipeshkrydv/antigem_plugins/deepx-google-flow tools)
+  - Builds Character Bible registration payloads (deepx_auto_character_pipeline)
+  - Builds Two-Pass Hybrid Media Batch Plans:
+      * Pass 1: Character & Environment anchors (Nano Banana Pro)
+      * Pass 2: Smooth V-Zoom Keyframe Images (Nano Banana 2.1) split into <=24/part Agent batches
+      * Pass 3: Hero Video Clips (Omni 1.1 Flash / Veo 3.1 - Fast) split into <=24/part Agent batches
+      * Pass 4: High-CTR 16:9 Thumbnails (Nano Banana Pro + locked CHAR_01)
+  - Supports BOTH Agent Mode (<=24/part back-to-back) AND Standard Mode (per-beat references + auto_fallback)
+  - Verifies downloaded local media files before rendering (detects missing, zero-byte, or corrupt clips)
+  - Handles automatic safe-descriptor fallback when Google Flow rejects real-person names
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+DEEPX_VERIFIED_MODELS = {
+    "image_default": "Nano Banana 2.1",
+    "image_hero": "Nano Banana Pro",
+    "image_fast": "Nano Banana 2 Lite",
+    "video_primary": "Omni Flash 1.2",
+    "video_legacy": "Omni 1.1 Flash",
+    "video_cinematic": "Veo 3.1 - Fast",
+    "video_hero": "Veo 3.1 - Quality",
+    "video_budget": "Veo 3.1 - Lite",
+}
+
+BLOCK_ERROR_SIGNATURES = (
+    "unusual activity",
+    "captcha",
+    "public_error_unusual",
+    "permission_denied",
+    "http 403",
+    "extension block",
+)
+
+NAME_POLICY_SIGNATURES = (
+    "public figure",
+    "real person",
+    "celebrity",
+    "person name",
+    "policy violation",
+    "cannot generate depictions of",
+)
+
+
+def chunk_list(items: List[Any], max_per_part: int = 24) -> List[List[Any]]:
+    cap = max(1, min(24, int(max_per_part)))
+    return [items[i : i + cap] for i in range(0, len(items), cap)]
+
+
+def build_deepx_setup_checklist(project_dir: Path, project_id: str, aspect_ratio: str = "16:9") -> Dict[str, Any]:
+    """Create the deterministic DeepX extension setup & verification blueprint for a project."""
+    media_root = project_dir / "media"
+    for sub in ("characters", "environments", "keyframes", "clips", "cutouts", "thumbnails", "audio"):
+        (media_root / sub).mkdir(parents=True, exist_ok=True)
+    (project_dir / "output").mkdir(parents=True, exist_ok=True)
+    (project_dir / "plans").mkdir(parents=True, exist_ok=True)
+
+    setup = {
+        "schema": "deepdoc-deepx-setup/v1",
+        "project_id": project_id,
+        "project_dir": str(project_dir.resolve()),
+        "aspect_ratio": aspect_ratio,
+        "deepx_version_required": "1.2.6",
+        "preflight_tool_sequence": [
+            {"step": 1, "tool": "deepx_check_login", "args": {}, "purpose": "Verify Google Flow login & active session"},
+            {"step": 2, "tool": "deepx_get_options", "args": {}, "purpose": "Confirm available Nano Banana / Omni / Veo models"},
+            {"step": 3, "tool": "deepx_flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state & ask Agent vs Standard"},
+        ],
+        "operating_rules": {
+            "always_ask_mode_before_batch": True,
+            "agent_mode_max_per_part": 24,
+            "standard_mode_auto_fallback_to_agent": True,
+            "fallback_cooldown_minutes": 15,
+            "min_poll_interval_seconds": 30,
+            "download_concurrency": 8,
+            "zero_padded_tag_format": "#001_scene_001",
+            "retry_backoff_seconds": [30, 60, 120],
+            "reference_lock_required": True,
+        },
+        "verified_models": DEEPX_VERIFIED_MODELS,
+        "directories_initialized": {
+            "characters": str((media_root / "characters").resolve()),
+            "environments": str((media_root / "environments").resolve()),
+            "keyframes": str((media_root / "keyframes").resolve()),
+            "clips": str((media_root / "clips").resolve()),
+            "cutouts": str((media_root / "cutouts").resolve()),
+            "thumbnails": str((media_root / "thumbnails").resolve()),
+            "audio": str((media_root / "audio").resolve()),
+            "plans": str((project_dir / "plans").resolve()),
+            "output": str((project_dir / "output").resolve()),
+        },
+    }
+    (project_dir / "plans" / "deepx_setup.json").write_text(
+        json.dumps(setup, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    return setup
+
+
+def build_deepx_batch_plan(
+    prompt_pack: Dict[str, Any],
+    character_bible: List[Dict[str, Any]],
+    project_id: str,
+    flow_project_id: Optional[str] = None,
+    generation_mode: str = "agent",
+    aspect_ratio: str = "16:9",
+    clip_mode: str = "4s",
+    environment_library: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Build exact DeepX v1.2.5+ MCP tool invocation queues from a sanitized Prompt Pack.
+    Enforces Pass 1 CHAR_XX + LOC_XX reference image generation FIRST, and explicit
+    reference_assets / reference_media_ids binding on recurring character & scene beats.
+    """
+    mode = "standard" if generation_mode == "standard" else "agent"
+    prompts = prompt_pack.get("prompts", [])
+    vzoom_images = [p for p in prompts if p["media_role"] == "vzoom_image"]
+    hero_videos = [p for p in prompts if p["media_role"] == "hero_video"]
+    envs = environment_library or []
+
+    # Pass 1: Permanent Character Bible + Master Location Plates (Nano Banana Pro for exact anchor fidelity)
+    char_payload = {
+        "tool": "deepx_auto_character_pipeline",
+        "args": {
+            "project_id": flow_project_id or project_id,
+            "aspect_ratio": aspect_ratio,
+            "characters": [
+                {
+                    "name": c["id"],
+                    "prompt": c["turnaround_prompt"],
+                }
+                for c in character_bible
+            ],
+            "locations": [
+                {
+                    "name": l["id"],
+                    "prompt": l.get("establishing_prompt") or (
+                        f"{l['id']} master establishing location plate in cinematic semi-realistic 2D illustrated documentary style: "
+                        f"{l.get('region_era', l['name'])}. Lighting: {l.get('lighting', 'dramatic chiaroscuro')}. "
+                        f"Key props: {l.get('props', '')}. Empty scene with NO people — STRICTLY NO text, NO watermarks"
+                    ),
+                }
+                for l in envs
+            ],
+            "image_model": DEEPX_VERIFIED_MODELS["image_hero"],
+            "wait_seconds": 30,
+            "wait_for_completion": True,
+        },
+    }
+
+    all_ref_handles = [c["id"] for c in character_bible] + [l["id"] for l in envs]
+    style_lock = prompt_pack.get("style_lock", "")
+
+    # Pass 2: Smooth V-Zoom Keyframes (Nano Banana 2.1)
+    image_parts = chunk_list(vzoom_images, 24)
+    image_jobs: List[Dict[str, Any]] = []
+    for part_idx, part in enumerate(image_parts, start=1):
+        if mode == "agent":
+            part_refs = sorted({r for p in part if not p.get("no_references") for r in (p.get("scene_refs") or p.get("character_refs") or [])})
+            image_jobs.append(
+                {
+                    "part": part_idx,
+                    "count": len(part),
+                    "tool": "deepx_generate",
+                    "args": {
+                        "generation_mode": "agent",
+                        "media_type": "image",
+                        "image_model": DEEPX_VERIFIED_MODELS["image_default"],
+                        "aspect_ratio": aspect_ratio,
+                        "style_lock": style_lock,
+                        "character_names": part_refs or all_ref_handles,
+                        "references": part_refs,
+                        "no_references": len(part_refs) == 0,
+                        "max_per_part": 24,
+                        "autopilot": True,
+                        "auto_fallback": True,
+                        "download": True,
+                        "download_concurrency": 8,
+                        "project_id": flow_project_id or project_id,
+                        "prompts": [p["final_prompt"] for p in part],
+                        "wait_seconds": 30,
+                    },
+                }
+            )
+        else:
+            for item in part:
+                no_refs = bool(item.get("no_references", False))
+                refs = [] if no_refs else (item.get("scene_refs") or item.get("character_refs", []))
+                image_jobs.append(
+                    {
+                        "beat_index": item["beat_index"],
+                        "prompt_tag": item["prompt_tag"],
+                        "tool": "deepx_generate",
+                        "args": {
+                            "generation_mode": "standard",
+                            "media_type": "image",
+                            "image_model": item.get("deepx_model", DEEPX_VERIFIED_MODELS["image_default"]),
+                            "aspect_ratio": aspect_ratio,
+                            "count": 1,
+                            "references": refs,
+                            "no_references": len(refs) == 0,
+                            "auto_fallback": True,
+                            "download": True,
+                            "project_id": flow_project_id or project_id,
+                            "prompt": item["final_prompt"],
+                            "fallback_prompt_no_real_names": item["safe_fallback_prompt"],
+                            "wait_seconds": 30,
+                        },
+                    }
+                )
+
+    # Pass 3: Hero Video Clips (Omni Flash 1.2 native 3-15s or Omni 1.1 Flash / Veo 3.1 - Fast)
+    video_parts = chunk_list(hero_videos, 24)
+    video_jobs: List[Dict[str, Any]] = []
+    flow_dur_sec = 3 if clip_mode == "3s" else (4 if clip_mode == "4s" else (10 if clip_mode == "10s" else 15))
+    for part_idx, part in enumerate(video_parts, start=1):
+        if mode == "agent":
+            part_refs = sorted({r for p in part if not p.get("no_references") for r in (p.get("scene_refs") or p.get("character_refs") or [])})
+            video_jobs.append(
+                {
+                    "part": part_idx,
+                    "count": len(part),
+                    "requires_extension_chain": False,
+                    "tool": "deepx_generate",
+                    "args": {
+                        "generation_mode": "agent",
+                        "media_type": "video",
+                        "video_model": DEEPX_VERIFIED_MODELS["video_primary"],
+                        "aspect_ratio": aspect_ratio,
+                        "duration": flow_dur_sec,
+                        "style_lock": style_lock,
+                        "character_names": part_refs or all_ref_handles,
+                        "references": part_refs,
+                        "no_references": len(part_refs) == 0,
+                        "max_per_part": 24,
+                        "autopilot": True,
+                        "auto_fallback": True,
+                        "download": True,
+                        "download_concurrency": 8,
+                        "project_id": flow_project_id or project_id,
+                        "prompts": [p["final_prompt"] for p in part],
+                        "wait_seconds": 30,
+                    },
+                }
+            )
+        else:
+            for item in part:
+                no_refs = bool(item.get("no_references", False))
+                refs = [] if no_refs else (item.get("scene_refs") or item.get("character_refs", []))
+                item_model = item.get("deepx_model", DEEPX_VERIFIED_MODELS["video_primary"])
+                item_dur = flow_dur_sec if "Omni Flash 1.2" in item_model else (10 if clip_mode == "10s" else (8 if clip_mode == "15s" else 4))
+                video_jobs.append(
+                    {
+                        "beat_index": item["beat_index"],
+                        "prompt_tag": item["prompt_tag"],
+                        "expected_keyframe": item.get("expected_keyframe"),
+                        "requires_extension_chain": clip_mode == "15s" and "Omni Flash 1.2" not in item_model,
+                        "tool": "deepx_generate",
+                        "args": {
+                            "generation_mode": "standard",
+                            "media_type": "video",
+                            "video_model": item_model,
+                            "aspect_ratio": aspect_ratio,
+                            "duration": item_dur,
+                            "start_frame": item.get("expected_keyframe"),
+                            "references": refs,
+                            "mode": "startFrameToVideo" if item.get("expected_keyframe") else ("referenceImagesToVideo" if refs else "textToVideo"),
+                            "no_references": len(refs) == 0,
+                            "auto_fallback": True,
+                            "download": True,
+                            "project_id": flow_project_id or project_id,
+                            "prompt": item["final_prompt"],
+                            "fallback_prompt_no_real_names": item["safe_fallback_prompt"],
+                            "wait_seconds": 30,
+                        },
+                    }
+                )
+
+    keyframe_jobs: List[Dict[str, Any]] = []
+    if mode == "standard":
+        for item in hero_videos:
+            if not item.get("expected_keyframe") or not item.get("keyframe_prompt"):
+                continue
+            no_refs = bool(item.get("no_references", False))
+            refs = [] if no_refs else (item.get("scene_refs") or item.get("character_refs", []))
+            keyframe_jobs.append(
+                {
+                    "beat_index": item["beat_index"],
+                    "prompt_tag": item["prompt_tag"],
+                    "expected_keyframe": item["expected_keyframe"],
+                    "same_scene_continuity": bool(item.get("same_scene_continuity")),
+                    "same_scene_as_beat": item.get("same_scene_as_beat"),
+                    "tool": "deepx_generate",
+                    "args": {
+                        "generation_mode": "standard",
+                        "media_type": "image",
+                        "image_model": DEEPX_VERIFIED_MODELS["image_default"],
+                        "aspect_ratio": aspect_ratio,
+                        "count": 1,
+                        "references": refs,
+                        "no_references": len(refs) == 0,
+                        "auto_fallback": True,
+                        "download": True,
+                        "project_id": flow_project_id or project_id,
+                        "prompt": item["keyframe_prompt"],
+                        "filename": item["expected_keyframe"],
+                        "wait_seconds": 30,
+                    },
+                }
+            )
+
+    # Pass 4: High-CTR 16:9 Thumbnails (1 output per formula = 4 distinct thumbnails)
+    thumb_prompts = prompt_pack.get("thumbnail_prompts", [])
+    thumb_refs = [character_bible[0]["id"]] if character_bible else []
+    if envs:
+        thumb_refs.append(envs[0]["id"])
+    thumb_payload = {
+        "tool": "deepx_generate",
+        "args": {
+            "generation_mode": "standard",
+            "media_type": "image",
+            "image_model": DEEPX_VERIFIED_MODELS["image_hero"],
+            "aspect_ratio": "16:9",
+            "count": 1,
+            "references": thumb_refs,
+            "auto_fallback": True,
+            "download": True,
+            "project_id": flow_project_id or project_id,
+            "prompts": thumb_prompts,
+            "wait_seconds": 30,
+        },
+    }
+
+    return {
+        "schema": "deepdoc-deepx-batch-plan/v1",
+        "project_id": project_id,
+        "generation_mode": mode,
+        "aspect_ratio": aspect_ratio,
+        "clip_mode": clip_mode,
+        "summary": {
+            "characters_to_lock": len(character_bible),
+            "locations_to_lock": len(envs),
+            "vzoom_image_beats": len(vzoom_images),
+            "video_keyframes_to_lock": len(keyframe_jobs),
+            "hero_video_beats": len(hero_videos),
+            "image_agent_parts": math.ceil(len(vzoom_images) / 24) if vzoom_images else 0,
+            "video_agent_parts": math.ceil(len(hero_videos) / 24) if hero_videos else 0,
+            "thumbnail_concepts": len(thumb_prompts),
+        },
+        "recovery_policy": {
+            "on_block_error_signatures": list(BLOCK_ERROR_SIGNATURES),
+            "on_block_action": "deepx_flow_agent_toggle {active: true} -> 15 min Agent cooldown",
+            "on_name_policy_signatures": list(NAME_POLICY_SIGNATURES),
+            "on_name_policy_action": "Swap to safe_fallback_prompt (visual physical descriptor only) and retry once",
+            "poll_tool": "deepx_job_status",
+            "poll_wait_seconds": 30,
+        },
+        "passes": {
+            "pass_1_characters": char_payload,
+            "pass_2_vzoom_images": image_jobs,
+            "pass_2b_video_keyframes": keyframe_jobs,
+            "pass_3_hero_videos": video_jobs,
+            "pass_4_thumbnails": thumb_payload,
+        },
+    }
+
+
+def classify_deepx_error(error_message: str) -> Dict[str, Any]:
+    """Deterministic recovery classifier preventing dummy failures during autopilot batches."""
+    low = (error_message or "").lower()
+    if any(sig in low for sig in BLOCK_ERROR_SIGNATURES):
+        return {
+            "category": "google_flow_block",
+            "recoverable": True,
+            "action": "switch_to_agent_mode",
+            "cooldown_sec": 900,
+            "tool_call": {"tool": "deepx_flow_agent_toggle", "args": {"active": True}},
+        }
+    if any(sig in low for sig in NAME_POLICY_SIGNATURES):
+        return {
+            "category": "name_policy_rejection",
+            "recoverable": True,
+            "action": "retry_with_safe_fallback_prompt",
+            "cooldown_sec": 5,
+        }
+    if "429" in low or "rate" in low or "quota" in low or "timeout" in low:
+        return {
+            "category": "rate_limit_or_transient",
+            "recoverable": True,
+            "action": "exponential_backoff_retry",
+            "backoff_sec": [30, 60, 120],
+        }
+    return {
+        "category": "unknown_generation_error",
+        "recoverable": False,
+        "action": "quarantine_beat_and_report",
+    }
+
+
+def verify_downloaded_media(ledger: Dict[str, Any], media_dir: Path) -> Dict[str, Any]:
+    """Verify every expected beat file exists and is non-corrupt (>2 KB) before FFmpeg render."""
+    present: List[str] = []
+    missing: List[Dict[str, Any]] = []
+    corrupt: List[Dict[str, Any]] = []
+
+    for beat in ledger.get("beats", []):
+        fname = beat["expected_filename"]
+        fpath = media_dir / fname
+        if not fpath.exists():
+            missing.append({"beat_index": beat["beat_index"], "expected_filename": fname, "media_role": beat["media_role"]})
+        elif fpath.stat().st_size < 2048:
+            corrupt.append({"beat_index": beat["beat_index"], "expected_filename": fname, "size_bytes": fpath.stat().st_size})
+        else:
+            present.append(fname)
+
+    return {
+        "total_expected": len(ledger.get("beats", [])),
+        "present_count": len(present),
+        "missing_count": len(missing),
+        "corrupt_count": len(corrupt),
+        "ready_for_render": len(missing) == 0 and len(corrupt) == 0,
+        "missing": missing,
+        "corrupt": corrupt,
+    }

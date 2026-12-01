@@ -1,0 +1,557 @@
+{
+  "schema_version": "1.0.0",
+  "source_repository": "https://github.com/Dipeshkrydv/antigem_plugins.git",
+  "source_plugin": "2d-video-editing-studio (v3.5.6)",
+  "summary": {
+    "sfx_total": 223,
+    "sfx_categories": 6,
+    "intro_bgm_count": 8,
+    "main_bgm_count": 17,
+    "fonts_total": 27
+  },
+  "defaults": {
+    "intro_bgm": "audio/music/crime_and_suspense/tension_build.mp3",
+    "main_bgm": "audio/music/documentary.mp3",
+    "fallback_main_bgm": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+    "font_english_title": "fonts/english/Montserrat-Bold.ttf",
+    "font_english_overlay": "fonts/english/Manrope-Bold.ttf",
+    "font_hindi_title": "fonts/hindi/Khand-Bold.ttf",
+    "font_hindi_overlay": "fonts/hindi/NotoSansDevanagari-VF.ttf"
+  },
+  "audio_standards": {
+    "target_lufs": -14.0,
+    "true_peak_dbtp": -1.0,
+    "bgm_ducked_db": -24.0,
+    "bgm_pause_swell_db": -12.0,
+    "sfx_range_db": [
+      -16.0,
+      -12.0
+    ]
+  },
+  "sfx_cue_map": {
+    "whoosh": {
+      "category": "whoosh",
+      "preferred": "audio/sfx/whoosh/cinematic_whoosh.wav",
+      "gain_db": -14.0
+    },
+    "transition": {
+      "category": "whoosh",
+      "preferred": "audio/sfx/whoosh/01_simple_whoosh_a.wav",
+      "gain_db": -15.0
+    },
+    "riser": {
+      "category": "riser",
+      "preferred": "audio/sfx/riser/suspense_riser.wav",
+      "gain_db": -13.0
+    },
+    "impact": {
+      "category": "riser",
+      "preferred": "audio/sfx/riser/bass_riser.wav",
+      "gain_db": -12.0
+    },
+    "camera_shutter": {
+      "category": "camera",
+      "preferred": "audio/sfx/camera/camera_shutter.wav",
+      "gain_db": -14.0
+    },
+    "flash": {
+      "category": "camera",
+      "preferred": "audio/sfx/camera/camera_flash.mp3",
+      "gain_db": -15.0
+    },
+    "typing": {
+      "category": "ui",
+      "preferred": "audio/sfx/ui/typing_ui_sfx_04.mp3",
+      "gain_db": -16.0
+    },
+    "click": {
+      "category": "click",
+      "preferred": "audio/sfx/click/click.wav",
+      "gain_db": -15.0
+    },
+    "paper_flip": {
+      "category": "whoosh",
+      "preferred": "audio/sfx/whoosh/deep_mini_whoosh_15.wav",
+      "gain_db": -16.0
+    },
+    "pop": {
+      "category": "pop",
+      "preferred": "audio/sfx/pop/pop_up.wav",
+      "gain_db": -15.0
+    },
+    "alert": {
+      "category": "ui",
+      "preferred": "audio/sfx/ui/ui_beep_06.wav",
+      "gain_db": -13.5
+    },
+    "heartbeat": {
+      "category": "riser",
+      "preferred": "audio/sfx/riser/riser_deep.wav",
+      "gain_db": -14.0
+    },
+    "cash_register": {
+      "category": "ui",
+      "preferred": "audio/sfx/ui/quick_win.mp3",
+      "gain_db": -14.0
+    },
+    "phone_ring": {
+      "category": "ui",
+      "preferred": "audio/sfx/ui/sfx_ui01.mp3",
+      "gain_db": -14.5
+    }
+  },
+  "sfx_library": {
+    "camera": {
+      "count": 12,
+      "default_gain_db": -15.0,
+      "files": [
+        "audio/sfx/camera/camera_13695.mp3",
+        "audio/sfx/camera/camera_flash.mp3",
+        "audio/sfx/camera/camera_shutter.mp3",
+        "audio/sfx/camera/camera_shutter.wav",
+        "audio/sfx/camera/camera_shutter_2.mp3",
+        "audio/sfx/camera/camera_shutter_2.wav",
+        "audio/sfx/camera/camera_shutter_3.mp3",
+        "audio/sfx/camera/camera_shutter_6305.mp3",
+        "audio/sfx/camera/digital_camera_click.wav",
+        "audio/sfx/camera/es_camera_shutter_1_sfxprod.mp3",
+        "audio/sfx/camera/mixkit_camera_shutter_click_1133.wav",
+        "audio/sfx/camera/shutter_click.mp3"
+      ]
+    },
+    "click": {
+      "count": 23,
+      "default_gain_db": -15.0,
+      "files": [
+        "audio/sfx/click/am_sci_fi_click_4.mp3",
+        "audio/sfx/click/click.mp3",
+        "audio/sfx/click/click.wav",
+        "audio/sfx/click/click_2.wav",
+        "audio/sfx/click/click_2_2.wav",
+        "audio/sfx/click/click_3.wav",
+        "audio/sfx/click/click_3_2.wav",
+        "audio/sfx/click/click_4.wav",
+        "audio/sfx/click/click_5.wav",
+        "audio/sfx/click/click_6.wav",
+        "audio/sfx/click/click_for_transitions.mp3",
+        "audio/sfx/click/click_hd.mp3",
+        "audio/sfx/click/es_apple_mouse_click_1_sfxprod.mp3",
+        "audio/sfx/click/es_mouse_click_2_sfxprod.mp3",
+        "audio/sfx/click/es_mouse_click_3_sfxprod.mp3",
+        "audio/sfx/click/es_pc_mouse_click_1_sfxprod.mp3",
+        "audio/sfx/click/es_switch_click_1_sfxprod.mp3",
+        "audio/sfx/click/mac_click.mp3",
+        "audio/sfx/click/mouse_click.mp3",
+        "audio/sfx/click/mouse_click_1.wav",
+        "audio/sfx/click/rm_click.wav",
+        "audio/sfx/click/rm_click_2.wav",
+        "audio/sfx/click/rm_click_3.wav"
+      ]
+    },
+    "pop": {
+      "count": 18,
+      "default_gain_db": -15.0,
+      "files": [
+        "audio/sfx/pop/es_mouth_pop_1_sfxprod.mp3",
+        "audio/sfx/pop/es_suction_pop_5_sfxprod.mp3",
+        "audio/sfx/pop/icon_pop_up_ui_sfx_05.mp3",
+        "audio/sfx/pop/mixkit_hard_pop_click_2364.wav",
+        "audio/sfx/pop/pop.mp3",
+        "audio/sfx/pop/pop_2.mp3",
+        "audio/sfx/pop/pop_bubble.mp3",
+        "audio/sfx/pop/pop_sound.mp3",
+        "audio/sfx/pop/pop_up.mp3",
+        "audio/sfx/pop/pop_up.wav",
+        "audio/sfx/pop/pop_up_2.mp3",
+        "audio/sfx/pop/pop_up_2.wav",
+        "audio/sfx/pop/pop_up_3.wav",
+        "audio/sfx/pop/pop_up_4.wav",
+        "audio/sfx/pop/pop_up_5.wav",
+        "audio/sfx/pop/pop_up_6.wav",
+        "audio/sfx/pop/ui_pop_sound_316482.mp3",
+        "audio/sfx/pop/ui_pop_up_2_197887.mp3"
+      ]
+    },
+    "riser": {
+      "count": 23,
+      "default_gain_db": -14.0,
+      "files": [
+        "audio/sfx/riser/bass_riser.wav",
+        "audio/sfx/riser/es_riser_suction_5_sfxprod.mp3",
+        "audio/sfx/riser/metallic_riser.wav",
+        "audio/sfx/riser/mixkit_cinematic_riser_helicopter_engine_2719.wav",
+        "audio/sfx/riser/mountain_audio_suspense_riser.wav",
+        "audio/sfx/riser/reverse_flicker_riser.wav",
+        "audio/sfx/riser/riser.wav",
+        "audio/sfx/riser/riser_1.mp3",
+        "audio/sfx/riser/riser_2.mp3",
+        "audio/sfx/riser/riser_2.wav",
+        "audio/sfx/riser/riser_3.mp3",
+        "audio/sfx/riser/riser_8.wav",
+        "audio/sfx/riser/riser_deep.wav",
+        "audio/sfx/riser/riser_reverse_02.mp3",
+        "audio/sfx/riser/riser_short.wav",
+        "audio/sfx/riser/riser_string.wav",
+        "audio/sfx/riser/smooth_riser.mp3",
+        "audio/sfx/riser/suspense_riser.wav",
+        "audio/sfx/riser/suspense_riser_2.wav",
+        "audio/sfx/riser/up_riser.wav",
+        "audio/sfx/riser/up_riser_2_glitch.wav",
+        "audio/sfx/riser/up_riser_3.wav",
+        "audio/sfx/riser/vocal_riser.wav"
+      ]
+    },
+    "ui": {
+      "count": 26,
+      "default_gain_db": -15.0,
+      "files": [
+        "audio/sfx/ui/es_sci_fi_games_ui_menu_very_short_close_14_epidemicsound.mp3",
+        "audio/sfx/ui/es_sci_fi_games_ui_menu_very_short_open_04_epidemicsound.mp3",
+        "audio/sfx/ui/many_icon_reveal_ui_sfx_07.mp3",
+        "audio/sfx/ui/quick_win.mp3",
+        "audio/sfx/ui/sci_fi_ui_sounds.mp3",
+        "audio/sfx/ui/scroll_ui_sfx_06.mp3",
+        "audio/sfx/ui/sfx_ui01.mp3",
+        "audio/sfx/ui/slide_in_ui_sfx_02.mp3",
+        "audio/sfx/ui/typing_ui_sfx_04.mp3",
+        "audio/sfx/ui/ui_01.mp3",
+        "audio/sfx/ui/ui_02.mp3",
+        "audio/sfx/ui/ui_04.mp3",
+        "audio/sfx/ui/ui_05.mp3",
+        "audio/sfx/ui/ui_2.mp3",
+        "audio/sfx/ui/ui_5.wav",
+        "audio/sfx/ui/ui_6.wav",
+        "audio/sfx/ui/ui_beep_06.wav",
+        "audio/sfx/ui/ui_click_sfx.mp3",
+        "audio/sfx/ui/ui_click_snap.mp3",
+        "audio/sfx/ui/ui_data_loading.mp3",
+        "audio/sfx/ui/ui_glitchy_counter.wav",
+        "audio/sfx/ui/ui_sound_270349.mp3",
+        "audio/sfx/ui/ui_sounds_pack_2_sound_1_358893.mp3",
+        "audio/sfx/ui/ui_success.wav",
+        "audio/sfx/ui/ui_tick.wav",
+        "audio/sfx/ui/ui_typing_391160.mp3"
+      ]
+    },
+    "whoosh": {
+      "count": 121,
+      "default_gain_db": -14.0,
+      "files": [
+        "audio/sfx/whoosh/01_simple_whoosh_a.wav",
+        "audio/sfx/whoosh/cinematic_whoosh.wav",
+        "audio/sfx/whoosh/deep_mini_whoosh_15.wav",
+        "audio/sfx/whoosh/es_industrial_whoosh_1_sfxprod.mp3",
+        "audio/sfx/whoosh/es_whip_whoosh_swoosh_4_sfxprod.mp3",
+        "audio/sfx/whoosh/fast_whoosh.mp3",
+        "audio/sfx/whoosh/fast_whoosh_118248.mp3",
+        "audio/sfx/whoosh/long_whoosh.mp3",
+        "audio/sfx/whoosh/long_whoosh.wav",
+        "audio/sfx/whoosh/low_slow_whoosh.wav",
+        "audio/sfx/whoosh/rake_swing_whoosh_close.mp3",
+        "audio/sfx/whoosh/rm_whoosh.wav",
+        "audio/sfx/whoosh/short_whoosh.wav",
+        "audio/sfx/whoosh/short_whoosh_1.mp3",
+        "audio/sfx/whoosh/short_whoosh_12.mp3",
+        "audio/sfx/whoosh/short_whoosh_13.mp3",
+        "audio/sfx/whoosh/short_whoosh_14.mp3",
+        "audio/sfx/whoosh/short_whoosh_15.mp3",
+        "audio/sfx/whoosh/short_whoosh_16.mp3",
+        "audio/sfx/whoosh/short_whoosh_2.mp3",
+        "audio/sfx/whoosh/short_whoosh_5.mp3",
+        "audio/sfx/whoosh/short_whoosh_6.wav",
+        "audio/sfx/whoosh/short_whoosh_flutter.wav",
+        "audio/sfx/whoosh/transition_by_whoosh.wav",
+        "audio/sfx/whoosh/whoosh.mp3",
+        "audio/sfx/whoosh/whoosh.wav",
+        "audio/sfx/whoosh/whoosh_1.wav",
+        "audio/sfx/whoosh/whoosh_big_01.wav",
+        "audio/sfx/whoosh/whoosh_big_02.wav",
+        "audio/sfx/whoosh/whoosh_big_03.wav",
+        "audio/sfx/whoosh/whoosh_big_04.wav",
+        "audio/sfx/whoosh/whoosh_big_05.wav",
+        "audio/sfx/whoosh/whoosh_big_07.wav",
+        "audio/sfx/whoosh/whoosh_building_109596.mp3",
+        "audio/sfx/whoosh/whoosh_digital_01.wav",
+        "audio/sfx/whoosh/whoosh_digital_02.wav",
+        "audio/sfx/whoosh/whoosh_digital_03.wav",
+        "audio/sfx/whoosh/whoosh_digital_04.wav",
+        "audio/sfx/whoosh/whoosh_digital_05.wav",
+        "audio/sfx/whoosh/whoosh_digital_06.wav",
+        "audio/sfx/whoosh/whoosh_digital_07.wav",
+        "audio/sfx/whoosh/whoosh_digital_09.wav",
+        "audio/sfx/whoosh/whoosh_digital_10.wav",
+        "audio/sfx/whoosh/whoosh_digital_11.wav",
+        "audio/sfx/whoosh/whoosh_fast.wav",
+        "audio/sfx/whoosh/whoosh_fast_02.wav",
+        "audio/sfx/whoosh/whoosh_fast_03.wav",
+        "audio/sfx/whoosh/whoosh_fast_04.wav",
+        "audio/sfx/whoosh/whoosh_fast_05.wav",
+        "audio/sfx/whoosh/whoosh_fire_transition.mp3",
+        "audio/sfx/whoosh/whoosh_hit_1.wav",
+        "audio/sfx/whoosh/whoosh_hit_2.wav",
+        "audio/sfx/whoosh/whoosh_hit_3.wav",
+        "audio/sfx/whoosh/whoosh_hit_4.wav",
+        "audio/sfx/whoosh/whoosh_hit_5.wav",
+        "audio/sfx/whoosh/whoosh_hit_pack_01.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_02.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_03.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_04.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_05.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_06.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_07.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_08.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_09.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_10.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_11.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_12.mp3",
+        "audio/sfx/whoosh/whoosh_hit_pack_13.mp3",
+        "audio/sfx/whoosh/whoosh_pack2_01.wav",
+        "audio/sfx/whoosh/whoosh_pack2_02.wav",
+        "audio/sfx/whoosh/whoosh_pack2_03.wav",
+        "audio/sfx/whoosh/whoosh_pack2_04.wav",
+        "audio/sfx/whoosh/whoosh_pack3_01.wav",
+        "audio/sfx/whoosh/whoosh_pack3_02.wav",
+        "audio/sfx/whoosh/whoosh_pack3_03.wav",
+        "audio/sfx/whoosh/whoosh_pack3_04.wav",
+        "audio/sfx/whoosh/whoosh_pack4_01.wav",
+        "audio/sfx/whoosh/whoosh_pack4_02.wav",
+        "audio/sfx/whoosh/whoosh_pack4_03.wav",
+        "audio/sfx/whoosh/whoosh_pack4_04.wav",
+        "audio/sfx/whoosh/whoosh_pack5_01.wav",
+        "audio/sfx/whoosh/whoosh_pack5_02.wav",
+        "audio/sfx/whoosh/whoosh_pack5_03.wav",
+        "audio/sfx/whoosh/whoosh_pack5_04.wav",
+        "audio/sfx/whoosh/whoosh_short_pack_01.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_02.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_03.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_04.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_05.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_06.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_07.mp3",
+        "audio/sfx/whoosh/whoosh_short_pack_08.mp3",
+        "audio/sfx/whoosh/whoosh_swoosh_01.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_02.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_03.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_04.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_05.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_06.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_07.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_08.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_10.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_11.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_12.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_13.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_14.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_15.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_16.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_17.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_18.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_19.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_20.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_21.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_22.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_23.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_24.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_25.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_26.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_27.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_28.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_29.wav",
+        "audio/sfx/whoosh/whoosh_swoosh_30.wav"
+      ]
+    }
+  },
+  "bgm_library": {
+    "intro_stings": [
+      {
+        "id": "action",
+        "file": "audio/music/action.mp3",
+        "folder": "root",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "tension_build",
+        "file": "audio/music/crime_and_suspense/tension_build.mp3",
+        "folder": "crime_and_suspense",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "drums",
+        "file": "audio/music/drums.mp3",
+        "folder": "root",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "energetic_drum_background_music_no_copyr",
+        "file": "audio/music/epic_and_action/Energetic_Drum_Background_Music_NO_COPYRIGHT_Action_Drums_Background.mp3",
+        "folder": "epic_and_action",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "the_score___revolution_(acoustic_cover)_",
+        "file": "audio/music/lifestyle_and_acoustic/The Score - Revolution (Acoustic Cover) by Ryderboy.mp3",
+        "folder": "lifestyle_and_acoustic",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "revolution",
+        "file": "audio/music/revolution.mp3",
+        "folder": "root",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "suspense",
+        "file": "audio/music/suspense.mp3",
+        "folder": "root",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "tension",
+        "file": "audio/music/tension.mp3",
+        "folder": "root",
+        "mood": "tension_sting"
+      }
+    ],
+    "main_beds": [
+      {
+        "id": "acoustic",
+        "file": "audio/music/acoustic.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "bed",
+        "file": "audio/music/bed.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "bounce",
+        "file": "audio/music/bounce.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "mystery_ambient",
+        "file": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+        "folder": "crime_and_suspense",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "desert",
+        "file": "audio/music/desert.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "documentary",
+        "file": "audio/music/documentary.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "es_desert_whispers___tellsonic",
+        "file": "audio/music/documentary_and_history/ES_Desert Whispers - Tellsonic.mp3",
+        "folder": "documentary_and_history",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "history_serious",
+        "file": "audio/music/documentary_and_history/history_serious.mp3",
+        "folder": "documentary_and_history",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "hiphop",
+        "file": "audio/music/hiphop.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "history",
+        "file": "audio/music/history.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "mystery",
+        "file": "audio/music/mystery.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "synthwave",
+        "file": "audio/music/synthwave.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "tech",
+        "file": "audio/music/tech.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "no_copyright_music_dark_synthwave_strang",
+        "file": "audio/music/tech_and_corporate/No_Copyright_Music_Dark_Synthwave_Stranger_Things_Type_Music_by.mp3",
+        "folder": "tech_and_corporate",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "tech_modern",
+        "file": "audio/music/tech_and_corporate/tech_modern.mp3",
+        "folder": "tech_and_corporate",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "viral",
+        "file": "audio/music/viral.mp3",
+        "folder": "root",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "tommy_richman___million_dollar_baby_[ins",
+        "file": "audio/music/viral_and_hiphop/Tommy Richman - Million Dollar Baby [Instrumental].mp3",
+        "folder": "viral_and_hiphop",
+        "mood": "investigative_bed"
+      }
+    ]
+  },
+  "fonts_library": {
+    "english": [
+      "fonts/english/Anton-Regular.ttf",
+      "fonts/english/Aquawax-Black.ttf",
+      "fonts/english/Classic tomato.ttf",
+      "fonts/english/LiberationSans-Bold.ttf",
+      "fonts/english/Lora-Bold.ttf",
+      "fonts/english/Manrope-Bold.ttf",
+      "fonts/english/Merriweather-Bold.ttf",
+      "fonts/english/Metropolis-Bold.otf",
+      "fonts/english/Montserrat-Bold.ttf",
+      "fonts/english/NotoSerif-Regular.ttf",
+      "fonts/english/PlayfairDisplay-Bold.ttf",
+      "fonts/english/SpaceMono-Bold.ttf",
+      "fonts/english/TheGodfather.TTF"
+    ],
+    "hindi": [
+      "fonts/hindi/Baloo2-Bold.ttf",
+      "fonts/hindi/Baloo2-ExtraBold.ttf",
+      "fonts/hindi/Khand-Bold.ttf",
+      "fonts/hindi/Kruti Dev 501 Bold.ttf",
+      "fonts/hindi/NotoSansDevanagari-VF.ttf",
+      "fonts/hindi/NotoSerifDevanagari-VF.ttf",
+      "fonts/hindi/YatraOne-Regular.ttf"
+    ],
+    "nepali": [
+      "fonts/nepali font/0001 ARAP  BK.ttf",
+      "fonts/nepali font/Aakriti Bold.ttf",
+      "fonts/nepali font/Aakriti.ttf",
+      "fonts/nepali font/ams.aaditya.ttf"
+    ],
+    "other": [
+      "fonts/Kalam-Bold.ttf",
+      "skills/stickman-hybrid/fonts/Kalam-Bold.ttf",
+      "skills/stickman-hybrid/fonts/PatrickHand-Regular.ttf"
+    ]
+  }
+}
