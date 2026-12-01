@@ -5,18 +5,18 @@
 [![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.5-blue.svg)](./facebook-automation)
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.5-purple.svg)](./meta-suite-automation)
 [![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.5_(Bidirectional_Mode_Switch)-orange.svg)](./deepx-google-flow)
-[![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v1.0.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
+[![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v1.1.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.0.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.6)**, **Facebook Automation & SEO Studio (v1.8.5)**, **Meta Suite Page Management (v2.9.5)**, and **DeepX Google Flow Studio (v1.2.5)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.6)**, **Facebook Automation & SEO Studio (v1.8.5)**, **Meta Suite Page Management (v2.9.5)**, and **DeepX Google Flow Studio (v1.2.5)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. DeepDoc (`v1.0.0`): Standalone Documentary & Brand Ad Production Skill
+### NEW. DeepDoc (`v1.1.0`): Standalone Documentary & Brand Ad Production Skill
 - **Main Focus — Multi-Niche Documentary Production (`45s–30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Tech/Science, and Business (`cinematic_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`) with `CHAR_XX` + `LOC_XX` Reference Locking, Scene-Chained `Nano Banana` Keyframes & Start-Frame Video Lock, `30fps` Optical Motion + `2.8x` Quintic Smooth V-Zoom, Mixed `xfade` Scene Transitions, `18` Upright Caption & Text Animations, Pillow Die-Cut 2.5D Cutouts, Rotating Curated SFX + `48kHz` Sidechain BGM, and 12-Gate Strict QA (`deepdoc/skills/deepdoc/engine.py`).
-- **Additional Mode — Brand Commercials & Product/Service Ads (`30s–90s`)**: Full `9:16` + `16:9` dual-master ad blueprint (`COMMERCIAL_ADS.md`) combining real client footage/photos with photorealistic Google Flow clips (`Omni 1.2 Flash`), contoured transparent logo bugs, Whisper-synced `Baloo 2 ExtraBold` frosted-glass karaoke pills (`\kf`), phone CTA pills, and clean End Cards.
+- **Additional Mode — Brand Commercials & Product/Service Ads (`30s–90s`)**: Full `9:16` + `16:9` dual-master ad blueprint (`COMMERCIAL_ADS.md`) combining real client footage/photos with photorealistic Google Flow clips (`Omni Flash 1.2`), contoured transparent logo bugs, Whisper-synced `Baloo 2 ExtraBold` frosted-glass karaoke pills (`\kf`), phone CTA pills, and clean End Cards.
 - **Standalone Skill Design**: Works out of the box alongside `deepx-google-flow` MCP via `get_skills` / `get_skill { name: "deepdoc" }`.
 
 ### 000. DeepX Engine v1.2.5: Reliable Bidirectional Agent ↔ Standard Mode Switching (All 4 Plugins)

@@ -32,6 +32,7 @@ MODE_SPECS: Dict[str, Dict[str, Any]] = {
 WPM_BY_LANG: Dict[str, float] = {
     "hindi": 195.0,
     "hinglish": 195.0,
+    "nepali": 185.0,
     "english": 160.0,
 }
 
@@ -186,6 +187,11 @@ def is_dialogue_beat(text: str) -> bool:
 def detect_region_and_era(script_text: str, niche: str) -> Tuple[str, str]:
     low = script_text.lower()
     if any(k in low for k in (
+        "nepal", "kathmandu", "lalitpur", "koteshwor", "balkumari", "pokhara",
+        "नेपाल", "काठमाडौं", "ललितपुर", "कोटेश्वर", "बालकुमारी", "पोखरा", "छतबाट", "सुरक्षित",
+    )):
+        region = "Nepal / Kathmandu Valley (authentic Nepali residential & urban architecture, signage, and Himalayan valley atmosphere)"
+    elif any(k in low for k in (
         "mumbai", "delhi", "india", "rupaye", "crore", "rbi", "siachen", "dalal",
         "calcutta", "kolkata", "bengaluru", "bharat", "मुंबई", "दिल्ली", "भारत",
         "रुपये", "रुपए", "करोड़", "लाख", "यूपीआई", "पैसा", "पैसे", "जेब", "खाते",
@@ -747,7 +753,7 @@ def run_script_agent(
         if media_role == "hero_video":
             video_count += 1
             image_streak = 0
-            deepx_model = "Veo 3.1 - Fast" if (act_num in (0, 5) or dialogue) and preferred_video_model != "Omni Flash 1.2" else preferred_video_model
+            deepx_model = preferred_video_model or "Omni Flash 1.2"
             ext = "mp4"
             motion_profile = "natural_video_micro_push" if idx % 3 == 0 else "natural_video_native"
         else:

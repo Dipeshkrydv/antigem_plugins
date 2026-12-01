@@ -45,8 +45,8 @@
       "path": "deepdoc",
       "id": "deepdoc",
       "name": "DeepDoc · Documentary & Ad Video Studio",
-      "version": "1.0.0",
-      "description": "Standalone AntiGem skill & Python production engine built primarily for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with CHAR_XX + LOC_XX reference locking, Smooth V-Zoom, mixed xfade transitions, 18 caption animations & 12-Gate QA — plus Brand Commercial & Product Ad production (9:16 + 16:9 dual masters, contoured logo bugs, Whisper-synced Baloo 2 karaoke pills & low-SFX mix).",
+      "version": "1.1.0",
+      "description": "Standalone AntiGem skill & Python production engine built primarily for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with CHAR_XX + LOC_XX reference locking, Omni Flash 1.2 + Smooth V-Zoom, mixed xfade transitions, 18 caption animations (Baloo 2 zero-spacing Devanagari, Nepali support & circular frosted glass karaoke pills), contoured logo helper, 12-Gate QA & Brand Commercial Ads (9:16 + 16:9 dual masters).",
       "icon": "icon.svg"
     }
   ]

@@ -68,6 +68,7 @@ EMOTION_MAP: Dict[str, List[str]] = {
 EDGE_VOICES: Dict[str, str] = {
     "hindi": "hi-IN-MadhurNeural",
     "hinglish": "hi-IN-MadhurNeural",
+    "nepali": "ne-NP-SagarNeural",
     "english": "en-US-AndrewMultilingualNeural",
 }
 
@@ -808,7 +809,7 @@ def _synthesize_macos_or_silence(script_text: str, out_mp3: Path, language: str)
                 if r2.returncode == 0 and out_mp3.exists():
                     return "macos_say"
 
-    wpm = 195.0 if language in ("hindi", "hinglish") else 160.0
+    wpm = 195.0 if language in ("hindi", "hinglish") else (185.0 if language == "nepali" else 160.0)
     words = len(re.split(r"\s+", script_text.strip()))
     est_sec = max(2.0, round((words / wpm) * 60.0, 2))
     subprocess.run(
@@ -848,7 +849,7 @@ def generate_voiceover(
     eleven_key = (os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or "").strip()
     gemini_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_STUDIO_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
     openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
-    lang_code = "en" if language == "english" else "hi"
+    lang_code = "en" if language == "english" else ("ne" if language == "nepali" else "hi")
 
     used_provider = ""
     used_model = ""

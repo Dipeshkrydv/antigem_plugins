@@ -209,54 +209,96 @@ def _visual_char_len(text: str) -> float:
     return max(1.0, total)
 
 
+def _find_studio_font(*rel_candidates: str) -> Optional[Path]:
+    """Locate a bundled font across installed AntiGem plugin/extension locations without hardcoded home paths."""
+    home = Path.home()
+    roots = [
+        Path(__file__).resolve().parent.parent,
+        home / "extensions" / "2d-video-editing-studio",
+        home / ".gemini" / "config" / "skills" / "2d-video-editing-studio",
+        home / ".antigem" / "extensions" / "2d-video-editing-studio",
+    ]
+    for root in roots:
+        for rel in rel_candidates:
+            p = root / "fonts" / rel
+            if p.exists():
+                return p
+            p2 = root / rel
+            if p2.exists():
+                return p2
+    return None
+
+
 def _measure_text_width(text: str, font_sz: int, font_name: str, style_key: str) -> int:
     """Measure pixel width cleanly using Pillow font metrics when available, else visual glyph estimate."""
     if HAS_PIL_FONT:
-        candidates = []
-        if "Kohinoor" in font_name:
+        candidates: List[Path] = []
+        if "Baloo" in font_name:
+            found = _find_studio_font("hindi/Baloo2-ExtraBold.ttf", "hindi/Baloo2-Bold.ttf")
+            if found:
+                candidates.append(found)
+        elif "Kohinoor" in font_name:
             candidates.append(Path("/System/Library/Fonts/Kohinoor.ttc"))
+        elif "Noto" in font_name:
+            found = _find_studio_font("hindi/NotoSansDevanagari-VF.ttf")
+            if found:
+                candidates.append(found)
         elif "Space Mono" in font_name:
-            candidates.append(Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/SpaceMono-Bold.ttf"))
+            found = _find_studio_font("english/SpaceMono-Bold.ttf")
+            if found:
+                candidates.append(found)
         elif "Montserrat" in font_name:
-            candidates.append(Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"))
+            found = _find_studio_font("english/Montserrat-Bold.ttf")
+            if found:
+                candidates.append(found)
         else:
-            candidates.append(Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"))
+            found = _find_studio_font("english/Manrope-Bold.ttf")
+            if found:
+                candidates.append(found)
         for fp in candidates:
             if fp.exists():
                 try:
                     font = ImageFont.truetype(str(fp), size=font_sz)
-                    return int(round(font.getlength(text)))
+                    # Devanagari CoreText/HarfBuzz shaping renders slightly fuller than unshaped glyph advance
+                    adj = 1.06 if _has_devanagari(text) else 1.02
+                    return int(round(font.getlength(text) * adj))
                 except Exception:
                     break
-    char_factor = 0.60 if style_key == "typewriter_dossier" else (0.56 if font_name == "Montserrat" else 0.52)
+    char_factor = 0.60 if style_key == "typewriter_dossier" else (0.58 if ("Baloo" in font_name or font_name == "Montserrat") else 0.52)
     return int(round(_visual_char_len(text) * font_sz * char_factor))
 
 
 def _choose_font_family(script_text: str, caption_style: str) -> str:
     if _has_devanagari(script_text):
+        if caption_style in ("doc_glass_pill", "karaoke_glow", "vox_highlight", "kinetic_punch", "viral_reel_pop", "mixed"):
+            if _find_studio_font("hindi/Baloo2-ExtraBold.ttf"):
+                return "Baloo 2 ExtraBold"
+            if _find_studio_font("hindi/Baloo2-Bold.ttf"):
+                return "Baloo 2 Bold"
         if Path("/System/Library/Fonts/Kohinoor.ttc").exists():
             return "Kohinoor Devanagari"
         return "Noto Sans Devanagari"
     if caption_style in ("typewriter_dossier", "type"):
         return "Space Mono"
-    if caption_style in ("kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup"):
+    if caption_style in ("doc_glass_pill", "karaoke_glow", "kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup"):
         return "Montserrat"
     return "Manrope"
 
 
 def _ass_rounded_rect(w: int, h: int, r: int = 12) -> str:
-    """Return an ASS {\\p1} Bezier rounded-rectangle vector path centered via \\an5."""
+    """Return an ASS {\\p1} smooth Bezier rounded-rectangle vector path centered via \\an5."""
     r = max(2, min(r, w // 2 - 1, h // 2 - 1))
+    k = int(round(r * 0.55228))
     return (
         f"m {r} 0 "
         f"l {w - r} 0 "
-        f"b {w} 0 {w} 0 {w} {r} "
+        f"b {w - r + k} 0 {w} {r - k} {w} {r} "
         f"l {w} {h - r} "
-        f"b {w} {h} {w} {h} {w - r} {h} "
+        f"b {w} {h - r + k} {w - r + k} {h} {w - r} {h} "
         f"l {r} {h} "
-        f"b 0 {h} 0 {h} 0 {h - r} "
+        f"b {r - k} {h} 0 {h - r + k} 0 {h - r} "
         f"l 0 {r} "
-        f"b 0 0 0 0 {r} 0"
+        f"b 0 {r - k} {r - k} 0 {r} 0"
     )
 
 
@@ -381,20 +423,22 @@ def generate_documentary_captions(
     else:
         font_sz = max(22, int(round((44 if aspect == "16:9" else 35) * scale)))
 
-    margin_v = int(round((124 if aspect == "9:16" else 64) * scale))
+    # Safe bottom clearance: keeps 9:16 clear of CTA cards & bottom social UI, and 16:9 inside title safe zone
+    margin_v = int(round((140 if aspect == "9:16" else 68) * scale))
     pos_x = width // 2
     pos_y = height - margin_v
 
-    # ASS BGR color formatting (&HBBGGRR&)
+    # ASS BGR color formatting (&HAABBGGRR where 00=opaque, FF=transparent)
     primary = "&H00FFFFFF"       # crisp white
-    highlight = "&H0024BFFB"     # warm editorial amber (#FBBF24)
+    highlight = "&H0015CCFA"     # Everest / Documentary Gold (#FACC15)
     cyan = "&H00F8BD38"          # crisp slate sky (#38BDF8)
     accent = "&H004444EF"        # understated crimson (#EF4444)
-    secondary = "&H00E2E8F0"     # pre-sweep slate-white
+    secondary = "&H00FFFFFF"     # crisp pure-white pre-sweep state for \kf
     outline_col = "&H28080B10"   # clean subtle dark edge
     pill_fill = "&H0012100D"     # obsidian frosted glass backdrop
 
-    spacing = 0 if "Devanagari" in font_name else 0.3
+    # Strictly 0 letter spacing when Devanagari or Baloo is active so conjunct ligatures never split
+    spacing = 0 if (_has_devanagari(full_text) or "Devanagari" in font_name or "Baloo" in font_name) else 0.3
 
     header = "\n".join([
         "[Script Info]",
@@ -487,26 +531,40 @@ def generate_documentary_captions(
                 ass_lines.append(f"Dialogue: 1,{_ass_ts(w_st)},{_ass_ts(w_en)},DocCap,,0,0,0,,{{\\an2{motion}}}{' '.join(rendered_words)}")
 
         elif eff_style == "doc_glass_pill":
-            pill_vec = _ass_rounded_rect(box_w, box_h, r=max(10, int(round(14 * scale))))
-            rule_w = max(80, box_w - 28)
-            rule_vec = _ass_rect(rule_w, max(2, int(round(3 * scale))))
+            pill_vec = _ass_rounded_rect(box_w, box_h, r=max(12, int(round(14 * scale))))
+            rule_w = min(int(round(140 * scale)), max(64, box_w - int(round(88 * scale))))
+            rule_vec = _ass_rounded_rect(rule_w, max(3, int(round(3.5 * scale))), r=2)
+            # Frosted midnight-navy glass pill + crisp subtle white glass rim (zero double gold outline)
             pill_anim = (
-                f"{{\\an5\\move({pos_x},{box_cy + rise_px},{pos_x},{box_cy},0,160)"
-                f"\\1c&H18120E&\\1a&H2C&\\3c&H604C38&\\3a&H48&\\fad(75,65)\\p1}}{pill_vec}{{\\p0}}"
+                f"{{\\an5\\pos({pos_x},{box_cy})\\1c&H200F06&\\1a&H2C&\\3c&HFFFFFF&\\3a&H66&\\bord1.5"
+                f"\\fscx98\\fscy98\\t(0,110,\\fscx103\\fscy103)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)\\p1}}{pill_vec}{{\\p0}}"
             )
             top_y = box_cy - (box_h // 2) + 2
             rule_anim = (
-                f"{{\\an5\\move({pos_x},{top_y + rise_px},{pos_x},{top_y},0,160)"
-                f"\\1c{cyan}\\1a&H1C&\\bord0\\fscx10\\t(40,250,\\fscx100)\\fad(75,65)\\p1}}{rule_vec}{{\\p0}}"
+                f"{{\\an5\\pos({pos_x},{top_y})\\1c{highlight}\\1a&H00&\\bord0"
+                f"\\fscx103\\fscy100\\t(0,110,\\fscx103\\fscy100)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)\\p1}}{rule_vec}{{\\p0}}"
             )
             ass_lines.append(f"Dialogue: 0,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{pill_anim}")
-            ass_lines.append(f"Dialogue: 0,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{rule_anim}")
-            body = _styled_words()
-            txt_anim = (
-                f"{{\\an2\\move({pos_x},{y_target + rise_px},{pos_x},{y_target},0,160)"
-                f"\\blur3\\t(0,120,\\blur0)\\fad(75,65)}}"
+            ass_lines.append(f"Dialogue: 1,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{rule_anim}")
+
+            # Word-by-word smooth \kf sweep placed strictly at space boundaries (never splitting Devanagari clusters)
+            k_parts: List[str] = []
+            for wi, g in enumerate(group):
+                cs = max(8, int(round((float(g["end"]) - float(g["start"])) * 100)))
+                w_esc = _escape_ass(g["word"])
+                prefix = " " if wi > 0 else ""
+                k_parts.append(f"{prefix}{{\\1c{highlight}\\kf{cs}}}{w_esc}")
+            karaoke_body = "".join(k_parts)
+            glow_anim = (
+                f"{{\\an5\\pos({pos_x},{box_cy + 1})\\blur6\\1a&H88&\\3a&H88&"
+                f"\\fscx98\\fscy98\\t(0,110,\\fscx104\\fscy104)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)}}"
             )
-            ass_lines.append(f"Dialogue: 1,{_ass_ts(p_start)},{_ass_ts(p_end)},DocCap,,0,0,0,,{txt_anim}{body}")
+            txt_anim = (
+                f"{{\\an5\\pos({pos_x},{box_cy + 1})"
+                f"\\fscx98\\fscy98\\t(0,110,\\fscx104\\fscy104)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)}}"
+            )
+            ass_lines.append(f"Dialogue: 2,{_ass_ts(p_start)},{_ass_ts(p_end)},Glow,,0,0,0,,{glow_anim}{_escape_ass(plain_text)}")
+            ass_lines.append(f"Dialogue: 3,{_ass_ts(p_start)},{_ass_ts(p_end)},DocCap,,0,0,0,,{txt_anim}{karaoke_body}")
 
         elif eff_style == "karaoke_glow":
             chunks: List[str] = []

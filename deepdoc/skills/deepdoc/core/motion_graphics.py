@@ -41,6 +41,26 @@ def _has_devanagari(text: str) -> bool:
     return any("\u0900" <= ch <= "\u097f" for ch in text)
 
 
+def _find_studio_font(*rel_candidates: str) -> Optional[Path]:
+    """Locate a bundled font across installed AntiGem plugin/extension directories without hardcoded home paths."""
+    home = Path.home()
+    roots = [
+        Path(__file__).resolve().parent.parent,
+        home / "extensions" / "2d-video-editing-studio",
+        home / ".gemini" / "config" / "skills" / "2d-video-editing-studio",
+        home / ".antigem" / "extensions" / "2d-video-editing-studio",
+    ]
+    for root in roots:
+        for rel in rel_candidates:
+            p = root / "fonts" / rel
+            if p.exists():
+                return p
+            p2 = root / rel
+            if p2.exists():
+                return p2
+    return None
+
+
 def _resolve_pil_font(
     size: int,
     text: str = "",
@@ -51,24 +71,19 @@ def _resolve_pil_font(
         return None
     candidates: List[Path] = []
     if _has_devanagari(text):
-        candidates.extend([
-            Path("/System/Library/Fonts/Kohinoor.ttc"),
-            Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/NotoSansDevanagari-VF.ttf"),
-            Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/Baloo2-Bold.ttf"),
-        ])
+        for rel in ("hindi/Baloo2-ExtraBold.ttf", "hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"):
+            found = _find_studio_font(rel)
+            if found:
+                candidates.append(found)
+        candidates.append(Path("/System/Library/Fonts/Kohinoor.ttc"))
     else:
         if preferred and preferred.exists():
             candidates.append(preferred)
-        if bold:
-            candidates.extend([
-                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"),
-                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"),
-            ])
-        else:
-            candidates.extend([
-                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"),
-                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"),
-            ])
+        rels = ("english/Montserrat-Bold.ttf", "english/Manrope-Bold.ttf") if bold else ("english/Manrope-Bold.ttf", "english/Montserrat-Bold.ttf")
+        for rel in rels:
+            found = _find_studio_font(rel)
+            if found:
+                candidates.append(found)
     for fp in candidates:
         if fp.exists():
             try:
@@ -652,15 +667,15 @@ def build_smooth_video_filter(
     frames = max(12, int(round(duration_sec * fps)))
     denom = max(1, frames - 1)
 
+    # Keep live commercial & documentary video clips crisp near 1.0x real-time speed; never stretch into slow-motion
     pre_time = ""
     padded_tail = False
     if source_duration_sec and source_duration_sec > 0.4 and source_duration_sec < duration_sec:
         ratio = duration_sec / source_duration_sec
-        if ratio <= 1.38:
+        if ratio <= 1.12:
             pre_time = f"setpts=PTS*{ratio:.4f},"
         else:
-            stretch = 1.32
-            pre_time = f"setpts=PTS*{stretch:.4f},"
+            pre_time = "setpts=PTS*1.08,"
             padded_tail = True
 
     blend_fps = f"framerate=fps={fps}:interp_start=15:interp_end=240:scene=10,"
@@ -1023,3 +1038,64 @@ def build_cutout_overlay_spec(
         "card_filter": ",".join(card_filters),
         "overlay_filter": f"overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{enter_st:.2f},{exit_end:.2f})':shortest=1",
     }
+
+
+def create_contoured_transparent_logo(
+    src_path: Path,
+    out_png: Path,
+    bg_threshold: int = 236,
+    halo_radius: float = 2.0,
+) -> Path:
+    """
+    Remove outer solid white box background via edge floodfill (preserving interior white badge details)
+    and apply a subtle dark ambient drop halo so brand logos read cleanly over both bright skies and dark scenes.
+    """
+    if not HAS_PIL:
+        raise RuntimeError("Pillow is required for contoured transparent logo extraction.")
+    from collections import deque
+
+    img = Image.open(src_path).convert("RGBA")
+    w, h = img.size
+    px = img.load()
+    visited = bytearray(w * h)
+    q: deque[Tuple[int, int]] = deque()
+
+    def is_bg(r: int, g: int, b: int, a: int) -> bool:
+        return a < 16 or (r >= bg_threshold and g >= bg_threshold and b >= bg_threshold and max(r, g, b) - min(r, g, b) < 22)
+
+    for x in range(w):
+        q.append((x, 0))
+        q.append((x, h - 1))
+    for y in range(h):
+        q.append((0, y))
+        q.append((w - 1, y))
+
+    while q:
+        cx, cy = q.popleft()
+        if cx < 0 or cx >= w or cy < 0 or cy >= h:
+            continue
+        idx = cy * w + cx
+        if visited[idx]:
+            continue
+        visited[idx] = 1
+        r, g, b, a = px[cx, cy]
+        if is_bg(r, g, b, a):
+            px[cx, cy] = (0, 0, 0, 0)
+            q.append((cx + 1, cy))
+            q.append((cx - 1, cy))
+            q.append((cx, cy + 1))
+            q.append((cx, cy - 1))
+
+    bbox = img.getbbox()
+    if bbox:
+        pad = 12
+        img = img.crop((max(0, bbox[0] - pad), max(0, bbox[1] - pad), min(w, bbox[2] + pad), min(h, bbox[3] + pad)))
+
+    alpha = img.split()[3]
+    halo = alpha.filter(ImageFilter.GaussianBlur(radius=halo_radius))
+    shadow = Image.new("RGBA", img.size, (5, 10, 22, 0))
+    shadow.putalpha(halo.point(lambda p: min(170, int(p * 0.72))))
+    out = Image.alpha_composite(shadow, img)
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    out.save(out_png)
+    return out_png

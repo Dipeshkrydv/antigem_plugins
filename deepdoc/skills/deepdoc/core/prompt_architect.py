@@ -2,7 +2,7 @@
 Backend Subsystem 3: PRIMARY FOCUS — Cinema-Grade Video & Image Prompt Architect + Anti-Dummy-Error Sanitizer.
 
 Converts every beat from script_agent into bespoke, director-level Video & Image prompts for
-DeepX Google Flow (Omni 1.1 Flash, Veo 3.1 - Fast/Quality, Nano Banana 2.1/Pro):
+DeepX Google Flow (Omni Flash 1.2, Veo 3.1 - Lite, Nano Banana 2.1/Pro):
   - Translates each beat's actual concrete story nouns/actions into specific visual choreography
     (never repeats boilerplate templates across consecutive beats)
   - Crafts living atmospheric video motion (drifting dust, shifting shadows, rain streaks, fluttering

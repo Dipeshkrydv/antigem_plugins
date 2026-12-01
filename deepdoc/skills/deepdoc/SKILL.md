@@ -10,7 +10,7 @@ description: >-
   Typography & Caption Animations, Pillow Die-Cut 2.5D Cutouts with Slow
   Slide-Up/Fade-In, Rotating Curated SFX Pools & 48kHz Sidechain BGM — plus
   9:16 & 16:9 Brand Commercials & Product/Service Ads (COMMERCIAL_ADS.md).
-version: 1.0.0
+version: 1.1.0
 plugin_id: deepdoc
 allowed-tools:
   - deepx_generate
@@ -55,14 +55,14 @@ Before generating any media or invoking Google Flow, run `deepx_check_login` + `
 | :--- | :--- | :--- | :--- |
 | 0 | **Project Mode** | `documentary` *(Primary Focus)* | `documentary` (7 niches, 45s–30m) · `commercial_ad` (brand/service/product ads, `9:16` + `16:9`) |
 | 1 | **Topic / Source Input** | *(Required)* | Topic title, PDF, book, notes, or raw script |
-| 2 | **Target Documentary Niche** | `auto` *(auto-detected)* | `finance` · `biography` · `history` · `geopolitics` · `crime` · `tech_science` · `business` |
-| 3 | **Visual Style Preset** | `cinematic_2d` | `cinematic_2d` · `vox_collage` · `noir_dossier` · `minimal_editorial` |
-| 4 | **Documentary Caption & Text Animation** | `mixed` or `vox_highlight` | `mixed` · `fade` · `type` · `smooth_popup` · `blur_in` · `bounce_left` · `bounce_right` · `wipe_right` · `wipe_left` · `slide_up` · `flicker` · `vox_highlight` · `doc_glass_pill` · `karaoke_glow` · `typewriter_dossier` · `none` |
-| 5 | **Target Total Runtime** | `15 min` | `1 / 3 / 5 / 10 / 12 / 15 / 20 / 25 / 30 min` (`>=12m` activates Anti-Fatigue Cadence) |
+| 2 | **Target Niche** | `auto` *(auto-detected)* | *Documentary:* `finance` · `biography` · `history` · `geopolitics` · `crime` · `tech_science` · `business` \| *Ad:* `commercial` |
+| 3 | **Visual Style Preset** | `cinematic_2d` | `cinematic_2d` · `vox_collage` · `noir_dossier` · `minimal_editorial` · `photoreal_commercial` |
+| 4 | **Documentary Caption & Text Animation** | `mixed` or `vox_highlight` | `mixed` · `doc_glass_pill` · `karaoke_glow` · `vox_highlight` · `typewriter_dossier` · `kinetic_punch` · `viral_reel_pop` · `fade` · `type` · `smooth_popup` · `blur_in` · `bounce_left` · `bounce_right` · `wipe_right` · `wipe_left` · `slide_up` · `flicker` · `none` |
+| 5 | **Target Total Runtime** | `15 min` | `1 / 3 / 5 / 10 / 12 / 15 / 20 / 25 / 30 min` (`>=12m` activates Anti-Fatigue Cadence; ads: `30s–90s`) |
 | 6 | **Clip Duration Mode** | `4s` | `3s` (Fast) · `4s` (Balanced) · `10s` (3 sub-beats) · `15s` (4 sub-beats) |
-| 7 | **Aspect Ratio** | `16:9` | `16:9` (YouTube Documentary) · `9:16` (Shorts / Reels) |
+| 7 | **Aspect Ratio** | `16:9` | `16:9` (YouTube Documentary) · `9:16` (Shorts / Reels) · `both` |
 | 8 | **Character & Environment Lock** | `CHAR_01..N + LOC_01..N` | Pass-1 Turnaround & Environment Plates + `plans/flow_references.json` |
-| 9 | **Script Language + TTS & Match Sync** | `hinglish` · `auto` | `hindi`/`hinglish`/`english` · `--provider` (`cartesia`/`gemini`/`elevenlabs`/`openai`/`edge`) · `--emotion` · `--align` (`auto`/`match`/`whisper`/`acoustic`) |
+| 9 | **Script Language + TTS & Match Sync** | `hinglish` · `auto` | `hindi`/`hinglish`/`nepali`/`english` · `--provider` (`cartesia`/`gemini`/`elevenlabs`/`openai`/`edge`) · `--emotion` · `--align` (`auto`/`match`/`whisper`/`acoustic`) |
 | 10 | **DeepX Mode & Edit Backend** | `Ask Agent vs Standard` · `ffmpeg` | Flow: `agent` (`<=24/part`, grouped ref-locked) vs `standard` (per-beat ref lock + auto-fallback); Edit: `ffmpeg` (`--transition-mode mixed`) or `clip-polish-mcp` |
 
 ---

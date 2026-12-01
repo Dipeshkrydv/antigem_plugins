@@ -11,10 +11,8 @@ Every tool name, parameter key, model name, and execution rule below uses the `d
 | **Image Model (Default)** | `Nano Banana 2.1` | `16:9` / `9:16` | High-detail 2D/2.5D keyframes for Smooth V-Zoom beats, maps, documents, environment anchors |
 | **Image Model (Hero/Thumb)** | `Nano Banana Pro` | `16:9` / `9:16` | Permanent Character Bible turnaround sheets (`CHAR_01..N`) & high-CTR YouTube thumbnails |
 | **Image Model (Fast)** | `Nano Banana 2 Lite` | `16:9` / `9:16` | Rapid storyboard drafts & exploratory concept tests |
-| **Video Model (Primary)** | `Omni 1.2 Flash` / `Omni 1.1 Flash` | `4s` / `6s` / `8s` / `10s`, `360p` / `720p` | **Primary DeepDoc video engine** — fast, crisp, exact 4s–10s documentary scenes & photorealistic commercial ad clips |
-| **Video Model (Cinematic)** | `Veo 3.1 - Fast` | `8s`, `720p` | High-emotion character actions, dialogue lip-sync beats, and cold-open hooks |
-| **Video Model (Hero)** | `Veo 3.1 - Quality` | `8s`, `720p` | Climax hero shots, complex crowds, atmospheric rain/lighting sequences |
-| **Video Model (Budget)** | `Veo 3.1 - Lite` | `8s`, `720p` | Ambient motion B-roll (clouds, traffic, water, lights) |
+| **Video Model (Primary)** | `Omni Flash 1.2` | `3s` / `4s` / `10s` / `15s`, `360p` / `720p` | **Primary DeepDoc video engine** — fast, crisp, exact 3s–15s documentary scenes & photorealistic commercial ad clips (with Extend) |
+| **Video Model (Low-Cost B-Roll)** | `Veo 3.1 - Lite` | `4s` / `6s` / `8s`, `720p` | Low-cost ambient motion B-roll (clouds, traffic, water, lights). *Note: Omni 1.1 Flash & Veo 3.1 Fast/Quality retire Dec 5 2026.* |
 
 ---
 
@@ -65,7 +63,7 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
 {
   "generation_mode": "agent",
   "media_type": "video",
-  "video_model": "Omni 1.1 Flash",
+  "video_model": "Omni Flash 1.2",
   "image_model": "Nano Banana 2.1",
   "aspect_ratio": "16:9",
   "duration": "4s",

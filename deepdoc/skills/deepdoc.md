@@ -1,10 +1,10 @@
 ---
 name: deepdoc
-description: DeepDoc — Multi-Niche 2D/2.5D Documentary Autopilot & Brand Commercial Video Skill (v1.0.0). Primary focus on gripping 45s-30m documentaries (Finance, Biography, History, Geopolitics, Crime, Tech/Science, Business) with CHAR_XX + LOC_XX reference locking, scene-chained Nano Banana keyframes & start-frame video lock, 30fps optical Smooth V-Zoom + mixed xfade scene transitions, 18 upright animated caption styles, Pillow die-cut 2.5D cutouts, and rotating curated SFX + 48kHz sidechain BGM — plus Brand Commercials & Product/Service Ads (9:16 + 16:9 dual masters, contoured transparent logo bugs, hybrid live + AI footage, Baloo 2 karaoke frosted glass pills & low-SFX mix).
-version: 1.0.0
+description: DeepDoc — Multi-Niche 2D/2.5D Documentary Autopilot & Brand Commercial Video Skill (v1.1.0). Primary focus on gripping 45s-30m documentaries (Finance, Biography, History, Geopolitics, Crime, Tech/Science, Business) with CHAR_XX + LOC_XX reference locking, scene-chained Nano Banana keyframes & start-frame video lock, 30fps optical Smooth V-Zoom + mixed xfade scene transitions, 18 upright animated caption styles (Baloo 2 Devanagari zero-spacing, circular frosted glass pills, \kf gold karaoke), Pillow die-cut 2.5D cutouts, and rotating curated SFX + 48kHz sidechain BGM — plus Brand Commercials & Product/Service Ads (9:16 + 16:9 dual masters, contoured transparent logo bugs, Whisper sync & low-SFX mix).
+version: 1.1.0
 ---
 
-# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v1.0.0)
+# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v1.1.0)
 
 **DeepDoc** is a standalone AntiGem video-production skill and Python backend (`skills/deepdoc/engine.py`).
 - **Primary Focus (~75%) — Multi-Niche Documentaries (`45s` to `30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Science/Tech, and Business across `cinematic_2d`, `vox_collage`, `noir_dossier`, and `minimal_editorial` visual presets.

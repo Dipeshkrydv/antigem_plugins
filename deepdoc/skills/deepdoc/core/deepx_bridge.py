@@ -8,7 +8,7 @@ Responsibilities:
   - Builds Two-Pass Hybrid Media Batch Plans:
       * Pass 1: Character & Environment anchors (Nano Banana Pro)
       * Pass 2: Smooth V-Zoom Keyframe Images (Nano Banana 2.1) split into <=24/part Agent batches
-      * Pass 3: Hero Video Clips (Omni 1.1 Flash / Veo 3.1 - Fast) split into <=24/part Agent batches
+      * Pass 3: Hero Video Clips (Omni Flash 1.2 / Veo 3.1 - Lite) split into <=24/part Agent batches
       * Pass 4: High-CTR 16:9 Thumbnails (Nano Banana Pro + locked CHAR_01)
   - Supports BOTH Agent Mode (<=24/part back-to-back) AND Standard Mode (per-beat references + auto_fallback)
   - Verifies downloaded local media files before rendering (detects missing, zero-byte, or corrupt clips)
@@ -27,10 +27,8 @@ DEEPX_VERIFIED_MODELS = {
     "image_hero": "Nano Banana Pro",
     "image_fast": "Nano Banana 2 Lite",
     "video_primary": "Omni Flash 1.2",
-    "video_legacy": "Omni 1.1 Flash",
-    "video_cinematic": "Veo 3.1 - Fast",
-    "video_hero": "Veo 3.1 - Quality",
     "video_budget": "Veo 3.1 - Lite",
+    "video_legacy": "Omni 1.1 Flash (retiring Dec 5 2026 — prefer Omni Flash 1.2)",
 }
 
 BLOCK_ERROR_SIGNATURES = (

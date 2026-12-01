@@ -184,6 +184,30 @@ NICHE_BIBLES: Dict[str, Dict[str, Any]] = {
         },
         "keywords": ["company", "ceo", "startup", "brand", "factory", "merger", "ipo", "revenue", "valuation", "monopoly", "business", "retail", "store", "competitor", "patent", "corporate"],
     },
+    "commercial": {
+        "display_name": "Commercials, Brand Ads & Service Promos",
+        "color_grade": "crisp high-key commercial daylight contrast, clean skin fidelity, vibrant trust-gold highlights, neutral concrete and glass clarity",
+        "lighting_signature": "bright 5600K commercial daylight and warm golden-hour rim light with clean high-visibility shadow detail",
+        "camera_vocabulary": "snappy 1.0x real-time 3-cut hooks, uplifting gimbal push-ins, smooth tracking sweeps, extreme macro quality proofs, crisp exterior reveals",
+        "aerial_landmarks": "modern residential and commercial rooftops, clean urban service sites, and sunlit architectural exteriors",
+        "environment_props": "uniformed technicians, brand-clean tools and surfaces, spotless treated concrete roofs, trust badges, customer handshakes, family lifestyle terraces",
+        "cutout_style": {
+            "card_bg": "#0F172A",
+            "card_ink": "#F8FAFC",
+            "accent_hex": "#FACC15",
+            "highlight_hex": "#38BDF8",
+            "header_label": "BRAND PROOF",
+            "preferred_cutouts": ["metric_callout", "timeline_milestone", "quote_card"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/tech_and_corporate/tech_modern.mp3",
+            "act_1_2": "audio/music/acoustic.mp3",
+            "act_3_4": "audio/music/tech_and_corporate/tech_modern.mp3",
+            "act_5": "audio/music/acoustic.mp3",
+            "act_6": "audio/music/acoustic.mp3",
+        },
+        "keywords": ["waterproof", "commercial", "warranty", "guarantee", "service", "contact", "call", "offer", "book", "discount", "construction", "clinic", "product", "customer", "promo", "brand"],
+    },
 }
 
 
@@ -209,6 +233,12 @@ def detect_niche(text: str, explicit_niche: str = "auto") -> str:
         "science": "tech_science",
         "corporate": "business",
         "startup": "business",
+        "ad": "commercial",
+        "ads": "commercial",
+        "commercial_ad": "commercial",
+        "commercial_ads": "commercial",
+        "promo": "commercial",
+        "brand": "commercial",
     }
     if cleaned in aliases:
         return aliases[cleaned]
@@ -278,6 +308,19 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
         "cutout_designs": ["metric_badge", "redacted_dossier", "newspaper_strip", "polaroid_pin"],
         "qa_marker": "architectural ink and gouache",
     },
+    "photoreal_commercial": {
+        "display_name": "Photorealistic Commercial & Brand Ad Cinema",
+        "style_lock": (
+            "photorealistic high-clarity commercial cinematography shot on Sony FX3 35mm-90mm cinema lenses, "
+            "natural 5600K daylight and warm late-afternoon skin tones, sharp real-world surface textures, "
+            "clean lower-third negative space for overlays, zero baked-in AI text or distorted labels"
+        ),
+        "turnaround_style": "photorealistic commercial casting reference sheet, clean neutral studio backdrop, natural wardrobe consistency",
+        "environment_style": "photorealistic architectural commercial location plate, crisp daylight exposure, balanced negative space",
+        "composition_cue": "clean commercial rule-of-thirds framing with dedicated lower-third CTA clearance and zero on-screen gibberish text",
+        "cutout_designs": ["metric_badge", "polaroid_pin", "newspaper_strip", "redacted_dossier"],
+        "qa_marker": "photorealistic high-clarity commercial",
+    },
 }
 
 
@@ -296,6 +339,9 @@ def resolve_visual_style(style: str = "cinematic_2d") -> str:
         "minimal": "minimal_editorial",
         "editorial": "minimal_editorial",
         "ink": "minimal_editorial",
+        "commercial": "photoreal_commercial",
+        "photoreal": "photoreal_commercial",
+        "ad": "photoreal_commercial",
     }
     s = aliases.get(s, s)
     return s if s in VISUAL_STYLES else "cinematic_2d"

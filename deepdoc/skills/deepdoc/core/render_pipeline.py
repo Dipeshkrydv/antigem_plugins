@@ -524,6 +524,24 @@ def run_12_gate_qa(
     }
 
 
+def _resolve_fonts_dir(assets_root: Optional[Path] = None) -> Optional[Path]:
+    """Locate a valid fonts directory across explicit assets_root or standard AntiGem plugin roots."""
+    candidates: List[Path] = []
+    if assets_root:
+        candidates.append(assets_root / "fonts")
+    home = Path.home()
+    candidates.extend([
+        Path(__file__).resolve().parent.parent / "fonts",
+        home / "extensions" / "2d-video-editing-studio" / "fonts",
+        home / ".gemini" / "config" / "skills" / "2d-video-editing-studio" / "fonts",
+        home / ".antigem" / "extensions" / "2d-video-editing-studio" / "fonts",
+    ])
+    for d in candidates:
+        if d.exists() and d.is_dir():
+            return d
+    return None
+
+
 def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path] = None) -> Optional[str]:
     cap = timeline.get("captions") or {}
     ass_raw = cap.get("ass_path")
@@ -533,7 +551,7 @@ def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path]
     if not ass_path.exists():
         return None
     f_filter = f"ass=filename='{_escape_ffmpeg_filter_path(ass_path)}'"
-    fonts_dir = (assets_root / "fonts") if (assets_root and (assets_root / "fonts").exists()) else None
+    fonts_dir = _resolve_fonts_dir(assets_root)
     if fonts_dir:
         f_filter += f":fontsdir='{_escape_ffmpeg_filter_path(fonts_dir)}'"
     return f_filter

@@ -26,15 +26,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 MODE_SPECS: Dict[str, Dict[str, Any]] = {
-    "3s": {"sec": 3.0, "sub_beats": 1, "video_model": "Omni 1.1 Flash", "flow_duration": "4s"},
-    "4s": {"sec": 4.0, "sub_beats": 1, "video_model": "Omni 1.1 Flash", "flow_duration": "4s"},
-    "10s": {"sec": 10.0, "sub_beats": 3, "video_model": "Omni 1.1 Flash", "flow_duration": "10s"},
-    "15s": {"sec": 15.0, "sub_beats": 4, "video_model": "Omni 1.1 Flash (chained)", "flow_duration": "8s+extend"},
+    "3s": {"sec": 3.0, "sub_beats": 1, "video_model": "Omni Flash 1.2", "flow_duration": "3s"},
+    "4s": {"sec": 4.0, "sub_beats": 1, "video_model": "Omni Flash 1.2", "flow_duration": "4s"},
+    "10s": {"sec": 10.0, "sub_beats": 3, "video_model": "Omni Flash 1.2", "flow_duration": "10s"},
+    "15s": {"sec": 15.0, "sub_beats": 4, "video_model": "Omni Flash 1.2", "flow_duration": "15s"},
 }
 
 WPM_BY_LANG: Dict[str, float] = {
     "hindi": 195.0,
     "hinglish": 195.0,
+    "nepali": 185.0,
     "english": 160.0,
 }
 

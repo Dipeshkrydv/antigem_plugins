@@ -36,11 +36,12 @@ from core.script_agent import run_script_agent
 from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, generate_voiceover, get_voice_provider_status
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
-STYLE_CHOICES = ["cinematic_2d", "vox_collage", "noir_dossier", "minimal_editorial"]
+STYLE_CHOICES = ["cinematic_2d", "vox_collage", "noir_dossier", "minimal_editorial", "photoreal_commercial"]
 CAPTION_STYLE_CHOICES = list(CAPTION_STYLES.keys())
 EMOTION_CHOICES = list(EMOTION_MAP.keys())
 PROVIDER_CHOICES = list(VOICE_PROVIDERS)
 ALIGN_CHOICES = ["auto", "match", "acoustic", "whisper"]
+LANGUAGE_CHOICES = ["hindi", "hinglish", "nepali", "english"]
 
 
 def load_json(path: Path) -> Dict[str, Any]:
@@ -319,7 +320,7 @@ TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Video Project Multi-Niche Autopilot Engine Backend CLI (v1.4.0)")
+    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Documentary & Commercial Ad Backend CLI (v1.1.0)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
@@ -334,7 +335,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_voice = sub.add_parser("voice")
     add_common(sp_voice)
     sp_voice.add_argument("--script", required=True)
-    sp_voice.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english"])
+    sp_voice.add_argument("--language", default="hinglish", choices=LANGUAGE_CHOICES)
     sp_voice.add_argument("--voice", default="anuj", help=f"Voice alias ({', '.join(CARTESIA_VOICES.keys())}), Gemini voice (Charon/Kore/Puck), or provider UUID")
     sp_voice.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_voice.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
@@ -348,7 +349,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_script.add_argument("--niche", default="auto")
     sp_script.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
     sp_script.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
-    sp_script.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english"])
+    sp_script.add_argument("--language", default="hinglish", choices=LANGUAGE_CHOICES)
     sp_script.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
     sp_script.add_argument("--video-ratio", type=float, default=0.65)
     sp_script.add_argument("--video-model", default=None)
@@ -410,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--niche", default="auto")
     sp_auto.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
     sp_auto.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
-    sp_auto.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english"])
+    sp_auto.add_argument("--language", default="hinglish", choices=LANGUAGE_CHOICES)
     sp_auto.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
     sp_auto.add_argument("--video-ratio", type=float, default=0.65)
     sp_auto.add_argument("--video-model", default=None)
