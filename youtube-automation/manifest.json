@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Production YouTube Automation & SEO Engine (v1.9.2): Trained Human Creator & Documentary Thumbnail Art-Direction System (zero AI-slop, zero fake monitor UI, zero promo pills, clean_artwork + local DIN/Impact/Baloo 2 <2MB compositor scripts/render_thumbnail.py), Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + phone 90/270 rotation probing, 16:9/9:16/4:5/1:1/4:3/21:9 aspect detection & 60s/180s Shorts awareness), Full Phone Deep AI Lock & Mobile Control, Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/\u003cytcp-chip\u003e Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, local MeiGen prompt-style engine, and DeepX Google Flow v1.2.6.",
+  "description": "Production YouTube Automation & SEO Engine (v1.9.3): Fast Copy-Paste Video Upload & Phone Desktop Mode Boost (synthetic ClipboardEvent paste + native C++ base64 file staging <=40MB without Android picker lag, lazy CDP debugger, animation-killer CSS, active-dialog Shadow-DOM scoping & soft-keyboard-free paste), Trained Human Creator & Documentary Thumbnail System (scripts/render_thumbnail.py), Full Video Format Understanding, Full Phone Deep AI Lock, Adaptive Schedule Engine, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -1305,8 +1305,11 @@
             "type": "boolean"
           },
           "upload_method": {
+            "default": "auto",
+            "description": "auto uses fast in-page copy-paste (<=40MB mobile / <=20MB PC) before native chooser; copy_paste forces clipboard/DataTransfer paste without opening file picker.",
             "enum": [
               "auto",
+              "copy_paste",
               "chooser"
             ],
             "type": "string"
@@ -2141,6 +2144,6 @@
   ],
   "skills": "skills",
   "tool_count": 45,
-  "version": "1.9.2",
+  "version": "1.9.3",
   "worker": "worker.js"
 }

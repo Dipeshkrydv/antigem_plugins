@@ -15,11 +15,13 @@ const YT_ORIGIN = "https://studio.youtube.com";
 const YT_WATCH_ORIGIN = "https://www.youtube.com";
 const YT_W = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const YT_CHUNK = 3 * 1024 * 1024; // 3 MiB base64 chunk transfer
-const YT_BIG_FILE = 20 * 1024 * 1024; // >20 MiB streams via AntiGem native file chooser (under PC 25 MiB in-page cap)
+const YT_CHUNK = 4 * 1024 * 1024; // 4 MiB base64 chunk transfer
+const YT_BIG_FILE = 20 * 1024 * 1024; // >20 MiB PC Chrome Extension ceiling
+const YT_BIG_FILE_MOBILE = 40 * 1024 * 1024; // Android WebView Copy-Paste ceiling without native chooser
 const YT_MAX_THUMB_BYTES = 2 * 1024 * 1024; // YouTube strict 2 MiB thumbnail ceiling
 const YT_CATALOG_TTL_MS = 5 * 60 * 1000;
 let YT_FORCE_CHOOSER = false;
+let YT_UPLOAD_METHOD = "auto";
 const ytCatalogCache = new Map();
 const ytTabChains = new Map();
 const ytExplicitLocks = new Set();
@@ -318,6 +320,22 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       });
     }
 
+    if (isNarrow && document.head && !document.getElementById("ag-yt-mobile-fast")) {
+      const stFast = document.createElement("style");
+      stFast.id = "ag-yt-mobile-fast";
+      stFast.textContent = [
+        "ytcp-uploads-dialog, ytcp-uploads-dialog tp-yt-paper-dialog, tp-yt-paper-dialog, ytcp-playlist-dialog, ytcp-text-menu {",
+        "  max-width: 98vw !important; touch-action: manipulation !important;",
+        "}",
+        "ytcp-uploads-dialog *, tp-yt-paper-dialog *, ytcp-video-metadata-editor *, tp-yt-iron-dropdown *, paper-ripple {",
+        "  animation-duration: 0.001s !important; animation-delay: 0s !important;",
+        "  transition-duration: 0.001s !important; transition-delay: 0s !important;",
+        "  scroll-behavior: auto !important;",
+        "}"
+      ].join("\n");
+      document.head.appendChild(stFast);
+    }
+
     let frame = document.getElementById("ag-yt-deep-lock-frame");
     if (!frame && document.documentElement) {
       frame = document.createElement("div");
@@ -433,7 +451,8 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
           window.__agYtDeepLock.unlockedByUser = true;
           window.__agYtDeepLock.uploadActive = false;
         }
-        document.getElementById("ag-yt-deep-lock-frame")?.remove();
+        document.getElementById("ag-yt-mobile-fast")?.remove();
+    document.getElementById("ag-yt-deep-lock-frame")?.remove();
         document.getElementById("ag-yt-deep-lock-pill")?.remove();
       });
 
@@ -463,6 +482,7 @@ async function ytRemoveInPageShield(tabId) {
       window.__agYtDeepLock.uploadActive = false;
       window.__agYtDeepLock.navigating = false;
     }
+    document.getElementById("ag-yt-mobile-fast")?.remove();
     document.getElementById("ag-yt-deep-lock-frame")?.remove();
     document.getElementById("ag-yt-deep-lock-pill")?.remove();
     delete window.__agYtDeepLock;
@@ -587,12 +607,24 @@ async function ytLock(tabId, on) {
   return ytDeepLockRelease(tabId, { forceUnlock: false });
 }
 
+async function ytRunWithDbg(tabId, dbgMode, fn) {
+  if (!dbgMode) return await fn(false);
+  if (dbgMode === true) return await fn(true);
+  const attached = await ensureDebuggerAttached(tabId);
+  if (!attached) return await fn(false);
+  try {
+    return await fn(true);
+  } finally {
+    await releaseDebugger(tabId);
+  }
+}
+
 let ytBatchDepth = 0;
 async function ytSession(tabId, fn, opts = {}) {
   return ytTabSerial(tabId, async () => {
+    const dbgToken = opts.lazyDebugger !== false ? "lazy" : await ensureDebuggerAttached(tabId);
     if (ytBatchDepth > 0) {
-      const dbg = await ensureDebuggerAttached(tabId);
-      try { return await fn(dbg); } finally { if (dbg) await releaseDebugger(tabId); }
+      try { return await fn(dbgToken); } finally { if (dbgToken === true) await releaseDebugger(tabId); }
     }
     await ytDeepLockAcquire(tabId, {
       reason: opts.reason || "YouTube Studio Session",
@@ -603,12 +635,11 @@ async function ytSession(tabId, fn, opts = {}) {
     const hb = setInterval(() => {
       chrome.antigem && chrome.antigem.automation && chrome.antigem.automation({ tabId, busy: true }).catch(() => {});
     }, 12000);
-    const dbg = await ensureDebuggerAttached(tabId);
     try {
-      return await fn(dbg);
+      return await fn(dbgToken);
     } finally {
       clearInterval(hb);
-      if (dbg) await releaseDebugger(tabId);
+      if (dbgToken === true) await releaseDebugger(tabId);
       await ytDeepLockRelease(tabId, { forceUnlock: false });
     }
   });
@@ -656,7 +687,7 @@ async function ytEnsureTab(url = YT_ORIGIN, { navigate = true } = {}) {
   if (!tab) {
     tab = await chrome.tabs.create({ url, active: true });
     await waitForTabComplete(tab.id, 25000).catch(() => {});
-    await YT_W(1200);
+    await YT_W(350);
     return await chrome.tabs.get(tab.id).catch(() => tab);
   }
   if (!tab.active) tab = await chrome.tabs.update(tab.id, { active: true });
@@ -668,30 +699,36 @@ async function ytEnsureTab(url = YT_ORIGIN, { navigate = true } = {}) {
 }
 
 /**
- * Navigates the Studio tab cleanly across both PC Chrome Extension (tabs.update) and Android WebView (CDP Page.navigate).
+ * Navigates the Studio tab cleanly across both PC Chrome Extension (tabs.update) and Android WebView (on-demand CDP fallback).
  */
 async function ytNavigate(tabId, url) {
   await ytDeepLockSetNavigating(tabId, true);
   const currentTab = await chrome.tabs.get(tabId).catch(() => null);
   const skipDbg = currentTab && isGoogleLoginUrl(currentTab.url);
-  const dbg = skipDbg ? false : await ensureDebuggerAttached(tabId);
+  let dbg = false;
   const onEv = (src, method) => {
     if (src && src.tabId === tabId && method === "Page.javascriptDialogOpening") {
       chrome.debugger.sendCommand({ tabId }, "Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
     }
   };
   try {
-    if (dbg) {
-      chrome.debugger.onEvent.addListener(onEv);
-      await chrome.debugger.sendCommand({ tabId }, "Page.enable", {}).catch(() => {});
-    }
     for (let attempt = 0; attempt < 3; attempt++) {
       // Clear any in-page beforeunload trap before navigating
       await ytExec(tabId, () => {
         if (window.__agYtDeepLock) window.__agYtDeepLock.navigating = true;
       }).catch(() => {});
       let navigated = false;
-      if (dbg) {
+      if (attempt === 0) {
+        await chrome.tabs.update(tabId, { url }).catch(() => {});
+        navigated = true;
+      } else if (!skipDbg && !dbg) {
+        dbg = await ensureDebuggerAttached(tabId);
+        if (dbg) {
+          chrome.debugger.onEvent.addListener(onEv);
+          await chrome.debugger.sendCommand({ tabId }, "Page.enable", {}).catch(() => {});
+        }
+      }
+      if (!navigated && dbg) {
         try {
           await chrome.debugger.sendCommand({ tabId }, "Page.navigate", { url });
           navigated = true;
@@ -702,9 +739,9 @@ async function ytNavigate(tabId, url) {
       if (!navigated) {
         await chrome.tabs.update(tabId, { url });
       }
-      await YT_W(900);
+      await YT_W(350);
       await waitForTabComplete(tabId, 25000).catch(() => {});
-      await YT_W(1000);
+      await YT_W(350);
       const cur = await ytExec(tabId, () => location.href).catch(async () => {
         const t = await chrome.tabs.get(tabId).catch(() => null);
         return (t && t.url) || "";
@@ -1467,7 +1504,11 @@ async function ytDryRunPublish(rawArgs = {}) {
   const confirmed = Boolean(ch && ch.channel_id && st.yt_confirmed_channel_id === ch.channel_id);
   const env = await ytDetectEnvironment();
   const sz = Number(videoFile.size) || 0;
-  const transferMethod = (sz > YT_BIG_FILE || YT_FORCE_CHOOSER) ? "antigem_chooser_point" : "chunked_data_transfer";
+  const uploadMethod = String(args.upload_method || "auto").toLowerCase();
+  const limit = env.platform_os === "android" ? YT_BIG_FILE_MOBILE : YT_BIG_FILE;
+  const transferMethod = (uploadMethod === "chooser" || (uploadMethod !== "copy_paste" && sz > limit))
+    ? "antigem_chooser_point"
+    : "copy_paste_clipboard";
   const fp = ytBuildUploadFingerprint(videoFile, title, ch && ch.channel_id);
   const stats = await ytGetSafetyStats();
   const dup = cfg.duplicate_guard && !args.allow_duplicate && ch
@@ -1834,8 +1875,8 @@ async function ytFindInputsDeep(tabId, acceptHint = "") {
   }, [acceptHint]);
 }
 
-async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHint = "", containerSelector = "") {
-  await ytExec(tabId, () => { window.__agYtBuf = []; });
+async function ytStageFileInPage(tabId, file) {
+  await ytExec(tabId, () => { window.__agYtBuf = []; window.__agYtPendingFile = null; });
   const raw = await chrome.antigem.readFile({ path: file.path, encoding: "base64" });
   const b64 = typeof raw === "string" ? raw : raw && raw.data;
   if (!b64) throw new Error(`Could not read local file: ${file.path}`);
@@ -1843,15 +1884,30 @@ async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHin
   for (let off = 0; off < b64.length; off += YT_CHUNK) {
     const part = b64.slice(off, off + YT_CHUNK);
     await ytExec(tabId, (p) => {
-      const bin = atob(p);
-      const u = new Uint8Array(bin.length);
-      for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
-      window.__agYtBuf.push(u);
+      if (typeof Uint8Array.fromBase64 === "function") {
+        window.__agYtBuf.push(Uint8Array.fromBase64(p));
+      } else {
+        const bin = atob(p);
+        const u = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+        window.__agYtBuf.push(u);
+      }
     }, [part]);
   }
 
-  return await ytExec(tabId, (meta, mode, hint, cSel) => {
-    const findContainer = (sel, root = document) => {
+  await ytExec(tabId, (meta) => {
+    window.__agYtPendingFile = new File(window.__agYtBuf || [], meta.filename, {
+      type: meta.mimeType,
+      lastModified: Date.now()
+    });
+    window.__agYtBuf = [];
+  }, [{ filename: file.filename, mimeType: file.mimeType }]);
+}
+
+async function ytDispatchFileToPage(tabId, targetMode = "copy_paste", acceptHint = "", containerSelector = "") {
+  return await ytExec(tabId, (mode, hint, cSel) => {
+    const scope = (root = document) => root.querySelector("ytcp-uploads-dialog, ytcp-video-metadata-editor, tp-yt-paper-dialog") || root;
+    const findContainer = (sel, root = scope()) => {
       if (!root || !sel) return null;
       try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
@@ -1860,14 +1916,16 @@ async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHin
         if (n.shadowRoot) { const hit = findContainer(sel, n.shadowRoot); if (hit) return hit; }
         n = tw.nextNode();
       }
-      return null;
+      return root !== document ? findContainer(sel, document) : null;
     };
     const findDeepInput = (root) => {
       if (!root) return null;
       const all = [...root.querySelectorAll('input[type="file"]')];
+      const h = (hint || "").toLowerCase();
       for (const el of all) {
         const acc = (el.getAttribute("accept") || "").toLowerCase();
-        if (!hint || acc.includes(hint.toLowerCase()) || el.id === hint || el.name === hint) return el;
+        const nm = (el.name || el.getAttribute("name") || "").toLowerCase();
+        if (!h || acc.includes(h) || (h === "filedata" && (!acc || acc.includes("video"))) || el.id === hint || nm === h) return el;
       }
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let n = tw.currentNode;
@@ -1878,20 +1936,58 @@ async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHin
       return null;
     };
 
-    const scopedRoot = cSel ? (findContainer(cSel, document)?.shadowRoot || findContainer(cSel, document)) : null;
+    const fObj = window.__agYtPendingFile;
+    if (!fObj) return { ok: false, error: "staged file missing" };
+    const dt = new DataTransfer();
+    dt.items.add(fObj);
+
+    const picker = findContainer(cSel || "ytcp-uploads-file-picker", scope());
+    const pickerRoot = (picker && (picker.shadowRoot || picker)) || scope();
+
+    if (mode === "copy_paste") {
+      const dropTarget = findContainer("#drag-and-drop-area, #content, ytcp-uploads-file-picker", pickerRoot) || picker || document.body;
+      let pasted = false;
+      for (const t of [dropTarget, picker, document.activeElement, document].filter(Boolean)) {
+        try {
+          t.focus && t.focus({ preventScroll: true });
+          const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true, composed: true });
+          t.dispatchEvent(ev);
+          pasted = true;
+        } catch (_) {}
+      }
+      return { ok: pasted, method: "copy_paste", hasInput: Boolean(findDeepInput(pickerRoot) || findDeepInput(scope())) };
+    }
+
+    if (mode === "drop") {
+      const dropTarget = findContainer("#drag-and-drop-area, #content, ytcp-uploads-file-picker", pickerRoot) || picker;
+      if (!dropTarget) return { ok: false, error: "drop area not found" };
+      for (const type of ["dragenter", "dragover", "drop"]) {
+        try {
+          dropTarget.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true, composed: true }));
+        } catch (_) {}
+      }
+      return { ok: true, method: "drop" };
+    }
+
     const inp = mode === "captured"
-      ? (window.__agYtCap || (scopedRoot && findDeepInput(scopedRoot)) || findDeepInput(document))
-      : ((scopedRoot && findDeepInput(scopedRoot)) || findDeepInput(document));
+      ? (window.__agYtCap || findDeepInput(pickerRoot) || findDeepInput(scope()) || findDeepInput(document))
+      : (findDeepInput(pickerRoot) || findDeepInput(scope()) || findDeepInput(document));
     if (!inp) return { ok: false, error: "file input not found" };
 
-    const dt = new DataTransfer();
-    dt.items.add(new File(window.__agYtBuf || [], meta.filename, { type: meta.mimeType, lastModified: Date.now() }));
-    window.__agYtBuf = [];
     inp.files = dt.files;
     inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     inp.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    return { ok: true, count: inp.files.length, id: inp.id || "", accept: inp.accept || "", scoped: Boolean(scopedRoot) };
-  }, [{ filename: file.filename, mimeType: file.mimeType }, targetMode, acceptHint, containerSelector]);
+    return { ok: true, method: mode === "captured" ? "captured_input" : "data_transfer", count: inp.files.length, id: inp.id || "", accept: inp.accept || "" };
+  }, [targetMode, acceptHint, containerSelector]);
+}
+
+async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHint = "", containerSelector = "") {
+  try {
+    await ytStageFileInPage(tabId, file);
+    return await ytDispatchFileToPage(tabId, targetMode, acceptHint, containerSelector);
+  } finally {
+    await ytExec(tabId, () => { window.__agYtPendingFile = null; window.__agYtBuf = []; }).catch(() => {});
+  }
 }
 
 async function ytGetElementCenterPoint(tabId, selectors, attrVal = "1") {
@@ -1934,9 +2030,10 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
     sz = (await chrome.antigem.stat({ path: file.path }).catch(() => ({}))).size || 0;
   }
 
-  // Wait for upload modal file picker or #select-files-button
+  // Wait cleanly inside dialog scope for upload picker or #select-files-button
   const ready = await ytWaitFor(tabId, () => {
-    const walk = (sel, root = document) => {
+    const scope = document.querySelector("ytcp-uploads-dialog, tp-yt-paper-dialog") || document;
+    const walk = (sel, root = scope) => {
       try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let n = tw.currentNode;
@@ -1946,13 +2043,72 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
     const inp = walk('ytcp-uploads-file-picker input[type="file"], input[type="file"][name="Filedata"], input[type="file"]');
     const btn = walk('#select-files-button, ytcp-uploads-file-picker #select-files-button');
     return inp || btn ? { ok: true, hasInput: !!inp, hasBtn: !!btn } : null;
-  }, [], 15000, 400);
+  }, [], 15000, 280);
 
   if (!ready || !ready.ok) {
     throw new Error("YouTube Studio upload dialog did not open (#select-files-button not found).");
   }
 
-  if ((sz > YT_BIG_FILE || preferChooser || YT_FORCE_CHOOSER) && chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+  const checkUploadStarted = async () => await ytExec(tabId, () => {
+    const scope = document.querySelector("ytcp-uploads-dialog, tp-yt-paper-dialog") || document;
+    const walk = (sel, root = scope) => {
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const titleBox = walk('ytcp-video-title #textbox, #title-textarea #textbox, [aria-label*="Add a title" i]');
+    const prog = walk('ytcp-video-upload-progress, .progress-label');
+    const picker = walk('ytcp-uploads-file-picker');
+    const pickerHidden = !picker || getComputedStyle(picker).display === "none" || picker.hasAttribute("hidden");
+    return Boolean((titleBox && titleBox.getBoundingClientRect().width > 20) || (prog && (prog.innerText || "").trim()) || pickerHidden);
+  }).catch(() => false);
+
+  const isMobileEnv = await ytExec(tabId, () => /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "")).catch(() => false);
+  const copyPasteCeiling = isMobileEnv ? YT_BIG_FILE_MOBILE : YT_BIG_FILE;
+  const forceCopyPaste = YT_UPLOAD_METHOD === "copy_paste";
+  const wantChooser = preferChooser || YT_FORCE_CHOOSER || YT_UPLOAD_METHOD === "chooser" || (!forceCopyPaste && sz > copyPasteCeiling);
+
+  // Method 1 (Default Mobile Desktop & <=40MB): Fast Copy-Paste / In-Memory DataTransfer / Drop WITHOUT Android native chooser
+  if (!wantChooser) {
+    try {
+      await ytStageFileInPage(tabId, file);
+
+      // Step 1A: Synthetic ClipboardEvent("paste") onto upload dialog
+      const pasteRes = await ytDispatchFileToPage(tabId, "copy_paste", "Filedata", "ytcp-uploads-file-picker");
+      if (pasteRes && pasteRes.ok) {
+        await YT_W(300);
+        if (await checkUploadStarted()) {
+          return { ok: true, method: "copy_paste", file: file.filename, bytes: sz };
+        }
+      }
+
+      // Step 1B: Direct DataTransfer onto hidden <input type="file"> (no native picker click)
+      const directRes = await ytDispatchFileToPage(tabId, "direct", "Filedata", "ytcp-uploads-file-picker");
+      if (directRes && directRes.ok) {
+        await YT_W(300);
+        if (await checkUploadStarted()) {
+          return { ok: true, method: "copy_paste_input", file: file.filename, bytes: sz };
+        }
+        return { ok: true, method: "data_transfer", file: file.filename, bytes: sz };
+      }
+
+      // Step 1C: Drag-and-Drop onto drop zone
+      const dropRes = await ytDispatchFileToPage(tabId, "drop", "Filedata", "ytcp-uploads-file-picker");
+      if (dropRes && dropRes.ok) {
+        await YT_W(300);
+        if (await checkUploadStarted()) {
+          return { ok: true, method: "copy_paste_drop", file: file.filename, bytes: sz };
+        }
+      }
+    } finally {
+      await ytExec(tabId, () => { window.__agYtPendingFile = null; window.__agYtBuf = []; }).catch(() => {});
+    }
+  }
+
+  // Method 2: Native AntiGem file chooser (for >40MB mobile / >20MB PC / explicit upload_method:"chooser")
+  if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
     const target = await ytGetElementCenterPoint(tabId, [
       '#select-files-button button',
       '#select-files-button',
@@ -1971,26 +2127,22 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
     }
   }
 
-  // Standard DataTransfer via direct or captured file input
+  // Final captured-input fallback
   await ytInstallFileCapture(tabId);
   try {
-    let pushed = await ytPushFileToInput(tabId, file, "direct", "Filedata");
-    if (!pushed || !pushed.ok) {
-      // Click Select Files button so file input gets captured
-      await ytExec(tabId, () => {
-        const walk = (sel, root = document) => {
-          try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
-          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-          let n = tw.currentNode;
-          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
-          return null;
-        };
-        const btn = walk('#select-files-button button, #select-files-button');
-        if (btn) btn.click();
-      });
-      await YT_W(600);
-      pushed = await ytPushFileToInput(tabId, file, "captured", "");
-    }
+    await ytExec(tabId, () => {
+      const walk = (sel, root = document) => {
+        try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+        return null;
+      };
+      const btn = walk('#select-files-button button, #select-files-button');
+      if (btn) btn.click();
+    });
+    await YT_W(350);
+    const pushed = await ytPushFileToInput(tabId, file, "captured", "");
     if (!pushed || !pushed.ok) {
       if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
         const up = await chrome.antigem.uploadFiles({
@@ -2000,7 +2152,7 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
       }
       throw new Error(`Could not attach video to YouTube Studio (${pushed && pushed.error || "input not found"}).`);
     }
-    return { ok: true, method: "data_transfer", file: file.filename, bytes: sz };
+    return { ok: true, method: "data_transfer_captured", file: file.filename, bytes: sz };
   } finally {
     await ytRestoreFileCapture(tabId);
   }
@@ -2029,7 +2181,9 @@ async function ytClickDeep(tabId, selectors, textRegex = null, opts = {}) {
       while (n) { if (n.shadowRoot) walk(n.shadowRoot, out); n = tw.nextNode(); }
       return out;
     };
-    const list = walk(document);
+    const activeRoot = document.querySelector("ytcp-text-menu[open], ytcp-playlist-dialog, ytcp-date-picker tp-yt-paper-dialog, ytcp-uploads-dialog, ytcp-video-metadata-editor, tp-yt-paper-dialog");
+    let list = activeRoot ? walk(activeRoot) : [];
+    if (!list.length) list = walk(document);
     const inActiveScope = (el) => Boolean(el.closest && el.closest("ytcp-uploads-dialog, tp-yt-paper-dialog, ytcp-video-visibility-select, ytcp-text-menu, ytcp-playlist-dialog, ytcp-video-metadata-editor"));
 
     const candidates = list.filter((e) => {
@@ -2566,17 +2720,11 @@ async function ytWriteTextbox(tabId, selectors, text, dbg, { maxLen = 5000, labe
   }
 
   const writeOnce = async () => {
-    // Grant real user activation/focus before insertion tiers
-    if (boxState && boxState.tapCoords) {
-      await ytTrustedTap(tabId, boxState.tapCoords);
-      await YT_W(140);
-    }
-
-    // Tier 1 & 2: Synthetic ClipboardEvent("paste") -> clean line-by-line execCommand
+    // Tier 1 & 2: Instant in-page ClipboardEvent("paste") -> lines (avoids triggering mobile soft keyboard unless fallback needed)
     for (const mode of ["paste", "lines"]) {
       const st = await runBoxOp(mode, clean);
       if (!st || !st.found) continue;
-      await YT_W(160);
+      await YT_W(120);
       const stCheck = await runBoxOp("verify");
       const textAfter = (stCheck && stCheck.text) || st.text || "";
       const v = ytVerifyTextValue(textAfter, clean, { stemHint, checkTitleLength });
@@ -2586,36 +2734,38 @@ async function ytWriteTextbox(tabId, selectors, text, dbg, { maxLen = 5000, labe
       if (st.isInput) break;
     }
 
-    // Tier 3: Trusted tap + CDP Input.insertText line by line
+    // Tier 3: Trusted tap + on-demand CDP Input.insertText line by line
     if (dbg) {
-      const focused = await runBoxOp("focus");
-      if (focused && focused.tapCoords) {
-        await ytTrustedTap(tabId, focused.tapCoords);
-        await YT_W(140);
-      }
-      await runBoxOp("clear");
-      await ytSelectAll(tabId);
-      await ytKey(tabId, "Backspace");
-      await YT_W(100);
-      await runBoxOp("clear");
+      const cdpRes = await ytRunWithDbg(tabId, dbg, async (hasDbg) => {
+        if (!hasDbg) return null;
+        const focused = await runBoxOp("focus");
+        if (focused && focused.tapCoords) {
+          await ytTrustedTap(tabId, focused.tapCoords);
+          await YT_W(120);
+        }
+        await runBoxOp("clear");
+        await ytSelectAll(tabId);
+        await ytKey(tabId, "Backspace");
+        await YT_W(80);
+        await runBoxOp("clear");
 
-      const rawLines = clean.split("\n");
-      for (let i = 0; i < rawLines.length; i++) {
-        if (rawLines[i]) await ytType(tabId, rawLines[i]);
-        if (i < rawLines.length - 1) await ytKey(tabId, "Enter");
-      }
-      await YT_W(240);
-      const stCheck = await runBoxOp("verify");
-      const textAfter = (stCheck && stCheck.text) || "";
-      const v = ytVerifyTextValue(textAfter, clean, { stemHint, checkTitleLength });
-      if (v.ok) {
-        return { ok: true, method: "cdp_lines", text: textAfter };
-      }
+        const rawLines = clean.split("\n");
+        for (let i = 0; i < rawLines.length; i++) {
+          if (rawLines[i]) await ytType(tabId, rawLines[i]);
+          if (i < rawLines.length - 1) await ytKey(tabId, "Enter");
+        }
+        await YT_W(200);
+        const stCheck = await runBoxOp("verify");
+        const textAfter = (stCheck && stCheck.text) || "";
+        const v = ytVerifyTextValue(textAfter, clean, { stemHint, checkTitleLength });
+        return v.ok ? { ok: true, method: "cdp_lines", text: textAfter } : null;
+      });
+      if (cdpRes) return cdpRes;
     }
 
     // Tier 4: Direct textContent/value setter + synthetic Polymer sync
     const directSt = await runBoxOp("direct", clean);
-    await YT_W(180);
+    await YT_W(150);
     const directCheck = await runBoxOp("verify");
     const directText = (directCheck && directCheck.text) || (directSt && directSt.text) || "";
     const directV = ytVerifyTextValue(directText, clean, { stemHint, checkTitleLength });
@@ -2628,17 +2778,18 @@ async function ytWriteTextbox(tabId, selectors, text, dbg, { maxLen = 5000, labe
 
   let attempt = await writeOnce();
   if (!attempt.ok) {
-    await YT_W(350);
+    await YT_W(250);
     boxState = await runBoxOp("focus");
+    if (boxState && boxState.tapCoords) await ytTrustedTap(tabId, boxState.tapCoords);
     attempt = await writeOnce();
   }
   if (!attempt.ok) {
     throw new Error(`YouTube Studio ${label} did not retain clean text (got "${String(attempt.text || "").slice(0, 60)}").`);
   }
 
-  // Commit Polymer/Lit binding & re-verify after 700ms so late Studio filename prefill cannot overwrite Title/Desc
+  // Commit Polymer/Lit binding & re-verify smoothly so late filename prefill cannot overwrite Title/Desc
   await runBoxOp("commit");
-  await YT_W(700);
+  await YT_W(260);
   const settled = await runBoxOp("verify");
   const settledText = (settled && settled.text) || attempt.text || "";
   const settledV = ytVerifyTextValue(settledText, clean, { stemHint, checkTitleLength });
@@ -2997,7 +3148,7 @@ async function ytPickDropdownOption(tabId, triggerSelectors, patterns, dbg = fal
   }
 
   if (!menuReady || !menuReady.ok) {
-    if (dbg) await ytKey(tabId, "Escape").catch(() => {});
+    await ytRunWithDbg(tabId, dbg, async (has) => { if (has) await ytKey(tabId, "Escape").catch(() => {}); });
     return { ok: false, reason: "dropdown_menu_did_not_open" };
   }
 
@@ -3038,7 +3189,7 @@ async function ytPickDropdownOption(tabId, triggerSelectors, patterns, dbg = fal
   }, [patterns]).catch(() => ({ ok: false }));
 
   if (!pickRes || !pickRes.ok) {
-    if (dbg) await ytKey(tabId, "Escape").catch(() => {});
+    await ytRunWithDbg(tabId, dbg, async (has) => { if (has) await ytKey(tabId, "Escape").catch(() => {}); });
     return { ok: false, reason: "option_not_found" };
   }
   await YT_W(220);
@@ -3442,20 +3593,15 @@ async function ytSetShowMoreFields(tabId, opts, dbg) {
         let tagMethod = missing.length === 0 ? "already_present" : "none";
 
         if (missing.length > 0) {
-          if (st.tapCoords) {
-            await ytTrustedTap(tabId, st.tapCoords);
-            await YT_W(140);
-          }
-
-          // Tier 1: Synthetic ClipboardEvent("paste") of comma-separated missing tags
+          // Tier 1: Instant in-page ClipboardEvent("paste") of comma-separated tags (no mobile soft-keyboard pop-up)
           const beforePasteCount = (st.chips || []).length;
           const pasteStr = missing.join(",") + ",";
           await runTagsOp("paste_batch", pasteStr);
-          await YT_W(220);
+          await YT_W(160);
           st = await runTagsOp("inspect");
           if ((st.chips || []).length <= beforePasteCount && (st.inputValue || "").trim()) {
             await runTagsOp("tokenize_input");
-            await YT_W(180);
+            await YT_W(140);
             st = await runTagsOp("inspect");
           }
           let afterPasteMissing = getMissing(st.chips);
@@ -3468,76 +3614,77 @@ async function ytSetShowMoreFields(tabId, opts, dbg) {
             await runTagsOp("clear");
           }
 
-          // Tier 2: Probed Sequential Entry with CDP (trusted tap + Comma ',' vs 'Enter' probe on tag #1)
+          // Tier 2: On-demand CDP sequential fallback (trusted tap + Comma ',' vs 'Enter' probe on tag #1)
           if (missing.length > 0 && dbg) {
-            st = await runTagsOp("focus", "clear");
-            if (st && st.tapCoords) {
-              await ytTrustedTap(tabId, st.tapCoords);
-              await YT_W(140);
-            }
-            await runTagsOp("clear");
-            const beforeProbeCount = (st.chips || []).length;
-            let delimKey = ",";
-            await ytType(tabId, missing[0]);
-            await YT_W(50);
-            await ytKey(tabId, ",");
-            await YT_W(130);
-            let probeSt = await runTagsOp("inspect");
-            if ((probeSt.chips || []).length <= beforeProbeCount && (probeSt.inputValue || "").trim()) {
-              // Trailing comma didn't tokenize automatically — try Enter
-              await ytKey(tabId, "Enter");
-              await YT_W(130);
-              probeSt = await runTagsOp("inspect");
-              if ((probeSt.chips || []).length > beforeProbeCount) delimKey = "Enter";
-            }
-
-            let probeWorked = (probeSt.chips || []).length > beforeProbeCount;
-            if (!probeWorked) {
-              // One recovery tap + clear if initial OS focus missed
-              probeSt = await runTagsOp("focus", "clear");
-              if (probeSt && probeSt.tapCoords) {
-                await ytTrustedTap(tabId, probeSt.tapCoords);
-                await YT_W(150);
+            await ytRunWithDbg(tabId, dbg, async (hasDbg) => {
+              if (!hasDbg) return;
+              st = await runTagsOp("focus", "clear");
+              if (st && st.tapCoords) {
+                await ytTrustedTap(tabId, st.tapCoords);
+                await YT_W(120);
               }
-              await ytSelectAll(tabId);
-              await ytKey(tabId, "Backspace");
               await runTagsOp("clear");
+              const beforeProbeCount = (st.chips || []).length;
+              let delimKey = ",";
               await ytType(tabId, missing[0]);
-              await YT_W(50);
-              await ytKey(tabId, "Enter");
-              await YT_W(130);
-              probeSt = await runTagsOp("inspect");
-              if ((probeSt.chips || []).length > beforeProbeCount) {
-                delimKey = "Enter";
-                probeWorked = true;
+              await YT_W(45);
+              await ytKey(tabId, ",");
+              await YT_W(110);
+              let probeSt = await runTagsOp("inspect");
+              if ((probeSt.chips || []).length <= beforeProbeCount && (probeSt.inputValue || "").trim()) {
+                await ytKey(tabId, "Enter");
+                await YT_W(110);
+                probeSt = await runTagsOp("inspect");
+                if ((probeSt.chips || []).length > beforeProbeCount) delimKey = "Enter";
               }
-            }
 
-            if (probeWorked) {
-              tagMethod = tagMethod === "clipboard_paste" ? "clipboard_paste+cdp" : `cdp_${delimKey === "," ? "comma" : "enter"}`;
-              let afterProbeMissing = getMissing(probeSt.chips);
-              const queue = afterProbeMissing.slice(0, 24);
-              for (let idx = 0; idx < queue.length; idx++) {
-                if (idx > 0 && idx % 8 === 0) {
-                  const reSt = await runTagsOp("focus");
-                  if (reSt && reSt.tapCoords && !reSt.deepFocused) {
-                    await ytTrustedTap(tabId, reSt.tapCoords);
-                    await YT_W(100);
-                  }
+              let probeWorked = (probeSt.chips || []).length > beforeProbeCount;
+              if (!probeWorked) {
+                probeSt = await runTagsOp("focus", "clear");
+                if (probeSt && probeSt.tapCoords) {
+                  await ytTrustedTap(tabId, probeSt.tapCoords);
+                  await YT_W(130);
                 }
-                await ytType(tabId, queue[idx]);
-                await YT_W(35);
-                await ytKey(tabId, delimKey);
-                await YT_W(65);
+                await ytSelectAll(tabId);
+                await ytKey(tabId, "Backspace");
+                await runTagsOp("clear");
+                await ytType(tabId, missing[0]);
+                await YT_W(45);
+                await ytKey(tabId, "Enter");
+                await YT_W(110);
+                probeSt = await runTagsOp("inspect");
+                if ((probeSt.chips || []).length > beforeProbeCount) {
+                  delimKey = "Enter";
+                  probeWorked = true;
+                }
               }
-              await YT_W(220);
-              st = await runTagsOp("inspect");
-              missing = getMissing(st.chips);
-            } else if ((probeSt.inputValue || "").trim()) {
-              await ytSelectAll(tabId);
-              await ytKey(tabId, "Backspace");
-              await runTagsOp("clear");
-            }
+
+              if (probeWorked) {
+                tagMethod = tagMethod === "clipboard_paste" ? "clipboard_paste+cdp" : `cdp_${delimKey === "," ? "comma" : "enter"}`;
+                let afterProbeMissing = getMissing(probeSt.chips);
+                const queue = afterProbeMissing.slice(0, 24);
+                for (let idx = 0; idx < queue.length; idx++) {
+                  if (idx > 0 && idx % 8 === 0) {
+                    const reSt = await runTagsOp("focus");
+                    if (reSt && reSt.tapCoords && !reSt.deepFocused) {
+                      await ytTrustedTap(tabId, reSt.tapCoords);
+                      await YT_W(90);
+                    }
+                  }
+                  await ytType(tabId, queue[idx]);
+                  await YT_W(30);
+                  await ytKey(tabId, delimKey);
+                  await YT_W(55);
+                }
+                await YT_W(180);
+                st = await runTagsOp("inspect");
+                missing = getMissing(st.chips);
+              } else if ((probeSt.inputValue || "").trim()) {
+                await ytSelectAll(tabId);
+                await ytKey(tabId, "Backspace");
+                await runTagsOp("clear");
+              }
+            });
           }
 
           // Tier 3: JS per-tag fallback for any tags STILL missing
@@ -3579,7 +3726,7 @@ async function ytSetShowMoreFields(tabId, opts, dbg) {
       tabId,
       ['#category ytcp-dropdown-trigger', 'ytcp-form-select#category-select', '#category-container ytcp-dropdown-trigger'],
       [`^${esc}$`, esc],
-      Boolean(dbg)
+      dbg
     );
     details.category = catRes.ok ? (catRes.selected || opts.category) : catRes.reason;
   }
@@ -3594,7 +3741,7 @@ async function ytSetShowMoreFields(tabId, opts, dbg) {
       tabId,
       ['#language-input ytcp-dropdown-trigger', 'ytcp-video-language-select ytcp-dropdown-trigger'],
       patterns,
-      Boolean(dbg)
+      dbg
     );
     details.language = langRes.ok ? (langRes.selected || resolvedLang) : langRes.reason;
   }
@@ -3639,9 +3786,10 @@ async function ytVerifyDetailsStep(tabId, expected = {}) {
       const st = getComputedStyle(el);
       return b.width > 12 && b.height > 8 && st.display !== "none" && st.visibility !== "hidden";
     };
-    const walk = (sel, root = document) => {
+    const activeScope = document.querySelector("ytcp-uploads-dialog, ytcp-video-metadata-editor") || document;
+    const walk = (sel, root = activeScope) => {
       const all = walkAll(sel, root);
-      return all.find(isVis) || all[0] || null;
+      return (all.find(isVis) || all[0]) || (root !== document ? walkAll(sel, document).find(isVis) || walkAll(sel, document)[0] : null);
     };
     const isChecked = (el) => Boolean(el && (el.hasAttribute("checked") || el.getAttribute("aria-checked") === "true"));
 
@@ -4037,23 +4185,26 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
           dateState = await readDateTrigger();
           if (matchesTargetDate(dateState.triggerText) && !dateState.dialogOpen) break;
 
-          // Tier 2: CDP select-all + insertText + Enter
+          // Tier 2: On-demand CDP select-all + insertText + Enter
           if (dbg) {
-            if (!dateState.dialogOpen) {
-              await ytClickDeep(tabId, ['#datepicker-trigger', 'ytcp-date-picker ytcp-text-dropdown-trigger'], null, { blurFirst: true, preferTrustedTap: true });
-              await YT_W(220);
-            }
-            if (dateInputReady.tapCoords) {
-              await ytTrustedTap(tabId, dateInputReady.tapCoords);
-              await YT_W(120);
-            }
-            await ytSelectAll(tabId);
-            await ytKey(tabId, "Backspace");
-            await YT_W(60);
-            await ytType(tabId, cand);
-            await ytKey(tabId, "Enter");
-            await YT_W(350);
-            dateState = await readDateTrigger();
+            await ytRunWithDbg(tabId, dbg, async (hasDbg) => {
+              if (!hasDbg) return;
+              if (!dateState.dialogOpen) {
+                await ytClickDeep(tabId, ['#datepicker-trigger', 'ytcp-date-picker ytcp-text-dropdown-trigger'], null, { blurFirst: true, preferTrustedTap: true });
+                await YT_W(200);
+              }
+              if (dateInputReady.tapCoords) {
+                await ytTrustedTap(tabId, dateInputReady.tapCoords);
+                await YT_W(100);
+              }
+              await ytSelectAll(tabId);
+              await ytKey(tabId, "Backspace");
+              await YT_W(50);
+              await ytType(tabId, cand);
+              await ytKey(tabId, "Enter");
+              await YT_W(280);
+              dateState = await readDateTrigger();
+            });
             if (matchesTargetDate(dateState.triggerText) && !dateState.dialogOpen) break;
           }
         }
@@ -4086,7 +4237,7 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
       // Close calendar popup cleanly if still open so backdrop never intercepts Time input
       dateState = await readDateTrigger();
       if (dateState.dialogOpen) {
-        if (dbg) await ytKey(tabId, "Escape").catch(() => {});
+        await ytRunWithDbg(tabId, dbg, async (hasDbg) => { if (hasDbg) await ytKey(tabId, "Escape").catch(() => {}); });
         await ytBlurKeyboardAndSettle(tabId);
         dateState = await readDateTrigger();
       }
@@ -4130,10 +4281,7 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
   let timeState = await getTimeInputState();
   if (timeState.found && !matchesTargetTime(timeState.val)) {
     for (const tCand of timeCandidates) {
-      await ytTrustedTap(tabId, timeState.tapCoords);
-      await YT_W(160);
-
-      // Tier 1: Native value setter + input/change + matching dropdown option or Enter
+      // Tier 1: Direct DOM value setter + input/change + matching dropdown option or Enter (zero mobile keyboard thrash)
       await ytExec(tabId, (tStr) => {
         const walkAll = (sel, root = document, acc = []) => {
           try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
@@ -4165,25 +4313,27 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
           }
         }
       }, [tCand]).catch(() => {});
-      await YT_W(220);
-      await ytBlurKeyboardAndSettle(tabId);
+      await YT_W(180);
       timeState = await getTimeInputState();
       if (matchesTargetTime(timeState.val)) break;
 
-      // Tier 2: CDP select-all + insertText + Enter + Tab/blur
+      // Tier 2: On-demand CDP select-all + insertText + Enter + Tab/blur
       if (dbg) {
-        await ytTrustedTap(tabId, timeState.tapCoords);
-        await YT_W(150);
-        await ytSelectAll(tabId);
-        await ytKey(tabId, "Backspace");
-        await YT_W(60);
-        await ytType(tabId, tCand);
-        await YT_W(120);
-        await ytKey(tabId, "Enter");
-        await YT_W(120);
-        await ytKey(tabId, "Tab");
-        await ytBlurKeyboardAndSettle(tabId);
-        timeState = await getTimeInputState();
+        await ytRunWithDbg(tabId, dbg, async (hasDbg) => {
+          if (!hasDbg) return;
+          await ytTrustedTap(tabId, timeState.tapCoords);
+          await YT_W(130);
+          await ytSelectAll(tabId);
+          await ytKey(tabId, "Backspace");
+          await YT_W(50);
+          await ytType(tabId, tCand);
+          await YT_W(100);
+          await ytKey(tabId, "Enter");
+          await YT_W(100);
+          await ytKey(tabId, "Tab");
+          await ytBlurKeyboardAndSettle(tabId);
+          timeState = await getTimeInputState();
+        });
         if (matchesTargetTime(timeState.val)) break;
       }
     }
@@ -4334,7 +4484,8 @@ async function ytPublish(rawArgs = {}) {
   let visibility = pre.visibility;
   const title = pre.title;
   const channelId = statusCheck.channel_id;
-  YT_FORCE_CHOOSER = args.upload_method === "chooser";
+  YT_UPLOAD_METHOD = String(args.upload_method || "auto").toLowerCase();
+  YT_FORCE_CHOOSER = YT_UPLOAD_METHOD === "chooser";
 
   const studioUrl = channelId ? `${YT_ORIGIN}/channel/${channelId}/videos/upload` : YT_ORIGIN;
   await ytSaveCheckpoint(jobId, {
@@ -4385,13 +4536,19 @@ async function ytPublish(rawArgs = {}) {
             'ytcp-button', 'button[aria-label*="Create" i]', '[aria-label="Create"]'
           ], "^Create$", { blurFirst: true, preferTrustedTap: true });
           if (!createRes.clicked) throw new Error("YouTube Studio Create button not found.");
-          await YT_W(900);
+          await ytWaitFor(tabId, () => {
+            const items = document.querySelectorAll('tp-yt-paper-item#text-item-0, [test-id="upload-beta"], ytcp-text-menu tp-yt-paper-item');
+            return items.length ? { ok: true } : null;
+          }, [], 2500, 180);
           const uploadRes = await ytClickDeep(tabId, [
             'tp-yt-paper-item#text-item-0', '[test-id="upload-beta"]', 'tp-yt-paper-item', 'ytcp-text-menu tp-yt-paper-item'
           ], "Upload video", { blurFirst: true, preferTrustedTap: true });
           if (!uploadRes.clicked) throw new Error("Upload videos menu item not found.");
         }
-        await YT_W(900);
+        await ytWaitFor(tabId, () => {
+          const dlg = document.querySelector("ytcp-uploads-dialog");
+          return dlg && (dlg.querySelector("ytcp-uploads-file-picker") || dlg.shadowRoot?.querySelector("ytcp-uploads-file-picker")) ? { ok: true } : null;
+        }, [], 3500, 200);
       }
 
       // Step 0: Attach video file
@@ -4415,8 +4572,8 @@ async function ytPublish(rawArgs = {}) {
       if (!formReady || !formReady.ok) throw new Error("YouTube Studio Details form did not appear after attaching video.");
 
       // Step 1: Details — Title, Description, Thumbnail, Playlist, Audience, Show More
-      // Wait briefly so Studio finishes its async filename prefill before we overwrite Title cleanly
-      await YT_W(650);
+      // Wait briefly so Studio finishes async filename prefill before Title write
+      await YT_W(220);
       await ytDeepLockAssert(tabId, channelId);
       await ytDeepLockUpdateStage(tabId, "Step 1: Metadata & Thumbnail");
       const fileStemHint = String(videoFile.filename || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
@@ -4524,7 +4681,7 @@ async function ytPublish(rawArgs = {}) {
       await ytDeepLockAssert(tabId, channelId);
       await ytDeepLockUpdateStage(tabId, "Step 2: Video Elements");
       await ytClickDeep(tabId, ['#next-button ytcp-button', '#next-button'], null, { blurFirst: true, preferTrustedTap: true });
-      await YT_W(1200);
+      await YT_W(450);
       const elemRes = await ytHandleVideoElements(tabId, args);
       if (elemRes.subtitles || elemRes.end_screen) steps.push("video_elements");
 
@@ -4532,10 +4689,10 @@ async function ytPublish(rawArgs = {}) {
       await ytDeepLockAssert(tabId, channelId);
       await ytDeepLockUpdateStage(tabId, "Step 3: Copyright Checks");
       await ytClickDeep(tabId, ['#next-button ytcp-button', '#next-button'], null, { blurFirst: true, preferTrustedTap: true });
-      await YT_W(1500);
+      await YT_W(600);
       let checksRes = await ytInspectChecksStep(tabId);
       if (checksRes.still_checking) {
-        await YT_W(2500);
+        await YT_W(1200);
         checksRes = await ytInspectChecksStep(tabId);
       }
       steps.push(checksRes.has_warning ? "checks:warning" : "checks:ok");
@@ -4570,7 +4727,7 @@ async function ytPublish(rawArgs = {}) {
       await ytDeepLockAssert(tabId, channelId);
       await ytDeepLockUpdateStage(tabId, "Step 4: Visibility & Safety Gate");
       await ytClickDeep(tabId, ['#next-button ytcp-button', '#next-button'], null, { blurFirst: true, preferTrustedTap: true });
-      await YT_W(1200);
+      await YT_W(450);
 
       // Ensure upload transfer finishes before saving/publishing
       const uploadState = await ytWaitUploadComplete(tabId);
@@ -4578,7 +4735,7 @@ async function ytPublish(rawArgs = {}) {
 
       if (args.save_draft) {
         await ytClickDeep(tabId, ['ytcp-uploads-dialog #close-button', '#close-button'], null, { blurFirst: true, preferTrustedTap: true });
-        await YT_W(1000);
+        await YT_W(400);
         await ytUpdateCheckpoint(jobId, { stage: "draft_saved", video_id: assignedVideoId, video_url: assignedVideoUrl || studioUrl });
         return {
           __proof: !args.no_proof,
@@ -4645,9 +4802,9 @@ async function ytPublish(rawArgs = {}) {
 
       // Wait for confirmation modal or dialog close (never auto-retry after clicking Publish/Save)
       try {
-        await YT_W(2500);
+        await YT_W(1100);
         await ytClickDeep(tabId, ['ytcp-video-share-dialog #close-button', 'tp-yt-paper-dialog #close-button', 'ytcp-button'], "^Close$").catch(() => {});
-        await YT_W(800);
+        await YT_W(350);
       } catch (postErr) {
         const e = new Error(`Upload was submitted but confirmation failed: ${postErr.message}`);
         e.submitted = true;
@@ -5164,8 +5321,13 @@ async function ytProof(status, title, videoUrl) {
   const tab = await ytEnsureTab(listUrl, { navigate: false });
   await ytLock(tab.id, true);
   try {
-    await ytNavigate(tab.id, listUrl);
-    await YT_W(2200);
+    const curUrl = await ytExec(tab.id, () => location.href).catch(() => "");
+    if (!curUrl.includes("/videos/upload")) {
+      await ytNavigate(tab.id, listUrl);
+      await YT_W(700);
+    } else {
+      await YT_W(450);
+    }
     const needle = String(title || "").trim().slice(0, 35);
     const found = await ytWaitFor(tab.id, (n) => {
       const walkAll = (sel, root = document, acc = []) => {
@@ -5181,8 +5343,8 @@ async function ytProof(status, title, videoUrl) {
       if (!hit) return null;
       hit.scrollIntoView({ block: "center" });
       return { ok: true, snippet: (hit.innerText || "").replace(/\s+/g, " ").slice(0, 160) };
-    }, [needle], 15000, 800);
-    await YT_W(800);
+    }, [needle], 12000, 600);
+    await YT_W(300);
     const shot = await ytCapture(tab.id, `yt_${status}_${stamp}`);
     return { ok: !!found, confirmed_in_studio: !!found, where: videoUrl || listUrl, snippet: found && found.snippet, screenshot: shot };
   } finally {

@@ -40,7 +40,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "1.9.2";
+const PLUGIN_VERSION = "1.9.3";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();
