@@ -40,7 +40,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "1.9.1";
+const PLUGIN_VERSION = "1.9.2";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();
@@ -616,230 +616,259 @@ function generateYouTubeTags({ topic, keywords = [], isShort = false, channelNam
 
 const YT_THUMBNAIL_STYLE_MODES = {
   realistic: {
-    render_spec: "Authentic 35mm/50mm commercial DSLR editorial photography, natural studio softbox lighting, tactile real-world textures (walnut, brushed aluminum, cotton cardstock, camera glass), true filmic color grading",
-    lighting_bias: "Soft overhead studio diffuser key with gentle practical warm desk or window separation"
+    render_spec: "Natural 35mm documentary & creator photography (Kodak Portra 400 / Sony FX3 filmic still), candid human micro-detail, natural daylight or practical lamp key, subtle authentic 35mm grain, zero airbrushed wax skin or glossy CGI",
+    lighting_bias: "Motivated practical lamp or window daylight with deep natural shadows"
+  },
+  documentary: {
+    render_spec: "Investigative Leica 35mm archival editorial photograph, moody practical desk lamp pool, genuine physical paper, concrete and worn metal textures, unpolished analog realism",
+    lighting_bias: "Focused overhead warm tungsten lamp falling off cleanly into dark charcoal shadows"
   },
   anime: {
-    render_spec: "Refined hand-painted theatrical cel key illustration (Makoto Shinkai / Studio Ghibli clarity), crisp ink linework, warm painted daylight backgrounds, zero particle clutter",
-    lighting_bias: "Clean directional daylight sunlight with natural atmospheric sky depth"
+    render_spec: "1990s hand-painted theatrical cel anime key frame (clean inked linework and hand-painted gouache backgrounds), natural morning/evening light, zero glowing digital particles",
+    lighting_bias: "Warm directional window or sky light casting clean cel shadow shapes"
   },
   illustration: {
-    render_spec: "Clean Swiss modernist editorial poster & Vox cut-paper collage illustration, crisp flat shapes, subtle natural cardstock grain, disciplined 3-color palette, zero plastic CGI shine",
-    lighting_bias: "Soft overhead daylight casting natural two-tier paper contact shadows"
+    render_spec: "Authentic Vox / NYT cut-paper & halftone print editorial collage on warm cream cotton cardstock, matte offset ink and real scissors-cut edges, restrained 3-color palette, zero 3D plastic extrusions",
+    lighting_bias: "Flat diffused tabletop light casting crisp real paper-cut depth shadows"
   }
 };
 
-// Human commercial-studio & editorial thumbnail blueprints (no AI-slop holograms/crystal brains/neon rings)
+// Proven YouTube Creator & Editorial Documentary Thumbnail Archetypes (zero AI-slop / zero fake charts / zero template pills)
 const YT_THUMBNAIL_PRESETS = {
   swiss_youtube_growth: {
-    label: "Swiss Editorial YouTube Growth",
-    camera_optics: "35mm f/1.8 natural wide-medium editorial studio framing with crisp foreground-to-backdrop separation",
-    lighting_setup: "Diffused overhead commercial softbox key light paired with clean edge separation",
-    color_palette: "matte charcoal backdrop, signal crimson red, cobalt slate blue, warm amber accent, crisp off-white",
-    material_physics: "matte cotton cardstock cards, crisp minimalist flat analytics panel, clean coral-red upward chart line, fine film grain",
+    label: "Editorial Story & Growth Tension",
+    camera_optics: "35mm natural documentary portrait framing at f/2.0 with crisp shallow background bokeh",
+    lighting_setup: "Warm practical key light against a quiet shadowy wall with one saturated crimson accent prop",
+    color_palette: "deep slate charcoal, off-white paper, signal crimson red, muted walnut",
+    material_physics: "real human expression, matte cardstock or physical prop, subtle 35mm grain (screens turned away or softly blurred with zero tiny unreadable text)",
     spatial_layers: {
-      foreground: "studio-lit expressive creator or clean hardware centerpiece anchored neatly beside a crisp upward red growth line",
-      midground: "one clean minimal frosted metric card with simple bold readout (no tiny cluttered dashboards)",
-      background: "asymmetric matte charcoal or warm off-white Swiss editorial backdrop with 40% clean negative space"
+      foreground: "expressive creator or concrete focal prop framed cleanly on the right third",
+      midground: "subtle real physical contrast object or hand-drawn red marker strike on paper",
+      background: "uncluttered dark matte room leaving clean open space on the left third"
     },
-    typography_style: "flat heavyweight condensed Helvetica/Druk display letters in crisp off-white with clean subtle shadow for instant mobile readability"
+    typography_style: "heavy condensed flat white grotesque type anchored on open left third"
   },
   split_before_after: {
-    label: "Clean Editorial 50/50 Comparison Split",
-    camera_optics: "28mm symmetrical side-by-side editorial comparison framing with razor-straight vertical hairline divider",
-    lighting_setup: "Muted cool desaturated fluorescent tone on the left vs bright balanced studio daylight on the right",
-    color_palette: "cool muted charcoal on the left transitioning cleanly into crisp daylight neutral and forest emerald on the right",
-    material_physics: "tactile real-world desk props showing cluttered broken friction on left vs tidy single-action workstation on right, zero cartoon sparks",
+    label: "Real-World 50/50 Contrast Split",
+    camera_optics: "28mm straight-on symmetrical documentary comparison divided cleanly down the vertical center",
+    lighting_setup: "Cold dreary overcast fluorescent look on the left contrasted against bright warm sunlit clarity on the right",
+    color_palette: "cold desaturated grey-blue left vs warm golden daylight neutral right with crisp thin white center divider",
+    material_physics: "real-world environmental contrast — genuine tangled chaos on left vs calm minimal setup on right",
     spatial_layers: {
-      foreground: "clean straight vertical white divider line and simple flat directional arrow guiding the eye left to right",
-      midground: "left half depicts a real cluttered problem setup with small crisp red badge while right half shows streamlined calm result with small green check tag",
-      background: "two-tone studio matte backdrop built for instant 0.3-second comprehension"
+      foreground: "razor-straight thin white vertical center divider",
+      midground: "left frame shows visible physical struggle/mess; right frame shows calm resolved outcome",
+      background: "two authentic contrasting environments legible at thumbnail size"
     },
-    typography_style: "clean flat ultra-bold sans headline anchored upper-left in high-contrast white with subtle drop shadow"
+    typography_style: "bold flat sans label anchored clean top-left"
   },
   dual_exposure_portrait: {
-    label: "Editorial Magazine Documentary Portrait",
-    camera_optics: "85mm f/1.8 crisp documentary portrait composition layered cleanly over large silver-gelatin print backdrop",
-    lighting_setup: "High-contrast monochrome studio bounce key behind a natural DSLR foreground portrait lit cleanly from one side",
-    color_palette: "deep silver-black monochrome backdrop, natural true-to-life foreground color, crisp off-white and signal-red accent rule",
-    material_physics: "authentic medium-format film grain on monochrome background contrasted against sharp natural textures and a clean 2px matte framing rule",
+    label: "Documentary Close-Up & Archival Print",
+    camera_optics: "85mm f/1.8 intimate documentary portrait layered cleanly over silver-gelatin archival backdrop",
+    lighting_setup: "Dramatic single-side studio bounce light separating natural skin texture against dark silver-black backdrop",
+    color_palette: "charcoal black, silver-gelatin monochrome, natural human skin tones, one signal red hairline accent",
+    material_physics: "authentic medium-format film grain, real hair strands and eyes in tack-sharp focus",
     spatial_layers: {
-      foreground: "razor-sharp full-color focal subject or real prop cleanly stepping across a minimal matte editorial hairline frame",
-      midground: "soft high-contrast black-and-white documentary portrait layered quietly behind foreground subject",
-      background: "refined neutral charcoal studio backdrop keeping 100% focus on expression and headline"
+      foreground: "candid high-emotion close-up portrait (subtle determination, shock, or focus — never exaggerated cartoon faces) on right third",
+      midground: "faded black-and-white archival scene quietly veiled behind",
+      background: "deep dark shadow field leaving clean left breathing room"
     },
-    typography_style: "bold clean magazine block title in crisp white with restrained architectural shadow"
+    typography_style: "stark white condensed magazine display type with clean shadow separation"
   },
   spatial_typography_3d: {
-    label: "Editorial Paper-Depth Typography Lockup",
-    camera_optics: "35mm slight low-angle commercial hero shot creating clean layered foreground-to-type depth",
-    lighting_setup: "Diffused overhead gallery softbox casting soft natural contact shadows from foreground subject onto crisp matte type",
-    color_palette: "deep off-black matte studio sweep, crisp chalk-white architectural typography, and one signal terracotta or emerald accent badge",
-    material_physics: "real physical foreground prop overlapping large clean matte flat background letterforms with soft natural paper depth",
+    label: "Editorial Poster Subject-Over-Type",
+    camera_optics: "35mm low-angle editorial hero framing with genuine physical depth",
+    lighting_setup: "Overhead diffused key light casting soft grounded contact shadow behind physical foreground subject",
+    color_palette: "deep matte off-black wall, stark chalk-white matte letters, warm brass or terracotta accent",
+    material_physics: "physical hero object cleanly positioned in front of matte painted background letters",
     spatial_layers: {
-      foreground: "studio-lit physical hero prop positioned cleanly overlapping bottom edge of oversized background headline",
-      midground: "subtle natural depth plane shadow separating type from matte wall",
-      background: "uncluttered matte tonal studio wall with generous breathing space"
+      foreground: "single iconic real-world hero object anchored firmly in lower-center foreground",
+      midground: "subtle natural cast shadow between object and matte wall",
+      background: "quiet uncluttered dark matte plaster wall"
     },
-    typography_style: "colossal clean flat condensed display lettering woven cleanly behind the foreground prop with one minimal solid accent tag"
+    typography_style: "colossal flat matte white architectural sans lettering partially tucked behind foreground subject"
   },
   dark_neon_saas_dashboard: {
-    label: "Dark-Mode Pro UI & Product Showcase",
-    camera_optics: "35mm angled commercial product-and-screen shot with shallow natural depth of field",
-    lighting_setup: "Soft overhead warm-neutral studio strip light isolating clean aluminum laptop or monitor on dark matte desk",
-    color_palette: "matte obsidian, slate graphite, clean brushed silver, emerald accent pill, crisp off-white",
-    material_physics: "anodized aluminum enclosure, anti-glare glass screen displaying clean Linear/Apple-style interface card, natural soft contact shadow",
+    label: "Dark-Mode Pro Hardware & Studio Focus",
+    camera_optics: "35mm intimate over-shoulder or tabletop angle at f/1.8 shallow depth of field",
+    lighting_setup: "Warm practical tungsten desk lamp cutting across a dark room with soft screen rim light on hands",
+    color_palette: "deep matte charcoal, warm walnut wood, brushed dark aluminum, warm tungsten amber, clean off-white",
+    material_physics: "real brushed metal hardware, worn mechanical keyboard or camera lens, monitor slightly angled/out-of-focus in shallow bokeh so NO messy fake UI text appears",
     spatial_layers: {
-      foreground: "crisp brushed-aluminum device angled toward one clean floating dark-mode UI metric card",
-      midground: "minimal clean dark-mode interface graph showing clear upward line (no unreadable tiny text)",
-      background: "smooth matte charcoal-to-black studio backdrop with gentle softbox gradient falloff"
+      foreground: "expressive hands holding hardware or leaning beside dark matte laptop on the right",
+      midground: "softly blurred practical warm lamp and quiet workstation bokeh",
+      background: "dark unobstructed shadowy studio corner on top-left"
     },
-    typography_style: "clean geometric Inter/Space Grotesk sans headline in pure off-white with crisp contrast"
+    typography_style: "crisp matte white sans headline in dark open top-left space"
   },
   isometric_tech_cutaway: {
-    label: "Industrial Hardware Knolling & Technical Diagram",
-    camera_optics: "45-degree clean drafting and industrial tabletop perspective at f/5.6 studio sharpness",
-    lighting_setup: "Even overhead diffused studio softbox eliminating harsh glare across matte engineering components",
-    color_palette: "architectural matte slate grey, warm brushed copper, safety amber tag, matte off-white",
-    material_physics: "precision CNC-machined anodized metal parts arranged neatly knolling-style with crisp Dieter Rams style hairline pointer lines",
+    label: "Hands-On Hardware & Schematic Breakdown",
+    camera_optics: "45-degree clean overhead workshop photography at f/4.0 sharp detail",
+    lighting_setup: "Even diffused overhead shop daylight showing real metal, wire, and paper grain",
+    color_palette: "matte drafting slate, brushed aluminum, raw copper wire, subtle safety amber mark",
+    material_physics: "real disassembled hardware parts arranged neatly on a cutting mat with crisp physical caliper/ink line",
     spatial_layers: {
-      foreground: "cleanly arranged real hardware components or disassembled camera/audio module on matte drafting mat",
-      midground: "maximum 2 crisp minimal pointer callout tags highlighting the core structural change",
-      background: "neutral matte studio slate surface with soft natural ambient occlusion"
+      foreground: "authentic physical mechanism/device opened cleanly on drafting mat",
+      midground: "two clean thin graphic callout pointers leading to the broken/upgraded part",
+      background: "quiet neutral matte grey bench top with clean top-left open zone"
     },
-    typography_style: "heavy architectural grotesque headline anchored top-left with clean amber accent rule"
+    typography_style: "sharp architectural grotesque display title in crisp white"
   },
   tactile_workspace: {
-    label: "Pro Creator Desk & Real Studio Shot",
-    camera_optics: "35mm f/1.8 three-quarter over-the-shoulder creator desk framing with natural foreground depth",
-    lighting_setup: "3200K warm tungsten desk lamp key contrasted with soft natural window daylight bounce",
-    color_palette: "warm oiled walnut wood, brushed aluminum, deep slate shadow, crisp off-white and warm gold",
-    material_physics: "natural walnut grain, tactile mechanical controls, real calibrated studio monitor with clean readable UI, soft real shadows",
+    label: "Candid Creator Behind-The-Scenes Shot",
+    camera_optics: "35mm candid documentary over-the-shoulder shot in a real lived-in creator room",
+    lighting_setup: "Window daylight from one side balanced with warm 3000K desk lamp",
+    color_palette: "natural oiled oak, deep shadows, warm skin tone, crisp white",
+    material_physics: "authentic camera lens glass, dynamic XLR microphone boom, messy real notes/cables blurred gently behind",
     spatial_layers: {
-      foreground: "expressive hands, notebook, or XLR microphone framing lower edge leading naturally toward the main screen",
-      midground: "color-calibrated studio display showing a single crisp graphic result and clean highlight tag",
-      background: "softly blurred warm creator studio shelf with practical desk light leaving clean headline space"
+      foreground: "creator reacting naturally at desk beside real camera rig on right half",
+      midground: "warm out-of-focus monitor glow (zero readable gibberish UI text)",
+      background: "clean dark/uncluttered left wall space"
     },
-    typography_style: "punchy clean flat modern sans headline in crisp white and warm gold locked upper-left"
+    typography_style: "punchy flat white condensed sans text in clean upper-left"
   },
   classical_fusion: {
-    label: "Museum Editorial & Historical Documentary",
-    camera_optics: "50mm f/1.8 documentary cinema framing with quiet textured shadow falloff",
-    lighting_setup: "Focused museum gallery overhead track light carving texture from dark slate background",
-    color_palette: "warm stone ivory, aged bronze, deep museum charcoal, archival crimson accent mark",
-    material_physics: "carved limestone/plaster sculpture or genuine paper archival dossier clipped neatly with hand-drawn red ink circle",
+    label: "Investigative Dossier & Historical Proof",
+    camera_optics: "50mm moody documentary tabletop framing at f/2.0",
+    lighting_setup: "Single overhead practical reading lamp spotlighting paper evidence on dark wood table",
+    color_palette: "aged manila paper, charcoal slate, deep crimson wax/marker, warm tungsten gold",
+    material_physics: "real physical case folder, faded silver-print photo, red grease-pencil circle, brass object on dark oak",
     spatial_layers: {
-      foreground: "authentic museum artifact, leather archival ledger, or classical sculpture lit by clean directional spotlight",
-      midground: "crisp vintage black-and-white photograph clipping and simple red editorial marker loop",
-      background: "textured matte charcoal gallery wall with soft natural vignette"
+      foreground: "open archival photograph or key piece of physical evidence lit sharply in warm pool of light",
+      midground: "manila case file edge and subtle red ink circle (zero fake gibberish paragraphs)",
+      background: "dark shadowy walnut table fading to near-black at top-left"
     },
-    typography_style: "editorial high-contrast serif and condensed sans lockup in warm ivory and signal crimson"
+    typography_style: "stark editorial ivory condensed headline in open shadow space"
   },
   surreal_metaphor: {
-    label: "Editorial Magazine Conceptual Tabletop Metaphor",
-    camera_optics: "35mm studio editorial lens giving physical weight and graphic clarity to a clever visual metaphor",
-    lighting_setup: "Warm directional softbox key paired with clean studio fill for sharp silhouette separation",
-    color_palette: "warm travertine, deep slate cobalt, burnished brass, clean signal coral, pure white",
-    material_physics: "tactile physical props on a real studio surface (brass balance scale, glass hourglass, wooden blocks, chess king) with soft natural shadow",
+    label: "Editorial Conceptual Physical Metaphor",
+    camera_optics: "50mm crisp commercial photography still isolating ONE bold real-world visual metaphor",
+    lighting_setup: "Directional natural hard-soft key light carving dramatic shape and shadow on real tabletop",
+    color_palette: "travertine stone, deep charcoal, burnished brass, vivid vermilion accent",
+    material_physics: "tangible physical metaphor photographed in real life — e.g. heavy padlock, tipped brass balance scale, burning match, cracked porcelain cup",
     spatial_layers: {
-      foreground: "one unmistakable grounded physical metaphor commanding half the frame in sharp commercial photography focus",
-      midground: "clean understated graphic indicator or secondary counter-weight prop reinforcing tension",
-      background: "clean uncluttered matte editorial backdrop preserving open space for bold type"
+      foreground: "one unmistakable bold physical object telling the whole conflict in 0.3 seconds",
+      midground: "subtle tension detail (tilting weight, snapped cord, single shadow)",
+      background: "clean uncluttered matte stone/charcoal sweep"
     },
-    typography_style: "heavy ultra-clean condensed sans title with subtle crisp dark shadow (no heavy plastic 3D bevels)"
+    typography_style: "heavy stark flat sans headline in open opposite third"
   },
   kinetic_blueprint: {
-    label: "Vox-Style Paper & Highlighter Editorial Collage",
-    camera_optics: "35mm overhead multi-plane paper collage composite with subtle real Z-axis shadow depth",
-    lighting_setup: "Even diffused daylight illuminating textured cotton cardstock and casting soft natural paper shadows",
-    color_palette: "warm archival cream paper, deep blueprint navy, vermilion red marker, signal highlighter yellow",
-    material_physics: "crisp B&W halftone newsprint cutout photos with thin white hand-cut borders, graph-paper grid, masking tape, red ink circle",
+    label: "Vox Archival Cutout & Editorial Collage",
+    camera_optics: "Flat overhead copy-stand scan composite with authentic real paper elevation",
+    lighting_setup: "Even copy-stand light highlighting paper grain and torn/cut edges",
+    color_palette: "warm archival cream paper, deep charcoal ink, bold vermilion red, solid cobalt blue",
+    material_physics: "crisp B&W halftone newspaper photo cutout placed over ONE bold solid flat crimson/cobalt geometric shape on textured graph paper",
     spatial_layers: {
-      foreground: "crisp halftone cutout subject/prop with clean white paper border circled boldly with red editorial ink arrow",
-      midground: "angled pinned archival index card beside a clean red upward line-chart spike",
-      background: "textured cream graph cardstock canvas with generous clean corner margins"
+      foreground: "real halftone cutout subject with narrow rough-cut white paper margin and single hand-drawn red marker arrow",
+      midground: "giant solid flat vermilion circle or cobalt block anchoring composition",
+      background: "warm textured cream graph paper canvas"
     },
-    typography_style: "bold Swiss grotesque black headline marked clearly with translucent signal-yellow highlighter stroke"
+    typography_style: "black Swiss grotesque type with translucent yellow marker stroke"
   },
   minimalist_monolith: {
-    label: "Minimalist Studio Product Hero",
-    camera_optics: "85mm f/1.8 medium-telephoto tabletop shot stripping away all background noise",
-    lighting_setup: "Overhead studio beauty dish casting a clean tight pool of warm light onto dark matte tabletop",
-    color_palette: "deep matte charcoal black, brushed titanium silver, warm brass gold, crisp off-white",
-    material_physics: "matte anodized metal or stone hero object sitting cleanly on textured dark slate with soft grounded reflection",
+    label: "Bold Object Macro Isolation",
+    camera_optics: "85mm macro prime lens stripping away every distraction except one iconic object",
+    lighting_setup: "Clean dramatic overhead rim light carving edges out of dark matte backdrop",
+    color_palette: "deep matte obsidian, brushed silver, warm amber rim highlight, pure white",
+    material_physics: "machined metal, smoked glass, leather or stone in tack-sharp macro focus",
     spatial_layers: {
-      foreground: "one unmistakable real-world hero object positioned cleanly on rule-of-thirds power point",
-      midground: "soft overhead pool of studio light sculpting the silhouette edges cleanly",
-      background: "clean matte dark charcoal fade guaranteeing effortless 0.3-second mobile thumbnail clarity"
+      foreground: "one oversized iconic object pushed cleanly onto the right third",
+      midground: "clean subtle contact reflection on dark surface",
+      background: "quiet seamless deep charcoal fade on left and bottom-right"
     },
-    typography_style: "giant clean flat white and gold sans headline in open negative space"
+    typography_style: "giant stark off-white condensed type on clean dark left third"
   }
 };
 
+const DANGLING_TAIL_WORDS = new Set([
+  "of", "to", "in", "on", "for", "with", "and", "or", "the", "a", "an",
+  "by", "from", "at", "into", "our", "your", "their", "my", "is", "are", "was", "were"
+]);
+
 function normalizeThumbHook(rawText, topic) {
-  const cleaned = String(rawText || topic || "WATCH THIS").replace(/#[a-zA-Z0-9_]+/g, "").trim();
-  const words = cleaned.split(/\s+/).filter((w) => !/^[-—:]+$/.test(w));
-  return (words.slice(0, 4).join(" ") || "WATCH THIS").replace(/[-—:,\s]+$/, "").toUpperCase();
+  const cleaned = String(rawText || topic || "THE REAL REASON")
+    .replace(/#[a-zA-Z0-9_]+/g, "")
+    .replace(/\b(full|complete|step[\s-]+by[\s-]+step|tutorial|guide|workflow|overview|watch\s+this)\b/gi, " ")
+    .replace(/[\s:—\-/|]+/g, " ")
+    .trim();
+  const words = cleaned.split(/\s+/).filter(Boolean).slice(0, 3);
+  while (words.length > 1 && DANGLING_TAIL_WORDS.has(words[words.length - 1].toLowerCase())) {
+    words.pop();
+  }
+  return (words.join(" ") || "ONE FIX").toUpperCase();
 }
 
-function defaultThumbSubtitle(topic, dominantHook = "") {
-  const hookLow = String(dominantHook || "").toLowerCase();
-  const low = String(topic || "").toLowerCase();
-  let tag = "FULL GUIDE";
-  if (/\b(fix|error|bug|mistake|broken|debug|warning|stop)\b/.test(low)) tag = "LIVE FIX";
-  else if (/\b(ai|agent|automation|workflow|mcp|bot|script)\b/.test(low)) tag = "AUTOPILOT";
-  else if (/\b(vs|compare|comparison|before|after)\b/.test(low)) tag = "REAL TEST";
-  else if (/\b(secret|truth|exposed|mystery|story|case|history)\b/.test(low)) tag = "CASE FILE";
-  else if (/\b(money|revenue|finance|business|growth|views|ctr)\b/.test(low)) tag = "PRO SYSTEM";
-  const tagWords = tag.toLowerCase().split(/\s+/).filter((w) => w.length >= 3);
-  if (tagWords.some((w) => hookLow.includes(w))) return "PRO SETUP";
-  return tag;
+function deriveThumbHookFromTopic(topic, niche = "tech_ai") {
+  const txt = String(topic || "").trim();
+  const pct = txt.match(/\b(\d{1,3}%)\b/);
+  if (pct && /\b(burn\s*out|quit|fail|lose|stop|drop|mistake|miss)\b/i.test(txt)) {
+    const verb = /\b(burn\s*out|quit)\b/i.test(txt) ? "QUIT" : (/\bfail\b/i.test(txt) ? "FAIL" : "MISS THIS");
+    return `${pct[1]} ${verb}`;
+  }
+  return buildComplementaryThumbHook(txt, txt, niche);
+}
+
+function defaultThumbSubtitle() {
+  // Never auto-stuff cheesy secondary promo badges ("FULL GUIDE", "AUTOPILOT"); only render if caller explicitly supplies subtitle.
+  return "";
 }
 
 function buildTopicVisualScene(topic, draftContext = "", niche = "tech_ai", archKey = "swiss_youtube_growth") {
   const combined = `${topic} ${draftContext}`.toLowerCase();
 
-  let coreSubject = `a clean DSLR studio tabletop composition illustrating "${topic}" featuring a color-calibrated monitor displaying one simple bold chart and neatly placed tactile tools`;
+  let coreSubject = `a candid documentary photograph capturing "${topic}" through one unmistakable real-world object and expressive human tension in natural shallow focus`;
   if (draftContext) {
-    coreSubject = `${draftContext.replace(/\.+$/, "")} styled cleanly for "${topic}" with realistic studio photography lighting and minimal editorial callout tags`;
+    coreSubject = `${draftContext.replace(/\.+$/, "")} staged as an authentic documentary photograph with natural imperfections and blurred background (zero tiny screen text)`;
+  } else if (/\b(burn\s*out|exhaust|quit|stress|overwhelm|late\s+night)\b/.test(combined)) {
+    coreSubject = "an exhausted creator resting elbows on an empty wooden table late at night beside a cold mug and switched-off camera in dim window light";
   } else if (/\b(youtube|studio|ctr|thumbnail|views|algorithm|channel|creator|upload|shorts)\b/.test(combined)) {
-    coreSubject = "a real creator workspace with a color-calibrated studio monitor showing a crisp red-to-green YouTube view curve beside a cinema camera and printed retention sheet";
+    coreSubject = "a tired creator staring intently at a single red view-drop warning note taped beside a real cinema camera in quiet late-evening studio light";
   } else if (/\b(fix|bug|error|broken|crash|mistake|fail|stop|debug|problem)\b/.test(combined)) {
-    coreSubject = "a real desk close-up contrasting a bold red warning marker note on a checklist with a clean verified green status screen on a matte laptop";
+    coreSubject = "hands resting beside an old brass alarm clock reading midnight and a bold red grease-pencil cross marked through an open paper notebook";
   } else if (/\b(ai|agent|automation|workflow|mcp|bot|code|coding|script|api|tech|saas|software)\b/.test(combined)) {
-    coreSubject = "a matte space-black laptop open on a tidy walnut desk showing clean minimal workflow blocks beside a tactile rotary controller and coffee cup in quiet studio lighting";
-  } else if (/\b(money|revenue|profit|finance|crypto|stock|startup|business|wealth|sales)\b/.test(combined)) {
-    coreSubject = "printed crisp financial bar charts, a brass fountain pen, and a dark-mode tablet showing a clean upward green milestone curve on dark slate";
-  } else if (/\b(story|mystery|secret|truth|crime|history|documentary|exposed|case)\b/.test(combined)) {
-    coreSubject = "a real kraft manila case dossier opened on a studio desk with authentic black-and-white archival photo clippings, masking tape, and red ink circle annotations under a warm lamp";
+    coreSubject = "a close-up over-the-shoulder shot of a developer turning away from a softly out-of-focus dark laptop monitor toward a clean steel desk lamp (no readable screen gibberish)";
+  } else if (/\b(money|revenue|profit|finance|crypto|stock|startup|business|wealth|sales|scam)\b/.test(combined)) {
+    coreSubject = "a heavy vintage brass balance scale on dark walnut stacked unevenly with torn paper bills against a single gold weight under overhead tungsten light";
+  } else if (/\b(story|mystery|secret|truth|crime|history|documentary|exposed|case|war|spy)\b/.test(combined)) {
+    coreSubject = "an open weathered kraft manila evidence dossier on dark oak beside a vintage black-and-white photograph pinned with a red grease-pencil circle under a warm reading lamp";
+  } else if (/\b(gym|workout|sleep|health|diet|muscle|running|fat)\b/.test(combined)) {
+    coreSubject = "an athlete paused catching breath in moody early-morning rain beside a stark bedside clock showing 3:14 AM in cold blue window light";
   } else if (niche === "motivation_mindset" || /\b(brain|focus|mindset|habit|dopamine|productivity)\b/.test(combined)) {
-    coreSubject = "an open dot-grid hardcover notebook, brass analog countdown timer, and noise-canceling headphones arranged cleanly in warm morning window light";
+    coreSubject = "a calm person standing alone by a bright morning window holding a heavy steel chain and open hardcover journal in natural film grain";
+  } else if (/\b(phone|camera|hardware|iphone|android|mic|lens|pc|gpu)\b/.test(combined)) {
+    coreSubject = "real hands dissecting exposed anodized metal and copper hardware components on a worn grey shop cutting mat in crisp daylight";
   }
 
   if (archKey === "split_before_after") {
     return draftContext
-      ? `clean 50/50 side-by-side comparison of ${coreSubject}, divided by a straight thin white hairline between muted desaturated failure on the left (small red X tag) and crisp bright resolved setup on the right (small green check badge)`
-      : `clean 50/50 editorial vertical split: cool desaturated cluttered left side with small red warning badge vs bright organized studio right side with clean emerald checkmark and ${coreSubject}`;
+      ? `authentic 50/50 split photograph contrasting ${coreSubject}: desaturated cold chaotic left half divided by a razor-straight thin white line from bright calm resolved right half`
+      : `authentic 50/50 comparison photograph divided by a straight thin white line: cold overcast frustrated left half vs bright sunlit resolved right half of ${coreSubject}`;
   }
   if (archKey === "isometric_tech_cutaway") {
-    return `45-degree clean knolling & industrial hardware diagram representing "${topic}", showing neatly laid out anodized aluminum parts and 2 crisp pointer callout lines on neutral matte drafting grey`;
+    return `clean overhead workshop photograph of real physical hardware parts and schematics for "${topic}" neatly laid on matte slate cutting mat (zero tiny fake labels)`;
   }
   if (archKey === "dual_exposure_portrait") {
-    return `clean editorial magazine dual-exposure composite: sharp DSLR full-color ${coreSubject} framed by a thin solid hairline border layered calmly over a soft monochrome silver-gelatin portrait backdrop`;
+    return `editorial documentary portrait where a candid full-color foreground reaction of ${coreSubject} sits sharply over a quiet silver-gelatin monochrome backdrop`;
   }
   if (archKey === "kinetic_blueprint") {
-    return `Vox-style tactile paper editorial collage of ${coreSubject}, rendered as sharp halftone cutouts with thin clean white cut-paper borders, red ink circle callout, and upward chart arrow on textured graph cardstock`;
+    return `authentic Vox-style cut-paper editorial collage of ${coreSubject}: crisp monochrome archival halftone cutout with thin hand-cut white border over a bold solid red circle on cream graph cardstock`;
   }
   if (archKey === "spatial_typography_3d") {
-    return `clean studio magazine depth composite where ${coreSubject} sits sharply in foreground subtly overlapping the lower edge of oversized matte flat background lettering`;
+    return `clean dramatic editorial hero shot where physical ${coreSubject} overlaps the lower edge of oversized matte flat background wall lettering`;
   }
   if (archKey === "tactile_workspace") {
-    return `natural three-quarter creator studio POV on warm walnut desk featuring hands, practical desk lamp glow, and clean workstation monitor displaying ${coreSubject}`;
+    return `authentic candid behind-the-scenes creator room shot featuring ${coreSubject}, natural window light and out-of-focus studio shelf`;
   }
   if (archKey === "classical_fusion") {
-    return `museum editorial documentary composition pairing sculptural plaster/stone artifact lighting and archival dossier clippings with ${coreSubject}`;
+    return `moody investigative documentary tabletop shot of ${coreSubject} lit cleanly by a single overhead tungsten lamp against dark charcoal shadow`;
   }
-  return `clean commercial studio tabletop composition anchored by ${coreSubject}, with generous 40% negative space for razor-clear headline legibility`;
+  if (archKey === "surreal_metaphor") {
+    return `stark conceptual editorial still-life photograph visualizing ${coreSubject} against an uncluttered stone wall`;
+  }
+  if (archKey === "minimalist_monolith") {
+    return `dramatic 85mm macro product isolation of ${coreSubject} emerging from deep dark matte shadow on the right third`;
+  }
+  return `compelling documentary photograph centered on ${coreSubject}, pushed cleanly to the right third with quiet open breathing space on the left`;
 }
 
 if (typeof YT_THUMBNAIL_PRESETS === "object" && !YT_THUMBNAIL_PRESETS.dark_pro_ui_showcase && YT_THUMBNAIL_PRESETS.dark_neon_saas_dashboard) {
@@ -855,48 +884,58 @@ function buildYtThumbnailPrompt(args = {}) {
   const preset = YT_THUMBNAIL_PRESETS[archKey] || YT_THUMBNAIL_PRESETS.swiss_youtube_growth;
   const styleKey = YT_THUMBNAIL_STYLE_MODES[args.style_mode] ? args.style_mode : "realistic";
   const styleSpec = YT_THUMBNAIL_STYLE_MODES[styleKey];
+  const cleanArtwork = Boolean(args.no_text || args.text_mode === "clean_artwork");
 
-  const rawHook = String(args.title_hook || args.title || topic);
-  const dominantHook = normalizeThumbHook(rawHook, topic);
-  const hookWords = rawHook.replace(/#[a-zA-Z0-9_]+/g, "").trim().split(/\s+/).filter((w) => !/^[-—:]+$/.test(w));
-  const rawSubtitle = args.subtitle != null
-    ? String(args.subtitle).trim()
-    : (hookWords.length > 4 ? hookWords.slice(4, 7).join(" ") : defaultThumbSubtitle(topic, dominantHook));
-  const subtitle = rawSubtitle.toUpperCase();
-  const colorPalette = String(args.color_palette || preset.color_palette).replace(/#[0-9A-Fa-f]{3,8}\b/g, "").replace(/\s*,\s*/g, ", ").replace(/^,\s*|,\s*$/g, "").replace(/\s{2,}/g, " ").trim() || preset.color_palette;
+  const dominantHook = args.title_hook
+    ? normalizeThumbHook(args.title_hook, topic)
+    : (args.title ? normalizeThumbHook(args.title, topic) : deriveThumbHookFromTopic(topic, detectedNiche.niche));
+  const subtitle = args.subtitle ? String(args.subtitle).trim().toUpperCase() : "";
+  const colorPalette = String(args.color_palette || preset.color_palette)
+    .replace(/#[0-9A-Fa-f]{3,8}\b/g, "")
+    .replace(/\s*,\s*/g, ", ")
+    .replace(/^,\s*|,\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim() || preset.color_palette;
   const draftContext = String(args.visual_scene || args.draft_prompt || "").trim();
 
   const safeZoneRule = aspect === "9:16"
-    ? "Compose focal subject and lettering cleanly inside the center 60% vertical zone, keeping upper caption edge and lower-right corner dark and unobstructed."
-    : "Frame cleanly on rule-of-thirds power points with high contrast at tiny mobile sizes, keeping 40% clean negative space and the lower-right corner dark and unobstructed.";
+    ? "Keep key subject centered inside the middle 60% vertical band, leaving the upper edge open and lower-right dark."
+    : "Push focal subject cleanly to the right third (or clean 50/50 split) so the left/top-left third stays calm and unobstructed and bottom-right stays dark for YouTube's timestamp badge.";
 
   const focalConcept = buildTopicVisualScene(topic, draftContext, detectedNiche.niche, archKey);
-  const badgeClause = subtitle
-    ? `Add one compact clean pill tag reading "${subtitle}" neatly tucked beside the headline.`
-    : "";
 
-  const antiAiClause = "Authentic human commercial art direction: real physical photography, tactile matte materials, clean flat editorial typography, and generous uncluttered negative space — zero synthetic CGI plastic skin, zero glowing crystal brains, zero floating holograms, zero sci-fi neon rings.";
+  const textDirective = cleanArtwork
+    ? "Artwork ONLY — strictly NO text, NO letters, NO numbers, NO watermarks, NO UI dashboards, keeping the left/top-left third quiet for crisp post-production typography."
+    : (subtitle
+        ? `Place ONLY short stark bold flat headline text reading "${dominantHook}" with a tiny subtle tag "${subtitle}" in the open left space (zero glowing bezels, zero extra tiny text elsewhere).`
+        : `Place ONLY 1 ultra-clean bold matte display phrase reading "${dominantHook}" in the quiet open left/top space with subtle shadow separation — zero secondary badges, zero buttons, zero extra text anywhere in the scene.`);
+
+  const realismDirective = "Genuine human photography and restrained editorial design: authentic skin texture, real physical imperfections, subtle 35mm grain — zero glossy CGI skin, zero crystal brains, zero glowing holograms, zero sci-fi neon rings, zero cheesy Canva icons or busy screen UI gibberish.";
 
   const prompt = [
-    `High-CTR ${aspect} YouTube thumbnail: ${styleSpec.render_spec}, framed via ${preset.camera_optics}.`,
-    `Scene: ${focalConcept}, against ${preset.spatial_layers.background}.`,
-    `Lighting & materials: ${preset.lighting_setup} with ${styleSpec.lighting_bias}; authentic ${preset.material_physics} in ${colorPalette}.`,
-    `Typography: render ${preset.typography_style} reading "${dominantHook}", crisp and readable at small mobile sizes. ${badgeClause} ${safeZoneRule} ${antiAiClause}`
+    `${aspect} cinematic still: ${styleSpec.render_spec}.`,
+    `${focalConcept}, captured via ${preset.camera_optics}.`,
+    `${preset.lighting_setup}; ${styleSpec.lighting_bias}; restrained ${colorPalette} tones and ${preset.material_physics}.`,
+    `${safeZoneRule} ${textDirective} ${realismDirective}`
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
 
+  const hookSlug = topic.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28) || "thumb";
   return {
     success: true,
     topic,
     title_hook: dominantHook,
     subtitle,
+    text_mode: cleanArtwork ? "clean_artwork" : "minimal_text",
     archetype: archKey,
     archetype_label: preset.label,
     style_mode: styleKey,
     aspect_ratio: aspect,
     enhanced_from_draft: Boolean(draftContext),
     ai_image_model_prompt: prompt,
+    compositor_command: `python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py --image "<flow_image_path>" --text "${dominantHook}" --aspect ${aspect} --out ~/yt-thumbs/${hookSlug}.jpg`,
     technical_blueprint: {
-      method: "MeiGen Pro Composite Method",
+      method: "Human Creator & Documentary Art-Direction Engine",
+      text_mode: cleanArtwork ? "clean_artwork" : "minimal_text",
       archetype: archKey,
       style_mode: styleKey,
       aspect_ratio: aspect,
@@ -931,19 +970,28 @@ function buildYtThumbnailABPrompts(args = {}) {
 
   const styleRotation = args.style_mode && YT_THUMBNAIL_STYLE_MODES[args.style_mode]
     ? [args.style_mode]
-    : ["realistic", "illustration", "realistic", "anime"];
-  const baseWords = normalizeThumbHook(topic, topic)
-    .split(/\s+/)
-    .filter((w) => /[a-zA-Z0-9\u0900-\u097F]/.test(w))
-    .slice(0, 2)
-    .join(" ") || "THIS SETUP";
-  const hookSuffixes = [
-    args.title_hook || normalizeThumbHook(topic, topic),
-    `STOP ${baseWords}`,
-    `WHY ${baseWords}`,
-    `INSIDE ${baseWords}`
+    : ["realistic", "documentary", "illustration", "anime"];
+  const titleWordsLow = new Set(topic.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3));
+  const angleCandidates = [
+    args.title_hook ? normalizeThumbHook(args.title_hook, topic) : deriveThumbHookFromTopic(topic, detectedNiche.niche),
+    "WHY IT FAILS",
+    "THE HIDDEN COST",
+    "ONE SIMPLE FIX",
+    "NO ONE KNEW",
+    "STOP THIS NOW",
+    "THE REAL REASON"
   ];
-  const badgeCycle = [args.subtitle || "", "LIVE FIX", "PRO SYSTEM", "2026"];
+  const hookSuffixes = [];
+  for (const cand of angleCandidates) {
+    if (hookSuffixes.includes(cand)) continue;
+    const cWords = cand.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3);
+    if (hookSuffixes.length === 0 || !cWords.some((w) => titleWordsLow.has(w))) {
+      hookSuffixes.push(cand);
+    }
+    if (hookSuffixes.length >= 4) break;
+  }
+  while (hookSuffixes.length < 4) hookSuffixes.push("THE TRUTH");
+  const badgeCycle = args.subtitle ? [args.subtitle] : ["", "", "", ""];
 
   const variants = selectedArchetypes.map((archKey, idx) => {
     const bp = buildYtThumbnailPrompt({
@@ -951,15 +999,17 @@ function buildYtThumbnailABPrompts(args = {}) {
       archetype: archKey,
       style_mode: styleRotation[idx % styleRotation.length],
       title_hook: hookSuffixes[idx],
-      subtitle: badgeCycle[idx]
+      subtitle: badgeCycle[idx] || ""
     });
     return {
       variant_id: String.fromCharCode(65 + idx),
       direction: `${bp.archetype_label} (${bp.style_mode})`,
       archetype: bp.archetype,
       style_mode: bp.style_mode,
+      text_mode: bp.text_mode,
       title_hook: bp.title_hook,
       ai_image_model_prompt: bp.ai_image_model_prompt,
+      compositor_command: bp.compositor_command,
       technical_blueprint: bp.technical_blueprint
     };
   });
@@ -995,19 +1045,19 @@ function buildComplementaryThumbHook(primaryTitle, topic, niche = "tech_ai") {
     String(primaryTitle || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3)
   );
   const poolByNiche = {
-    tech_ai: ["0 CLICK SETUP", "FULL AUTOPILOT", "3X FASTER NOW", "STOP DOING THIS", "BEFORE / AFTER", "HIDDEN LEVER"],
-    finance_business: ["REAL NUMBERS", "HIDDEN COST", "DO THIS INSTEAD", "ZERO TO LIVE", "WHY IT FAILED"],
-    story_explainer: ["WHAT HAPPENED", "THE REAL TRUTH", "EXPOSED", "NO ONE KNEW", "SECRET INSIDE"],
-    motivation_mindset: ["WATCH THIS FIRST", "CHANGE THIS NOW", "DAILY SYSTEM", "STOP WAITING"],
-    fitness_health: ["REAL RESULTS", "DAY 1 TO 30", "FIX THIS HABIT", "DO THIS DAILY"]
+    tech_ai: ["IT BROKE.", "ONE FIX", "$0 SETUP", "STOP THIS", "BEFORE/AFTER", "WHY IT FAILS"],
+    finance_business: ["REAL COST", "THE TRAP", "DO THIS FIRST", "$0 TO LIVE", "WHY IT FAILED"],
+    story_explainer: ["NO ONE KNEW", "THE TRUTH", "WHAT HAPPENED", "IT LIED.", "EXPOSED"],
+    motivation_mindset: ["DO THIS FIRST", "STOP WAITING", "THE SHIFT", "CHANGE ONE THING"],
+    fitness_health: ["DAY 1 TO 30", "FIX THIS", "REAL TEST", "STOP DOING THIS"]
   };
-  const candidates = [...(poolByNiche[niche] || poolByNiche.tech_ai), "WATCH THIS", "REAL PROOF", "GAME PLAN", "MUST SEE"];
+  const candidates = [...(poolByNiche[niche] || poolByNiche.tech_ai), "WHY IT FAILS", "REAL PROOF", "THE REAL REASON", "ONE FIX"];
   for (const cand of candidates) {
     const words = cand.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3);
     const overlap = words.filter((w) => titleWords.has(w));
     if (overlap.length === 0) return cand;
   }
-  return "WATCH THIS";
+  return "THE TRUTH";
 }
 
 function inferVideoUploadProfile({ videoPath = "", transcriptText = "", topic = "", duration = 0, isShort = false, niche = "tech_ai", category = "", channelName = "" } = {}) {
@@ -1380,11 +1430,12 @@ async function generateSeoFromTranscript(args = {}) {
 
   const chosenArchetype = args.archetype || selectContentArchetype(`${inferredTopic} ${transcriptText}`, config.archetype);
   const zeroOverlapHook = buildComplementaryThumbHook(primaryTitle, inferredTopic, niche);
-  const thumbBadge = defaultThumbSubtitle(inferredTopic, zeroOverlapHook);
   const thumbSpecArgs = {
     topic: inferredTopic,
     title_hook: zeroOverlapHook,
-    subtitle: thumbBadge,
+    ...(args.subtitle ? { subtitle: args.subtitle } : {}),
+    ...(args.text_mode ? { text_mode: args.text_mode } : {}),
+    ...(args.no_text != null ? { no_text: Boolean(args.no_text) } : {}),
     ...(args.visual_scene ? { visual_scene: args.visual_scene } : {}),
     ...(args.draft_prompt ? { draft_prompt: args.draft_prompt } : {}),
     aspect_ratio: isShort ? "9:16" : "16:9",
@@ -1492,12 +1543,14 @@ async function generateSeoFromTranscript(args = {}) {
     },
     thumbnail_hook_zero_overlap: zeroOverlapHook,
     ai_thumbnail_prompt: thumbPrompt.ai_image_model_prompt,
+    thumbnail_compositor_command: thumbPrompt.compositor_command,
     thumbnail_blueprint: thumbPrompt.technical_blueprint,
     thumbnail_ab_prompts: thumbAB.variants.map((v) => ({
       variant_id: v.variant_id,
       direction: v.direction,
       archetype: v.archetype,
       style_mode: v.style_mode,
+      compositor_command: v.compositor_command,
       ai_image_model_prompt: v.ai_image_model_prompt
     })),
     transcript_word_count: transcriptText ? transcriptText.split(/\s+/).length : 0
@@ -1726,6 +1779,8 @@ async function ytDeepxGenerate(kind, args = {}) {
         topic: args.topic,
         title_hook: args.title_hook,
         subtitle: args.subtitle,
+        text_mode: args.text_mode,
+        no_text: args.no_text,
         draft_prompt: args.draft_prompt,
         visual_scene: args.visual_scene,
         style_mode: args.style_mode,
@@ -1743,7 +1798,7 @@ async function ytDeepxGenerate(kind, args = {}) {
       return deepxNext({
         ...res,
         ab_mode: true,
-        ab_variants: ab.variants.map((v) => ({ variant_id: v.variant_id, direction: v.direction, archetype: v.archetype, style_mode: v.style_mode })),
+        ab_variants: ab.variants.map((v) => ({ variant_id: v.variant_id, direction: v.direction, archetype: v.archetype, style_mode: v.style_mode, compositor_command: v.compositor_command })),
         thumbnail_prompts: ab.deepx_batch_prompts
       });
     }
@@ -1751,6 +1806,8 @@ async function ytDeepxGenerate(kind, args = {}) {
       topic: args.topic || args.prompt,
       title_hook: args.title_hook,
       subtitle: args.subtitle,
+      text_mode: args.text_mode,
+      no_text: args.no_text,
       draft_prompt: args.draft_prompt,
       visual_scene: args.visual_scene,
       archetype: args.archetype,
@@ -1768,6 +1825,7 @@ async function ytDeepxGenerate(kind, args = {}) {
     return deepxNext({
       ...res,
       thumbnail_prompt: args.prompt || spec.ai_image_model_prompt,
+      compositor_command: spec.compositor_command,
       technical_blueprint: spec.technical_blueprint
     });
   }
@@ -2283,7 +2341,11 @@ async function ytCreativeAutopilot(args = {}) {
     automatic_chapters: args.automatic_chapters,
     comments_mode: args.comments_mode,
     srt_path: args.srt_path,
-    use_live_suggest: args.use_live_suggest
+    use_live_suggest: args.use_live_suggest,
+    text_mode: args.text_mode,
+    no_text: args.no_text,
+    visual_scene: args.visual_scene,
+    draft_prompt: args.draft_prompt
   });
 
   // Resolve existing thumbnail or discover latest Flow image if requested
@@ -2300,6 +2362,8 @@ async function ytCreativeAutopilot(args = {}) {
       topic: seo.topic,
       title_hook: seo.thumbnail_hook_zero_overlap,
       subtitle: seo.thumbnail_blueprint && seo.thumbnail_blueprint.typography && seo.thumbnail_blueprint.typography.secondary_badge,
+      text_mode: args.text_mode,
+      no_text: args.no_text,
       archetype: args.archetype || (seo.thumbnail_blueprint && seo.thumbnail_blueprint.archetype),
       style_mode: args.style_mode || "realistic",
       model: args.model,
@@ -2369,12 +2433,14 @@ async function ytCreativeAutopilot(args = {}) {
         : undefined,
       inferred_permissions: seo.inferred_permissions,
       thumbnail_design: {
-        method: "Human Studio & Editorial Blueprint Engine (prompt-only, anti-AI-slop) -> DeepX Google Flow",
+        method: "Human Creator & Documentary Art-Direction Engine (prompt-only + optional local DIN/Impact compositor) -> DeepX Google Flow",
+        text_mode: (args.no_text || args.text_mode === "clean_artwork") ? "clean_artwork" : "minimal_text",
         zero_overlap_hook: thumbHook,
         archetype: seo.thumbnail_blueprint && seo.thumbnail_blueprint.archetype,
         recommended_aspect_ratio: videoFormat.recommended_thumbnail_aspect || (seo.is_short ? "9:16" : "16:9"),
         short_thumb_note: seo.is_short ? "Shorts on YouTube Web Studio restrict custom thumbnail upload (unavailable_in_studio); mobile/API handles Short covers gracefully." : undefined,
         ai_thumbnail_prompt: seo.ai_thumbnail_prompt,
+        compositor_command: seo.thumbnail_compositor_command,
         ab_prompts: seo.thumbnail_ab_prompts,
         resolved_thumbnail: resolvedThumb ? {
           path: resolvedThumb.path,

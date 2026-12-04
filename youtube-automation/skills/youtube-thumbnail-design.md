@@ -1,110 +1,112 @@
 ---
 name: youtube-thumbnail-design
-description: "High-CTR YouTube Thumbnail Prompt Engineering & A/B Design Guide (MeiGen Blueprint Method + Gallery Archetypes): 11 proven thumbnail presets, Realistic/Anime/Illustration style modes, spatial composition, typography hierarchy, safe zones, and multi-direction DeepX A/B batch generation."
+description: "Human Creator & Documentary YouTube Thumbnail Art-Direction System: genuine 35mm photography & Vox/editorial collage prompting (zero AI-slop, zero fake UI dashboards, zero Canva promo pills), clean_artwork + local DIN/Impact/Baloo 2 <2MB typography compositor (scripts/render_thumbnail.py), 0.3s mobile feed legibility checks (scripts/analyze_thumbnail.py), and Google Flow Standard Mode A/B workflows."
 ---
 
-# YouTube Thumbnail Design System (MeiGen Blueprint Method — Prompting Only)
+# YouTube Thumbnail Art-Direction & Packaging System
 
-> Adapted from **MeiGen-AI-Design-MCP** (`REALISTIC_SYSTEM_PROMPT`, `ANIME_SYSTEM_PROMPT`, `ILLUSTRATION_SYSTEM_PROMPT`, `prompt-crafter`, and top-performing editorial creator blueprints) for **prompt engineering only**, rendered exclusively through **DeepX Google Flow Standard Mode (`Nano Banana 2.1` / `Pro`)**.
->
-> **STRICT EXECUTION LAW**:
-> - **MeiGen is for PROMPTING ONLY**: Never call `meigen` media generation tools (`generate_image`, `generate_video`, `render_video_draft`, etc.) or offer to use MeiGen credits. Only use MeiGen datasets/blueprints to craft prompts.
-> - **Human Art Direction (Zero AI-Slop Mandate)**: Never output generic AI tropes like glowing crystal brains, floating holographic rings, cyber neon portals, shattered glass clichés, or jagged lightning bolts. Always compose grounded 35mm/50mm commercial photography, clean tactile creator desks, or Vox/Swiss paper editorial collages with generous negative space and crisp flat sans typography.
-> - **Google Flow Standard Mode ONLY**: Always generate thumbnails/videos with `"generation_mode": "standard"` (Agent Mode is disabled in `youtube-automation` and must never be requested or enabled).
+> **Core Standard**: Every thumbnail produced by `youtube-automation` must look like it was shot and designed by a **top-tier YouTube creator's human creative director** (Johnny Harris, Vox, Veritasium, MKBHD, Fern, Ali Abdaal) — **never** an AI-generated stock template.
 
 ---
 
-## 1. The 4 Core Human-Editorial Composite Laws
+## 1. Why AI Thumbnails Look Unprofessional (Strict Ban List)
 
-Never write vague prompts like `"cool tech YouTube thumbnail, vibrant, cinematic"` or AI-slop clichés (`"glowing crystal brain"`, `"floating holograms"`, `"cyber neon rings"`). Every prompt engineered by `yt_thumbnail_prompt` and `yt_thumbnail_ab_prompts` uses commercial studio & editorial designer art direction:
-
-1. **Concrete Real-World Conflict & Hero Props (`buildTopicVisualScene` / `visual_scene`)**: Anchor the frame with tangible physical props (DSLR/laptop setup, clean analytics chart, paper case folder, walnut desk, real physical scale or clockwork) and clear emotional/story contrast.
-2. **Clean 3-Plane Depth Without Clutter**:
-   - **Foreground**: Sharp 35mm/50mm hero subject, hands, or cutout object anchored at a rule-of-thirds focal point.
-   - **Midground**: Clean flat/frosted metric card, minimal chart curve, or pinned editorial clipping (zero floating neon rings or sparks).
-   - **Background**: Uncluttered matte studio sweep, warm textured cardstock, or soft natural bokeh leaving 40%+ breathing space.
-3. **Natural Studio Lighting & Real Materials**: Soft overhead diffuser key + subtle warm practical tungsten or natural daylight bounce over real walnut, matte aluminum, cotton archival paper, and silver-gelatin film grain.
-4. **Legible Flat/Paper-Depth Typography & Safe Zones**:
-   - **16:9 Long Video**: Crisp bold flat/editorial sans headline (2–4 punchy words, partial Z-depth overlap, zero fake metallic bevels) with the **lower-right corner** dark and unobstructed for YouTube's duration badge.
-   - **9:16 / Vertical Shorts**: Center 60% vertical band clear of top caption and bottom/right UI overlays.
+Never let generated prompts or finished artwork commit any of these 6 amateur "AI-thumbnail" mistakes:
+1. **Fake Monitor / Phone Screen Text**: Asking Flow to draw *"a dashboard showing metrics"* or *"workflow charts"* produces garbled alien text. Keep screens turned slightly away, softly out of focus, or replaced by a clear physical prop.
+2. **Cheesy Double Promo Pills**: Never cram both a headline AND a secondary pill tag like `"FULL GUIDE"`, `"AUTOPILOT"`, `"PRO SYSTEM"`, or `"2026"` into the artwork. Leave `subtitle` empty unless the caller explicitly wants a tiny tag.
+3. **Title Repetition**: The thumbnail hook must **complement** the video title with tension (`"IT BROKE."`, `"ONE FIX"`, `"$0 COST"`, `"99% MISS"`, `"NO ONE KNEW"`), never repeat the same 4 words as the YouTube title.
+4. **AI Prompt Buzzword Bloat**: Avoid fake prompt filler like `"High-CTR"`, `"frosted metric card"`, `"tactile real-world textures"`, `"gentle softbox gradient falloff"`, or `"clean negative space for legibility"`. Describe a real physical moment, camera lens, practical light, and real materials instead.
+5. **Plastic CGI Clichés**: Strictly forbid glowing crystal brains, neon sci-fi rings, floating holographic interfaces, robot hands, lightning bolts, and airbrushed symmetrical O-face cutouts.
+6. **Over-Stuffed Scenes**: Keep **2–3 focal elements maximum** (`Subject / Expression` + `One Symbolic Prop` + `Quiet Dark/Light Open Third`).
 
 ---
 
-## 2. Three Style Modes (`style_mode`)
+## 2. Two Production Workflows (Pick Hybrid Clean-Artwork First!)
 
-| `style_mode` | Visual Engine Target | Core Prompt Signature |
+### Workflow A — Gold Standard (Recommended: Zero Garbled AI Text)
+1. **Generate Clean Artwork Only** (`text_mode: "clean_artwork"` or `no_text: true`):
+   ```json
+   deepx_yt_generate_thumbnail {
+     "topic": "Why Our YouTube Views Stopped Overnight",
+     "visual_scene": "Tired filmmaker sitting beside a real cinema camera in a dim evening room staring at a single torn red note, open shadowy wall on the left",
+     "style_mode": "realistic",
+     "archetype": "swiss_youtube_growth",
+     "text_mode": "clean_artwork",
+     "no_text": true,
+     "aspect_ratio": "16:9"
+   }
+   ```
+   Wait with `deepx_job_status { job_id, wait_seconds: 30 }`. Flow outputs an **uncluttered photograph/collage with ZERO AI-mangled letters**.
+
+2. **Composite Razor-Sharp Typography (`scripts/render_thumbnail.py`)**:
+   Layer crisp `DIN Condensed Bold` / `Impact` / `Montserrat` / `Baloo 2` (for Hindi/Devanagari) display lettering onto the open left/top third with natural directional shading and `< 1.85 MB` JPEG export:
+   ```sh
+   python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py \
+     --image "<flow_image_path>" \
+     --text "IT STOPPED." \
+     --aspect 16:9 \
+     --position top_left \
+     --accent-color red \
+     --out ~/yt-thumbs/final_thumb.jpg
+   ```
+   You can also pull a real frame directly from the user's edited video with `--video "<video_path>" --at 4.5`!
+
+3. **Mobile Feed Audit (`scripts/analyze_thumbnail.py`)**:
+   Verify `< 2 MB`, luminance contrast (`contrast_stddev >= 45`), and visually inspect the `120x68` / `246x138` mobile previews before uploading:
+   ```sh
+   python3 ~/extensions/youtube-automation/scripts/analyze_thumbnail.py ~/yt-thumbs/final_thumb.jpg
+   ```
+
+### Workflow B — Direct Single-Pass Flow Generation (`text_mode: "minimal_text"`)
+When rendering text inside Flow directly (e.g. A/B concept exploration):
+- Pass a **`1–3` word** curiosity hook (`title_hook`: `"IT BROKE."`, `"ONE FIX"`, `"THE TRAP"`) — never 4+ word sentences.
+- Keep `subtitle` blank (`""`).
+- Push the hero subject onto the **right third** so the left third holds clean matte flat typography cleanly above the dark bottom-right timestamp corner.
+
+---
+
+## 3. Style Modes (`style_mode`) & Story Archetypes (`archetype`)
+
+| `style_mode` | Visual Look | Best For |
 |---|---|---|
-| `realistic` *(default)* | Commercial editorial photography | Sony A7R V 35mm f/1.8 natural softbox key + practical fill, authentic material textures (walnut, brushed aluminum, paper), natural filmic color grading |
-| `anime` | Hand-painted theatrical key art | Studio Ghibli / Makoto Shinkai clean ink linework, warm painted daylight clouds and tactile backgrounds, zero particle clutter |
-| `illustration` | Swiss editorial & paper collage | Vox / Swiss poster & matte cardstock collage, crisp flat shapes, clean two-tier paper shadows, disciplined 3-color palette |
+| `realistic` *(default)* | Kodak Portra 400 / Sony FX3 35mm documentary still, natural skin & fabric detail, practical lighting, honest grain | Creator growth, tech/hardware, psychology, coding stories, reviews |
+| `documentary` | Leica 35mm archival tabletop & investigative lighting, warm reading lamp vs deep charcoal shadows | True crime, geopolitics, business scandals, history dossiers |
+| `illustration` | Authentic Vox / NYT cut-paper collage on `#F4ECE1` cream cardstock, B&W halftone + one saturated flat shape | Explainers, economics, policy, data stories |
+| `anime` | 1990s theatrical painted cel still, clean ink & gouache background, zero sparkling digital clutter | Storytelling, animated essays, gaming narratives |
+
+### 11 Archetypes (Use Concrete Subject Tension, Not Generic Desks!)
+1. **`swiss_youtube_growth`** — Right-third creator/prop tension + bold left-third space & crimson marker highlight (Creator Growth, Essays).
+2. **`split_before_after`** — Honest 50/50 split with straight white center divider: overcast failure left vs sunlit calm outcome right (Tutorials, Fixes, Lifestyle Audits).
+3. **`dual_exposure_portrait`** — Candid 85mm expression portrait over quiet monochrome silver-gelatin documentary backdrop (Biography, Interviews, Mindset).
+4. **`spatial_typography_3d`** — Iconic real hero prop anchored firmly in front of oversized flat matte wall lettering (Bold Claims, Commentary).
+5. **`dark_pro_ui_showcase`** *(alias `dark_neon_saas_dashboard`)* — Dark-mode hardware/hands in warm tungsten lamp glow with laptop/screen turned off-axis in shallow bokeh (no fake UI widgets!).
+6. **`isometric_tech_cutaway`** — Clean overhead shop photography of real disassembled metal/wire hardware on slate cutting mat (Hardware Teardowns, Engineering).
+7. **`tactile_workspace`** — Candid over-the-shoulder creator desk POV with practical light & real lens/mic (Behind-The-Scenes, Dev Logs).
+8. **`classical_fusion`** — Investigative manila evidence file, vintage silver print & red grease-pencil circle under single reading lamp (History, True Crime, Mysteries).
+9. **`surreal_metaphor`** — Physical tabletop visual metaphor shot like a real studio still-life (brass scale with torn bills, heavy padlock, burning match) (Finance, Essays).
+10. **`kinetic_blueprint`** — True Vox cut-paper collage: B&W halftone subject clipped over solid flat vermilion/cobalt circle on cream graph paper (Systems, Journalism).
+11. **`minimalist_monolith`** — 85mm macro isolation of ONE iconic real physical object sculpted out of deep dark obsidian shadow (Flagship Reviews, Deep Dives).
 
 ---
 
-## 3. Eleven Pro Editorial Thumbnail Archetypes (`archetype`)
+## 4. Niche Prompt Recipes (Human Art Direction Examples)
 
-### Creator Growth & Editorial Archetypes
-1. **`swiss_youtube_growth`** — Studio-lit subject or clean tactile product beside a crisp flat coral-red growth curve and 1 minimal metric card on clean matte studio backdrop. Best for Creator Growth, Business, Marketing.
-2. **`split_before_after`** — Clean vertical hairline 50/50 comparison: muted cool cluttered setup (Left) vs crisp bright organized outcome (Right) with subtle emerald badge. Best for Tutorials, Fixes, Fitness, Audits.
-3. **`dual_exposure_portrait`** — High-contrast monochrome silver-gelatin editorial portrait layered gently behind sharp full-color foreground subject with crisp matte hairline frame. Best for Mindset, Documentary, Interviews.
-4. **`spatial_typography_3d`** — Physical foreground prop cleanly overlapping oversized flat matte architectural typography on an uncluttered studio sweep. Best for Commentary, Bold Claims, Design.
-5. **`dark_pro_ui_showcase`** *(alias: `dark_neon_saas_dashboard`)* — Clean Dark-Mode Pro UI & Product Showcase: brushed-aluminum laptop/monitor angled crisply beside a minimal Linear/Apple-style chart card on matte obsidian backdrop. Best for Tech, AI Agents, MCP, SaaS.
-6. **`isometric_tech_cutaway`** — Precision disassembled aluminum/copper hardware knolling or Dieter Rams industrial schematic diagram with max 2 crisp pointer tags. Best for Architecture, System Breakdowns, Hardware.
-
-### Core Studio & Documentary Archetypes
-7. **`tactile_workspace`** — 3/4 pro creator walnut desk shot, 3200K warm desk lamp + window fill, clean monitor breakthrough, crisp upper-left sans headline.
-8. **`classical_fusion`** — Museum Editorial & Historical Documentary: sculptural bronze/marble artifact or archival object lit by gallery track spotlight on deep matte charcoal.
-9. **`surreal_metaphor`** — Clean NYT/Economist editorial tabletop visual metaphor (real brass balance scale, hourglass, dominoes) with studio softbox clarity.
-10. **`kinetic_blueprint`** — Warm archival cream (`#F4ECE1`) cardstock grid, layered halftone cutouts with clean white edges, and translucent yellow highlighter headline sweep.
-11. **`minimalist_monolith`** — Crisp 85mm studio tabletop isolation of ONE iconic physical prop under an overhead light pool on dark matte stone.
-
----
-
-## 4. Recipes for Single, Draft-Enhanced & A/B Batch Generation
-
-### A) Engineer or Upgrade a Prompt Before Generating
-```json
-yt_thumbnail_prompt {
-  "topic": "Autonomous YouTube MCP Workflow",
-  "title_hook": "ZERO CLICK UPLOAD",
-  "subtitle": "Full AI Pipeline",
-  "draft_prompt": "robot clicking youtube upload button",
-  "archetype": "dark_pro_ui_showcase",
-  "style_mode": "realistic",
-  "aspect_ratio": "16:9"
-}
-```
-Returns both `ai_image_model_prompt` AND `technical_blueprint` (MeiGen 2-Part Hybrid Output).
-
-### B) Generate 3 Genuinely Distinct A/B Variants (Recommended for High CTR)
-Use MeiGen `prompt-crafter` multi-direction A/B workflow (`yt_thumbnail_ab_prompts` or one-call `deepx_yt_generate_thumbnail`):
-```json
-deepx_yt_generate_thumbnail {
-  "topic": "Autonomous YouTube MCP Workflow",
-  "title_hook": "ZERO CLICK UPLOAD",
-  "ab_count": 3,
-  "aspect_ratio": "16:9",
-  "generation_mode": "standard"
-}
-```
-Wait with `deepx_job_status { job_id, wait_seconds: 30 }`, inspect all 3 downloaded variants, and pass the strongest composition's `files[i].path` as `thumbnail_path` to `yt_publish` or `yt_update_video`. Never fall back to MeiGen media generation or Flow Agent Mode.
-
----
-
-## 5. Curated `1,309` MeiGen Prompts & `100,000+` Combinatorial Design Library
-
-- **Search Bundled `1,309` MeiGen Trending Prompts**:
-  ```json
-  yt_meigen_library_search { "query": "3D dashboard poster", "category": "3D", "sort": "likes", "limit": 20 }
-  ```
-- **Generate Deterministic Batches from `5,184,000` Unique MeiGen-Blueprint Prompts** (in repeating `offset`/`count` slices or focused by `category` / `style_mode`):
-  ```json
-  yt_meigen_generate_library { "category": "youtube_thumbnail", "style_mode": "realistic", "aspect_ratio": "16:9", "offset": 0, "count": 50 }
-  ```
-- **Export `100,000+` Prompts Directly to Disk (Single JSONL or Repeating 1,000-Item Chunks)**:
+- **Coding / Automation Fix** *(never show messy AI terminal screenshots!)*:
+  `topic`: `"Why Your Python Bot Keeps Crashing"` -> `text_mode: "clean_artwork"`, `title_hook: "IT BROKE."`, `visual_scene`: `"Over-the-shoulder photograph of a tired developer looking at an analog brass stopwatch beside an out-of-focus dark laptop monitor glowing softly warm on the right half"`
+- **Finance / Business Trap**:
+  `archetype: "surreal_metaphor"`, `style_mode: "documentary"`, `title_hook: "THE TRAP"`, `visual_scene`: `"Heavy brass balance scale on dark walnut tipped sharply down by worn bills against one small gold bar under warm overhead reading lamp"`
+- **Hindi / Hinglish Documentary (`render_thumbnail.py` with `Baloo 2`!)**:
+  Generate clean no-text dramatic scene with `style_mode: "documentary", no_text: true`, then run:
   ```sh
-  # Single 100,000-prompt JSONL library:
-  python3 ~/extensions/youtube-automation/scripts/generate_meigen_prompts.py --count 100000 --out ~/meigen-prompts-library/meigen_design_100k.jsonl
-
-  # Or export in repeating 1,000-prompt chunks:
-  python3 ~/extensions/youtube-automation/scripts/generate_meigen_prompts.py --count 100000 --chunk-size 1000 --out ~/meigen-prompts-library/batch.jsonl
+  python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py \
+    --image "<flow_image_path>" --text "असली सच" --aspect 16:9 --accent-color amber
   ```
+- **`9:16` Shorts Cover**:
+  Keep `aspect_ratio: "9:16"`, center subject in middle 60% vertical band, and render `1–2` words in `top_center` (`--aspect 9:16 --position top_center`) away from bottom captions and buttons.
+
+---
+
+## 5. Prompt Library Access (`yt_meigen_*`, Prompting Only)
+- Search `1,309` reference compositions: `yt_meigen_library_search { "query": "documentary portrait", "sort": "likes", "limit": 20 }`
+- Generate batches cleanly with `text_mode: "clean_artwork"` (`no_text: true`) or `minimal_text`: `yt_meigen_generate_library { "category": "youtube_thumbnail", "style_mode": "realistic", "offset": 0, "count": 20 }`
+- **Rule**: Keep generation strictly on **DeepX Google Flow Standard Mode** (`generation_mode: "standard"`). Never call external `meigen` media generation tools.

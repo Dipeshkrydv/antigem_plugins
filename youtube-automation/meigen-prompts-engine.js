@@ -190,12 +190,16 @@
       const id = `mg_bp_${String(seq + 1).padStart(6, "0")}`;
       const cleanPalette = String(palette || "").replace(/#[0-9A-Fa-f]{3,8}\b/g, "").replace(/\s*,\s*/g, ", ").replace(/^,\s*|,\s*$/g, "").replace(/\s{2,}/g, " ").trim();
 
+      const cleanArtwork = Boolean(args.no_text || args.text_mode === "clean_artwork");
+      const textClause = cleanArtwork
+        ? "Clean artwork ONLY — strictly no text, no letters, no numbers, no watermarks, no screen UI text, leaving quiet breathing space on the left third."
+        : `Place ONLY 1 ultra-clean bold matte flat headline reading "${hookText}" in the open left space (${arch.typography}) — zero secondary pills, zero busy screen UI text, zero glowing effects.`;
+
       const text = [
-        `Clean commercial agency visual design in ${aspectRatio} composition (human art direction).`,
-        `${style.render_spec}, ${optic}.`,
-        `Hero scene for "${topicText}": ${theme.visual}, staged with ${arch.foreground}, layered over ${arch.midground}, and set against ${arch.background}.`,
-        `Lighting and materials: ${lighting}; ${style.lighting_bias}; tangible ${material} with disciplined palette of ${cleanPalette}.`,
-        `Crisp legible display lettering "${hookText}" (${arch.typography}), flat high-contrast legibility with subtle cast depth and generous negative space. Grounded authentic photography and clean Swiss graphic design with uncluttered surfaces — zero synthetic CGI plastic sheen, zero floating holograms, zero glowing crystal brains, zero sci-fi neon rings. ${safeZone}`
+        `${aspectRatio} documentary editorial still: ${style.render_spec}, ${optic}.`,
+        `${theme.visual}, staged with ${arch.foreground} against ${arch.background}.`,
+        `${lighting}; ${style.lighting_bias}; restrained ${cleanPalette} tones and ${material}.`,
+        `${textClause} Authentic physical textures and subtle 35mm grain — zero glossy CGI skin, zero crystal brains, zero floating holograms, zero sci-fi neon rings. ${safeZone}`
       ].join(" ").replace(/\s{2,}/g, " ").trim();
 
       prompts.push({

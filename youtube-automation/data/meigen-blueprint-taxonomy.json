@@ -1,6 +1,6 @@
 {
-  "version": "1.9.1",
-  "source": "Editorial Pro Thumbnail Blueprint Method (Human Commercial Design)",
+  "version": "1.9.2",
+  "source": "Human Creator & Documentary Editorial Thumbnail Art-Direction Taxonomy",
   "archetypes": [
     {
       "id": "swiss_youtube_growth",
@@ -41,11 +41,11 @@
     {
       "id": "dark_pro_ui_showcase",
       "category": "ui_saas",
-      "label": "Dark-Mode Pro UI & Product Showcase",
-      "foreground": "sleek brushed-aluminum hardware device or monitor angled crisply in focus",
-      "midground": "minimal dark-mode interface panel showing clean geometric chart card (Linear/Apple product style)",
-      "background": "deep matte obsidian studio backdrop with subtle natural softbox falloff",
-      "typography": "crisp geometric Inter/Space Grotesk sans headline in pure off-white with high readability"
+      "label": "Dark-Mode Pro Hardware & Studio Focus",
+      "foreground": "expressive hands holding physical device or resting beside dark anodized laptop on the right third",
+      "midground": "softly blurred warm tungsten desk lamp and dark bokeh background (zero fake unreadable monitor text)",
+      "background": "quiet dark shadowy studio wall leaving open breathing space on top-left",
+      "typography": "stark clean matte white sans headline anchored cleanly in dark upper-left corner"
     },
     {
       "id": "isometric_tech_cutaway",
@@ -114,8 +114,13 @@
   "style_modes": [
     {
       "id": "realistic",
-      "render_spec": "Authentic 35mm/50mm commercial DSLR editorial photography, natural softbox studio lighting, crisp real-world material textures (walnut, brushed aluminum, cotton paper, optical glass), natural filmic color grading",
-      "lighting_bias": "Soft overhead key softbox + gentle natural fill + crisp clean subject separation"
+      "render_spec": "Natural 35mm documentary & creator photography (Kodak Portra 400 / Sony FX3 film still), candid skin micro-texture, motivated practical lamp or daylight, subtle organic film grain, zero plastic CGI sheen",
+      "lighting_bias": "Motivated practical desk lamp or window daylight with deep natural shadows"
+    },
+    {
+      "id": "documentary",
+      "render_spec": "Investigative Leica 35mm archival editorial photograph, focused warm overhead reading lamp, worn physical paper and wood textures, honest unpolished analog realism",
+      "lighting_bias": "Single warm tungsten overhead pool falling cleanly into dark charcoal shadow"
     },
     {
       "id": "anime",
@@ -177,18 +182,18 @@
   "subject_themes": [
     {
       "topic": "YouTube Channel & Algorithm Growth",
-      "hook": "WHY VIDEOS STALL",
-      "visual": "creator desk monitor displaying a clean red-to-green retention line chart beside a DSLR camera and crisp printed analytics sheet"
+      "hook": "WHY VIEWS STOPPED",
+      "visual": "focused creator looking thoughtfully beside a cinema camera and handwritten red chalk mark in quiet evening studio light"
     },
     {
       "topic": "Autonomous Workflow & Creator Tools",
-      "hook": "10X FASTER FLOW",
-      "visual": "clean aluminum laptop displaying a structured workflow board beside a tactile rotary controller and coffee mug on walnut desk"
+      "hook": "ONE SIMPLE FIX",
+      "visual": "hands beside a matte black laptop turned slightly off-axis in warm desk lamp glow next to an analog brass stopwatch"
     },
     {
       "topic": "SaaS & Business Revenue Breakdown",
-      "hook": "REAL NUMBERS",
-      "visual": "printed financial summary sheet, fountain pen, and dark-mode tablet showing clean upward emerald metric bar on charcoal tabletop"
+      "hook": "THE REAL COST",
+      "visual": "heavy vintage brass balance scale on dark oak weighing torn paper bills against a single gold bar in warm overhead light"
     },
     {
       "topic": "Deep-Dive Documentary Investigation",

@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Production YouTube Automation & SEO Engine (v1.9.1): Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + phone 90/270 rotation probing, 16:9/9:16/4:5/1:1/4:3/21:9 aspect detection & 60s/180s Shorts awareness), Pro Human Editorial Thumbnail Design (zero AI-slop), Full Phone Deep AI Lock & Mobile Control (touch/pointer top/bottom dock, Pause/Resume/Unlock, SPA/navigation persistence), Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/\u003cytcp-chip\u003e Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, local MeiGen prompt-style engine, and DeepX Google Flow v1.2.6.",
+  "description": "Production YouTube Automation & SEO Engine (v1.9.2): Trained Human Creator & Documentary Thumbnail Art-Direction System (zero AI-slop, zero fake monitor UI, zero promo pills, clean_artwork + local DIN/Impact/Baloo 2 <2MB compositor scripts/render_thumbnail.py), Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + phone 90/270 rotation probing, 16:9/9:16/4:5/1:1/4:3/21:9 aspect detection & 60s/180s Shorts awareness), Full Phone Deep AI Lock & Mobile Control, Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/\u003cytcp-chip\u003e Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, local MeiGen prompt-style engine, and DeepX Google Flow v1.2.6.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -347,14 +347,28 @@
             },
             "type": "array"
           },
+          "no_text": {
+            "default": false,
+            "description": "Set true to generate clean artwork without baked-in text so scripts/render_thumbnail.py can apply razor-sharp typography cleanly.",
+            "type": "boolean"
+          },
           "srt_path": {
             "type": "string"
           },
           "style_mode": {
             "enum": [
               "realistic",
+              "documentary",
               "anime",
               "illustration"
+            ],
+            "type": "string"
+          },
+          "text_mode": {
+            "default": "minimal_text",
+            "enum": [
+              "minimal_text",
+              "clean_artwork"
             ],
             "type": "string"
           },
@@ -452,10 +466,22 @@
             },
             "type": "array"
           },
+          "no_text": {
+            "default": false,
+            "type": "boolean"
+          },
           "srt_path": {
             "type": "string"
           },
           "subscribe_url": {
+            "type": "string"
+          },
+          "text_mode": {
+            "default": "minimal_text",
+            "enum": [
+              "minimal_text",
+              "clean_artwork"
+            ],
             "type": "string"
           },
           "topic": {
@@ -699,21 +725,35 @@
             "default": false,
             "type": "boolean"
           },
+          "no_text": {
+            "default": false,
+            "description": "Set true to keep generated artwork completely text-free for scripts/render_thumbnail.py compositing.",
+            "type": "boolean"
+          },
           "style_mode": {
             "default": "realistic",
             "enum": [
               "realistic",
+              "documentary",
               "anime",
               "illustration"
             ],
             "type": "string"
           },
           "subtitle": {
-            "description": "Compact secondary badge/pill text.",
+            "description": "Optional tiny secondary tag (leave empty for cleaner non-AI design).",
+            "type": "string"
+          },
+          "text_mode": {
+            "default": "minimal_text",
+            "enum": [
+              "minimal_text",
+              "clean_artwork"
+            ],
             "type": "string"
           },
           "title_hook": {
-            "description": "Short 2-4 word focal headline rendered on thumbnail.",
+            "description": "Short 1-3 word complementary curiosity hook (never repeats video title).",
             "type": "string"
           },
           "topic": {
@@ -764,16 +804,29 @@
             "default": false,
             "type": "boolean"
           },
+          "no_text": {
+            "default": false,
+            "type": "boolean"
+          },
           "style_mode": {
             "description": "Force one style mode or omit to diversify across variants.",
             "enum": [
               "realistic",
+              "documentary",
               "anime",
               "illustration"
             ],
             "type": "string"
           },
           "subtitle": {
+            "type": "string"
+          },
+          "text_mode": {
+            "default": "minimal_text",
+            "enum": [
+              "minimal_text",
+              "clean_artwork"
+            ],
             "type": "string"
           },
           "title_hook": {
@@ -1698,6 +1751,10 @@
             "default": "Nano Banana 2.1",
             "type": "string"
           },
+          "no_text": {
+            "default": false,
+            "type": "boolean"
+          },
           "prompt": {
             "type": "string"
           },
@@ -1705,12 +1762,21 @@
             "default": "realistic",
             "enum": [
               "realistic",
+              "documentary",
               "anime",
               "illustration"
             ],
             "type": "string"
           },
           "subtitle": {
+            "type": "string"
+          },
+          "text_mode": {
+            "default": "minimal_text",
+            "enum": [
+              "minimal_text",
+              "clean_artwork"
+            ],
             "type": "string"
           },
           "title_hook": {
@@ -2075,6 +2141,6 @@
   ],
   "skills": "skills",
   "tool_count": 45,
-  "version": "1.9.1",
+  "version": "1.9.2",
   "worker": "worker.js"
 }

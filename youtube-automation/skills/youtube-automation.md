@@ -1,9 +1,9 @@
 ---
 name: youtube-automation
-description: "Production YouTube Automation & SEO Studio (v1.9.1): Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + rotated phone 90/270 video detection, 16:9/9:16/4:5/1:1/4:3/21:9 aspect detection & 60s/180s Shorts classification), Pro Human Editorial Thumbnail Design (zero AI-slop), Phone Deep AI Lock & Mobile Control (touch Pause/Resume/Unlock/Dock HUD + SPA persistence), Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/<ytcp-chip> Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, Recommender SEO, Creator Packaging, and synced DeepX v1.2.6."
+description: "Production YouTube Automation & SEO Studio (v1.9.2): Trained Human Creator & Documentary Thumbnail Art-Direction System (clean_artwork + local DIN/Impact/Baloo 2 <2MB compositor scripts/render_thumbnail.py, zero AI-slop/fake UI/promo pills), Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + rotated phone 90/270 video detection, 16:9/9:16/4:5/1:1/4:3/21:9 aspect detection & 60s/180s Shorts classification), Phone Deep AI Lock & Mobile Control (touch Pause/Resume/Unlock/Dock HUD + SPA persistence), Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/<ytcp-chip> Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, Recommender SEO, Creator Packaging, and synced DeepX v1.2.6."
 ---
 
-# YouTube Automation Studio (v1.9.1)
+# YouTube Automation Studio (v1.9.2)
 
 This plugin automates the full YouTube upload pipeline **inside YouTube Studio (`studio.youtube.com`)** across both **PC Chrome Extension (`ChromeExtensionBrowser`)** and **Android WebView (`BrowserAPI`)** in AntiGem's browser, protected by the **Multi-Tier Deep AI Lock** (`chrome.antigem.automation` lock + serialized tab queue + persistent ledger + mobile-touch in-page border & `Pause AI / Resume AI / Unlock` dock + `beforeunload` close guard; skipped on Google sign-in pages) and the **Safe Auto-Upload Safety Governor**.
 
@@ -56,11 +56,10 @@ This plugin automates the full YouTube upload pipeline **inside YouTube Studio (
    - Call `yt_audit_seo { title, description, tags, is_short, has_thumbnail, has_subtitles: !!srt_path }`
 4. **Preflight Question Round (1 call)**:
    - Call `yt_publish` (or check missing items directly) and present Timing + Thumbnail + exact SEO Preview in ONE `ask_question` call.
-5. **Thumbnail (Google Flow Standard Mode ONLY)**:
+5. **Thumbnail (Human Art Direction -> Google Flow Standard Mode ONLY)**:
    - **MeiGen Prompt-Only Law**: Use `yt_thumbnail_prompt`, `yt_thumbnail_ab_prompts`, and `yt_meigen_*` strictly to craft/retrieve text prompts — **NEVER** call MeiGen media generation (`generate_image`, `generate_video`, `render_video_draft`).
-   - See `youtube-thumbnail-design` skill for all 11 MeiGen Blueprint presets (`swiss_youtube_growth`, `split_before_after`, `dual_exposure_portrait`, `dark_pro_ui_showcase`, etc.) and Realistic/Anime/Illustration modes.
-   - Call `deepx_yt_generate_thumbnail { topic, title_hook, subtitle, archetype, style_mode, ab_count: 1, aspect_ratio: is_short ? "9:16" : "16:9", generation_mode: "standard" }` (or set `ab_count: 3` for A/B options via `yt_thumbnail_ab_prompts`). Google Flow runs strictly in Standard Mode (Agent Mode is disabled).
-   - Poll `deepx_job_status { job_id, wait_seconds: 30 }` until done, then use `files[0].path` as `thumbnail_path`.
+   - Follow `youtube-thumbnail-design` for non-AI 35mm documentary/creator art direction (`swiss_youtube_growth`, `split_before_after`, `dual_exposure_portrait`, `dark_pro_ui_showcase`, `classical_fusion`, `surreal_metaphor`, `kinetic_blueprint`, etc.) across `realistic`, `documentary`, `illustration`, and `anime` modes — zero fake UI dashboards or promo pill badges.
+   - **Gold Standard Clean-Text Workflow**: Pass `text_mode: "clean_artwork"` (`no_text: true`) to `deepx_yt_generate_thumbnail`, poll `deepx_job_status { job_id, wait_seconds: 30 }`, and composite razor-sharp display type (`DIN Condensed`/`Impact`/`Baloo 2`) + `< 1.85 MB` JPEG export via `python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py --image "<flow_image_path>" --text "<1-3 WORD HOOK>" --aspect 16:9`, then verify legibility with `scripts/analyze_thumbnail.py`. Or use `text_mode: "minimal_text"` for direct 1–3 word single-pass generation. Google Flow runs strictly in Standard Mode (Agent Mode is disabled).
 6. **Upload & Poll**:
    - Preview safely first with `yt_publish { ..., dry_run: true }` (zero Studio side effects).
    - Call `yt_publish` with `video_path`, `title`, `description`, `tags`, `thumbnail_path`, `srt_path`, `playlists`, `category`, `language`, `made_for_kids`, `altered_content`, `paid_promotion`, `import_end_screen`, `visibility` / `schedule_time_iso` / `save_draft`, `seo_approved: true`, plus optional safety overrides (`confirm_channel`, `allow_duplicate`, `strict_safety`, `fallback_private_on_warning`).
