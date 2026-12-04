@@ -1,0 +1,3084 @@
+/**
+ * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v1.5.1)
+ *
+ * Architecture modeled on meta-suite-automation (v2.9.4):
+ * - Runs natively inside AntiGem's WebView browser (no external Chrome bridge).
+ * - Built-in DeepX Google Flow engine (deepx-bundle.js) + MeiGen Blueprint Method thumbnail engine
+ *   (11 high-CTR presets, Realistic/Anime/Illustration modes, A/B multi-direction batching, 1,309 trending + 5.18M library).
+ * - Advanced YouTube SEO engine (youtube-seo-advanced.js): YouTube Suggest keyword research,
+ *   Browse/Search surface titles, 15s retention hook scripts, Key Moments VideoObject JSON-LD, -14 LUFS loudness check.
+ * - Creator Packaging & Growth Suite (youtube-creator-suite.js): Y1-Y11 hook/title formulas, 30s spoken beat scripts,
+ *   AI-slop voice scrubber, Community Tab polls/posts, off-platform repurposer, 7-day content calendar, audience comment insights.
+ * - Video analysis & Whisper transcript/SRT integration (yt_inspect_media + scripts/analyze_video.py).
+ * - Full YouTube Studio upload automation (yt-studio.js) with screen lock, Shadow DOM piercing,
+ *   custom thumbnail, playlist, kids/altered content, tags, .srt subtitles, scheduling, listing,
+ *   post-upload editing (yt_update_video), batching, single-round preflight, and proof screenshots.
+ */
+
+importScripts("deepx-bundle.js");
+importScripts("yt-studio.js");
+importScripts("meigen-prompts-engine.js");
+importScripts("youtube-seo-advanced.js");
+importScripts("youtube-creator-suite.js");
+
+const DEEPX = self.DeepXFlow;
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "1.9.0" });
+
+const DEEPX_TOOLS = new Set([
+  "deepx_generate",
+  "deepx_job_status",
+  "deepx_check_login",
+  "deepx_status",
+  "deepx_cancel_job",
+  "deepx_get_options",
+  "deepx_upscale_media",
+  "deepx_download_media",
+  "deepx_upload_asset",
+  "flow_get_last_media",
+  "flow_get_media",
+  "flow_list_media"
+]);
+
+const PLUGIN_ID = "youtube-automation";
+const PLUGIN_VERSION = "1.9.1";
+const ytJobs = new Map();
+const attachedDebuggerTabs = new Set();
+const debuggerLeases = new Map();
+
+// ============================================================================
+// 1. Utility, Storage, Debugger Lease & Local File Resolution
+// ============================================================================
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function getStorage(keys) {
+  try {
+    return await chrome.storage.local.get(keys);
+  } catch (_) {
+    return {};
+  }
+}
+
+async function setStorage(obj) {
+  try {
+    await chrome.storage.local.set(obj);
+  } catch (_) {}
+}
+
+async function sha256Hex(str) {
+  const buf = new TextEncoder().encode(String(str || ""));
+  const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hashBuf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+const YT_SUPPORTED_VIDEO_EXTS = new Set([
+  "mp4", "mov", "m4v", "webm", "mkv", "avi", "wmv", "flv",
+  "3gp", "3gpp", "mpeg", "mpg", "mpe", "mts", "m2ts", "ts",
+  "ogv", "hevc", "h265", "divx", "xvid"
+]);
+
+const YT_SUPPORTED_IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "webp", "gif", "bmp"]);
+
+function guessMimeType(filePath) {
+  const ext = (String(filePath || "").split("?")[0].split(".").pop() || "").toLowerCase();
+  const map = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    gif: "image/gif",
+    bmp: "image/bmp",
+    avif: "image/avif",
+    mp4: "video/mp4",
+    mov: "video/quicktime",
+    m4v: "video/x-m4v",
+    webm: "video/webm",
+    mkv: "video/x-matroska",
+    avi: "video/x-msvideo",
+    wmv: "video/x-ms-wmv",
+    flv: "video/x-flv",
+    "3gp": "video/3gpp",
+    "3gpp": "video/3gpp",
+    mpeg: "video/mpeg",
+    mpg: "video/mpeg",
+    mpe: "video/mpeg",
+    mts: "video/mp2t",
+    m2ts: "video/mp2t",
+    ts: "video/mp2t",
+    ogv: "video/ogg",
+    hevc: "video/mp4",
+    h265: "video/mp4",
+    divx: "video/x-msvideo",
+    xvid: "video/x-msvideo",
+    srt: "text/plain",
+    vtt: "text/vtt",
+    txt: "text/plain",
+    json: "application/json"
+  };
+  return map[ext] || "application/octet-stream";
+}
+
+function isVideoPath(filePath) {
+  return /^video\//.test(guessMimeType(filePath));
+}
+
+function isImagePath(filePath) {
+  return /^image\//.test(guessMimeType(filePath));
+}
+
+function classifyYouTubeVideoFormat({
+  width = null,
+  height = null,
+  rotation = 0,
+  dimsAlreadyOriented = false,
+  duration = 0,
+  filename = "",
+  mimeType = "",
+  videoCodec = null,
+  audioCodec = null,
+  hasAudio = null
+} = {}) {
+  let w = Number(width) || null;
+  let h = Number(height) || null;
+  const rotNorm = ((Math.round(Number(rotation) || 0) % 360) + 360) % 360;
+  const rotated90or270 = rotNorm === 90 || rotNorm === 270;
+  if (!dimsAlreadyOriented && rotated90or270 && w && h) {
+    const tmp = w;
+    w = h;
+    h = tmp;
+  }
+
+  let aspectRatio = null;
+  let ratioNum = null;
+  let orientation = "unknown";
+  if (w && h) {
+    ratioNum = w / h;
+    if (Math.abs(ratioNum - 21 / 9) < 0.16) aspectRatio = "21:9";
+    else if (Math.abs(ratioNum - 16 / 9) < 0.12) aspectRatio = "16:9";
+    else if (Math.abs(ratioNum - 3 / 2) < 0.08) aspectRatio = "3:2";
+    else if (Math.abs(ratioNum - 4 / 3) < 0.09) aspectRatio = "4:3";
+    else if (Math.abs(ratioNum - 1.0) < 0.08) aspectRatio = "1:1";
+    else if (Math.abs(ratioNum - 4 / 5) < 0.09) aspectRatio = "4:5";
+    else if (Math.abs(ratioNum - 2 / 3) < 0.06) aspectRatio = "2:3";
+    else if (Math.abs(ratioNum - 9 / 16) < 0.12) aspectRatio = "9:16";
+    else {
+      const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+      const g = gcd(Math.round(w), Math.round(h)) || 1;
+      const rw = Math.round(w / g);
+      const rh = Math.round(h / g);
+      aspectRatio = (rw <= 40 && rh <= 40) ? `${rw}:${rh}` : `${ratioNum.toFixed(2)}:1`;
+    }
+    if (Math.abs(ratioNum - 1.0) < 0.08) orientation = "square";
+    else if (h > w) orientation = "vertical";
+    else orientation = "landscape";
+  } else if (/\bshorts?\b|\bvertical\b|\b9x16\b|\b9_16\b/i.test(filename)) {
+    orientation = "vertical";
+    aspectRatio = "9:16";
+  }
+
+  const dur = Number(duration) || 0;
+  const isVerticalOrSquare = orientation === "vertical" || orientation === "square";
+  const withinShortsDuration = dur <= 0 || dur <= 180.5;
+  const filenameHintShort = /\bshorts?\b|\bvertical\b|\b9x16\b|\b9_16\b/i.test(filename);
+  const isShort = Boolean(
+    (isVerticalOrSquare && withinShortsDuration) ||
+    (dur > 0 && dur <= 180.5 && filenameHintShort)
+  );
+  const shortTier = !isShort ? "long_form" : (dur > 60.5 ? "extended_short_3min" : "classic_short_60s");
+  const ext = (String(filename || "").split(".").pop() || "").toLowerCase();
+  const containerSupported = !ext || YT_SUPPORTED_VIDEO_EXTS.has(ext);
+  const recommendedThumbAspect = isShort ? "9:16" : "16:9";
+
+  const warnings = [];
+  if (rotated90or270 && !dimsAlreadyOriented) {
+    warnings.push(`Phone rotation metadata (${rotNorm}°) detected: effective frame is ${w}x${h} (${aspectRatio}).`);
+  }
+  if (isShort && dur > 60.5) {
+    warnings.push(`Extended Short (${Math.round(dur)}s <= 180s): YouTube classifies vertical/square videos up to 3 minutes as Shorts.`);
+  }
+  if (isVerticalOrSquare && dur > 180.5) {
+    warnings.push(`Vertical video is ${Math.round(dur)}s (> 180s limit), so YouTube Studio treats it as a standard Long-Form video rather than a Short.`);
+  }
+  if (!containerSupported) {
+    warnings.push(`Uncommon extension ".${ext}": verify YouTube Studio accepts it or remux cleanly to .mp4 (H.264/AAC).`);
+  }
+  if (hasAudio === false) {
+    warnings.push("Video stream has no audio track detected; music or narration recommended before publishing.");
+  }
+
+  return {
+    container: ext || "unknown",
+    mime_type: mimeType || guessMimeType(filename),
+    container_supported_by_youtube: containerSupported,
+    width: w,
+    height: h,
+    resolution: (w && h) ? `${w}x${h}` : null,
+    rotation: rotNorm,
+    aspect_ratio: aspectRatio,
+    orientation,
+    duration: dur ? Number(dur.toFixed(2)) : 0,
+    is_short: isShort,
+    short_tier: shortTier,
+    youtube_format: isShort ? "youtube_short" : "long_video",
+    recommended_thumbnail_aspect: recommendedThumbAspect,
+    recommended_thumbnail_policy: isShort ? "shorts_web_optional" : "custom_16_9_recommended",
+    video_codec: videoCodec || undefined,
+    audio_codec: audioCodec || undefined,
+    has_audio: typeof hasAudio === "boolean" ? hasAudio : undefined,
+    warnings
+  };
+}
+
+async function autoDiscoverLatestMedia(preferVideo = false) {
+  if (!chrome.antigem || typeof chrome.antigem.listFiles !== "function") return null;
+  const searchDirs = [
+    "~/flow-media",
+    "~/yt-thumbs",
+    "/sdcard/Download/AntiGem",
+    "/storage/emulated/0/Download/AntiGem",
+    "/sdcard/Download",
+    "/storage/emulated/0/Download",
+    "/sdcard/Pictures",
+    "/sdcard/DCIM/Camera",
+    "~/Downloads",
+    "~/Desktop",
+    "~/Movies",
+    "~/Pictures"
+  ];
+  const validExts = preferVideo ? YT_SUPPORTED_VIDEO_EXTS : YT_SUPPORTED_IMAGE_EXTS;
+  let best = null;
+  for (const dir of searchDirs) {
+    try {
+      const entries = await chrome.antigem.listFiles({ path: dir, recursive: false, limit: 200 });
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (!entry || !entry.isFile || entry.isDirectory) continue;
+        const ext = (String(entry.name || entry.path || "").split(".").pop() || "").toLowerCase();
+        if (!validExts.has(ext) || (entry.size || 0) < 1024) continue;
+        const mtime = entry.modified || entry.mtime || 0;
+        if (!best || mtime > best.mtime) {
+          best = {
+            path: entry.path,
+            size: entry.size || 0,
+            mtime,
+            mimeType: guessMimeType(entry.path),
+            filename: entry.name || entry.path.split("/").pop(),
+            fingerprint: `file:${entry.path}:${entry.size || 0}:${mtime}`,
+            verified: true
+          };
+        }
+      }
+    } catch (_) {}
+  }
+  return best;
+}
+
+async function resolveLocalFile(rawPath, preferVideo = false) {
+  let trimmed = String(rawPath || "").trim();
+  if (trimmed.startsWith("file://")) {
+    try { trimmed = decodeURIComponent(trimmed.replace(/^file:\/\//i, "")); }
+    catch (_) { trimmed = trimmed.replace(/^file:\/\//i, ""); }
+  }
+  if (!trimmed || /^(latest|newest|auto|last|recent)$/i.test(trimmed)) {
+    const discovered = await autoDiscoverLatestMedia(preferVideo);
+    if (discovered) return discovered;
+    if (!trimmed) throw new Error("No media file path provided and no recent media found.");
+  }
+
+  const candidates = [trimmed];
+  if (trimmed.startsWith("~/")) {
+    const rel = trimmed.slice(2);
+    candidates.push(
+      `/data/data/com.antigem.app/files/home/${rel}`,
+      `/data/data/com.termux/files/home/${rel}`,
+      `/storage/emulated/0/${rel}`,
+      `/sdcard/${rel}`
+    );
+  } else if (trimmed.startsWith("/sdcard/")) {
+    candidates.push(`/storage/emulated/0/${trimmed.slice("/sdcard/".length)}`);
+  } else if (trimmed.startsWith("/storage/emulated/0/")) {
+    candidates.push(`/sdcard/${trimmed.slice("/storage/emulated/0/".length)}`);
+  } else if (!trimmed.startsWith("/")) {
+    candidates.push(
+      `~/flow-media/${trimmed}`,
+      `~/yt-thumbs/${trimmed}`,
+      `~/Movies/${trimmed}`,
+      `~/Pictures/${trimmed}`,
+      `~/Downloads/${trimmed}`,
+      `~/Desktop/${trimmed}`,
+      `/sdcard/Download/AntiGem/${trimmed}`,
+      `/sdcard/Download/${trimmed}`
+    );
+  }
+
+  if (chrome.antigem && typeof chrome.antigem.stat === "function") {
+    for (const c of candidates) {
+      try {
+        const st = await chrome.antigem.stat({ path: c });
+        if (st && st.isFile !== false && !st.isDirectory && (st.size || 0) > 0) {
+          const p = st.path || c;
+          const mtime = st.modified || st.mtime || 0;
+          return {
+            path: p,
+            size: st.size || 0,
+            mtime,
+            mimeType: guessMimeType(p),
+            filename: p.split("/").pop() || "upload.bin",
+            fingerprint: `file:${p}:${st.size || 0}:${mtime}`,
+            verified: true
+          };
+        }
+      } catch (_) {}
+    }
+  }
+
+  throw new Error(`Local file not found or empty: ${trimmed}`);
+}
+
+async function waitForTabComplete(tabId, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      if (tab && tab.status === "complete" && tab.url && tab.url !== "about:blank") return tab;
+    } catch (_) {
+      return null;
+    }
+    await sleep(300);
+  }
+  return null;
+}
+
+async function ensureDebuggerAttached(tabId) {
+  if (!chrome.debugger || typeof chrome.debugger.attach !== "function") return false;
+  if (attachedDebuggerTabs.has(tabId)) {
+    debuggerLeases.set(tabId, (debuggerLeases.get(tabId) || 0) + 1);
+    return true;
+  }
+  const deadline = Date.now() + 10000;
+  let selfReset = false;
+  for (;;) {
+    try {
+      await chrome.debugger.attach({ tabId }, "1.3");
+      attachedDebuggerTabs.add(tabId);
+      debuggerLeases.set(tabId, (debuggerLeases.get(tabId) || 0) + 1);
+      return true;
+    } catch (err) {
+      const msg = String((err && err.message) || err || "");
+      if (/already attached/i.test(msg) && !/another/i.test(msg) && !selfReset) {
+        selfReset = true;
+        try { await chrome.debugger.detach({ tabId }); } catch (_) {}
+        continue;
+      }
+      if (!/another/i.test(msg) || Date.now() >= deadline) return false;
+      await sleep(400);
+    }
+  }
+}
+
+async function releaseDebugger(tabId) {
+  const left = Math.max(0, (debuggerLeases.get(tabId) || 0) - 1);
+  if (left) {
+    debuggerLeases.set(tabId, left);
+    return;
+  }
+  debuggerLeases.delete(tabId);
+  if (!attachedDebuggerTabs.delete(tabId)) return;
+  try { await chrome.debugger.detach({ tabId }); } catch (_) {}
+}
+
+if (chrome.debugger && chrome.debugger.onDetach) {
+  chrome.debugger.onDetach.addListener((source) => {
+    if (source && source.tabId) {
+      attachedDebuggerTabs.delete(source.tabId);
+      debuggerLeases.delete(source.tabId);
+    }
+  });
+}
+
+// ============================================================================
+// 2. Transcript-Driven YouTube SEO Engine & Thumbnail Prompt Builder
+// ============================================================================
+
+const YT_NICHES = {
+  tech_ai: {
+    keywords: ["ai", "agent", "mcp", "automation", "python", "javascript", "code", "coding", "api", "app", "software", "gemini", "claude", "gpt", "whisper", "docker", "linux", "plugin", "extension", "browser", "youtube", "workflow"],
+    power_words: ["Automated", "Unfair", "24/7", "Step-by-Step", "Zero-Code", "Secret", "Insane", "Full System"],
+    category: "Science & Technology",
+    archetype: "dark_pro_ui_showcase",
+    ab_archetypes: ["dark_pro_ui_showcase", "split_before_after", "isometric_tech_cutaway"]
+  },
+  finance_business: {
+    keywords: ["money", "finance", "business", "startup", "income", "revenue", "sales", "marketing", "client", "profit", "passive", "invest", "stock", "crypto", "growth", "agency"],
+    power_words: ["Scalable", "High-Leverage", "Profitable", "Compounding", "Hidden", "Truth", "Zero-Risk"],
+    category: "Education",
+    archetype: "swiss_youtube_growth",
+    ab_archetypes: ["swiss_youtube_growth", "dual_exposure_portrait", "minimalist_monolith"]
+  },
+  motivation_mindset: {
+    keywords: ["habit", "focus", "discipline", "mindset", "dopamine", "procrastination", "routine", "success", "brain", "psychology", "confidence", "goal", "productivity"],
+    power_words: ["Unstoppable", "Relentless", "Rewire", "Brutal Truth", "Life-Changing", "Mastery"],
+    category: "Education",
+    archetype: "dual_exposure_portrait",
+    ab_archetypes: ["dual_exposure_portrait", "classical_fusion", "spatial_typography_3d"]
+  },
+  fitness_health: {
+    keywords: ["gym", "workout", "muscle", "fat", "diet", "health", "sleep", "protein", "running", "body", "training"],
+    power_words: ["Science-Backed", "Fix This", "Optimal", "Zero-BS", "Proven"],
+    category: "Howto & Style",
+    archetype: "split_before_after",
+    ab_archetypes: ["split_before_after", "minimalist_monolith", "surreal_metaphor"]
+  },
+  story_explainer: {
+    keywords: ["history", "story", "mystery", "case", "war", "spy", "secret", "ancient", "crime", "documentary", "why", "truth", "hidden"],
+    power_words: ["Untold", "Exposed", "Classified", "Dark Truth", "Real Story"],
+    category: "Entertainment",
+    archetype: "classical_fusion",
+    ab_archetypes: ["classical_fusion", "surreal_metaphor", "dual_exposure_portrait"]
+  }
+};
+
+const STOP_WORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "your", "our", "you", "are", "have", "has", "had",
+  "was", "were", "been", "being", "more", "about", "what", "when", "where", "which", "while", "who", "how",
+  "why", "into", "will", "just", "most", "some", "they", "them", "their", "there", "here", "then", "than",
+  "also", "very", "much", "many", "such", "only", "even", "back", "over", "after", "before", "because",
+  "could", "would", "should", "going", "make", "like", "know", "want", "need", "today", "video", "welcome",
+  "guys", "hello", "watch", "really", "actually", "basically", "right", "thing", "things", "something",
+  "first", "next", "finally", "complete", "wrong", "instead", "straight", "automatically",
+  "using", "use", "used", "step", "steps", "can", "not", "but", "out", "now", "all", "one", "two", "three",
+  "get", "got", "did", "does", "way", "let", "lets", "see", "show", "build", "create", "guide", "tutorial"
+]);
+
+const SHORT_DOMAIN_TOKENS = new Set(["ai", "ml", "ui", "ux", "js", "ts", "2d", "3d", "go", "vr", "ar", "os"]);
+
+function detectYtNiche(text) {
+  const lower = String(text || "").toLowerCase();
+  let best = "tech_ai";
+  let topScore = 0;
+  for (const [key, conf] of Object.entries(YT_NICHES)) {
+    let score = 0;
+    for (const kw of conf.keywords) {
+      if (new RegExp(`\\b${kw}\\b`, "i").test(lower)) score++;
+    }
+    if (score > topScore) {
+      topScore = score;
+      best = key;
+    }
+  }
+  return { niche: best, config: YT_NICHES[best] };
+}
+
+function extractKeywordsFromTranscript(text, maxTerms = 14) {
+  const cleaned = String(text || "").toLowerCase().replace(/[^a-z0-9\s\u0900-\u097F]/g, " ");
+  const tokens = cleaned.split(/\s+/).filter((w) => (w.length >= 3 || SHORT_DOMAIN_TOKENS.has(w)) && !STOP_WORDS.has(w));
+  const freq = new Map();
+  for (const w of tokens) freq.set(w, (freq.get(w) || 0) + 1);
+
+  const bigrams = new Map();
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (tokens[i] === tokens[i + 1]) continue;
+    const bg = `${tokens[i]} ${tokens[i + 1]}`;
+    bigrams.set(bg, (bigrams.get(bg) || 0) + 1);
+  }
+
+  const topBigrams = [...bigrams.entries()]
+    .filter(([, c]) => c >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([k]) => k);
+
+  const domainKeywords = new Set(Object.values(YT_NICHES).flatMap((n) => n.keywords));
+  const topWords = [...freq.entries()]
+    .sort((a, b) => {
+      const scoreA = a[1] + (domainKeywords.has(a[0]) ? 1.5 : 0);
+      const scoreB = b[1] + (domainKeywords.has(b[0]) ? 1.5 : 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, maxTerms)
+    .map(([k]) => k);
+
+  return [...new Set([...topBigrams, ...topWords])].slice(0, maxTerms);
+}
+
+function formatTs(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+function deriveChaptersFromSegments(segments, durationSec) {
+  if (!Array.isArray(segments) || segments.length < 3) return [];
+  const totalDur = durationSec || Number(segments[segments.length - 1].end) || 0;
+  if (totalDur < 35) return [];
+
+  const targetCount = totalDur < 90 ? 3 : totalDur < 240 ? 4 : totalDur < 600 ? 5 : 6;
+  const cleanHeading = (txt, fb) => {
+    const words = String(txt || "").replace(/[\r\n]+/g, " ").trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return fb;
+    let h = words.slice(0, 7).join(" ").replace(/[.,;:!?-]+$/, "");
+    if (h.length > 56) h = h.slice(0, 53).replace(/\s+\S*$/, "");
+    return h.charAt(0).toUpperCase() + h.slice(1);
+  };
+
+  const pickWithGap = (gap) => {
+    const out = [{ time: "00:00", title: cleanHeading(segments[0].text, "Introduction & Hook") }];
+    let lastSec = 0;
+    for (let i = 1; i < segments.length; i++) {
+      const sec = Number(segments[i].start) || 0;
+      if (sec - lastSec >= gap && (totalDur - sec) >= 10) {
+        out.push({ time: formatTs(sec), title: cleanHeading(segments[i].text, `Part ${out.length + 1}`) });
+        lastSec = sec;
+        if (out.length >= targetCount) break;
+      }
+    }
+    return out;
+  };
+
+  const primary = pickWithGap(Math.max(10, totalDur / (targetCount + 0.5)));
+  if (primary.length >= 3) return primary;
+  const fallback = pickWithGap(10);
+  return fallback.length >= 3 ? fallback : [];
+}
+
+function generateYouTubeTags({ topic, keywords = [], isShort = false, channelName = "", maxChars = 495 }) {
+  const cleanPhrase = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[,<>#]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/\b([a-z0-9]+)(?:\s+\1\b)+/gi, "$1");
+
+  const base = cleanPhrase(topic);
+  const coreTopic = base.replace(/^(how to|how|why|what|when|where)\s+/i, "").trim() || base;
+  const coreWords = coreTopic.split(" ").filter((w) => w && !["the", "a", "an", "and", "or", "with", "for"].includes(w));
+  const anchor = coreTopic.length > 34 ? coreWords.slice(0, 4).join(" ") : coreTopic;
+  const anchorWords = new Set(anchor.split(" ").filter(Boolean));
+  const weakSingleTags = new Set(["non", "runs", "handles", "think", "means", "part", "way", "thing", "things", "using", "used", "gets", "makes"]);
+
+  const topicKeywords = [];
+  if (base && base.length <= 45) topicKeywords.push(base);
+  if (anchor && anchor !== base && anchor.length <= 45) topicKeywords.push(anchor);
+
+  const pool = [...topicKeywords];
+  for (const kw of keywords) {
+    const k = cleanPhrase(kw);
+    if (!k) continue;
+    const kWords = k.split(" ").filter(Boolean);
+    if (kWords.length === 1 && (kWords[0].length < 3 || weakSingleTags.has(kWords[0]))) continue;
+    pool.push(k);
+    if (kWords.length === 1 && anchor && !anchorWords.has(k) && `${anchor} ${k}`.length <= 42) {
+      pool.push(`${anchor} ${k}`);
+    }
+  }
+
+  for (const suf of ["explained", "step by step", "full guide", "tutorial", "setup", "for beginners", "mistakes", "2026"]) {
+    const sufWords = suf.split(" ");
+    if (!sufWords.some((w) => anchorWords.has(w))) {
+      pool.push(`${anchor} ${suf}`);
+    }
+  }
+  if (!anchor.startsWith("how to ") && /\b(automate|setup|build|create|fix|make|use|optimize|grow|rank|handle)\b/i.test(anchor)) {
+    pool.push(`how to ${anchor}`);
+  }
+  if (isShort) pool.push("shorts", "youtube shorts", `${anchor} shorts`, "short tutorial");
+  if (channelName && channelName !== "YouTube Creator") pool.push(cleanPhrase(channelName));
+
+  const seen = new Set();
+  const wordCounts = new Map();
+  const tags = [];
+  let charTotal = 0;
+
+  for (const raw of pool) {
+    const tag = cleanPhrase(raw);
+    if (!tag || tag.length < 2 || tag.length > 45 || seen.has(tag)) continue;
+    // Reject tags with repeated adjacent tokens or excessive single-word repetition
+    const words = tag.split(" ");
+    if (words.some((w, idx) => idx > 0 && w === words[idx - 1])) continue;
+    if (words.some((w) => (wordCounts.get(w) || 0) >= 6)) continue;
+    const added = (tags.length ? 1 : 0) + tag.length;
+    if (charTotal + added > maxChars) continue;
+    seen.add(tag);
+    tags.push(tag);
+    charTotal += added;
+    for (const w of words) wordCounts.set(w, (wordCounts.get(w) || 0) + 1);
+  }
+  return tags;
+}
+
+const YT_THUMBNAIL_STYLE_MODES = {
+  realistic: {
+    render_spec: "Authentic 35mm/50mm commercial DSLR editorial photography, natural studio softbox lighting, tactile real-world textures (walnut, brushed aluminum, cotton cardstock, camera glass), true filmic color grading",
+    lighting_bias: "Soft overhead studio diffuser key with gentle practical warm desk or window separation"
+  },
+  anime: {
+    render_spec: "Refined hand-painted theatrical cel key illustration (Makoto Shinkai / Studio Ghibli clarity), crisp ink linework, warm painted daylight backgrounds, zero particle clutter",
+    lighting_bias: "Clean directional daylight sunlight with natural atmospheric sky depth"
+  },
+  illustration: {
+    render_spec: "Clean Swiss modernist editorial poster & Vox cut-paper collage illustration, crisp flat shapes, subtle natural cardstock grain, disciplined 3-color palette, zero plastic CGI shine",
+    lighting_bias: "Soft overhead daylight casting natural two-tier paper contact shadows"
+  }
+};
+
+// Human commercial-studio & editorial thumbnail blueprints (no AI-slop holograms/crystal brains/neon rings)
+const YT_THUMBNAIL_PRESETS = {
+  swiss_youtube_growth: {
+    label: "Swiss Editorial YouTube Growth",
+    camera_optics: "35mm f/1.8 natural wide-medium editorial studio framing with crisp foreground-to-backdrop separation",
+    lighting_setup: "Diffused overhead commercial softbox key light paired with clean edge separation",
+    color_palette: "matte charcoal backdrop, signal crimson red, cobalt slate blue, warm amber accent, crisp off-white",
+    material_physics: "matte cotton cardstock cards, crisp minimalist flat analytics panel, clean coral-red upward chart line, fine film grain",
+    spatial_layers: {
+      foreground: "studio-lit expressive creator or clean hardware centerpiece anchored neatly beside a crisp upward red growth line",
+      midground: "one clean minimal frosted metric card with simple bold readout (no tiny cluttered dashboards)",
+      background: "asymmetric matte charcoal or warm off-white Swiss editorial backdrop with 40% clean negative space"
+    },
+    typography_style: "flat heavyweight condensed Helvetica/Druk display letters in crisp off-white with clean subtle shadow for instant mobile readability"
+  },
+  split_before_after: {
+    label: "Clean Editorial 50/50 Comparison Split",
+    camera_optics: "28mm symmetrical side-by-side editorial comparison framing with razor-straight vertical hairline divider",
+    lighting_setup: "Muted cool desaturated fluorescent tone on the left vs bright balanced studio daylight on the right",
+    color_palette: "cool muted charcoal on the left transitioning cleanly into crisp daylight neutral and forest emerald on the right",
+    material_physics: "tactile real-world desk props showing cluttered broken friction on left vs tidy single-action workstation on right, zero cartoon sparks",
+    spatial_layers: {
+      foreground: "clean straight vertical white divider line and simple flat directional arrow guiding the eye left to right",
+      midground: "left half depicts a real cluttered problem setup with small crisp red badge while right half shows streamlined calm result with small green check tag",
+      background: "two-tone studio matte backdrop built for instant 0.3-second comprehension"
+    },
+    typography_style: "clean flat ultra-bold sans headline anchored upper-left in high-contrast white with subtle drop shadow"
+  },
+  dual_exposure_portrait: {
+    label: "Editorial Magazine Documentary Portrait",
+    camera_optics: "85mm f/1.8 crisp documentary portrait composition layered cleanly over large silver-gelatin print backdrop",
+    lighting_setup: "High-contrast monochrome studio bounce key behind a natural DSLR foreground portrait lit cleanly from one side",
+    color_palette: "deep silver-black monochrome backdrop, natural true-to-life foreground color, crisp off-white and signal-red accent rule",
+    material_physics: "authentic medium-format film grain on monochrome background contrasted against sharp natural textures and a clean 2px matte framing rule",
+    spatial_layers: {
+      foreground: "razor-sharp full-color focal subject or real prop cleanly stepping across a minimal matte editorial hairline frame",
+      midground: "soft high-contrast black-and-white documentary portrait layered quietly behind foreground subject",
+      background: "refined neutral charcoal studio backdrop keeping 100% focus on expression and headline"
+    },
+    typography_style: "bold clean magazine block title in crisp white with restrained architectural shadow"
+  },
+  spatial_typography_3d: {
+    label: "Editorial Paper-Depth Typography Lockup",
+    camera_optics: "35mm slight low-angle commercial hero shot creating clean layered foreground-to-type depth",
+    lighting_setup: "Diffused overhead gallery softbox casting soft natural contact shadows from foreground subject onto crisp matte type",
+    color_palette: "deep off-black matte studio sweep, crisp chalk-white architectural typography, and one signal terracotta or emerald accent badge",
+    material_physics: "real physical foreground prop overlapping large clean matte flat background letterforms with soft natural paper depth",
+    spatial_layers: {
+      foreground: "studio-lit physical hero prop positioned cleanly overlapping bottom edge of oversized background headline",
+      midground: "subtle natural depth plane shadow separating type from matte wall",
+      background: "uncluttered matte tonal studio wall with generous breathing space"
+    },
+    typography_style: "colossal clean flat condensed display lettering woven cleanly behind the foreground prop with one minimal solid accent tag"
+  },
+  dark_neon_saas_dashboard: {
+    label: "Dark-Mode Pro UI & Product Showcase",
+    camera_optics: "35mm angled commercial product-and-screen shot with shallow natural depth of field",
+    lighting_setup: "Soft overhead warm-neutral studio strip light isolating clean aluminum laptop or monitor on dark matte desk",
+    color_palette: "matte obsidian, slate graphite, clean brushed silver, emerald accent pill, crisp off-white",
+    material_physics: "anodized aluminum enclosure, anti-glare glass screen displaying clean Linear/Apple-style interface card, natural soft contact shadow",
+    spatial_layers: {
+      foreground: "crisp brushed-aluminum device angled toward one clean floating dark-mode UI metric card",
+      midground: "minimal clean dark-mode interface graph showing clear upward line (no unreadable tiny text)",
+      background: "smooth matte charcoal-to-black studio backdrop with gentle softbox gradient falloff"
+    },
+    typography_style: "clean geometric Inter/Space Grotesk sans headline in pure off-white with crisp contrast"
+  },
+  isometric_tech_cutaway: {
+    label: "Industrial Hardware Knolling & Technical Diagram",
+    camera_optics: "45-degree clean drafting and industrial tabletop perspective at f/5.6 studio sharpness",
+    lighting_setup: "Even overhead diffused studio softbox eliminating harsh glare across matte engineering components",
+    color_palette: "architectural matte slate grey, warm brushed copper, safety amber tag, matte off-white",
+    material_physics: "precision CNC-machined anodized metal parts arranged neatly knolling-style with crisp Dieter Rams style hairline pointer lines",
+    spatial_layers: {
+      foreground: "cleanly arranged real hardware components or disassembled camera/audio module on matte drafting mat",
+      midground: "maximum 2 crisp minimal pointer callout tags highlighting the core structural change",
+      background: "neutral matte studio slate surface with soft natural ambient occlusion"
+    },
+    typography_style: "heavy architectural grotesque headline anchored top-left with clean amber accent rule"
+  },
+  tactile_workspace: {
+    label: "Pro Creator Desk & Real Studio Shot",
+    camera_optics: "35mm f/1.8 three-quarter over-the-shoulder creator desk framing with natural foreground depth",
+    lighting_setup: "3200K warm tungsten desk lamp key contrasted with soft natural window daylight bounce",
+    color_palette: "warm oiled walnut wood, brushed aluminum, deep slate shadow, crisp off-white and warm gold",
+    material_physics: "natural walnut grain, tactile mechanical controls, real calibrated studio monitor with clean readable UI, soft real shadows",
+    spatial_layers: {
+      foreground: "expressive hands, notebook, or XLR microphone framing lower edge leading naturally toward the main screen",
+      midground: "color-calibrated studio display showing a single crisp graphic result and clean highlight tag",
+      background: "softly blurred warm creator studio shelf with practical desk light leaving clean headline space"
+    },
+    typography_style: "punchy clean flat modern sans headline in crisp white and warm gold locked upper-left"
+  },
+  classical_fusion: {
+    label: "Museum Editorial & Historical Documentary",
+    camera_optics: "50mm f/1.8 documentary cinema framing with quiet textured shadow falloff",
+    lighting_setup: "Focused museum gallery overhead track light carving texture from dark slate background",
+    color_palette: "warm stone ivory, aged bronze, deep museum charcoal, archival crimson accent mark",
+    material_physics: "carved limestone/plaster sculpture or genuine paper archival dossier clipped neatly with hand-drawn red ink circle",
+    spatial_layers: {
+      foreground: "authentic museum artifact, leather archival ledger, or classical sculpture lit by clean directional spotlight",
+      midground: "crisp vintage black-and-white photograph clipping and simple red editorial marker loop",
+      background: "textured matte charcoal gallery wall with soft natural vignette"
+    },
+    typography_style: "editorial high-contrast serif and condensed sans lockup in warm ivory and signal crimson"
+  },
+  surreal_metaphor: {
+    label: "Editorial Magazine Conceptual Tabletop Metaphor",
+    camera_optics: "35mm studio editorial lens giving physical weight and graphic clarity to a clever visual metaphor",
+    lighting_setup: "Warm directional softbox key paired with clean studio fill for sharp silhouette separation",
+    color_palette: "warm travertine, deep slate cobalt, burnished brass, clean signal coral, pure white",
+    material_physics: "tactile physical props on a real studio surface (brass balance scale, glass hourglass, wooden blocks, chess king) with soft natural shadow",
+    spatial_layers: {
+      foreground: "one unmistakable grounded physical metaphor commanding half the frame in sharp commercial photography focus",
+      midground: "clean understated graphic indicator or secondary counter-weight prop reinforcing tension",
+      background: "clean uncluttered matte editorial backdrop preserving open space for bold type"
+    },
+    typography_style: "heavy ultra-clean condensed sans title with subtle crisp dark shadow (no heavy plastic 3D bevels)"
+  },
+  kinetic_blueprint: {
+    label: "Vox-Style Paper & Highlighter Editorial Collage",
+    camera_optics: "35mm overhead multi-plane paper collage composite with subtle real Z-axis shadow depth",
+    lighting_setup: "Even diffused daylight illuminating textured cotton cardstock and casting soft natural paper shadows",
+    color_palette: "warm archival cream paper, deep blueprint navy, vermilion red marker, signal highlighter yellow",
+    material_physics: "crisp B&W halftone newsprint cutout photos with thin white hand-cut borders, graph-paper grid, masking tape, red ink circle",
+    spatial_layers: {
+      foreground: "crisp halftone cutout subject/prop with clean white paper border circled boldly with red editorial ink arrow",
+      midground: "angled pinned archival index card beside a clean red upward line-chart spike",
+      background: "textured cream graph cardstock canvas with generous clean corner margins"
+    },
+    typography_style: "bold Swiss grotesque black headline marked clearly with translucent signal-yellow highlighter stroke"
+  },
+  minimalist_monolith: {
+    label: "Minimalist Studio Product Hero",
+    camera_optics: "85mm f/1.8 medium-telephoto tabletop shot stripping away all background noise",
+    lighting_setup: "Overhead studio beauty dish casting a clean tight pool of warm light onto dark matte tabletop",
+    color_palette: "deep matte charcoal black, brushed titanium silver, warm brass gold, crisp off-white",
+    material_physics: "matte anodized metal or stone hero object sitting cleanly on textured dark slate with soft grounded reflection",
+    spatial_layers: {
+      foreground: "one unmistakable real-world hero object positioned cleanly on rule-of-thirds power point",
+      midground: "soft overhead pool of studio light sculpting the silhouette edges cleanly",
+      background: "clean matte dark charcoal fade guaranteeing effortless 0.3-second mobile thumbnail clarity"
+    },
+    typography_style: "giant clean flat white and gold sans headline in open negative space"
+  }
+};
+
+function normalizeThumbHook(rawText, topic) {
+  const cleaned = String(rawText || topic || "WATCH THIS").replace(/#[a-zA-Z0-9_]+/g, "").trim();
+  const words = cleaned.split(/\s+/).filter((w) => !/^[-—:]+$/.test(w));
+  return (words.slice(0, 4).join(" ") || "WATCH THIS").replace(/[-—:,\s]+$/, "").toUpperCase();
+}
+
+function defaultThumbSubtitle(topic, dominantHook = "") {
+  const hookLow = String(dominantHook || "").toLowerCase();
+  const low = String(topic || "").toLowerCase();
+  let tag = "FULL GUIDE";
+  if (/\b(fix|error|bug|mistake|broken|debug|warning|stop)\b/.test(low)) tag = "LIVE FIX";
+  else if (/\b(ai|agent|automation|workflow|mcp|bot|script)\b/.test(low)) tag = "AUTOPILOT";
+  else if (/\b(vs|compare|comparison|before|after)\b/.test(low)) tag = "REAL TEST";
+  else if (/\b(secret|truth|exposed|mystery|story|case|history)\b/.test(low)) tag = "CASE FILE";
+  else if (/\b(money|revenue|finance|business|growth|views|ctr)\b/.test(low)) tag = "PRO SYSTEM";
+  const tagWords = tag.toLowerCase().split(/\s+/).filter((w) => w.length >= 3);
+  if (tagWords.some((w) => hookLow.includes(w))) return "PRO SETUP";
+  return tag;
+}
+
+function buildTopicVisualScene(topic, draftContext = "", niche = "tech_ai", archKey = "swiss_youtube_growth") {
+  const combined = `${topic} ${draftContext}`.toLowerCase();
+
+  let coreSubject = `a clean DSLR studio tabletop composition illustrating "${topic}" featuring a color-calibrated monitor displaying one simple bold chart and neatly placed tactile tools`;
+  if (draftContext) {
+    coreSubject = `${draftContext.replace(/\.+$/, "")} styled cleanly for "${topic}" with realistic studio photography lighting and minimal editorial callout tags`;
+  } else if (/\b(youtube|studio|ctr|thumbnail|views|algorithm|channel|creator|upload|shorts)\b/.test(combined)) {
+    coreSubject = "a real creator workspace with a color-calibrated studio monitor showing a crisp red-to-green YouTube view curve beside a cinema camera and printed retention sheet";
+  } else if (/\b(fix|bug|error|broken|crash|mistake|fail|stop|debug|problem)\b/.test(combined)) {
+    coreSubject = "a real desk close-up contrasting a bold red warning marker note on a checklist with a clean verified green status screen on a matte laptop";
+  } else if (/\b(ai|agent|automation|workflow|mcp|bot|code|coding|script|api|tech|saas|software)\b/.test(combined)) {
+    coreSubject = "a matte space-black laptop open on a tidy walnut desk showing clean minimal workflow blocks beside a tactile rotary controller and coffee cup in quiet studio lighting";
+  } else if (/\b(money|revenue|profit|finance|crypto|stock|startup|business|wealth|sales)\b/.test(combined)) {
+    coreSubject = "printed crisp financial bar charts, a brass fountain pen, and a dark-mode tablet showing a clean upward green milestone curve on dark slate";
+  } else if (/\b(story|mystery|secret|truth|crime|history|documentary|exposed|case)\b/.test(combined)) {
+    coreSubject = "a real kraft manila case dossier opened on a studio desk with authentic black-and-white archival photo clippings, masking tape, and red ink circle annotations under a warm lamp";
+  } else if (niche === "motivation_mindset" || /\b(brain|focus|mindset|habit|dopamine|productivity)\b/.test(combined)) {
+    coreSubject = "an open dot-grid hardcover notebook, brass analog countdown timer, and noise-canceling headphones arranged cleanly in warm morning window light";
+  }
+
+  if (archKey === "split_before_after") {
+    return draftContext
+      ? `clean 50/50 side-by-side comparison of ${coreSubject}, divided by a straight thin white hairline between muted desaturated failure on the left (small red X tag) and crisp bright resolved setup on the right (small green check badge)`
+      : `clean 50/50 editorial vertical split: cool desaturated cluttered left side with small red warning badge vs bright organized studio right side with clean emerald checkmark and ${coreSubject}`;
+  }
+  if (archKey === "isometric_tech_cutaway") {
+    return `45-degree clean knolling & industrial hardware diagram representing "${topic}", showing neatly laid out anodized aluminum parts and 2 crisp pointer callout lines on neutral matte drafting grey`;
+  }
+  if (archKey === "dual_exposure_portrait") {
+    return `clean editorial magazine dual-exposure composite: sharp DSLR full-color ${coreSubject} framed by a thin solid hairline border layered calmly over a soft monochrome silver-gelatin portrait backdrop`;
+  }
+  if (archKey === "kinetic_blueprint") {
+    return `Vox-style tactile paper editorial collage of ${coreSubject}, rendered as sharp halftone cutouts with thin clean white cut-paper borders, red ink circle callout, and upward chart arrow on textured graph cardstock`;
+  }
+  if (archKey === "spatial_typography_3d") {
+    return `clean studio magazine depth composite where ${coreSubject} sits sharply in foreground subtly overlapping the lower edge of oversized matte flat background lettering`;
+  }
+  if (archKey === "tactile_workspace") {
+    return `natural three-quarter creator studio POV on warm walnut desk featuring hands, practical desk lamp glow, and clean workstation monitor displaying ${coreSubject}`;
+  }
+  if (archKey === "classical_fusion") {
+    return `museum editorial documentary composition pairing sculptural plaster/stone artifact lighting and archival dossier clippings with ${coreSubject}`;
+  }
+  return `clean commercial studio tabletop composition anchored by ${coreSubject}, with generous 40% negative space for razor-clear headline legibility`;
+}
+
+if (typeof YT_THUMBNAIL_PRESETS === "object" && !YT_THUMBNAIL_PRESETS.dark_pro_ui_showcase && YT_THUMBNAIL_PRESETS.dark_neon_saas_dashboard) {
+  YT_THUMBNAIL_PRESETS.dark_pro_ui_showcase = YT_THUMBNAIL_PRESETS.dark_neon_saas_dashboard;
+}
+
+function buildYtThumbnailPrompt(args = {}) {
+  const topic = String(args.topic || args.title || "Viral Video Breakdown").trim();
+  const aspect = (args.aspect_ratio === "9:16" || args.is_short) ? "9:16" : "16:9";
+  const detectedNiche = detectYtNiche(`${topic} ${args.title_hook || ""} ${args.draft_prompt || ""}`);
+  const requestedArch = args.archetype === "dark_neon_saas_dashboard" ? "dark_pro_ui_showcase" : args.archetype;
+  const archKey = requestedArch && YT_THUMBNAIL_PRESETS[requestedArch] ? requestedArch : detectedNiche.config.archetype;
+  const preset = YT_THUMBNAIL_PRESETS[archKey] || YT_THUMBNAIL_PRESETS.swiss_youtube_growth;
+  const styleKey = YT_THUMBNAIL_STYLE_MODES[args.style_mode] ? args.style_mode : "realistic";
+  const styleSpec = YT_THUMBNAIL_STYLE_MODES[styleKey];
+
+  const rawHook = String(args.title_hook || args.title || topic);
+  const dominantHook = normalizeThumbHook(rawHook, topic);
+  const hookWords = rawHook.replace(/#[a-zA-Z0-9_]+/g, "").trim().split(/\s+/).filter((w) => !/^[-—:]+$/.test(w));
+  const rawSubtitle = args.subtitle != null
+    ? String(args.subtitle).trim()
+    : (hookWords.length > 4 ? hookWords.slice(4, 7).join(" ") : defaultThumbSubtitle(topic, dominantHook));
+  const subtitle = rawSubtitle.toUpperCase();
+  const colorPalette = String(args.color_palette || preset.color_palette).replace(/#[0-9A-Fa-f]{3,8}\b/g, "").replace(/\s*,\s*/g, ", ").replace(/^,\s*|,\s*$/g, "").replace(/\s{2,}/g, " ").trim() || preset.color_palette;
+  const draftContext = String(args.visual_scene || args.draft_prompt || "").trim();
+
+  const safeZoneRule = aspect === "9:16"
+    ? "Compose focal subject and lettering cleanly inside the center 60% vertical zone, keeping upper caption edge and lower-right corner dark and unobstructed."
+    : "Frame cleanly on rule-of-thirds power points with high contrast at tiny mobile sizes, keeping 40% clean negative space and the lower-right corner dark and unobstructed.";
+
+  const focalConcept = buildTopicVisualScene(topic, draftContext, detectedNiche.niche, archKey);
+  const badgeClause = subtitle
+    ? `Add one compact clean pill tag reading "${subtitle}" neatly tucked beside the headline.`
+    : "";
+
+  const antiAiClause = "Authentic human commercial art direction: real physical photography, tactile matte materials, clean flat editorial typography, and generous uncluttered negative space — zero synthetic CGI plastic skin, zero glowing crystal brains, zero floating holograms, zero sci-fi neon rings.";
+
+  const prompt = [
+    `High-CTR ${aspect} YouTube thumbnail: ${styleSpec.render_spec}, framed via ${preset.camera_optics}.`,
+    `Scene: ${focalConcept}, against ${preset.spatial_layers.background}.`,
+    `Lighting & materials: ${preset.lighting_setup} with ${styleSpec.lighting_bias}; authentic ${preset.material_physics} in ${colorPalette}.`,
+    `Typography: render ${preset.typography_style} reading "${dominantHook}", crisp and readable at small mobile sizes. ${badgeClause} ${safeZoneRule} ${antiAiClause}`
+  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
+
+  return {
+    success: true,
+    topic,
+    title_hook: dominantHook,
+    subtitle,
+    archetype: archKey,
+    archetype_label: preset.label,
+    style_mode: styleKey,
+    aspect_ratio: aspect,
+    enhanced_from_draft: Boolean(draftContext),
+    ai_image_model_prompt: prompt,
+    technical_blueprint: {
+      method: "MeiGen Pro Composite Method",
+      archetype: archKey,
+      style_mode: styleKey,
+      aspect_ratio: aspect,
+      camera_optics: preset.camera_optics,
+      lighting_setup: preset.lighting_setup,
+      color_palette: colorPalette,
+      material_physics: preset.material_physics,
+      spatial_layers: preset.spatial_layers,
+      typography: {
+        dominant_hook: dominantHook,
+        secondary_badge: subtitle || undefined,
+        treatment: preset.typography_style
+      },
+      safe_zone_rule: safeZoneRule
+    }
+  };
+}
+
+function buildYtThumbnailABPrompts(args = {}) {
+  const topic = String(args.topic || args.title || "Viral Video Breakdown").trim();
+  const detectedNiche = detectYtNiche(`${topic} ${args.title_hook || ""} ${args.draft_prompt || ""}`);
+  const count = Math.max(2, Math.min(4, Number(args.count || args.ab_count) || 3));
+
+  const customList = Array.isArray(args.archetypes) ? args.archetypes.filter((a) => YT_THUMBNAIL_PRESETS[a]) : [];
+  const defaultCycle = detectedNiche.config.ab_archetypes || [detectedNiche.config.archetype, "split_before_after", "spatial_typography_3d", "swiss_youtube_growth"];
+  const fallbackPool = ["split_before_after", "spatial_typography_3d", "swiss_youtube_growth", "dual_exposure_portrait"];
+  const selectedArchetypes = [];
+  for (const key of [...customList, ...defaultCycle, ...fallbackPool]) {
+    if (YT_THUMBNAIL_PRESETS[key] && !selectedArchetypes.includes(key)) selectedArchetypes.push(key);
+    if (selectedArchetypes.length >= count) break;
+  }
+
+  const styleRotation = args.style_mode && YT_THUMBNAIL_STYLE_MODES[args.style_mode]
+    ? [args.style_mode]
+    : ["realistic", "illustration", "realistic", "anime"];
+  const baseWords = normalizeThumbHook(topic, topic)
+    .split(/\s+/)
+    .filter((w) => /[a-zA-Z0-9\u0900-\u097F]/.test(w))
+    .slice(0, 2)
+    .join(" ") || "THIS SETUP";
+  const hookSuffixes = [
+    args.title_hook || normalizeThumbHook(topic, topic),
+    `STOP ${baseWords}`,
+    `WHY ${baseWords}`,
+    `INSIDE ${baseWords}`
+  ];
+  const badgeCycle = [args.subtitle || "", "LIVE FIX", "PRO SYSTEM", "2026"];
+
+  const variants = selectedArchetypes.map((archKey, idx) => {
+    const bp = buildYtThumbnailPrompt({
+      ...args,
+      archetype: archKey,
+      style_mode: styleRotation[idx % styleRotation.length],
+      title_hook: hookSuffixes[idx],
+      subtitle: badgeCycle[idx]
+    });
+    return {
+      variant_id: String.fromCharCode(65 + idx),
+      direction: `${bp.archetype_label} (${bp.style_mode})`,
+      archetype: bp.archetype,
+      style_mode: bp.style_mode,
+      title_hook: bp.title_hook,
+      ai_image_model_prompt: bp.ai_image_model_prompt,
+      technical_blueprint: bp.technical_blueprint
+    };
+  });
+
+  return {
+    success: true,
+    method: "MeiGen Pro Composite A/B Prompt-Crafter (distinct visual directions)",
+    topic,
+    niche: detectedNiche.niche,
+    aspect_ratio: variants[0].technical_blueprint.aspect_ratio,
+    count: variants.length,
+    variants,
+    deepx_batch_prompts: variants.map((v) => v.ai_image_model_prompt),
+    next_step: "Pass deepx_batch_prompts into deepx_generate { prompts, aspect_ratio, media_type: 'image', generation_mode: 'standard' } or call deepx_yt_generate_thumbnail { topic, ab_count: 3 } to render via Google Flow Standard Mode (MeiGen is for prompting only; never use MeiGen to generate images or videos)."
+  };
+}
+
+function toCleanTitleCase(raw) {
+  const acronyms = new Set(["ai", "seo", "api", "ui", "ux", "2d", "3d", "yt", "tv", "hd", "4k", "us", "uk"]);
+  const minor = new Set(["a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"]);
+  const words = String(raw || "").trim().split(/\s+/).filter(Boolean);
+  return words.map((w, idx) => {
+    const bare = w.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+    if (acronyms.has(bare)) return w.toUpperCase();
+    if (/^youtube$/i.test(bare)) return "YouTube";
+    if (idx > 0 && idx < words.length - 1 && minor.has(bare)) return w.toLowerCase();
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join(" ");
+}
+
+function buildComplementaryThumbHook(primaryTitle, topic, niche = "tech_ai") {
+  const titleWords = new Set(
+    String(primaryTitle || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3)
+  );
+  const poolByNiche = {
+    tech_ai: ["0 CLICK SETUP", "FULL AUTOPILOT", "3X FASTER NOW", "STOP DOING THIS", "BEFORE / AFTER", "HIDDEN LEVER"],
+    finance_business: ["REAL NUMBERS", "HIDDEN COST", "DO THIS INSTEAD", "ZERO TO LIVE", "WHY IT FAILED"],
+    story_explainer: ["WHAT HAPPENED", "THE REAL TRUTH", "EXPOSED", "NO ONE KNEW", "SECRET INSIDE"],
+    motivation_mindset: ["WATCH THIS FIRST", "CHANGE THIS NOW", "DAILY SYSTEM", "STOP WAITING"],
+    fitness_health: ["REAL RESULTS", "DAY 1 TO 30", "FIX THIS HABIT", "DO THIS DAILY"]
+  };
+  const candidates = [...(poolByNiche[niche] || poolByNiche.tech_ai), "WATCH THIS", "REAL PROOF", "GAME PLAN", "MUST SEE"];
+  for (const cand of candidates) {
+    const words = cand.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3);
+    const overlap = words.filter((w) => titleWords.has(w));
+    if (overlap.length === 0) return cand;
+  }
+  return "WATCH THIS";
+}
+
+function inferVideoUploadProfile({ videoPath = "", transcriptText = "", topic = "", duration = 0, isShort = false, niche = "tech_ai", category = "", channelName = "" } = {}) {
+  const combined = `${videoPath} ${topic} ${transcriptText}`.toLowerCase();
+
+  // 1. Language detection
+  const hasDevanagari = /[\u0900-\u097F]/.test(`${topic} ${transcriptText}`);
+  const hinglishHits = (transcriptText.toLowerCase().match(/\b(kaise|kya|hai|hain|mein|nahi|aur|karo|samjho|dosto|aaj|video mein|apne|kyunki|bhai)\b/g) || []).length;
+  const spanishHits = (transcriptText.toLowerCase().match(/\b(como|para|pero|porque|hola|gracias|este|todo|muy|quiero)\b/g) || []).length;
+  let language = "English";
+  let languageConfidence = "default";
+  if (hasDevanagari || hinglishHits >= 3) {
+    language = "Hindi";
+    languageConfidence = hasDevanagari ? "high" : "medium_hinglish";
+  } else if (spanishHits >= 3) {
+    language = "Spanish";
+    languageConfidence = "medium";
+  }
+
+  // 2. Altered / Synthetic AI content disclosure inference
+  const aiPathSignals = /(\/flow-media\/|deepx|veo|omni|sora|kling|runway|midjourney|2d-video-editing-studio|ai_generated|synthetic|tts_|cartesia)/i.test(videoPath);
+  const aiTextSignals = /\b(ai generated|ai-generated|synthetic voice|ai avatar|deepfake|voice clone|generated with ai|text to video|google flow|veo 3)\b/i.test(combined);
+  const alteredContent = aiPathSignals || aiTextSignals;
+  const alteredReason = aiPathSignals
+    ? `File path/origin indicates AI-rendered media (${String(videoPath).split("/").slice(-2).join("/")}).`
+    : (aiTextSignals ? "Transcript/topic references AI/synthetic generation." : "No explicit synthetic-media markers found; confirm with user if AI visuals or voiceovers were used.");
+
+  // 3. Made for Kids audience inference
+  const kidsSignals = /\b(nursery rhyme|kids song|alphabet song|phonics|toddler|kindergarten|bedtime story for kids|cartoon for children|cocome|baby shark)\b/i.test(combined);
+  const madeForKids = kidsSignals;
+  const kidsReason = kidsSignals
+    ? "Content appears explicitly directed at children/toddlers."
+    : "Creator/tutorial/educational general audience content (set Not Made for Kids unless targeting children).";
+
+  // 4. Paid Promotion inference
+  const paidSignals = /\b(sponsored by|this video is sponsored|paid promotion|promo code|use my affiliate link|discount code)\b/i.test(combined);
+  const paidReason = paidSignals
+    ? "Sponsor/promo language detected in transcript."
+    : "No sponsor/paid-placement cues detected.";
+
+  // 5. Category & Studio engagement defaults
+  const catByNiche = {
+    tech_ai: "Science & Technology",
+    finance_business: "Education",
+    motivation_mindset: "Education",
+    fitness_health: "Howto & Style",
+    story_explainer: "Entertainment"
+  };
+  let resolvedCat = category || catByNiche[niche] || "Science & Technology";
+  if (/\b(minecraft|roblox|valorant|fortnite|gaming|gameplay|playthrough|esports|boss fight)\b/i.test(combined)) resolvedCat = "Gaming";
+  else if (/\b(music video|song|lyrics|instrumental|beats)\b/i.test(combined)) resolvedCat = "Music";
+  const catEntry = Object.entries(self.YTStudio.YT_CATEGORY_MAP || {}).find(([, name]) => name === resolvedCat);
+
+  return {
+    language,
+    language_confidence: languageConfidence,
+    altered_content: alteredContent,
+    altered_content_reason: alteredReason,
+    made_for_kids: madeForKids,
+    made_for_kids_reason: kidsReason,
+    paid_promotion: paidSignals,
+    paid_promotion_reason: paidReason,
+    category: resolvedCat,
+    category_id: catEntry ? catEntry[0] : "28",
+    automatic_chapters: !isShort && duration >= 60,
+    comments_mode: "HOLD_POTENTIALLY_INAPPROPRIATE",
+    is_short: Boolean(isShort),
+    channel_name: channelName || undefined
+  };
+}
+
+function selectContentArchetype(text, fallbackArch) {
+  const low = String(text || "").toLowerCase();
+  if (/\b(house|building|architect|wireframe|floorplan|3d|model|diorama|cutaway|engine|hardware|robot|drone)\b/i.test(low)) {
+    return "isometric_tech_cutaway";
+  }
+  if (/\b(before|after|vs|mistake|stop|wrong|compare|switch)\b/i.test(low)) {
+    return "split_before_after";
+  }
+  if (/\b(story|mystery|secret|truth|case|documentary|history|crime|exposed)\b/i.test(low)) {
+    return "classical_fusion";
+  }
+  if (/\b(desk|setup|workflow|workspace|editing|studio|code|coding|script|terminal)\b/i.test(low)) {
+    return "tactile_workspace";
+  }
+  return fallbackArch || "swiss_youtube_growth";
+}
+
+function dedupeTitleWords(title) {
+  return String(title || "")
+    .replace(/—/g, ":")
+    .replace(/\b([a-z0-9]+)(?:\s+\1\b)+/gi, "$1")
+    .replace(/\bbreakdown\b([^]*?)\bbreakdown\b/i, "Breakdown$1Guide")
+    .replace(/\bguide\b([^]*?)\bguide\b/i, "Guide$1Playbook")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function generateSeoFromTranscript(args = {}) {
+  let analysisData = null;
+  if (args.analysis_json_path && chrome.antigem && typeof chrome.antigem.readFile === "function") {
+    try {
+      const raw = await chrome.antigem.readFile({ path: args.analysis_json_path, encoding: "utf8" });
+      analysisData = JSON.parse(typeof raw === "string" ? raw : raw.data);
+    } catch (_) {}
+  }
+
+  let segments = Array.isArray(args.segments) ? args.segments : (analysisData && analysisData.transcript && analysisData.transcript.segments) || [];
+  let transcriptText = "";
+  if (typeof args.transcript === "string") {
+    transcriptText = args.transcript.trim();
+  } else if (Array.isArray(args.transcript)) {
+    segments = args.transcript;
+    transcriptText = segments.map((s) => s.text || "").join(" ").trim();
+  } else if (analysisData && analysisData.transcript && analysisData.transcript.text) {
+    transcriptText = String(analysisData.transcript.text).trim();
+  }
+  if (!transcriptText && segments.length) {
+    transcriptText = segments.map((s) => s.text || "").join(" ").trim();
+  }
+
+  const videoInfo = (analysisData && analysisData.video) || {};
+  const videoPath = args.video_path || videoInfo.path || videoInfo.media_path || "";
+  const duration = Number(args.duration ?? videoInfo.duration ?? 0);
+  const isShort = args.is_short != null ? Boolean(args.is_short) : Boolean(videoInfo.is_short);
+  const srtPath = args.srt_path || (analysisData && analysisData.transcript && analysisData.transcript.srt_path) || null;
+
+  const extractedKeywords = extractKeywordsFromTranscript(`${args.topic || ""} ${transcriptText}`);
+  let keywords = [...extractedKeywords];
+  const stemRaw = String(videoInfo.stem || videoPath.split("/").pop()?.replace(/\.[^.]+$/, "") || "").replace(/[_-]+/g, " ").trim();
+  const isGenericStem = !stemRaw || /^(flow\s*clip\s*\d+|clip\s*\d+|video\s*\d+|render\s*\d+|output|master|final|untitled|test)$/i.test(stemRaw);
+  const hasExplicitContext = Boolean(String(args.topic || args.preferred_title || transcriptText).trim());
+
+  const isFlowClip = /(\/flow-media\/|deepx|veo|omni)/i.test(videoPath);
+  const rawTopic = String(
+    args.topic ||
+    (keywords.slice(0, 3).join(" ")) ||
+    (!isGenericStem ? stemRaw : "") ||
+    (isFlowClip ? "AI Visual Showcase" : "Video Breakdown")
+  ).trim();
+  const inferredTopic = toCleanTitleCase(rawTopic);
+  const coreSubject = inferredTopic.replace(/^(How to|How|Why|What|When|Where)\s+/i, "").trim() || inferredTopic;
+
+  // Pull real YouTube Suggest search keywords when topic is concrete (non-blocking 2.2s timeout)
+  if (hasExplicitContext && args.use_live_suggest !== false && self.YTSeoAdvanced && typeof self.YTSeoAdvanced.ytKeywordResearch === "function") {
+    try {
+      const kwRes = await Promise.race([
+        self.YTSeoAdvanced.ytKeywordResearch({ seed: inferredTopic, expand_az: false, limit: 12 }),
+        sleep(2200).then(() => null)
+      ]);
+      if (kwRes && Array.isArray(kwRes.keywords) && kwRes.keywords.length) {
+        const liveTerms = kwRes.keywords.map((k) => k.keyword).filter(Boolean);
+        keywords = [...new Set([...keywords, ...liveTerms])].slice(0, 18);
+      }
+    } catch (_) {}
+  }
+
+  const { niche, config } = detectYtNiche(`${inferredTopic} ${transcriptText}`);
+  const pw = config.power_words;
+  const durSecs = Math.max(5, Math.min(180, Math.round(duration || 15)));
+
+  const shortTopicFit = (suffix = "") => {
+    const budget = Math.max(18, 60 - suffix.length);
+    if (inferredTopic.length <= budget) return `${inferredTopic}${suffix}`;
+    const trimmed = inferredTopic.slice(0, budget).replace(/\s+\S*$/, "").trim() || inferredTopic.slice(0, budget).trim();
+    return `${trimmed}${suffix}`;
+  };
+
+  const fitTitle = (t, maxLen) => {
+    if (t.length <= maxLen) return t;
+    const hasShortsTag = /\s#Shorts$/i.test(t);
+    if (hasShortsTag) {
+      const core = t.replace(/\s#Shorts$/i, "").trim();
+      const budget = Math.max(20, maxLen - 8);
+      let cut = core.slice(0, budget).replace(/\s+\S*$/, "").trim() || core.slice(0, budget).trim();
+      cut = cut.replace(/[:|-]\s*(?:Complete|Full|Step|How|The|Why|With|And|For)$/i, "").trim();
+      return `${cut} #Shorts`;
+    }
+    let cut = t.slice(0, maxLen).replace(/\s+\S*$/, "").trim() || t.slice(0, maxLen).trim();
+    cut = cut.replace(/[:|-]\s*(?:Complete|Full|Step|How|The|Why|With|And|For)$/i, "").trim();
+    return cut.replace(/[:|-]\s*$/, "").trim();
+  };
+
+  const rawTitlePool = isShort
+    ? [
+        shortTopicFit(` in ${durSecs}s #Shorts`),
+        `Wait for the End - ${shortTopicFit(" #Shorts")}`,
+        `How ${shortTopicFit(" Works #Shorts")}`,
+        `${shortTopicFit(`: ${pw[0]} #Shorts`)}`,
+        `3 Seconds Into ${shortTopicFit(" #Shorts")}`
+      ]
+    : [
+        `${inferredTopic}: Step-by-Step Guide`,
+        `How ${coreSubject} Works (${pw[0]} Method)`,
+        `${coreSubject} Explained (${pw[0]} Setup)`,
+        `7 Mistakes People Make With ${coreSubject}`,
+        `${coreSubject}: What Actually Changes Results`
+      ];
+
+  const titleOptions = rawTitlePool.map((t) => {
+    const scrubbed = self.YTCreatorSuite ? self.YTCreatorSuite.scrubVoiceAndStyle(t).cleaned_text : t;
+    return fitTitle(dedupeTitleWords(scrubbed), isShort ? 60 : 70);
+  });
+
+  const primaryTitle = args.preferred_title
+    ? fitTitle(dedupeTitleWords(String(args.preferred_title)), 95)
+    : titleOptions[0];
+
+  // Extract crisp transcript takeaways or craft detailed niche-aware explainer breakdown
+  const sentences = transcriptText
+    .split(/(?<=[.!?।])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 25 && s.length <= 200);
+
+  const nicheAngles = {
+    tech_ai: {
+      focus: `architecture, exact configuration rules, and verification checks for ${coreSubject}`,
+      pitfall: `most setups drop inputs on timing races or missing state checks`,
+      check: `timing races, dropped inputs, and missing state checks`,
+      action: `every required setting and fallback guard is laid out step by step for repeatable results`
+    },
+    finance_business: {
+      focus: `real unit economics, execution order, and downside risks behind ${coreSubject}`,
+      pitfall: `surface-level summaries skip hidden fees, constraints, and decision trade-offs`,
+      check: `hidden costs, margin assumptions, and downside trade-offs`,
+      action: `each assumption and milestone is walked through with concrete metrics and checks`
+    },
+    story_explainer: {
+      focus: `exact timeline, root causes, and decisive turning points behind ${coreSubject}`,
+      pitfall: `short recaps skip the evidence and cause-and-effect chain behind what actually happened`,
+      check: `timeline gaps, source contradictions, and overlooked turning points`,
+      action: `key dates, primary evidence, and overlooked context are unpacked in sequence`
+    },
+    motivation_mindset: {
+      focus: `practical systems, behavioral cues, and daily habits around ${coreSubject}`,
+      pitfall: `generic advice fades without removing friction and tracking daily execution`,
+      check: `habit drop-off triggers and unclear daily checkpoints`,
+      action: `clear habits and realistic weekly checkpoints are structured for immediate practice`
+    },
+    fitness_health: {
+      focus: `form mechanics, progression pacing, and recovery basics for ${coreSubject}`,
+      pitfall: `rushing intensity before dialing in movement control causes stalled gains or strain`,
+      check: `form breakdowns, pacing errors, and recovery bottlenecks`,
+      action: `technique cues, weekly volume rules, and simple adjustments are explained clearly`
+    }
+  };
+  const angle = nicheAngles[niche] || nicheAngles.tech_ai;
+
+  const cleanTopicEntities = extractedKeywords
+    .map((k) => String(k || "").trim())
+    .filter((k) => {
+      if (k.length < 3) return false;
+      const low = k.toLowerCase();
+      if (low === inferredTopic.toLowerCase() || low === coreSubject.toLowerCase()) return false;
+      if (/^(how to|best |top |free |20\d{2}\b)|\b20\d{2}$/i.test(low)) return false;
+      return true;
+    })
+    .slice(0, 6);
+
+  const hookSentence = sentences[0] || `${coreSubject} explained in detail: ${angle.focus}.`;
+  const overviewText = sentences.length >= 3
+    ? sentences.slice(1, 3).join(" ")
+    : `Quick guides rarely explain why ${angle.pitfall}. Here, ${angle.action}, giving you an end-to-end reference for ${coreSubject}.`;
+  const overviewBlock = `📖 DETAILED OVERVIEW\n${overviewText}`;
+
+  const extraSentences = sentences.slice(3, 8);
+  const takeaways = extraSentences.length >= 2
+    ? extraSentences.map((s) => `- ${s}`)
+    : sentences.length >= 2
+      ? [
+          `- Main mechanism: Explains how ${cleanTopicEntities.slice(0, 3).join(", ") || coreSubject} work together in practice.`,
+          `- Error prevention: Highlights the specific failure points and edge cases mentioned in the walkthrough.`,
+          `- Practical takeaway: Gives a concrete rule set you can apply on your next build or upload.`
+        ]
+      : isShort
+        ? [
+            `- Core mechanism: Visual breakdown of ${coreSubject} in ${durSecs} seconds.`,
+            `- Critical check: Highlights the decisive detail viewers usually overlook.`,
+            `- Quick next step: Save this clip to verify your setup frame by frame.`
+          ]
+        : [
+            `- Foundation & inputs: Maps out every prerequisite before you start ${coreSubject}.`,
+            `- Execution sequence: Breaks down the exact order of steps from initialization to completion.`,
+            `- Reliability checks: Shows how to catch ${angle.check} before anything goes live.`,
+            `- Edge-case fixes: Covers recovery steps when default settings do not behave as expected.`,
+            `- Final verification: Confirms the finished output meets production quality standards.`
+          ];
+
+  let chapters = Array.isArray(args.chapters) && args.chapters.length
+    ? args.chapters
+    : (analysisData && analysisData.transcript && analysisData.transcript.chapters && analysisData.transcript.chapters.length
+        ? analysisData.transcript.chapters
+        : deriveChaptersFromSegments(segments, duration));
+
+  // If long-form video lacks segment timestamps, generate structured 00:00 breakdown chapters scaled to duration
+  if (!isShort && (!chapters || chapters.length < 3)) {
+    const refDur = duration >= 45 ? duration : 180;
+    const shortChTopic = coreSubject.length > 34 ? `${coreSubject.slice(0, 34).replace(/\s+\S*$/, "")}` : coreSubject;
+    const marks = [
+      { frac: 0, label: `Introduction & ${shortChTopic} Overview` },
+      { frac: 0.18, label: `Core Setup & Key Components` },
+      { frac: 0.45, label: `Step-by-Step Execution & Settings` },
+      { frac: 0.72, label: `Troubleshooting & Verification Checks` },
+      { frac: 0.9, label: `Summary & Next Steps` }
+    ];
+    chapters = marks.map((m) => ({
+      time: m.frac === 0 ? "00:00" : formatTs(Math.max(10, Math.round(refDur * m.frac))),
+      title: m.label
+    }));
+  }
+
+  const chaptersBlock = (!isShort && chapters.length >= 3)
+    ? `⏱️ TIMESTAMPS & CHAPTERS\n${chapters.map((c) => `${c.time} ${c.title}`).join("\n")}`
+    : "";
+
+  const conceptsBlock = !isShort && cleanTopicEntities.length
+    ? `🧩 KEY CONCEPTS COVERED\n• ${cleanTopicEntities.map((k) => toCleanTitleCase(k)).join("  •  ")}`
+    : "";
+
+  const cleanTagsForHash = keywords
+    .map((k) => k.replace(/[^a-zA-Z0-9\u0900-\u097F]/g, ""))
+    .filter((k) => k.length >= 2)
+    .map((k) => (k.length <= 2 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)));
+  const seenHash = new Set();
+  const hashtags = [];
+  for (const cand of [...cleanTagsForHash, isShort ? "Shorts" : "YouTube", "Tutorial", "Explained"]) {
+    const low = cand.toLowerCase();
+    if (seenHash.has(low)) continue;
+    seenHash.add(low);
+    hashtags.push(`#${cand}`);
+    if (hashtags.length >= 3) break;
+  }
+
+  const subscribeLine = args.subscribe_url
+    ? `\n▶ Subscribe: ${args.subscribe_url}`
+    : "";
+  const extraLinks = Array.isArray(args.links) && args.links.length
+    ? `\n${args.links.map((l) => `🔗 ${l}`).join("\n")}`
+    : "";
+
+  const rawDescription = [
+    `${hookSentence}`,
+    "",
+    overviewBlock,
+    "",
+    `🔍 STEP-BY-STEP TAKEAWAYS (${coreSubject})`,
+    ...takeaways,
+    conceptsBlock ? "" : null,
+    conceptsBlock || null,
+    chaptersBlock ? "" : null,
+    chaptersBlock || null,
+    "",
+    `❓ KEY QUESTION FOR YOU: Which part of ${coreSubject} are you implementing or debugging right now? Share below and I'll reply!${subscribeLine}${extraLinks}`,
+    "",
+    hashtags.join(" ")
+  ].filter((x) => x !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+  const description = (self.YTCreatorSuite ? self.YTCreatorSuite.scrubVoiceAndStyle(rawDescription).cleaned_text : rawDescription)
+    .replace(/—/g, "-");
+
+  const tags = generateYouTubeTags({
+    topic: inferredTopic,
+    keywords,
+    isShort,
+    channelName: args.channel_name || "",
+    maxChars: 495
+  }).filter((t) => t.length <= 45);
+
+  const pinnedComment = `Which step of ${coreSubject} made the biggest difference for you, or where did you run into trouble? Ask below! 👇`;
+
+  const chosenArchetype = args.archetype || selectContentArchetype(`${inferredTopic} ${transcriptText}`, config.archetype);
+  const zeroOverlapHook = buildComplementaryThumbHook(primaryTitle, inferredTopic, niche);
+  const thumbBadge = defaultThumbSubtitle(inferredTopic, zeroOverlapHook);
+  const thumbSpecArgs = {
+    topic: inferredTopic,
+    title_hook: zeroOverlapHook,
+    subtitle: thumbBadge,
+    ...(args.visual_scene ? { visual_scene: args.visual_scene } : {}),
+    ...(args.draft_prompt ? { draft_prompt: args.draft_prompt } : {}),
+    aspect_ratio: isShort ? "9:16" : "16:9",
+    is_short: isShort
+  };
+  const thumbPrompt = buildYtThumbnailPrompt({
+    ...thumbSpecArgs,
+    archetype: chosenArchetype
+  });
+
+  const thumbAB = buildYtThumbnailABPrompts({
+    ...thumbSpecArgs,
+    count: 3
+  });
+
+  const adv = self.YTSeoAdvanced;
+  // Choose a primary keyword aligned with primaryTitle so audit & Search title stay consistent
+  const matchedKw = keywords.find((k) => k.length >= 4 && primaryTitle.toLowerCase().includes(k.toLowerCase()));
+  const primaryKw = args.primary_keyword || matchedKw || inferredTopic.toLowerCase();
+  const surfaceTitles = adv
+    ? adv.buildSurfaceTitles({ topic: inferredTopic, primaryKeyword: primaryKw, isShort, powerWords: pw })
+    : titleOptions.map((t, idx) => ({ id: String.fromCharCode(65 + idx), title: t, chars: t.length }));
+  const hookScript15s = adv ? adv.buildHookScript15s({ topic: inferredTopic, primaryKeyword: primaryKw, isShort }) : null;
+  const keyMomentsSchema = adv
+    ? adv.buildKeyMomentsSchema({ title: primaryTitle, description: hookSentence, durationSec: duration || 180, chapters, channelName: args.channel_name || "" })
+    : null;
+
+  const inferredPerms = inferVideoUploadProfile({
+    videoPath,
+    transcriptText,
+    topic: inferredTopic,
+    duration,
+    isShort,
+    niche,
+    category: args.category || config.category,
+    channelName: args.channel_name
+  });
+
+  const effectivePerms = {
+    made_for_kids: args.made_for_kids != null ? Boolean(args.made_for_kids) : inferredPerms.made_for_kids,
+    altered_content: args.altered_content != null ? Boolean(args.altered_content) : inferredPerms.altered_content,
+    paid_promotion: args.paid_promotion != null ? Boolean(args.paid_promotion) : inferredPerms.paid_promotion,
+    category: args.category || inferredPerms.category,
+    category_id: inferredPerms.category_id,
+    language: args.language || inferredPerms.language,
+    automatic_chapters: args.automatic_chapters != null ? Boolean(args.automatic_chapters) : inferredPerms.automatic_chapters,
+    comments_mode: args.comments_mode || inferredPerms.comments_mode
+  };
+
+  const videoFormat = args.video_format || (analysisData && analysisData.video ? classifyYouTubeVideoFormat({
+    width: videoInfo.width,
+    height: videoInfo.height,
+    rotation: videoInfo.rotation,
+    dimsAlreadyOriented: true,
+    duration,
+    filename: videoPath.split("/").pop() || "",
+    videoCodec: videoInfo.video_codec,
+    audioCodec: videoInfo.audio_codec,
+    hasAudio: videoInfo.has_audio
+  }) : classifyYouTubeVideoFormat({
+    duration,
+    filename: videoPath.split("/").pop() || ""
+  }));
+
+  return {
+    success: true,
+    niche,
+    topic_inferred_from_fallback: !hasExplicitContext && isGenericStem,
+    suggested_category: effectivePerms.category,
+    suggested_category_id: effectivePerms.category_id,
+    is_short: isShort,
+    video_format: videoFormat,
+    recommended_thumbnail_aspect: videoFormat.recommended_thumbnail_aspect || (isShort ? "9:16" : "16:9"),
+    topic: inferredTopic,
+    primary_keyword: primaryKw,
+    primary_title: primaryTitle,
+    title_options: titleOptions,
+    surface_titles: surfaceTitles,
+    description,
+    chapters,
+    tags,
+    tags_char_count: tags.join(",").length,
+    hashtags,
+    pinned_comment: pinnedComment,
+    srt_path: srtPath,
+    extracted_keywords: keywords,
+    hook_script_15s: hookScript15s,
+    key_moments_json_ld: keyMomentsSchema,
+    niche_benchmarks: (adv && adv.NICHE_BENCHMARKS[niche]) || null,
+    inferred_permissions: inferredPerms,
+    recommended_publish_fields: {
+      video_path: videoPath || undefined,
+      title: primaryTitle,
+      description,
+      tags,
+      srt_path: srtPath || undefined,
+      category: effectivePerms.category,
+      language: effectivePerms.language,
+      made_for_kids: effectivePerms.made_for_kids,
+      altered_content: effectivePerms.altered_content,
+      paid_promotion: effectivePerms.paid_promotion,
+      automatic_chapters: effectivePerms.automatic_chapters,
+      comments_mode: effectivePerms.comments_mode,
+      visibility: "PRIVATE"
+    },
+    thumbnail_hook_zero_overlap: zeroOverlapHook,
+    ai_thumbnail_prompt: thumbPrompt.ai_image_model_prompt,
+    thumbnail_blueprint: thumbPrompt.technical_blueprint,
+    thumbnail_ab_prompts: thumbAB.variants.map((v) => ({
+      variant_id: v.variant_id,
+      direction: v.direction,
+      archetype: v.archetype,
+      style_mode: v.style_mode,
+      ai_image_model_prompt: v.ai_image_model_prompt
+    })),
+    transcript_word_count: transcriptText ? transcriptText.split(/\s+/).length : 0
+  };
+}
+
+function auditYouTubeSeo(args = {}) {
+  const title = String(args.title || "").trim();
+  const desc = String(args.description || "").trim();
+  const tags = Array.isArray(args.tags) ? args.tags : String(args.tags || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const isShort = Boolean(args.is_short);
+
+  let score = 100;
+  const penalties = [];
+  const suggestions = [];
+
+  if (!title) {
+    score -= 30;
+    penalties.push("Missing video title (-30).");
+  } else if (title.length > 75) {
+    score -= 8;
+    penalties.push(`Title is ${title.length} chars — truncates on mobile search after ~65–70 chars (-8).`);
+    suggestions.push("Tighten title to 45–70 characters with the primary keyword near the start.");
+  } else if (title.length < 20) {
+    score -= 10;
+    penalties.push("Title is too short (<20 chars) and misses search keywords (-10).");
+  }
+
+  if (!desc || desc.length < 100) {
+    score -= 20;
+    penalties.push("Description is empty or under 100 characters (-20).");
+    suggestions.push("Add a strong 150-char above-the-fold hook, detailed overview, step-by-step takeaways, chapters, and 3 hashtags.");
+  } else if (!isShort && desc.length < 350) {
+    suggestions.push("Expand description to 500+ chars with a Detailed Overview, Step-by-Step Takeaways, and Key Concepts for stronger Search indexing.");
+  }
+
+  if (!isShort && !/\b0{1,2}:00\b/.test(desc)) {
+    score -= 10;
+    penalties.push("Long-form video description has no 00:00 YouTube Chapters (-10).");
+    suggestions.push("Include at least 3 timestamped chapters starting at 00:00 from the transcript.");
+  }
+
+  const hashCount = (desc.match(/#[\w\u0900-\u097F]+/g) || []).length;
+  if (hashCount > 15) {
+    score -= 15;
+    penalties.push(`Too many hashtags (${hashCount} > 15) — YouTube ignores all hashtags when >15 (-15).`);
+  } else if (hashCount === 0) {
+    score -= 5;
+    suggestions.push("Add 3–5 relevant #hashtags at the end of the description.");
+  }
+
+  const tagChars = tags.join(",").length;
+  if (!tags.length) {
+    score -= 10;
+    penalties.push("No tags provided (-10).");
+  } else if (tagChars > 500) {
+    score -= 10;
+    penalties.push(`Tags exceed YouTube's 500-character limit (${tagChars} chars) (-10).`);
+  }
+
+  if (!isShort && !args.has_thumbnail) {
+    score -= 12;
+    penalties.push("No custom 16:9 thumbnail attached (-12).");
+    suggestions.push("Generate a high-CTR thumbnail with deepx_yt_generate_thumbnail or pass thumbnail_path.");
+  }
+
+  if (!args.has_subtitles) {
+    score -= 5;
+    suggestions.push("Attach the Whisper .srt subtitle file in Video Elements for higher retention & search indexing.");
+  }
+
+  score = Math.max(5, Math.min(100, score));
+  const tier = score >= 90 ? "90+ High-CTR & Search Optimized" : score >= 75 ? "75-89 Strong Upload Readiness" : "Needs SEO Fixes";
+  const baseResult = { success: true, seo_score: score, tier, title_length: title.length, description_length: desc.length, tags_count: tags.length, tags_char_count: tagChars, hashtag_count: hashCount, penalties, suggestions, ready: score >= 70 };
+  const advanced = self.YTSeoAdvanced ? self.YTSeoAdvanced.auditSeoAdvanced(args, baseResult) : baseResult;
+  if (self.YTCreatorSuite && (title || desc)) {
+    advanced.voice_check = self.YTCreatorSuite.scrubVoiceAndStyle(`${title}\n\n${desc}`, {
+      title,
+      thumbnail_text: args.thumbnail_text || ""
+    });
+  }
+  return advanced;
+}
+
+// ============================================================================
+// 3. Live Trend Search (Google/YouTube Trends + Reddit + X)
+// ============================================================================
+
+const decodeXml = (s) => String(s || "")
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).trim();
+
+async function fetchText(url, ms = 8000) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ac.signal, headers: { "User-Agent": "Mozilla/5.0 Chrome/124 Safari/537.36", "Accept": "*/*" } });
+    return r.ok ? await r.text() : null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function scoreTrend(title, weight = 1) {
+  const t = String(title).toLowerCase();
+  let s = 52 * weight;
+  for (const k of ["why", "how", "secret", "truth", "ai", "2026", "money", "broken", "first", "million", "hidden", "guide"]) {
+    if (new RegExp(`\\b${k}\\b`).test(t)) s += 7;
+  }
+  if (title.length >= 30 && title.length <= 100) s += 8;
+  if (title.includes("?")) s += 5;
+  return Math.round(Math.min(99, Math.max(20, s)) * 10) / 10;
+}
+
+async function ytTrendSearch(args = {}) {
+  const limit = Math.max(1, Math.min(15, Number(args.limit) || 5));
+  const src = String(args.sources || "all").toLowerCase();
+  const want = (k) => src === "all" || src.includes(k);
+
+  const [g, r, x] = await Promise.all([
+    (want("youtube") || want("google")) ? (async () => {
+      const out = [];
+      for (const geo of ["US", "IN", "GB"]) {
+        const xml = await fetchText(`https://trends.google.com/trending/rss?geo=${geo}`);
+        if (!xml) continue;
+        for (const item of xml.split("<item>").slice(1, limit + 1)) {
+          const title = decodeXml((item.match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
+          const traffic = decodeXml((item.match(/<ht:approx_traffic>([\s\S]*?)<\/ht:approx_traffic>/) || [])[1]);
+          if (title) out.push({ platform: "youtube_google", source: `Google/YT Trends (${geo})`, title, traffic, link: `https://www.youtube.com/results?search_query=${encodeURIComponent(title)}`, score: scoreTrend(title, 1) });
+        }
+      }
+      return out;
+    })() : [],
+    want("reddit") ? (async () => {
+      const out = [];
+      for (const sub of ["todayilearned", "technology", "artificial", "youtube", "explainlikeimfive"]) {
+        const txt = await fetchText(`https://www.reddit.com/r/${sub}/hot.json?limit=${limit}`);
+        try {
+          for (const c of JSON.parse(txt).data.children.slice(0, limit)) {
+            const title = (c.data.title || "").replace(/^(TIL (that|about|how)|ELI5:?|YSK:?)\s*/i, "").trim();
+            if (title && !c.data.stickied) out.push({ platform: "reddit", source: `r/${sub}`, title, upvotes: c.data.ups, link: `https://www.reddit.com${c.data.permalink}`, score: scoreTrend(title, 1.05) });
+          }
+        } catch (_) {}
+      }
+      return out;
+    })() : [],
+    (want("twitter") || want("x")) ? (async () => {
+      const out = [];
+      for (const reg of ["united-states", "india"]) {
+        const html = await fetchText(`https://trends24.in/${reg}/`);
+        if (!html) continue;
+        const seen = new Set();
+        for (const m of html.matchAll(/<a[^>]*class="trend-link"[^>]*>([^<]+)<\/a>/g)) {
+          const t = decodeXml(m[1]);
+          if (!t || seen.has(t)) continue;
+          seen.add(t);
+          out.push({ platform: "x_twitter", source: `X Trends (${reg})`, title: t, link: `https://x.com/search?q=${encodeURIComponent(t)}`, score: scoreTrend(t, 0.95) });
+          if (seen.size >= limit) break;
+        }
+      }
+      return out;
+    })() : []
+  ]);
+
+  let all = [...g, ...r, ...x];
+  const kw = String(args.keywords || "").toLowerCase().split(/[,\s]+/).filter((w) => w.length > 2);
+  if (kw.length) {
+    all = all.map((t) => ({ ...t, score: t.score + (kw.some((k) => t.title.toLowerCase().includes(k)) ? 15 : 0) }));
+  }
+  const seen = new Set();
+  const ranked = all.sort((a, b) => b.score - a.score).filter((t) => {
+    const k = t.title.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, limit);
+
+  return {
+    success: ranked.length > 0,
+    scanned: { youtube_google: g.length, reddit: r.length, x_twitter: x.length },
+    trends: ranked.map((t) => ({
+      ...t,
+      title_idea: `Why ${t.title} Is Blowing Up Right Now`
+    }))
+  };
+}
+
+// ============================================================================
+// 4. Built-in DeepX Google Flow Media Helpers
+// ============================================================================
+
+const YT_IMAGE_MODEL = (v) => {
+  const s = String(v || "").toLowerCase();
+  return s.includes("pro") ? "Nano Banana Pro" : s.includes("lite") ? "Nano Banana 2 Lite" : "Nano Banana 2.1";
+};
+const YT_VIDEO_MODEL = (v) => {
+  const s = String(v || "").toLowerCase();
+  return s.includes("quality") ? "Veo 3.1 - Quality" : s.includes("fast") ? "Veo 3.1 - Fast" : s.includes("lite") ? "Veo 3.1 - Lite" : s.includes("1.1") ? "Omni 1.1 Flash" : "Omni Flash 1.2";
+};
+
+function deepxNext(res) {
+  if (res && res.job_id && !res.action_required) {
+    res.next_step = "Poll deepx_job_status {job_id, wait_seconds:30} until done, then pass files[0].path as thumbnail_path (or video_path) to yt_publish.";
+  }
+  return res;
+}
+
+async function ytDeepxGenerate(kind, args = {}) {
+  // Never call external MeiGen generation — MeiGen blueprints are prompt-engineering only; all rendering goes through DeepX Google Flow Standard Mode.
+  const common = {
+    generation_mode: "standard",
+    auto_fallback: false,
+    dry_run: Boolean(args.dry_run),
+    download: args.download !== undefined ? Boolean(args.download) : true,
+    wait_seconds: args.wait_seconds ?? 20
+  };
+  if (kind === "thumbnail") {
+    const aspect = args.aspect_ratio === "9:16" ? "9:16" : "16:9";
+    const abCount = Number(args.ab_count) || 1;
+    if (!args.prompt && abCount > 1) {
+      const ab = buildYtThumbnailABPrompts({
+        topic: args.topic,
+        title_hook: args.title_hook,
+        subtitle: args.subtitle,
+        draft_prompt: args.draft_prompt,
+        visual_scene: args.visual_scene,
+        style_mode: args.style_mode,
+        color_palette: args.color_palette,
+        count: abCount,
+        aspect_ratio: aspect
+      });
+      const res = await DEEPX.deepxGenerate({
+        ...common,
+        prompts: ab.deepx_batch_prompts,
+        media_type: "image",
+        aspect_ratio: aspect,
+        image_model: YT_IMAGE_MODEL(args.model)
+      });
+      return deepxNext({
+        ...res,
+        ab_mode: true,
+        ab_variants: ab.variants.map((v) => ({ variant_id: v.variant_id, direction: v.direction, archetype: v.archetype, style_mode: v.style_mode })),
+        thumbnail_prompts: ab.deepx_batch_prompts
+      });
+    }
+    const spec = buildYtThumbnailPrompt({
+      topic: args.topic || args.prompt,
+      title_hook: args.title_hook,
+      subtitle: args.subtitle,
+      draft_prompt: args.draft_prompt,
+      visual_scene: args.visual_scene,
+      archetype: args.archetype,
+      style_mode: args.style_mode,
+      color_palette: args.color_palette,
+      aspect_ratio: aspect
+    });
+    const res = await DEEPX.deepxGenerate({
+      ...common,
+      prompt: args.prompt || spec.ai_image_model_prompt,
+      media_type: "image",
+      aspect_ratio: aspect,
+      image_model: YT_IMAGE_MODEL(args.model)
+    });
+    return deepxNext({
+      ...res,
+      thumbnail_prompt: args.prompt || spec.ai_image_model_prompt,
+      technical_blueprint: spec.technical_blueprint
+    });
+  }
+  return deepxNext(await DEEPX.deepxGenerate({
+    ...common,
+    prompt: args.prompt,
+    media_type: "video",
+    aspect_ratio: args.aspect_ratio === "9:16" ? "9:16" : "16:9",
+    video_model: YT_VIDEO_MODEL(args.model),
+    duration: Number(args.duration) || 8
+  }));
+}
+
+// ============================================================================
+// 5. Media Inspector + Creative Director Autopilot + Single-Round Preflight
+// ============================================================================
+
+function parseImageDimensionsFromBase64(b64, pathOrMime = "") {
+  try {
+    const clean = String(b64 || "").slice(0, 65536);
+    const bin = atob(clean);
+    const len = bin.length;
+    if (len < 24) return null;
+    // PNG IHDR: magic 89 50 4E 47, width @16..19, height @20..23
+    if (bin.charCodeAt(0) === 0x89 && bin.charCodeAt(1) === 0x50 && bin.charCodeAt(2) === 0x4E && bin.charCodeAt(3) === 0x47) {
+      const w = ((bin.charCodeAt(16) << 24) | (bin.charCodeAt(17) << 16) | (bin.charCodeAt(18) << 8) | bin.charCodeAt(19)) >>> 0;
+      const h = ((bin.charCodeAt(20) << 24) | (bin.charCodeAt(21) << 16) | (bin.charCodeAt(22) << 8) | bin.charCodeAt(23)) >>> 0;
+      if (w > 0 && h > 0 && w < 30000 && h < 30000) return { width: w, height: h };
+    }
+    // JPEG SOF0/SOF2
+    if (bin.charCodeAt(0) === 0xFF && bin.charCodeAt(1) === 0xD8) {
+      let i = 2;
+      while (i + 9 < len) {
+        if (bin.charCodeAt(i) !== 0xFF) { i++; continue; }
+        const marker = bin.charCodeAt(i + 1);
+        if (marker === 0xC0 || marker === 0xC2) {
+          const h = (bin.charCodeAt(i + 5) << 8) | bin.charCodeAt(i + 6);
+          const w = (bin.charCodeAt(i + 7) << 8) | bin.charCodeAt(i + 8);
+          if (w > 0 && h > 0) return { width: w, height: h };
+        }
+        const segLen = (bin.charCodeAt(i + 2) << 8) | bin.charCodeAt(i + 3);
+        if (segLen < 2) break;
+        i += 2 + segLen;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function discoverCachedAnalysisJson(videoPath) {
+  if (!videoPath || !chrome.antigem || typeof chrome.antigem.listFiles !== "function" || typeof chrome.antigem.readFile !== "function") {
+    return null;
+  }
+  const stem = String(videoPath).split("/").pop()?.replace(/\.[^.]+$/, "") || "";
+  if (!stem) return null;
+  const safeStem = (stem.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "video").toLowerCase();
+  const rawStem = stem.toLowerCase();
+  try {
+    const dirs = await chrome.antigem.listFiles({ path: "~/yt-analysis", recursive: false, limit: 200 });
+    if (!Array.isArray(dirs)) return null;
+    const safePrefix = `${safeStem}_`;
+    const rawPrefix = `${rawStem}_`;
+    const matches = dirs
+      .filter((d) => {
+        if (!d || !d.isDirectory) return false;
+        const name = String(d.name || "").toLowerCase();
+        return name.startsWith(safePrefix) || name.startsWith(rawPrefix);
+      })
+      .sort((a, b) => (b.modified || b.mtime || 0) - (a.modified || a.mtime || 0));
+    for (const d of matches.slice(0, 3)) {
+      try {
+        const jsonPath = `${d.path}/analysis.json`;
+        const raw = await chrome.antigem.readFile({ path: jsonPath, encoding: "utf8" });
+        const parsed = JSON.parse(typeof raw === "string" ? raw : raw.data);
+        if (parsed && parsed.success) return { path: jsonPath, data: parsed };
+      } catch (_) {}
+    }
+  } catch (_) {}
+  return null;
+}
+
+function base64ToUint8Array(b64) {
+  const clean = String(b64 || "").replace(/^data:[^;]+;base64,/, "");
+  const bin = atob(clean);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function readU16BE(b, o) {
+  return ((b[o] << 8) | b[o + 1]) >>> 0;
+}
+
+function readU32BE(b, o) {
+  return (((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0);
+}
+
+function readI32BE(b, o) {
+  return (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+}
+
+function readFourCC(b, o) {
+  return String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+}
+
+function walkMp4Boxes(buf, start, end, onBox) {
+  let pos = start;
+  while (pos + 8 <= end) {
+    let size = readU32BE(buf, pos);
+    const type = readFourCC(buf, pos + 4);
+    let hdr = 8;
+    if (size === 1) {
+      if (pos + 16 > end) break;
+      size = readU32BE(buf, pos + 8) * 4294967296 + readU32BE(buf, pos + 12);
+      hdr = 16;
+    } else if (size === 0) {
+      size = end - pos;
+    }
+    if (size < hdr) break;
+    const boxEnd = Math.min(end, pos + size);
+    onBox(type, pos + hdr, boxEnd);
+    pos = boxEnd;
+  }
+}
+
+function parseMp4ContainerBytes(buf) {
+  if (!buf || buf.length < 16) return null;
+  const firstType = readFourCC(buf, 4);
+  if (firstType !== "ftyp" && firstType !== "moov" && firstType !== "mdat" && firstType !== "wide" && firstType !== "free") {
+    return null;
+  }
+  const out = { width: null, height: null, rotation: 0, duration: 0, videoCodec: null, audioCodec: null, hasAudio: null };
+
+  const inspectMoov = (mStart, mEnd) => {
+    walkMp4Boxes(buf, mStart, mEnd, (type, p, boxEnd) => {
+      if (type === "mvhd" && p + 20 <= boxEnd) {
+        const ver = buf[p];
+        let ts = 0, dur = 0;
+        if (ver === 0 && p + 20 <= boxEnd) {
+          ts = readU32BE(buf, p + 12);
+          dur = readU32BE(buf, p + 16);
+        } else if (ver === 1 && p + 32 <= boxEnd) {
+          ts = readU32BE(buf, p + 20);
+          dur = readU32BE(buf, p + 24) * 4294967296 + readU32BE(buf, p + 28);
+        }
+        if (ts > 0 && dur > 0 && !out.duration) out.duration = Number((dur / ts).toFixed(2));
+      } else if (type === "trak") {
+        let handler = "";
+        let tkhdW = 0, tkhdH = 0, tkhdRot = 0;
+        let stsdCodec = "", stsdW = 0, stsdH = 0;
+        let trackDur = 0;
+
+        const walkMdia = (s, e) => walkMp4Boxes(buf, s, e, (t, tp, te) => {
+          if (t === "mdhd" && tp + 20 <= te) {
+            const v = buf[tp];
+            const ts = v === 1 && tp + 32 <= te ? readU32BE(buf, tp + 20) : readU32BE(buf, tp + 12);
+            const dur = v === 1 && tp + 32 <= te
+              ? readU32BE(buf, tp + 24) * 4294967296 + readU32BE(buf, tp + 28)
+              : readU32BE(buf, tp + 16);
+            if (ts > 0 && dur > 0) trackDur = Number((dur / ts).toFixed(2));
+          } else if (t === "hdlr" && tp + 12 <= te) {
+            const ht = readFourCC(buf, tp + 8);
+            if (ht === "vide" || ht === "soun") handler = ht;
+          } else if (t === "minf" || t === "stbl") {
+            walkMdia(tp, te);
+          } else if (t === "stsd" && tp + 16 <= te) {
+            const entryStart = tp + 8;
+            if (entryStart + 8 <= te) {
+              stsdCodec = readFourCC(buf, entryStart + 4).replace(/\0/g, "").trim();
+              if (entryStart + 36 <= te) {
+                stsdW = readU16BE(buf, entryStart + 32);
+                stsdH = readU16BE(buf, entryStart + 34);
+              }
+            }
+          }
+        });
+
+        walkMp4Boxes(buf, p, boxEnd, (t, tp, te) => {
+          if (t === "tkhd" && tp + 84 <= te) {
+            const ver = buf[tp];
+            const q = tp + (ver === 1 ? 36 : 24);
+            const matOff = q + 16;
+            if (matOff + 44 <= te) {
+              const a = readI32BE(buf, matOff) / 65536;
+              const b = readI32BE(buf, matOff + 4) / 65536;
+              if (Math.abs(a) > 0.001 || Math.abs(b) > 0.001) {
+                tkhdRot = ((Math.round((Math.atan2(-b, a) * 180) / Math.PI) % 360) + 360) % 360;
+              }
+              const rw = Math.round(readU32BE(buf, matOff + 36) / 65536);
+              const rh = Math.round(readU32BE(buf, matOff + 40) / 65536);
+              if (rw > 0 && rw < 20000 && rh > 0 && rh < 20000) {
+                tkhdW = rw;
+                tkhdH = rh;
+              }
+            }
+          } else if (t === "mdia") {
+            walkMdia(tp, te);
+          }
+        });
+
+        if (handler === "vide") {
+          const vw = tkhdW || stsdW;
+          const vh = tkhdH || stsdH;
+          if (vw > 0 && vh > 0 && !out.width) {
+            out.width = vw;
+            out.height = vh;
+            out.rotation = tkhdRot;
+          }
+          if (stsdCodec && !out.videoCodec) out.videoCodec = stsdCodec;
+          if (!out.duration && trackDur > 0) out.duration = trackDur;
+        } else if (handler === "soun") {
+          out.hasAudio = true;
+          if (stsdCodec && !out.audioCodec) out.audioCodec = stsdCodec;
+        }
+      }
+    });
+  };
+
+  walkMp4Boxes(buf, 0, buf.length, (type, p, boxEnd) => {
+    if (type === "moov") inspectMoov(p, boxEnd);
+  });
+
+  if (out.width && out.hasAudio === null) out.hasAudio = false;
+  return (out.width || out.duration) ? out : null;
+}
+
+function readEbmlVint(buf, pos, maskFirst = true) {
+  if (pos >= buf.length) return null;
+  const first = buf[pos];
+  if (!first) return null;
+  let len = 1;
+  let mask = 0x80;
+  while (len <= 8 && !(first & mask)) {
+    mask >>= 1;
+    len++;
+  }
+  if (len > 8 || pos + len > buf.length) return null;
+  let val = maskFirst ? (first & (mask - 1)) : first;
+  for (let i = 1; i < len; i++) val = val * 256 + buf[pos + i];
+  return { value: val, length: len };
+}
+
+function readEbmlUint(buf, start, size) {
+  let v = 0;
+  for (let i = 0; i < size; i++) v = v * 256 + buf[start + i];
+  return v;
+}
+
+function readEbmlFloat(buf, start, size) {
+  if (size !== 4 && size !== 8) return 0;
+  const dv = new DataView(buf.buffer, buf.byteOffset + start, size);
+  return size === 4 ? dv.getFloat32(0, false) : dv.getFloat64(0, false);
+}
+
+function parseWebmMkvContainerBytes(buf) {
+  if (!buf || buf.length < 16) return null;
+  if (buf[0] !== 0x1A || buf[1] !== 0x45 || buf[2] !== 0xDF || buf[3] !== 0xA3) return null;
+  const out = { width: null, height: null, rotation: 0, duration: 0, videoCodec: null, audioCodec: null, hasAudio: false };
+  let timecodeScale = 1000000;
+  let rawDur = 0;
+
+  const walkEbml = (start, end, depth) => {
+    if (depth > 5) return;
+    let pos = start;
+    while (pos < end) {
+      const idTok = readEbmlVint(buf, pos, false);
+      if (!idTok) break;
+      const szTok = readEbmlVint(buf, pos + idTok.length, true);
+      if (!szTok) break;
+      const dataStart = pos + idTok.length + szTok.length;
+      const isUnknownSize = szTok.length <= 4 && szTok.value === (Math.pow(2, 7 * szTok.length) - 1);
+      const dataEnd = isUnknownSize ? end : Math.min(end, dataStart + szTok.value);
+      const id = idTok.value;
+
+      if (id === 0x18538067 || id === 0x1549A966 || id === 0x1654AE6B || id === 0xE0) {
+        walkEbml(dataStart, dataEnd, depth + 1);
+      } else if (id === 0x2AD7B1 && szTok.value <= 8) {
+        const ts = readEbmlUint(buf, dataStart, dataEnd - dataStart);
+        if (ts > 0) timecodeScale = ts;
+      } else if (id === 0x4489) {
+        rawDur = readEbmlFloat(buf, dataStart, dataEnd - dataStart);
+      } else if (id === 0xAE) {
+        let trackType = 0, codec = "", pw = 0, ph = 0;
+        const scanTrack = (ts, te) => {
+          let tp = ts;
+          while (tp < te) {
+            const tid = readEbmlVint(buf, tp, false);
+            if (!tid) break;
+            const tsz = readEbmlVint(buf, tp + tid.length, true);
+            if (!tsz) break;
+            const d0 = tp + tid.length + tsz.length;
+            const d1 = Math.min(te, d0 + tsz.value);
+            if (tid.value === 0x83) trackType = readEbmlUint(buf, d0, d1 - d0);
+            else if (tid.value === 0x86) {
+              codec = Array.from(buf.slice(d0, d1), (c) => String.fromCharCode(c)).join("").replace(/\0/g, "");
+            } else if (tid.value === 0xE0) scanTrack(d0, d1);
+            else if (tid.value === 0xB0) pw = readEbmlUint(buf, d0, d1 - d0);
+            else if (tid.value === 0xBA) ph = readEbmlUint(buf, d0, d1 - d0);
+            if (d1 <= tp) break;
+            tp = d1;
+          }
+        };
+        scanTrack(dataStart, dataEnd);
+        if (trackType === 1 && !out.width && pw > 0 && ph > 0) {
+          out.width = pw;
+          out.height = ph;
+          out.videoCodec = codec || null;
+        } else if (trackType === 2) {
+          out.hasAudio = true;
+          if (!out.audioCodec) out.audioCodec = codec || null;
+        }
+      }
+      if (isUnknownSize || dataEnd <= pos) break;
+      pos = dataEnd;
+    }
+  };
+
+  walkEbml(0, buf.length, 0);
+  if (rawDur > 0) out.duration = Number(((rawDur * timecodeScale) / 1e9).toFixed(2));
+  return (out.width || out.duration) ? out : null;
+}
+
+function probeVideoContainerFromBytes(buf) {
+  return parseMp4ContainerBytes(buf) || parseWebmMkvContainerBytes(buf);
+}
+
+async function probeVideoContainerMetadata(videoFile) {
+  if (!videoFile || !videoFile.path || !chrome.antigem || typeof chrome.antigem.readFile !== "function") return null;
+  if ((videoFile.size || 0) <= 0 || videoFile.size > 12 * 1024 * 1024) return null;
+  try {
+    const raw = await chrome.antigem.readFile({ path: videoFile.path, encoding: "base64" });
+    const b64 = typeof raw === "string" ? raw : raw && raw.data;
+    if (!b64) return null;
+    return probeVideoContainerFromBytes(base64ToUint8Array(b64));
+  } catch (_) {
+    return null;
+  }
+}
+
+async function ytInspectMedia(args = {}) {
+  const videoFile = await resolveLocalFile(args.video_path, true);
+  let mediaInfo = null;
+  if (chrome.antigem && typeof chrome.antigem.mediaInfo === "function") {
+    mediaInfo = await chrome.antigem.mediaInfo({ path: videoFile.path }).catch(() => null);
+  }
+  let cachedAnalysis = null;
+  let resolvedAnalysisPath = args.analysis_json_path || null;
+  if (args.analysis_json_path && chrome.antigem && typeof chrome.antigem.readFile === "function") {
+    try {
+      const raw = await chrome.antigem.readFile({ path: args.analysis_json_path, encoding: "utf8" });
+      cachedAnalysis = JSON.parse(typeof raw === "string" ? raw : raw.data);
+    } catch (_) {}
+  } else {
+    const autoFound = await discoverCachedAnalysisJson(videoFile.path);
+    if (autoFound) {
+      cachedAnalysis = autoFound.data;
+      resolvedAnalysisPath = autoFound.path;
+    }
+  }
+
+  const caVid = (cachedAnalysis && cachedAnalysis.video) || {};
+  let duration = Number((mediaInfo && mediaInfo.duration) || caVid.duration || 0);
+  const rawMiWidth = Number(mediaInfo && (mediaInfo.width || mediaInfo.videoWidth || mediaInfo.displayWidth) || 0) || null;
+  const rawMiHeight = Number(mediaInfo && (mediaInfo.height || mediaInfo.videoHeight || mediaInfo.displayHeight) || 0) || null;
+  const miRot = mediaInfo && (mediaInfo.rotation ?? mediaInfo.rotate ?? mediaInfo.orientation);
+  let rawRotation = miRot != null ? miRot : (caVid.rotation ?? 0);
+
+  let width = rawMiWidth || (Number(caVid.width || 0) || null);
+  let height = rawMiHeight || (Number(caVid.height || 0) || null);
+  let dimsAlreadyOriented = !rawMiWidth && Boolean(caVid.width && caVid.height);
+  let probedVideoCodec = null;
+  let probedAudioCodec = null;
+  let probedHasAudio = null;
+
+  // Native binary container header fallback (MP4/MOV/M4V/3GP tkhd+mvhd + WebM/MKV EBML) when mediaInfo omits dimensions, rotation, or duration
+  if ((!width || !height || !duration || miRot == null) && !caVid.width) {
+    const hdr = await probeVideoContainerMetadata(videoFile);
+    if (hdr) {
+      if (!duration && hdr.duration > 0) duration = hdr.duration;
+      if ((!width || !height) && hdr.width && hdr.height) {
+        width = hdr.width;
+        height = hdr.height;
+        dimsAlreadyOriented = false;
+      }
+      if (miRot == null && hdr.rotation) rawRotation = hdr.rotation;
+      if (hdr.videoCodec) probedVideoCodec = hdr.videoCodec;
+      if (hdr.audioCodec) probedAudioCodec = hdr.audioCodec;
+      if (typeof hdr.hasAudio === "boolean") probedHasAudio = hdr.hasAudio;
+    }
+  }
+
+  const rotation = ((Math.round(Number(rawRotation) || 0) % 360) + 360) % 360;
+
+  const keyframes = Array.isArray(cachedAnalysis && cachedAnalysis.keyframes) && cachedAnalysis.keyframes.length
+    ? cachedAnalysis.keyframes
+    : [];
+  if (!keyframes.length && args.extract_frames !== false && chrome.antigem && typeof chrome.antigem.mediaFrame === "function" && duration > 0) {
+    for (const [label, frac] of [["hook", 0.12], ["mid", 0.5], ["climax", 0.85]]) {
+      const f = await chrome.antigem.mediaFrame({ path: videoFile.path, at_seconds: Math.max(0.2, duration * frac) }).catch(() => null);
+      if (f && f.path) keyframes.push({ label, path: f.path });
+    }
+  }
+
+  // Fallback dimension probe via first keyframe (or lightweight 1-frame probe when container probe could not read >12MB headers)
+  if ((!width || !height) && chrome.antigem && typeof chrome.antigem.readFile === "function") {
+    let probePath = keyframes[0] && keyframes[0].path;
+    if (!probePath && args.probe_dimensions !== false && typeof chrome.antigem.mediaFrame === "function") {
+      const pf = await chrome.antigem.mediaFrame({
+        path: videoFile.path,
+        at_seconds: duration > 0 ? Math.max(0.1, Math.min(1.0, duration * 0.2)) : 0.2
+      }).catch(() => null);
+      if (pf && pf.path) probePath = pf.path;
+    }
+    if (probePath) {
+      try {
+        const rawImg = await chrome.antigem.readFile({ path: probePath, encoding: "base64" });
+        const b64 = typeof rawImg === "string" ? rawImg : rawImg && rawImg.data;
+        const dims = parseImageDimensionsFromBase64(b64, probePath);
+        if (dims) {
+          width = dims.width;
+          height = dims.height;
+          dimsAlreadyOriented = true;
+        }
+      } catch (_) {}
+    }
+  }
+
+  const formatInfo = classifyYouTubeVideoFormat({
+    width,
+    height,
+    rotation,
+    dimsAlreadyOriented,
+    duration,
+    filename: videoFile.filename,
+    mimeType: videoFile.mimeType,
+    videoCodec: (mediaInfo && (mediaInfo.videoCodec || mediaInfo.codec)) || caVid.video_codec || probedVideoCodec || null,
+    audioCodec: (mediaInfo && mediaInfo.audioCodec) || caVid.audio_codec || probedAudioCodec || null,
+    hasAudio: (mediaInfo && typeof mediaInfo.hasAudio === "boolean") ? mediaInfo.hasAudio : (typeof caVid.has_audio === "boolean" ? caVid.has_audio : probedHasAudio)
+  });
+
+  width = formatInfo.width;
+  height = formatInfo.height;
+  const aspectRatio = formatInfo.aspect_ratio || caVid.aspect_ratio || null;
+  const isShort = Boolean(caVid.is_short || formatInfo.is_short);
+
+  return {
+    success: true,
+    file: videoFile,
+    duration,
+    duration_formatted: duration ? formatTs(duration) : null,
+    resolution: formatInfo.resolution,
+    rotation: formatInfo.rotation,
+    orientation: formatInfo.orientation,
+    aspect_ratio: aspectRatio,
+    is_short_inferred: isShort,
+    short_tier: formatInfo.short_tier,
+    youtube_format: formatInfo.youtube_format,
+    recommended_thumbnail_aspect: formatInfo.recommended_thumbnail_aspect,
+    recommended_thumbnail_policy: formatInfo.recommended_thumbnail_policy,
+    format_warnings: formatInfo.warnings,
+    video_format: formatInfo,
+    keyframes,
+    analysis_json_path: resolvedAnalysisPath,
+    cached_analysis: cachedAnalysis,
+    whisper_command: `python3 ~/extensions/youtube-automation/scripts/analyze_video.py "${videoFile.path}" --json`,
+    audio_loudness_command: `python3 ~/extensions/youtube-automation/scripts/audio_loudness.py "${videoFile.path}"`,
+    note: cachedAnalysis
+      ? "Loaded existing Whisper transcript & analysis JSON automatically."
+      : "Run whisper_command in terminal for full Whisper transcript/.srt/chapters, or inspect keyframes visually if video has no spoken dialogue."
+  };
+}
+
+async function ytCreativeAutopilot(args = {}) {
+  const inspected = args.video_path ? await ytInspectMedia({
+    video_path: args.video_path,
+    analysis_json_path: args.analysis_json_path,
+    extract_frames: args.extract_frames !== false
+  }) : null;
+
+  const analysis = (inspected && inspected.cached_analysis) || null;
+  const videoPath = (inspected && inspected.file && inspected.file.path) || args.video_path || "";
+  const duration = args.duration ?? (inspected && inspected.duration) ?? (analysis && analysis.video && analysis.video.duration) ?? 0;
+  const isShort = args.is_short != null
+    ? Boolean(args.is_short)
+    : Boolean((inspected && inspected.is_short_inferred) || (analysis && analysis.video && analysis.video.is_short));
+
+  const rawCaRot = analysis && analysis.video && analysis.video.rotation;
+  const videoFormat = (inspected && inspected.video_format) || classifyYouTubeVideoFormat({
+    width: analysis && analysis.video && analysis.video.width,
+    height: analysis && analysis.video && analysis.video.height,
+    rotation: ((Math.round(Number(rawCaRot) || 0) % 360) + 360) % 360,
+    dimsAlreadyOriented: Boolean(analysis && analysis.video),
+    duration,
+    filename: videoPath ? (videoPath.split("/").pop() || "") : ""
+  });
+
+  const seo = await generateSeoFromTranscript({
+    video_path: videoPath,
+    transcript: args.transcript || (analysis && analysis.transcript && analysis.transcript.text),
+    segments: args.segments || (analysis && analysis.transcript && analysis.transcript.segments),
+    analysis_json_path: args.analysis_json_path || (inspected && inspected.analysis_json_path) || undefined,
+    topic: args.topic || args.notes,
+    preferred_title: args.preferred_title || args.title,
+    duration,
+    is_short: isShort,
+    video_format: videoFormat,
+    channel_name: args.channel_name,
+    category: args.category,
+    language: args.language,
+    made_for_kids: args.made_for_kids,
+    altered_content: args.altered_content,
+    paid_promotion: args.paid_promotion,
+    automatic_chapters: args.automatic_chapters,
+    comments_mode: args.comments_mode,
+    srt_path: args.srt_path,
+    use_live_suggest: args.use_live_suggest
+  });
+
+  // Resolve existing thumbnail or discover latest Flow image if requested
+  let resolvedThumb = null;
+  if (args.thumbnail_path) {
+    resolvedThumb = await resolveLocalFile(args.thumbnail_path, false).catch(() => null);
+  } else if (args.find_latest_thumbnail) {
+    resolvedThumb = await autoDiscoverLatestMedia(false).catch(() => null);
+  }
+
+  let deepxJob = null;
+  if (!resolvedThumb && args.generate_thumbnail) {
+    deepxJob = await ytDeepxGenerate("thumbnail", {
+      topic: seo.topic,
+      title_hook: seo.thumbnail_hook_zero_overlap,
+      subtitle: seo.thumbnail_blueprint && seo.thumbnail_blueprint.typography && seo.thumbnail_blueprint.typography.secondary_badge,
+      archetype: args.archetype || (seo.thumbnail_blueprint && seo.thumbnail_blueprint.archetype),
+      style_mode: args.style_mode || "realistic",
+      model: args.model,
+      visual_scene: args.visual_scene,
+      draft_prompt: args.draft_prompt,
+      ab_count: Number(args.ab_count) || 1,
+      aspect_ratio: videoFormat.recommended_thumbnail_aspect || (isShort ? "9:16" : "16:9"),
+      generation_mode: "standard",
+      wait_seconds: args.wait_seconds ?? 20
+    });
+    if (deepxJob && Array.isArray(deepxJob.files) && deepxJob.files[0] && deepxJob.files[0].path) {
+      resolvedThumb = await resolveLocalFile(deepxJob.files[0].path, false).catch(() => null);
+    }
+  }
+
+  const chosenTitle = seo.primary_title;
+  const thumbHook = (seo.thumbnail_blueprint && seo.thumbnail_blueprint.typography && seo.thumbnail_blueprint.typography.dominant_hook) || seo.thumbnail_hook_zero_overlap;
+  const audit = auditYouTubeSeo({
+    title: chosenTitle,
+    description: seo.description,
+    tags: seo.tags,
+    primary_keyword: seo.primary_keyword || seo.topic,
+    thumbnail_text: thumbHook,
+    is_short: seo.is_short,
+    has_thumbnail: Boolean(resolvedThumb || deepxJob || seo.is_short),
+    has_subtitles: Boolean(seo.srt_path || seo.is_short),
+    niche: seo.niche,
+    integrated_lufs: args.integrated_lufs,
+    true_peak_dbtp: args.true_peak_dbtp
+  });
+
+  const readyPayload = {
+    ...seo.recommended_publish_fields,
+    thumbnail_path: resolvedThumb ? resolvedThumb.path : undefined
+  };
+
+  let dryRunCheck = null;
+  if (videoPath) {
+    dryRunCheck = await self.YTStudio.ytDryRunPublish({ ...readyPayload, _video_format: videoFormat }).catch((e) => ({ ok: false, error: e.message }));
+  }
+
+  const needsVisualTopic = Boolean(seo.topic_inferred_from_fallback && inspected && inspected.keyframes && inspected.keyframes.length);
+  return {
+    success: true,
+    creative_director: {
+      video_inspected: inspected ? {
+        path: videoPath,
+        duration_formatted: inspected.duration_formatted,
+        resolution: inspected.resolution,
+        rotation: inspected.rotation,
+        orientation: inspected.orientation,
+        aspect_ratio: inspected.aspect_ratio,
+        youtube_format: inspected.youtube_format,
+        short_tier: inspected.short_tier,
+        recommended_thumbnail_aspect: inspected.recommended_thumbnail_aspect,
+        format_warnings: inspected.format_warnings,
+        video_format: inspected.video_format,
+        is_short: seo.is_short,
+        keyframes: inspected.keyframes,
+        analysis_json_path: inspected.analysis_json_path || undefined,
+        whisper_command: inspected.whisper_command,
+        audio_loudness_command: inspected.audio_loudness_command
+      } : { video_format: videoFormat, is_short: seo.is_short },
+      needs_visual_topic: needsVisualTopic,
+      visual_instruction: needsVisualTopic
+        ? `No speech/transcript found and filename is generic. Inspect ${inspected.keyframes[0].path} with read_file to see what happens in the video, then re-call yt_creative_autopilot with topic set cleanly to the visual subject!`
+        : undefined,
+      inferred_permissions: seo.inferred_permissions,
+      thumbnail_design: {
+        method: "Human Studio & Editorial Blueprint Engine (prompt-only, anti-AI-slop) -> DeepX Google Flow",
+        zero_overlap_hook: thumbHook,
+        archetype: seo.thumbnail_blueprint && seo.thumbnail_blueprint.archetype,
+        recommended_aspect_ratio: videoFormat.recommended_thumbnail_aspect || (seo.is_short ? "9:16" : "16:9"),
+        short_thumb_note: seo.is_short ? "Shorts on YouTube Web Studio restrict custom thumbnail upload (unavailable_in_studio); mobile/API handles Short covers gracefully." : undefined,
+        ai_thumbnail_prompt: seo.ai_thumbnail_prompt,
+        ab_prompts: seo.thumbnail_ab_prompts,
+        resolved_thumbnail: resolvedThumb ? {
+          path: resolvedThumb.path,
+          bytes: resolvedThumb.size,
+          needs_2mb_optimize: resolvedThumb.size > self.YTStudio.YT_MAX_THUMB_BYTES
+        } : null,
+        deepx_generation: deepxJob
+      }
+    },
+    seo_package: {
+      primary_title: chosenTitle,
+      title_options: seo.title_options,
+      surface_titles: seo.surface_titles,
+      description: seo.description,
+      chapters: seo.chapters,
+      tags: seo.tags,
+      tags_char_count: seo.tags_char_count,
+      hashtags: seo.hashtags,
+      pinned_comment: seo.pinned_comment,
+      srt_path: seo.srt_path,
+      hook_script_15s: seo.hook_script_15s
+    },
+    seo_audit: audit,
+    ready_for_yt_publish: readyPayload,
+    dry_run_preview: dryRunCheck,
+    next_step: needsVisualTopic
+      ? `Inspect ${inspected.keyframes[0].path} visually, re-run yt_creative_autopilot { video_path, topic: "<what is in the video>" }, then confirm inferred_permissions & call yt_publish.`
+      : (resolvedThumb
+          ? "Review ready_for_yt_publish & inferred_permissions with the user in ONE ask_question card, then call yt_publish with seo_approved:true."
+          : "If generating a thumbnail, run deepx_yt_generate_thumbnail (or pass generate_thumbnail:true), confirm inferred_permissions with the user, then call yt_publish with seo_approved:true.")
+  };
+}
+
+async function autoEnrichPublishItem(rawItem = {}) {
+  const n = self.YTStudio.ytNormalizeArgs(rawItem);
+  if (n.auto_seo === false || n.strict_manual_only) return n;
+
+  const missingCore = Boolean(
+    !String(n.title || "").trim() ||
+    !String(n.description || "").trim() ||
+    !(Array.isArray(n.tags) && n.tags.length) ||
+    !n.category ||
+    !n.language ||
+    typeof n.made_for_kids !== "boolean" ||
+    typeof n.altered_content !== "boolean"
+  );
+
+  if (!n.video_path) return n;
+
+  // Always run lightweight format check so Shorts / rotated phone videos / aspect ratios are accurate even when manual SEO is passed
+  if (!missingCore) {
+    const quickInspect = await ytInspectMedia({ video_path: n.video_path, extract_frames: false }).catch(() => null);
+    if (quickInspect && quickInspect.video_format) {
+      return {
+        ...n,
+        _video_format: quickInspect.video_format,
+        _is_short: Boolean(quickInspect.is_short_inferred)
+      };
+    }
+    return n;
+  }
+
+  const cap = await ytCreativeAutopilot({
+    video_path: n.video_path,
+    analysis_json_path: n.analysis_json_path,
+    topic: n.topic || n.notes || n.title,
+    title: n.title,
+    category: n.category,
+    language: n.language,
+    srt_path: n.srt_path,
+    extract_frames: false,
+    generate_thumbnail: false,
+    use_live_suggest: n.use_live_suggest !== false
+  }).catch(() => null);
+
+  if (!cap || !cap.ready_for_yt_publish) return n;
+  const r = cap.ready_for_yt_publish;
+  const perms = cap.creative_director && cap.creative_director.inferred_permissions;
+  const inspectedFmt = cap.creative_director && cap.creative_director.video_inspected && cap.creative_director.video_inspected.video_format;
+  const out = { ...n };
+  let autoFilled = false;
+
+  if (!String(out.title || "").trim() && r.title) { out.title = r.title; autoFilled = true; }
+  if (!String(out.description || "").trim() && r.description) { out.description = r.description; autoFilled = true; }
+  if ((!Array.isArray(out.tags) || !out.tags.length) && Array.isArray(r.tags) && r.tags.length) { out.tags = r.tags; autoFilled = true; }
+  if (!out.srt_path && r.srt_path) out.srt_path = r.srt_path;
+  if (!out.category && r.category) out.category = r.category;
+  if (!out.language && r.language) out.language = r.language;
+  if (typeof out.paid_promotion !== "boolean" && typeof r.paid_promotion === "boolean") out.paid_promotion = r.paid_promotion;
+  if (typeof out.automatic_chapters !== "boolean" && typeof r.automatic_chapters === "boolean") out.automatic_chapters = r.automatic_chapters;
+  if (!out.comments_mode && r.comments_mode) out.comments_mode = r.comments_mode;
+
+  if (inspectedFmt) {
+    out._video_format = inspectedFmt;
+    out._is_short = Boolean(inspectedFmt.is_short);
+  }
+
+  // Preserve explicit user consent on altered_content / made_for_kids unless trust_inferred_permissions is true
+  if (out.trust_inferred_permissions === true) {
+    if (typeof out.altered_content !== "boolean" && typeof r.altered_content === "boolean") out.altered_content = r.altered_content;
+    if (typeof out.made_for_kids !== "boolean" && typeof r.made_for_kids === "boolean") out.made_for_kids = r.made_for_kids;
+  } else {
+    if (typeof out.altered_content !== "boolean") out._suggested_altered_content = perms ? perms.altered_content : r.altered_content;
+    if (typeof out.made_for_kids !== "boolean") out._suggested_made_for_kids = perms ? perms.made_for_kids : r.made_for_kids;
+    if (perms && perms.altered_content_reason) out._altered_reason = perms.altered_content_reason;
+  }
+  out._auto_enriched = autoFilled;
+  if (cap.creative_director && cap.creative_director.thumbnail_design) {
+    out._thumb_prompt = cap.creative_director.thumbnail_design.ai_thumbnail_prompt;
+  }
+  return out;
+}
+
+function ytPreflight({ items, timingGiven, multi }) {
+  const ask = [];
+  if (!timingGiven) {
+    ask.push(multi
+      ? { id: "timing", question: "How should these YouTube videos be published?", options: ["Publish all now (Public)", "Exact schedule times", "Start time + gap between uploads", "Upload all as Private / Draft"] }
+      : { id: "timing", question: "How should this YouTube video be published?", options: ["Upload as Private (Recommended Safe)", "Upload as Unlisted", "Publish now (Public)", "Schedule date & time", "Save as Draft"] });
+  }
+
+  const noThumb = items.filter((it) => !it.thumbnail_path && it.thumbnail_choice !== "none" && !it.allow_missing_thumbnail);
+  const needChoice = noThumb.filter((it) => !it.thumbnail_choice);
+  if (needChoice.length) {
+    const allShorts = needChoice.every((it) => Boolean(it._is_short));
+    ask.push({
+      id: "thumbnail",
+      question: needChoice.length > 1
+        ? `Thumbnail for the ${needChoice.length} videos?`
+        : (allShorts ? "Thumbnail for this YouTube Short? (Web Studio typically auto-selects Short frames)" : "Thumbnail for this YouTube video?"),
+      options: allShorts
+        ? ["No custom thumbnail (Recommended for Shorts in Web Studio)", "Generate with DeepX (9:16 editorial cover)", "I'll provide the image path"]
+        : ["Generate with DeepX (Pro editorial prompt)", "I'll provide the image path", "No custom thumbnail"]
+    });
+  }
+
+  const needAiDisclosure = items.some((it) => typeof it.altered_content !== "boolean");
+  if (needAiDisclosure) {
+    const recAi = items.find((it) => typeof it._suggested_altered_content === "boolean");
+    const recNote = recAi
+      ? ` [Video check suggests: ${recAi._suggested_altered_content ? "Yes (AI/synthetic)" : "No (human/real)"} — ${recAi._altered_reason || ""}]`
+      : "";
+    ask.push({
+      id: "altered_content",
+      question: `Does this video contain altered or synthetic AI content (AI visuals, cloned voice, Flow/Veo clips)?${recNote}`,
+      options: recAi && recAi._suggested_altered_content
+        ? ["Yes, AI / synthetic media (altered_content: true) [Recommended]", "No, real/screen recording (altered_content: false)"]
+        : ["No, real/screen recording (altered_content: false) [Recommended]", "Yes, AI / synthetic media (altered_content: true)"]
+    });
+  }
+
+  const needKids = items.some((it) => typeof it.made_for_kids !== "boolean");
+  if (needKids) {
+    const recKids = items.find((it) => typeof it._suggested_made_for_kids === "boolean");
+    ask.push({
+      id: "made_for_kids",
+      question: "Audience setting: Is this video Made for Kids?",
+      options: recKids && recKids._suggested_made_for_kids
+        ? ["Yes, it's made for kids (made_for_kids: true) [Recommended]", "No, it's NOT made for kids (made_for_kids: false)"]
+        : ["No, it's NOT made for kids (recommended for creator/tutorial)", "Yes, it's made for kids"]
+    });
+  }
+
+  const incomplete = items.some((it) => !it.allow_incomplete_seo && (!String(it.description || "").trim() || !(Array.isArray(it.tags) && it.tags.length)));
+  if (incomplete) {
+    ask.push({
+      id: "seo_completeness",
+      question: "Description or Tags are missing. Auto-generate complete SEO or provide manually?",
+      options: ["Auto-generate full SEO + tags + chapters with yt_creative_autopilot", "Upload only with explicit allow_incomplete_seo: true"]
+    });
+  }
+
+  const todo = [];
+  for (const it of noThumb) {
+    if (it.thumbnail_choice === "flow") {
+      todo.push("Call deepx_yt_generate_thumbnail (aspect_ratio '16:9' for long video, '9:16' for Short), poll deepx_job_status, then pass files[0].path as thumbnail_path.");
+    }
+    if (it.thumbnail_choice === "manual") {
+      ask.push({ id: "thumbnail_file", question: "Provide the local image path for the YouTube thumbnail.", options: [] });
+    }
+  }
+
+  const unapproved = items.some((it) => !it.seo_approved);
+  if (unapproved) {
+    const previews = items.map((it, idx) => {
+      const descPrev = String(it.description || "").slice(0, 260) + (String(it.description || "").length > 260 ? "..." : "");
+      const tagsLine = Array.isArray(it.tags) && it.tags.length ? `Tags (${it.tags.length}): ${it.tags.slice(0, 8).join(", ")}` : "Tags: NONE";
+      const thumbLine = it.thumbnail_path ? `Thumbnail: ${it.thumbnail_path}` : `Thumbnail: ${it.thumbnail_choice || "NOT SET"}`;
+      const altVal = typeof it.altered_content === "boolean" ? it.altered_content : `Suggested: ${it._suggested_altered_content}`;
+      const kidsVal = typeof it.made_for_kids === "boolean" ? it.made_for_kids : `Suggested: ${it._suggested_made_for_kids}`;
+      const permsLine = `Category: ${it.category || "default"} · Lang: ${it.language || "default"} · Kids: ${kidsVal} · AI/Altered: ${altVal} · Paid Promo: ${Boolean(it.paid_promotion)}`;
+      const srtLine = it.srt_path ? `Subtitles (.srt): ${it.srt_path}` : "Subtitles: none";
+      return `${items.length > 1 ? `Video ${idx + 1}:\n` : ""}Title: ${it.title || "(untitled)"}\n${tagsLine}\n${thumbLine}\n${permsLine}\n${srtLine}\n\n${descPrev}`;
+    }).join("\n\n---\n\n");
+
+    ask.push({
+      id: "seo_approval",
+      question: items.length > 1 ? `Upload these ${items.length} videos with this SEO & permission setup?` : "Upload with this YouTube SEO & permission setup?",
+      show_user: previews,
+      options: ["Yes, upload with this exact SEO & permissions", "Edit title/description/tags/permissions"]
+    });
+  }
+
+  if (!ask.length && !todo.length) return null;
+  return {
+    success: false,
+    needs_user_input: ask.length > 0,
+    ask_user: ask,
+    enriched_preview_fields: items.map((it) => ({
+      title: it.title,
+      description: it.description,
+      tags: it.tags,
+      category: it.category,
+      language: it.language,
+      srt_path: it.srt_path,
+      suggested_altered_content: typeof it.altered_content === "boolean" ? it.altered_content : it._suggested_altered_content,
+      suggested_made_for_kids: typeof it.made_for_kids === "boolean" ? it.made_for_kids : it._suggested_made_for_kids
+    })),
+    todo_before_upload: [...new Set(todo)],
+    agent_instruction: ask.length
+      ? "ASK THE USER NOW, all missing choices together in ONE ask_question call using these options. Include the exact show_user SEO + permissions preview (Title, Tags, Thumbnail, Made-for-Kids, AI/Altered disclosure, Category, Language, and Description). Re-call yt_publish with confirmed fields + seo_approved:true."
+      : "Execute todo_before_upload steps immediately, then call yt_publish / yt_publish_batch again."
+  };
+}
+
+async function buildDeterministicJobKey(toolName, fields = {}) {
+  const keys = Object.keys(fields).sort();
+  const parts = [toolName];
+  for (const k of keys) parts.push(k, String(fields[k] ?? ""));
+  const hex = await sha256Hex(parts.join("\0"));
+  return `yt_${hex.slice(0, 14)}`;
+}
+
+async function validatePublishFiles(args = {}) {
+  const n = self.YTStudio.ytNormalizeArgs(args);
+  if (n.video_path) {
+    const vf = await resolveLocalFile(n.video_path, true);
+    n.video_path = vf.path;
+  }
+  if (n.thumbnail_path) {
+    const tf = await resolveLocalFile(n.thumbnail_path, false);
+    if (tf.size > self.YTStudio.YT_MAX_THUMB_BYTES && n.auto_optimize_thumbnail === false) {
+      throw new Error(`Thumbnail file size (${(tf.size / (1024 * 1024)).toFixed(2)} MB) exceeds YouTube's 2 MB limit.`);
+    }
+    n.thumbnail_path = tf.path;
+  }
+  if (n.srt_path) {
+    const sf = await resolveLocalFile(n.srt_path, false);
+    n.srt_path = sf.path;
+  }
+  if (n.schedule_time_iso) {
+    const when = Date.parse(n.schedule_time_iso);
+    if (!Number.isFinite(when) || when < Date.now() + 5 * 60000) {
+      throw new Error("schedule_time_iso / publish_at must be a valid future ISO timestamp (>= 5 minutes ahead).");
+    }
+  }
+  return n;
+}
+
+async function recordUploadHistory(entry) {
+  const st = await getStorage(["yt_uploads_history"]);
+  const hist = Array.isArray(st.yt_uploads_history) ? st.yt_uploads_history : [];
+  hist.unshift({ ...entry, recorded_at: new Date().toISOString() });
+  await setStorage({ yt_uploads_history: hist.slice(0, 50) });
+}
+
+// ============================================================================
+// 6. Service Worker Lifecycle & MCP Tool Dispatcher
+// ============================================================================
+
+self.addEventListener("install", () => {
+  console.log(`[${PLUGIN_ID}] Service Worker installed (v${PLUGIN_VERSION})`);
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  console.log(`[${PLUGIN_ID}] Service Worker activated (v${PLUGIN_VERSION})`);
+  if (self.clients && self.clients.claim) event.waitUntil(self.clients.claim());
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || message.type !== "mcp_tool_call") return false;
+
+  (async () => {
+    const tool = message.tool;
+    const args = message.args || {};
+
+    if (DEEPX_TOOLS.has(tool)) {
+      if (tool === "deepx_generate") {
+        return await DEEPX.deepxExecute(tool, { ...args, generation_mode: "standard", auto_fallback: false });
+      }
+      if (tool === "deepx_status") {
+        const st = await DEEPX.deepxExecute(tool, args);
+        return {
+          ...st,
+          ...(st.ready ? { message: "Connected! Google Flow Standard mode is ready (Agent Mode disabled in youtube-automation)." } : {}),
+          default_mode: "standard",
+          agent_mode_enabled: false,
+          meigen_mode: "prompting_only",
+          standard_mode_blocked_recently: null,
+          modes: { standard: "Direct Google Flow Standard mode (exact model/ratio/count; Agent Mode disabled)" }
+        };
+      }
+      if (tool === "deepx_get_options") {
+        const res = await DEEPX.deepxExecute(tool, args);
+        const note = "## YouTube Automation Mode Policy\n- **Google Flow Standard Mode ONLY**: Agent Mode and auto-fallback to Agent Mode are disabled in `youtube-automation`.\n- **MeiGen Prompt-Only Law**: Use `yt_meigen_*` / MeiGen Blueprint strictly for prompt engineering only — NEVER generate images or videos via MeiGen.\n\n";
+        if (Array.isArray(res?.content) && res.content[0]?.type === "text") {
+          return { ...res, content: [{ type: "text", text: note + res.content[0].text }, ...res.content.slice(1)] };
+        }
+        return res;
+      }
+      return await DEEPX.deepxExecute(tool, args);
+    }
+
+    switch (tool) {
+      case "yt_status": {
+        const res = await self.YTStudio.ytStatus({
+          openBrowser: args.open_browser !== false,
+          confirmChannel: Boolean(args.confirm_channel)
+        });
+        const st = await getStorage(["yt_uploads_history"]);
+        const hist = Array.isArray(st.yt_uploads_history) ? st.yt_uploads_history : [];
+        let instruction = "";
+        if (!res.opened && res.logged_in == null) {
+          instruction = "YouTube Studio tab is not currently open (checked passively because open_browser:false). Call yt_status {open_browser:true} to verify login and connected channel.";
+        } else if (!res.logged_in) {
+          instruction = "STEP 1 STOP: YouTube login NOT detected. Ask the user via ask_question (use ask_user) to sign in inside the open AntiGem browser tab, then wait.";
+        } else if (!res.channel_connected) {
+          instruction = "STEP 1 STOP: Signed in to Google, but NO active YouTube channel is connected. Ask the user via ask_question (use ask_user) to connect/create a channel or switch accounts, then wait.";
+        } else if (!res.channel_confirmed) {
+          instruction = `STEP 1 GATE READY: YouTube login detected and connected to "${res.channel_name}" (${res.handle || res.channel_id}). Ask the user via ask_question (use ask_user) to confirm continuing with this connected channel or switching channels, then call yt_status {confirm_channel:true} (or yt_channels {refresh:true} to switch).`;
+        } else {
+          instruction = `YouTube login verified and connected channel "${res.channel_name}" (${res.channel_id}) confirmed. Reply in one short line and proceed.`;
+        }
+        return {
+          id: PLUGIN_ID,
+          version: PLUGIN_VERSION,
+          step_1_login_detected: res.logged_in === null ? null : Boolean(res.logged_in),
+          step_2_channel_connected: res.channel_connected === null ? null : Boolean(res.channel_connected),
+          step_3_ask_user: Boolean(res.logged_in !== null && (!res.logged_in || !res.channel_connected || !res.channel_confirmed)),
+          ...res,
+          recent_uploads_count: hist.length,
+          agent_instruction: instruction
+        };
+      }
+
+      case "yt_connection_status":
+        return await self.YTStudio.ytConnectionStatus(args);
+
+      case "yt_lock_tab":
+        return await self.YTStudio.ytLockTabTool(args);
+
+      case "yt_safety_settings":
+        return await self.YTStudio.ytSafetySettingsTool(args);
+
+      case "yt_recover_uploads":
+        return await self.YTStudio.ytRecoverUploads(args);
+
+      case "yt_inspect_media":
+        return await ytInspectMedia(args);
+
+      case "yt_seo_from_transcript":
+        return await generateSeoFromTranscript(args);
+
+      case "yt_audit_seo":
+        return auditYouTubeSeo(args);
+
+      case "yt_keyword_research":
+        return await self.YTSeoAdvanced.ytKeywordResearch(args);
+
+      case "yt_seo_optimize": {
+        const res = self.YTSeoAdvanced.ytSeoOptimize(args);
+        if (self.YTCreatorSuite) {
+          const pack = self.YTCreatorSuite.buildFormulaTitlesAndHooks(args);
+          res.formula_titles_y1_y11 = pack.formulas;
+          res.spoken_hooks_30s = pack.spoken_hooks;
+          if (args.description) res.voice_check = self.YTCreatorSuite.scrubVoiceAndStyle(args.description, { title: args.title || "", thumbnail_text: args.thumbnail_text || "" });
+        }
+        return res;
+      }
+
+      case "yt_community_post":
+        return self.YTCreatorSuite.buildCommunityPost(args);
+
+      case "yt_repurpose_to_youtube":
+        return self.YTCreatorSuite.repurposeToYouTube(args);
+
+      case "yt_content_plan":
+        return self.YTCreatorSuite.buildWeeklyContentPlan(args);
+
+      case "yt_audience_insights":
+        return await self.YTCreatorSuite.ytAudienceInsights(args);
+
+      case "yt_thumbnail_prompt":
+        return buildYtThumbnailPrompt(args);
+
+      case "yt_thumbnail_ab_prompts":
+        return buildYtThumbnailABPrompts(args);
+
+      case "yt_meigen_library_search":
+        return await self.MeiGenPrompts.searchTrendingPrompts(args);
+
+      case "yt_meigen_generate_library":
+        return await self.MeiGenPrompts.generateDesignBatch(args);
+
+      case "yt_trend_search":
+        return await ytTrendSearch(args);
+
+      case "deepx_yt_status": {
+        const login = await DEEPX.deepxExecute("deepx_check_login", {});
+        return {
+          engine: "built-in DeepX Google Flow engine v1.2.6 (MeiGen is local prompt-style engine ONLY)",
+          google_flow_logged_in: !!login.logged_in,
+          ...login,
+          default_mode: "standard",
+          agent_mode_enabled: false,
+          modes: ["standard"],
+          auto_fallback: false,
+          meigen_mode: "prompting_only",
+          tools: ["yt_creative_autopilot", "deepx_yt_generate_thumbnail", "deepx_yt_generate_video", "deepx_generate", "deepx_job_status"]
+        };
+      }
+
+      case "yt_creative_autopilot":
+        return await ytCreativeAutopilot(args);
+
+      case "deepx_yt_generate_thumbnail":
+        return await ytDeepxGenerate("thumbnail", args);
+
+      case "deepx_yt_generate_video":
+        return await ytDeepxGenerate("video", args);
+
+      case "yt_publish": {
+        const validated = await validatePublishFiles(args);
+        const enriched = await autoEnrichPublishItem(validated);
+        if (enriched.dry_run) {
+          const dryRes = await self.YTStudio.ytDryRunPublish(enriched);
+          return { ...dryRes, auto_enriched: Boolean(enriched._auto_enriched), finished: true };
+        }
+        const safetyCfg = await self.YTStudio.ytSafetySettingsTool({}).then((r) => r.config).catch(() => ({}));
+        const timingGiven = Boolean(
+          enriched.publish_now ||
+          enriched.save_draft ||
+          enriched.schedule_time_iso ||
+          enriched.use_default_visibility ||
+          /^(PUBLIC|UNLISTED|PRIVATE)$/i.test(String(enriched.visibility || ""))
+        );
+        const pf = ytPreflight({ items: [enriched], timingGiven, multi: false });
+        if (pf) return pf;
+        if (!enriched.visibility && !enriched.publish_now && !enriched.save_draft && !enriched.schedule_time_iso && safetyCfg.default_visibility) {
+          enriched.visibility = safetyCfg.default_visibility;
+        }
+
+        const norm = { ...enriched };
+        delete norm._suggested_altered_content;
+        delete norm._suggested_made_for_kids;
+        delete norm._altered_reason;
+        delete norm._auto_enriched;
+        delete norm._thumb_prompt;
+
+        const safetyPre = await self.YTStudio.ytPreflightCheckSafety(norm);
+        if (!safetyPre.ok) return safetyPre.payload;
+
+        const ch = (await getStorage(["yt_default_channel"])).yt_default_channel;
+        const jobId = await buildDeterministicJobKey("yt_publish", { channel_id: (ch && ch.channel_id) || "default", video_path: norm.video_path || "" });
+
+        const existing = ytJobs.get(jobId);
+        if (existing && existing.status === "running") {
+          return {
+            success: true,
+            ...existing,
+            finished: false,
+            deduplicated: true,
+            agent_instruction: `An upload for this video is already running (${jobId}). Poll yt_publish_status {job_id: "${jobId}", wait_seconds: 50} instead of starting a duplicate.`
+          };
+        }
+
+        const startedAt = Date.now();
+        ytJobs.set(jobId, { job_id: jobId, tool: "yt_publish", status: "running", started_at: startedAt, total: 1, done: 0 });
+
+        const run = self.YTStudio.ytPublishWithProof({ ...norm, _job_id: jobId }).then(async (res) => {
+          if (res && res.success && !res.dry_run) {
+            const defCh = (await getStorage(["yt_default_channel"])).yt_default_channel;
+            await recordUploadHistory({
+              id: jobId,
+              channel_id: res.channel_id || (defCh && defCh.channel_id) || null,
+              title: res.title,
+              status: res.status,
+              video_url: res.video_url,
+              scheduled_for: res.scheduled_for || null
+            });
+          }
+          ytJobs.set(jobId, {
+            job_id: jobId,
+            tool: "yt_publish",
+            status: res && res.success ? "done" : "failed",
+            started_at: startedAt,
+            finished_at: Date.now(),
+            total: 1,
+            done: res && res.success ? 1 : 0,
+            result: res,
+            show_user: res && res.show_user ? res.show_user : undefined
+          });
+        }).catch((e) => {
+          ytJobs.set(jobId, {
+            job_id: jobId,
+            tool: "yt_publish",
+            status: "failed",
+            error: e.message,
+            started_at: startedAt,
+            finished_at: Date.now(),
+            total: 1,
+            done: 0
+          });
+        });
+
+        await Promise.race([run, sleep(42000)]);
+        const j = ytJobs.get(jobId);
+        if (j && j.status === "running") {
+          return {
+            success: true,
+            ...j,
+            finished: false,
+            agent_instruction: `Upload in progress. Keep calling yt_publish_status {job_id: "${jobId}", wait_seconds: 50} until finished is true.`
+          };
+        }
+        return j && j.result
+          ? { ...j.result, job_id: jobId, finished: true }
+          : { success: false, ...j, finished: true };
+      }
+
+      case "yt_update_video": {
+        const validated = await validatePublishFiles(args);
+        return await self.YTStudio.ytUpdateVideo(validated);
+      }
+
+      case "yt_list_videos":
+        return await self.YTStudio.ytListVideos(args);
+
+      case "yt_channels":
+        return await self.YTStudio.ytListChannels(args);
+
+      case "yt_publish_batch": {
+        const rawItems = Array.isArray(args.items) ? args.items : [];
+        if (!rawItems.length) {
+          throw new Error("yt_publish_batch requires at least 1 item in items[].");
+        }
+        const tMode = String((args.timing && args.timing.mode) || "").toLowerCase();
+        const timingDefaults = tMode === "private"
+          ? { visibility: "PRIVATE" }
+          : tMode === "unlisted"
+            ? { visibility: "UNLISTED" }
+            : tMode === "draft"
+              ? { save_draft: true, visibility: "PRIVATE" }
+              : {};
+        const items = [];
+        for (const rawIt of rawItems) {
+          const val = await validatePublishFiles({ ...timingDefaults, ...rawIt });
+          items.push(await autoEnrichPublishItem(val));
+        }
+        if (items.length && items.every((i) => i && i.dry_run)) {
+          const dryResults = await self.YTStudio.ytRunBatch(items, args.timing || { mode: "now" });
+          return { success: true, dry_run: true, finished: true, total: items.length, results: [...dryResults] };
+        }
+        const timingGiven = Boolean(args.timing && args.timing.mode);
+        const pf = ytPreflight({ items, timingGiven, multi: items.length > 1 });
+        if (pf) return pf;
+        for (const it of items) {
+          delete it._suggested_altered_content;
+          delete it._suggested_made_for_kids;
+          delete it._altered_reason;
+          delete it._auto_enriched;
+          delete it._thumb_prompt;
+        }
+        try { self.YTStudio.ytPlanTimes(items.length, args.timing); }
+        catch (e) { return { success: false, needs_user_input: true, error: e.message }; }
+
+        const jobId = `yt_batch_${Date.now().toString(36)}`;
+        const startedAt = Date.now();
+        ytJobs.set(jobId, { job_id: jobId, tool: "yt_publish_batch", status: "running", started_at: startedAt, total: items.length, done: 0, results: [] });
+
+        const run = self.YTStudio.ytRunBatch(items, args.timing, async (results) => {
+          ytJobs.set(jobId, { job_id: jobId, tool: "yt_publish_batch", status: "running", started_at: startedAt, total: items.length, done: results.length, results: [...results] });
+          const last = results[results.length - 1];
+          if (last && last.ok) {
+            const defCh = (await getStorage(["yt_default_channel"])).yt_default_channel;
+            await recordUploadHistory({
+              id: `${jobId}_${last.index}`,
+              channel_id: last.channel_id || (defCh && defCh.channel_id) || null,
+              title: last.title,
+              status: last.status,
+              video_url: last.video_url,
+              scheduled_for: last.scheduled_for || null
+            });
+          }
+        }).then((results) => {
+          const failed = results.filter((r) => !r.ok).length;
+          const proofs = results.proofs || [];
+          ytJobs.set(jobId, {
+            job_id: jobId,
+            tool: "yt_publish_batch",
+            status: failed ? "done_with_errors" : "done",
+            started_at: startedAt,
+            finished_at: Date.now(),
+            total: items.length,
+            done: results.length,
+            failed,
+            results: [...results],
+            proofs,
+            show_user: proofs.filter((p) => p.screenshot).map((p) => `![YouTube Proof](${p.screenshot})`).join("\n")
+          });
+        }).catch((e) => {
+          ytJobs.set(jobId, {
+            job_id: jobId,
+            tool: "yt_publish_batch",
+            status: "failed",
+            error: e.message,
+            started_at: startedAt,
+            finished_at: Date.now(),
+            total: items.length,
+            results: (ytJobs.get(jobId) || {}).results || []
+          });
+        });
+
+        await Promise.race([run, sleep(42000)]);
+        const j = ytJobs.get(jobId);
+        return {
+          success: true,
+          ...j,
+          finished: j.status !== "running",
+          agent_instruction: j.status === "running"
+            ? `Batch in progress (${j.done}/${items.length}). Keep calling yt_publish_status {job_id: "${jobId}", wait_seconds: 50} until finished is true.`
+            : "Batch finished. Report each video result and show the proof screenshot(s)."
+        };
+      }
+
+      case "yt_publish_status": {
+        const id = args.job_id;
+        if (!id) return { jobs: [...ytJobs.values()].slice(-10) };
+        const wait = Math.min(50, Math.max(0, +args.wait_seconds || 0)) * 1000;
+        const end = Date.now() + wait;
+        while (Date.now() < end && ytJobs.get(id) && ytJobs.get(id).status === "running") await sleep(1000);
+        const j = ytJobs.get(id);
+        if (!j) {
+          const st = await getStorage(["yt_upload_checkpoints"]);
+          const cp = st.yt_upload_checkpoints && st.yt_upload_checkpoints[id];
+          if (cp) {
+            return {
+              success: cp.stage === "submitted_verified" || cp.stage === "draft_saved",
+              recovered_checkpoint: true,
+              finished: true,
+              checkpoint: cp,
+              agent_instruction: "Worker reloaded; recovered upload checkpoint from durable storage. Call yt_recover_uploads for full details."
+            };
+          }
+          return { success: false, error: "Unknown job_id (worker may have reloaded; no checkpoint found)." };
+        }
+        return j.status === "running"
+          ? { ...j, finished: false, elapsed_s: Math.round((Date.now() - j.started_at) / 1000), agent_instruction: "Still uploading. Call yt_publish_status again with wait_seconds 50." }
+          : { ...(j.result || {}), ...j, finished: true, agent_instruction: "Finished. Report the result and show the proof screenshot(s) in your reply." };
+      }
+
+      case "yt_list_uploads": {
+        const st = await getStorage(["yt_uploads_history"]);
+        const hist = Array.isArray(st.yt_uploads_history) ? st.yt_uploads_history : [];
+        const limit = Math.max(1, Math.min(50, Number(args.limit) || 15));
+        return { success: true, count: Math.min(limit, hist.length), uploads: hist.slice(0, limit) };
+      }
+
+      case "yt_proof_test":
+        return await self.YTStudio.ytProof(args.status || "published", args.title || "", args.video_url || "");
+
+      case "yt_studio_inspect":
+        return await self.YTStudio.ytInspect(args);
+
+      case "yt_studio_eval":
+        return await self.YTStudio.ytEvalTool(args);
+
+      default:
+        throw new Error(`Unknown MCP tool: ${tool}`);
+    }
+  })()
+    .then((result) =>
+      sendResponse({
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        structuredContent: result,
+        isError: false,
+        ...(result && typeof result === "object" ? result : { value: result })
+      })
+    )
+    .catch((err) =>
+      sendResponse({
+        isError: true,
+        error: err.message || String(err),
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            success: false,
+            stop_loop: true,
+            error: err.message || String(err)
+          }, null, 2)
+        }]
+      })
+    );
+
+  return true;
+});

@@ -1,0 +1,32 @@
+{
+  "name": "youtube-automation",
+  "displayName": "YouTube Automation",
+  "version": "1.9.1",
+  "description": "Production YouTube Automation & SEO Engine (v1.9.1): Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM container + phone 90/270 rotation probing, 16:9/9:16/4:5/1:1/4:3/21:9 aspect awareness & 60s/180s Shorts classification), Pro Human Editorial Thumbnail Design (zero AI-slop), Phone Deep AI Lock & Mobile Control (touch/pointer top/bottom dock, Pause/Resume/Unlock HUD bar + SPA persistence), Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/<ytcp-chip> Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, local MeiGen prompt-style engine -> DeepX v1.2.6.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "Dipesh Kr Yadav",
+    "url": "https://github.com/Dipeshkrydv"
+  },
+  "keywords": [
+    "youtube",
+    "youtube-studio",
+    "youtube-automation",
+    "youtube-seo",
+    "whisper-transcript",
+    "subtitles",
+    "thumbnails",
+    "shorts",
+    "deepx",
+    "google-flow"
+  ],
+  "suggestedPrompts": [
+    "Analyze this video, generate its Whisper transcript & full YouTube SEO, create A/B Flow thumbnails in Standard Mode, and upload it to YouTube Studio",
+    "Generate MeiGen-Blueprint 16:9 A/B thumbnail prompts (prompting only) and render with Google Flow Standard Mode",
+    "Batch upload and schedule my videos in YouTube Studio with custom thumbnails"
+  ],
+  "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "repository": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "license": "MIT",
+  "toolCount": 45
+}

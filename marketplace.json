@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.6), Facebook Automation & SEO Studio (v1.8.5), Meta Suite Page Management (v2.9.5), and DeepX Google Flow Studio (v1.2.5).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.6), Facebook Automation & SEO Studio (v1.8.5), Meta Suite Page Management (v2.9.5), DeepX Google Flow Studio (v1.2.5), and YouTube Automation (v1.9.1).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -130,6 +130,33 @@
         "captions",
         "antigem-skill"
       ]
+    },
+    {
+      "name": "youtube-automation",
+      "source": "./youtube-automation",
+      "displayName": "YouTube Automation",
+      "description": "Production YouTube Automation & SEO Engine (v1.9.1): Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + phone rotation probing, 16:9/9:16/4:5/1:1/4:3/21:9 & 60s/180s Shorts), Pro Human Editorial Thumbnail Design (zero AI-slop), Full Phone Deep AI Lock (touch Pause/Resume/Unlock/Dock HUD), Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/<ytcp-chip> Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, local MeiGen prompt-style engine -> DeepX v1.2.6.",
+      "version": "1.9.1",
+      "logo": "assets/logo.png",
+      "icon": "icon.png",
+      "author": {
+        "name": "Dipesh Kr Yadav"
+      },
+      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+      "keywords": [
+        "youtube",
+        "youtube-studio",
+        "youtube-automation",
+        "video-seo",
+        "whisper-transcript",
+        "subtitles",
+        "thumbnail",
+        "deepx",
+        "google-flow",
+        "shorts",
+        "scheduler"
+      ],
+      "toolCount": 45
     }
   ]
 }

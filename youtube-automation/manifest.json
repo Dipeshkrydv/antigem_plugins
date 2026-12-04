@@ -1,0 +1,2080 @@
+{
+  "author": "Dipesh Kr Yadav",
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "description": "Production YouTube Automation & SEO Engine (v1.9.1): Full Video Format Understanding (20+ containers, native binary MP4/MOV/WebM header + phone 90/270 rotation probing, 16:9/9:16/4:5/1:1/4:3/21:9 aspect detection & 60s/180s Shorts awareness), Pro Human Editorial Thumbnail Design (zero AI-slop), Full Phone Deep AI Lock & Mobile Control (touch/pointer top/bottom dock, Pause/Resume/Unlock, SPA/navigation persistence), Adaptive Schedule Engine, Mobile Desktop Mode Smoothness, Meta-Suite-grade Title/Description/\u003cytcp-chip\u003e Tags injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall, local MeiGen prompt-style engine, and DeepX Google Flow v1.2.6.",
+  "host_permissions": [
+    "*://studio.youtube.com/*",
+    "*://*.youtube.com/*",
+    "*://youtube.com/*",
+    "*://accounts.google.com/*",
+    "*://*.flow.google.com/*",
+    "https://*.google.com/*",
+    "https://aisandbox-pa.googleapis.com/*",
+    "https://flow.google.com/*",
+    "https://labs.google.com/*",
+    "https://labs.google/*",
+    "https://trends.google.com/*",
+    "https://trends24.in/*",
+    "https://www.reddit.com/*"
+  ],
+  "icon": "icon.png",
+  "icons": {
+    "128": "icon.png",
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png"
+  },
+  "id": "youtube-automation",
+  "keywords": [
+    "youtube",
+    "youtube-studio",
+    "youtube-automation",
+    "youtube-seo",
+    "whisper-transcript",
+    "subtitles",
+    "thumbnails",
+    "shorts",
+    "deepx",
+    "google-flow"
+  ],
+  "manifest_version": 3,
+  "mcp_tools": [
+    {
+      "description": "MANDATORY STEP 1 GATE for any YouTube task: 1) Opens YouTube Studio (studio.youtube.com) and detects Google/YouTube login state (logged_in); 2) Checks whether an active YouTube channel is connected (channel_connected, name, ID, handle); 3) Returns ask_user prompt to ask the user to sign in, connect a channel, or confirm/switch the connected channel. Pass confirm_channel=true once the user confirms.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_channel": {
+            "default": false,
+            "description": "Set true after asking the user to confirm using the detected connected YouTube channel.",
+            "type": "boolean"
+          },
+          "open_browser": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_status"
+    },
+    {
+      "description": "Capability-aware runtime diagnostics across PC Chrome Extension (LimitedSession / 25 MiB in-page cap / debugger caveats) and Android WebView: reports detected runtime, Chrome/debugger/antigem API support, open Studio tabs, channel confirmation status, Deep AI Lock ledger state, Safety Governor config, and recoverable upload checkpoints.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "probe_tab": {
+            "default": false,
+            "description": "Probe the active Studio tab for a live in-page Deep AI Lock shield.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_connection_status"
+    },
+    {
+      "description": "Explicitly lock, unlock, pause, resume, ensure, or inspect the phone-friendly Multi-Tier Deep AI Lock on the YouTube Studio tab: locks native AntiGem browser overlay (chrome.antigem.automation), installs adaptive top/bottom mobile-safe HUD bar with touch-ready Pause AI / Resume AI / Unlock controls + beforeunload guard (skipped on Google login pages), and updates persistent lock ledger.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Explicit action: lock, unlock, pause, resume, dock, ensure, or status (or omit and pass locked: true/false).",
+            "enum": [
+              "lock",
+              "unlock",
+              "pause",
+              "resume",
+              "dock",
+              "ensure",
+              "status"
+            ],
+            "type": "string"
+          },
+          "dock_position": {
+            "description": "Reposition the floating phone Deep AI Lock bar to top or bottom edge.",
+            "enum": [
+              "top",
+              "bottom"
+            ],
+            "type": "string"
+          },
+          "locked": {
+            "description": "true to lock and shield the Studio tab, false to unlock.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Human-readable lock reason shown in ledger.",
+            "type": "string"
+          },
+          "stage": {
+            "description": "Status stage text displayed on the in-page shield pill.",
+            "type": "string"
+          },
+          "tab_id": {
+            "description": "Optional explicit Studio tab ID.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_lock_tab"
+    },
+    {
+      "description": "Read or configure the Safe Auto-Upload Safety Governor, per-channel blocklist, and cached channel data purge: default_visibility (PRIVATE default), max_uploads_per_day (default 10), min_gap_minutes cooldown (default 2), strict_metadata_verify, halt_on_checks_issue, fallback_private_on_warning, duplicate_guard, require_channel_confirmation, require_lock_during_upload, blocked_channels, block_channel, unblock_channel, and purge_channel.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "block_channel": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "blocked_channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default_visibility": {
+            "enum": [
+              "PRIVATE",
+              "UNLISTED",
+              "PUBLIC"
+            ],
+            "type": "string"
+          },
+          "duplicate_guard": {
+            "type": "boolean"
+          },
+          "fallback_private_on_warning": {
+            "type": "boolean"
+          },
+          "halt_on_checks_issue": {
+            "type": "boolean"
+          },
+          "max_uploads_per_day": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_gap_minutes": {
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "number"
+          },
+          "purge_channel": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "require_channel_confirmation": {
+            "type": "boolean"
+          },
+          "require_lock_during_upload": {
+            "type": "boolean"
+          },
+          "reset_defaults": {
+            "default": false,
+            "type": "boolean"
+          },
+          "strict_metadata_verify": {
+            "type": "boolean"
+          },
+          "unblock_channel": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_safety_settings"
+    },
+    {
+      "description": "Inspect or clean up durable YouTube Studio upload checkpoints saved across worker restarts/reloads: detects interrupted uploads, preserves assigned video_id/video_url drafts for recovery via yt_update_video, and optionally clears finished or stale checkpoints.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_completed": {
+            "default": false,
+            "type": "boolean"
+          },
+          "clear_job_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_recover_uploads"
+    },
+    {
+      "description": "Inspect a local video file with native AntiGem mediaInfo + mediaFrame (hook/mid/climax frames) and optionally load cached Whisper analysis.json, or return the exact ~/extensions/youtube-automation/scripts/analyze_video.py command for full Whisper transcript + .srt extraction.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_json_path": {
+            "description": "Optional path to analysis.json produced by analyze_video.py.",
+            "type": "string"
+          },
+          "extract_frames": {
+            "default": true,
+            "type": "boolean"
+          },
+          "video_path": {
+            "description": "Absolute or ~/ path to the video file (or 'latest').",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_path"
+        ],
+        "type": "object"
+      },
+      "name": "yt_inspect_media"
+    },
+    {
+      "description": "Creative Director \u0026 Video-Aware Upload Orchestrator: inspects video duration/resolution/filename/transcript, auto-infers language, category, altered_content (AI yes/no), made_for_kids, paid_promotion, automatic_chapters, and comments_mode, generates high-CTR scrubbed SEO metadata + zero-overlap MeiGen-Blueprint thumbnail prompts (optional auto DeepX generation + \u003c2MB check), runs 100-point SEO audit, and outputs a complete ready_for_yt_publish payload + safe dry-run check.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ab_count": {
+            "default": 1,
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "altered_content": {
+            "type": "boolean"
+          },
+          "analysis_json_path": {
+            "type": "string"
+          },
+          "archetype": {
+            "type": "string"
+          },
+          "automatic_chapters": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "comments_mode": {
+            "type": "string"
+          },
+          "draft_prompt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "extract_frames": {
+            "default": true,
+            "type": "boolean"
+          },
+          "find_latest_thumbnail": {
+            "default": false,
+            "type": "boolean"
+          },
+          "generate_thumbnail": {
+            "default": false,
+            "type": "boolean"
+          },
+          "generation_mode": {
+            "default": "standard",
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          "integrated_lufs": {
+            "type": "number"
+          },
+          "is_short": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": "string"
+          },
+          "made_for_kids": {
+            "type": "boolean"
+          },
+          "model": {
+            "default": "Nano Banana 2.1",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "paid_promotion": {
+            "type": "boolean"
+          },
+          "preferred_title": {
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "srt_path": {
+            "type": "string"
+          },
+          "style_mode": {
+            "enum": [
+              "realistic",
+              "anime",
+              "illustration"
+            ],
+            "type": "string"
+          },
+          "thumbnail_path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "transcript": {
+            "type": "string"
+          },
+          "true_peak_dbtp": {
+            "type": "number"
+          },
+          "use_live_suggest": {
+            "default": true,
+            "type": "boolean"
+          },
+          "video_path": {
+            "type": "string"
+          },
+          "visual_scene": {
+            "description": "Optional concrete visual scene/prop/emotion description for layered studio composite staging.",
+            "type": "string"
+          },
+          "wait_seconds": {
+            "maximum": 40,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_creative_autopilot"
+    },
+    {
+      "description": "Generate full YouTube SEO metadata, inferred video permissions (language, AI altered_content, made_for_kids, paid_promotion, category, automatic_chapters), zero-overlap MeiGen-Blueprint thumbnail prompt \u0026 ready_for_publish fields directly from transcript/analysis.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "altered_content": {
+            "type": "boolean"
+          },
+          "analysis_json_path": {
+            "description": "Path to analysis.json generated by analyze_video.py.",
+            "type": "string"
+          },
+          "automatic_chapters": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "comments_mode": {
+            "type": "string"
+          },
+          "draft_prompt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "is_short": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "made_for_kids": {
+            "type": "boolean"
+          },
+          "paid_promotion": {
+            "type": "boolean"
+          },
+          "preferred_title": {
+            "type": "string"
+          },
+          "segments": {
+            "description": "Optional timestamped segments [{start, end, text}].",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "srt_path": {
+            "type": "string"
+          },
+          "subscribe_url": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "transcript": {
+            "description": "Full spoken transcript text or array of {start, end, text} segments.",
+            "type": "string"
+          },
+          "use_live_suggest": {
+            "default": true,
+            "type": "boolean"
+          },
+          "video_path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_seo_from_transcript"
+    },
+    {
+      "description": "Audit YouTube SEO metadata against modern Reinforce recommender signals: title truncation, surface keyword placement (Browse/Search/Shorts), above-fold hook, 0:00 Key Moments chapters, hashtag sweet spot (\u003c=3), 500-char tag budget, title vs thumbnail_text non-overlap, -14 LUFS loudness, thumbnail, and .srt subtitles. Returns 0-100 score and niche benchmarks.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "has_subtitles": {
+            "default": false,
+            "type": "boolean"
+          },
+          "has_thumbnail": {
+            "default": false,
+            "type": "boolean"
+          },
+          "integrated_lufs": {
+            "description": "Optional FFmpeg loudnorm LUFS reading from audio_loudness.py.",
+            "type": "number"
+          },
+          "is_short": {
+            "default": false,
+            "type": "boolean"
+          },
+          "niche": {
+            "enum": [
+              "tech_ai",
+              "finance_business",
+              "motivation_mindset",
+              "fitness_health",
+              "story_explainer"
+            ],
+            "type": "string"
+          },
+          "primary_keyword": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "target_surface": {
+            "default": "mixed",
+            "enum": [
+              "browse",
+              "search",
+              "suggested",
+              "shorts",
+              "mixed"
+            ],
+            "type": "string"
+          },
+          "thumbnail_text": {
+            "description": "Optional thumbnail headline text to check title-thumbnail word overlap.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "true_peak_dbtp": {
+            "description": "Optional FFmpeg loudnorm true peak dBTP reading.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "yt_audit_seo"
+    },
+    {
+      "description": "First-party YouTube keyword expansion via YouTube Suggest API (plus a..z prefix expansion, no API key needed). Classifies search intent, primary surface (Search/Browse/Suggested), seasonality, proxy opportunity score, and topic clusters.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expand_az": {
+            "default": true,
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 40,
+            "maximum": 150,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "max_prefixes": {
+            "default": 10,
+            "maximum": 26,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          },
+          "seed": {
+            "description": "Seed keyword, topic, or niche.",
+            "type": "string"
+          },
+          "seed_keyword": {
+            "description": "Alias for seed.",
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_keyword_research"
+    },
+    {
+      "description": "Generate surface-targeted YouTube optimization kit: Browse \u0026 Search title variants (tagged by hook \u0026 keyword pos), 15-second retention hook script, Knowledge Graph entity checklist, end-screen session plan, and Google Key Moments VideoObject JSON-LD schema.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_name": {
+            "type": "string"
+          },
+          "chapters": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "entities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_short": {
+            "default": false,
+            "type": "boolean"
+          },
+          "niche": {
+            "type": "string"
+          },
+          "primary_keyword": {
+            "type": "string"
+          },
+          "secondary_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "target_surface": {
+            "default": "mixed",
+            "enum": [
+              "browse",
+              "search",
+              "suggested",
+              "shorts",
+              "mixed"
+            ],
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "video_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "yt_seo_optimize"
+    },
+    {
+      "description": "Engineer or enhance a high-CTR YouTube thumbnail prompt using the MeiGen Blueprint Method (technical optics, 3-point lighting, spatial foreground/midground/background depth, material physics, bottom-right safe zone). Supports 11 design presets, Realistic/Anime/Illustration modes, and expanding any rough draft_prompt.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archetype": {
+            "enum": [
+              "swiss_youtube_growth",
+              "split_before_after",
+              "dual_exposure_portrait",
+              "spatial_typography_3d",
+              "dark_pro_ui_showcase",
+              "dark_neon_saas_dashboard",
+              "isometric_tech_cutaway",
+              "tactile_workspace",
+              "classical_fusion",
+              "surreal_metaphor",
+              "kinetic_blueprint",
+              "minimalist_monolith"
+            ],
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "default": "16:9",
+            "enum": [
+              "16:9",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "color_palette": {
+            "description": "Optional hex/named color palette override.",
+            "type": "string"
+          },
+          "draft_prompt": {
+            "description": "Optional rough prompt idea to upgrade via MeiGen Blueprint Method.",
+            "type": "string"
+          },
+          "is_short": {
+            "default": false,
+            "type": "boolean"
+          },
+          "style_mode": {
+            "default": "realistic",
+            "enum": [
+              "realistic",
+              "anime",
+              "illustration"
+            ],
+            "type": "string"
+          },
+          "subtitle": {
+            "description": "Compact secondary badge/pill text.",
+            "type": "string"
+          },
+          "title_hook": {
+            "description": "Short 2-4 word focal headline rendered on thumbnail.",
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "visual_scene": {
+            "description": "Optional concrete visual scene/prop/emotion description for layered studio composite staging.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "yt_thumbnail_prompt"
+    },
+    {
+      "description": "Generate 2-4 genuinely distinct, self-contained A/B thumbnail prompts (MeiGen Prompt-Crafter methodology: varied archetypes, camera angles, lighting, and compositions) ready to pass into deepx_generate { prompts: [...] } or deepx_yt_generate_thumbnail.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archetypes": {
+            "description": "Optional subset of archetypes to cycle through for A/B variations.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "aspect_ratio": {
+            "default": "16:9",
+            "enum": [
+              "16:9",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "count": {
+            "default": 3,
+            "maximum": 4,
+            "minimum": 2,
+            "type": "integer"
+          },
+          "draft_prompt": {
+            "type": "string"
+          },
+          "is_short": {
+            "default": false,
+            "type": "boolean"
+          },
+          "style_mode": {
+            "description": "Force one style mode or omit to diversify across variants.",
+            "enum": [
+              "realistic",
+              "anime",
+              "illustration"
+            ],
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "title_hook": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "visual_scene": {
+            "description": "Optional concrete visual scene/prop/emotion description for layered studio composite staging.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "yt_thumbnail_ab_prompts"
+    },
+    {
+      "description": "PROMPT-ONLY: Search the bundled open-source MeiGen Trending Prompts dataset (1,309 curated prompts with full prompt text, likes, views, model, categories, and reference preview URL). Use strictly for prompt lookup/engineering — NEVER use MeiGen to generate images or videos; render via DeepX Google Flow Standard Mode.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "Filter category (e.g. JSON, Photograph, 3D, App, Product, Food, all).",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_likes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "description": "Filter by model (e.g. nanobanana, gptimage).",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "description": "Optional keywords to match across prompt text and tags.",
+            "type": "string"
+          },
+          "sort": {
+            "default": "likes",
+            "enum": [
+              "likes",
+              "views",
+              "rank"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_meigen_library_search"
+    },
+    {
+      "description": "PROMPT-ONLY: Generate deterministic prompt batches from a 5.18M+ combinatorial MeiGen-Blueprint design space (100,000+ unique design prompts cleanly indexed by offset/count, zero web scraping). Use strictly for prompting only — pass prompts into DeepX Google Flow Standard Mode (NEVER call MeiGen generate_image/generate_video).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archetype": {
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "default": "16:9",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "3:4",
+              "4:5"
+            ],
+            "type": "string"
+          },
+          "category": {
+            "default": "all",
+            "enum": [
+              "all",
+              "youtube_thumbnail",
+              "poster_design",
+              "ui_saas",
+              "3d_render",
+              "portrait_editorial",
+              "editorial_collage",
+              "product_commercial"
+            ],
+            "type": "string"
+          },
+          "count": {
+            "default": 25,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seed": {
+            "default": 7919,
+            "type": "integer"
+          },
+          "style_mode": {
+            "enum": [
+              "realistic",
+              "anime",
+              "illustration"
+            ],
+            "type": "string"
+          },
+          "title_hook": {
+            "description": "Optional short headline hook override.",
+            "type": "string"
+          },
+          "topic": {
+            "description": "Optional custom topic override applied to generated batch.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_meigen_generate_library"
+    },
+    {
+      "description": "Write YouTube Community Tab posts (text update, 2-4 option poll, image teaser, or question) with AI-slop voice scrubbing and em-dash caps. Returns copy-paste block (YouTube has no public Community write API) plus optional teaser image prompt.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "include_image_prompt": {
+            "default": false,
+            "type": "boolean"
+          },
+          "poll_options": {
+            "description": "Optional 2-4 poll options when post_type=poll.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "post_type": {
+            "default": "text",
+            "enum": [
+              "text",
+              "poll",
+              "image_teaser",
+              "question"
+            ],
+            "type": "string"
+          },
+          "specific_fact": {
+            "description": "Optional concrete stat, date, or milestone to anchor the post.",
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "video_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "yt_community_post"
+    },
+    {
+      "description": "Repurpose off-platform content (blog, X thread, LinkedIn post, newsletter) into a native YouTube Community Post/Poll or complete Video/Short brief (Y1-Y11 titles, 30s/3s hook script, chapters, scrubbed description). Strips off-platform artifacts automatically.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "source_text": {
+            "type": "string"
+          },
+          "target": {
+            "default": "video",
+            "enum": [
+              "video",
+              "short",
+              "community",
+              "poll"
+            ],
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_text"
+        ],
+        "type": "object"
+      },
+      "name": "yt_repurpose_to_youtube"
+    },
+    {
+      "description": "Build a sustainable 7-day YouTube upload plan pre-pairing Long-Form slots (Y1-Y11 titles + Y7-Y9 hooks + thumbnail angles), Shorts 3s loop hooks, off-day Community posts, and CTR/Retention/Subscribes balance.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "long_per_week": {
+            "default": 1,
+            "maximum": 3,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "niche": {
+            "type": "string"
+          },
+          "pillars": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "shorts_per_week": {
+            "default": 3,
+            "maximum": 7,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_content_plan"
+    },
+    {
+      "description": "Analyze YouTube video/channel comments (from pasted comments or official YouTube Data API v3) to uncover recurring viewer questions (next-video ideas), repeat commenters (Superfans), sentiment, and top comments to reply/pin. Safely flags untrusted prompt-like comment strings.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "description": "Optional YouTube Data API v3 key to fetch live commentThreads (1 quota unit).",
+            "type": "string"
+          },
+          "comments": {
+            "description": "Array of {author, text, likes, reply_count} or pasted comment strings.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "max_results": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "url": {
+            "description": "Optional YouTube video or channel URL (parsed cleanly across /watch, /shorts, youtu.be, /@handle).",
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_audience_insights"
+    },
+    {
+      "description": "Scan live Google/YouTube Trends, Reddit, and X trends for viral YouTube video and Shorts topic ideas.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 5,
+            "type": "integer"
+          },
+          "sources": {
+            "default": "all",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_trend_search"
+    },
+    {
+      "description": "Upload, optimize, and publish/schedule/draft a Video or Short directly in YouTube Studio (studio.youtube.com) with custom thumbnail (\u003c2MB), description+chapters, tags, playlists, made_for_kids, altered_content/contains_synthetic_media, paid_promotion, category/category_id, language/video_language, .srt subtitles, end screen import, deterministic duplicate-upload protection, and proof screenshot. Enforces single-round preflight (timing, thumbnail, SEO approval) unless dry_run=true.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_generated": {
+            "type": "boolean"
+          },
+          "allow_duplicate": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allow_incomplete_seo": {
+            "default": false,
+            "type": "boolean"
+          },
+          "allow_missing_thumbnail": {
+            "default": false,
+            "type": "boolean"
+          },
+          "altered_content": {
+            "type": "boolean"
+          },
+          "analysis_json_path": {
+            "type": "string"
+          },
+          "auto_optimize_thumbnail": {
+            "default": true,
+            "type": "boolean"
+          },
+          "auto_seo": {
+            "default": true,
+            "type": "boolean"
+          },
+          "automatic_chapters": {
+            "type": "boolean"
+          },
+          "bypass_cooldown": {
+            "default": false,
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "comments_mode": {
+            "enum": [
+              "ALL",
+              "HOLD_POTENTIALLY_INAPPROPRIATE",
+              "HOLD_ALL",
+              "DISABLED"
+            ],
+            "type": "string"
+          },
+          "confirm_channel": {
+            "default": false,
+            "type": "boolean"
+          },
+          "contains_synthetic_media": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "fallback_private_on_warning": {
+            "default": false,
+            "type": "boolean"
+          },
+          "ignore_checks_warning": {
+            "default": false,
+            "type": "boolean"
+          },
+          "import_end_screen": {
+            "default": false,
+            "type": "boolean"
+          },
+          "language": {
+            "type": "string"
+          },
+          "made_for_kids": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "paid_promotion": {
+            "type": "boolean"
+          },
+          "playlist_id": {
+            "type": "string"
+          },
+          "playlists": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "premiere": {
+            "default": false,
+            "type": "boolean"
+          },
+          "primary_title": {
+            "type": "string"
+          },
+          "privacy_status": {
+            "enum": [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type": "string"
+          },
+          "publish_at": {
+            "type": "string"
+          },
+          "publish_now": {
+            "type": "boolean"
+          },
+          "save_draft": {
+            "type": "boolean"
+          },
+          "schedule_time_iso": {
+            "type": "string"
+          },
+          "seo_approved": {
+            "type": "boolean"
+          },
+          "srt_path": {
+            "type": "string"
+          },
+          "strict_manual_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "strict_safety": {
+            "default": true,
+            "type": "boolean"
+          },
+          "subtitle_path": {
+            "type": "string"
+          },
+          "suggested_category": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "thumbnail_choice": {
+            "enum": [
+              "flow",
+              "manual",
+              "none"
+            ],
+            "type": "string"
+          },
+          "thumbnail_path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "trust_inferred_permissions": {
+            "default": false,
+            "type": "boolean"
+          },
+          "upload_method": {
+            "enum": [
+              "auto",
+              "chooser"
+            ],
+            "type": "string"
+          },
+          "use_default_visibility": {
+            "default": false,
+            "type": "boolean"
+          },
+          "use_live_suggest": {
+            "default": true,
+            "type": "boolean"
+          },
+          "video_language": {
+            "type": "string"
+          },
+          "video_path": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "PUBLIC",
+              "UNLISTED",
+              "PRIVATE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_path"
+        ],
+        "type": "object"
+      },
+      "name": "yt_publish"
+    },
+    {
+      "description": "Update an existing uploaded YouTube video in YouTube Studio without re-uploading: change title, description, tags, add to playlist, upload custom thumbnail (\u003c2MB), attach .srt subtitles, schedule publish time (publish_at/schedule_time_iso), update visibility/privacy_status, set altered/synthetic content disclosure (contains_synthetic_media), or update made_for_kids. Returns per-field status and proof screenshot.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_generated": {
+            "type": "boolean"
+          },
+          "altered_content": {
+            "type": "boolean"
+          },
+          "auto_optimize_thumbnail": {
+            "default": true,
+            "type": "boolean"
+          },
+          "automatic_chapters": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "comments_mode": {
+            "enum": [
+              "ALL",
+              "HOLD_POTENTIALLY_INAPPROPRIATE",
+              "HOLD_ALL",
+              "DISABLED"
+            ],
+            "type": "string"
+          },
+          "contains_synthetic_media": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "made_for_kids": {
+            "type": "boolean"
+          },
+          "no_proof": {
+            "default": false,
+            "type": "boolean"
+          },
+          "paid_promotion": {
+            "type": "boolean"
+          },
+          "playlist_id": {
+            "type": "string"
+          },
+          "playlists": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "premiere": {
+            "type": "boolean"
+          },
+          "privacy_status": {
+            "enum": [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type": "string"
+          },
+          "publish_at": {
+            "type": "string"
+          },
+          "schedule_time_iso": {
+            "type": "string"
+          },
+          "srt_path": {
+            "type": "string"
+          },
+          "subtitle_language": {
+            "default": "en",
+            "type": "string"
+          },
+          "subtitle_path": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "thumbnail_path": {
+            "description": "Custom thumbnail path (must be \u003c= 2MB).",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "video_id": {
+            "description": "YouTube video ID (11 chars) or full watch/Studio URL.",
+            "type": "string"
+          },
+          "video_url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "PUBLIC",
+              "UNLISTED",
+              "PRIVATE"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_update_video"
+    },
+    {
+      "description": "List live videos uploaded on the active YouTube Studio channel (public, unlisted, private, scheduled, draft) with 5-minute catalog cache, optional title/description query search, privacy_status filter, date sort direction, and max/offset pagination.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "direction": {
+            "default": "desc",
+            "enum": [
+              "desc",
+              "asc"
+            ],
+            "type": "string"
+          },
+          "max": {
+            "default": 25,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "privacy_status": {
+            "enum": [
+              "public",
+              "unlisted",
+              "private",
+              "scheduled",
+              "draft"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "refresh": {
+            "default": false,
+            "type": "boolean"
+          },
+          "type": {
+            "default": "videos",
+            "enum": [
+              "videos",
+              "shorts"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_list_videos"
+    },
+    {
+      "description": "List the active YouTube Studio channel and discover additional channels on the signed-in Google account when refresh=true.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "refresh": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_channels"
+    },
+    {
+      "description": "Upload and schedule/publish 2 or more YouTube videos in a sequential batch inside YouTube Studio with screen lock, preflight approval, and proof screenshot.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "timing": {
+            "properties": {
+              "gap_minutes": {
+                "type": "integer"
+              },
+              "mode": {
+                "enum": [
+                  "now",
+                  "exact",
+                  "gap",
+                  "private",
+                  "unlisted",
+                  "draft"
+                ],
+                "type": "string"
+              },
+              "start_time_iso": {
+                "type": "string"
+              },
+              "times": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "yt_publish_batch"
+    },
+    {
+      "description": "Poll a running yt_publish or yt_publish_batch job until finished=true.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "wait_seconds": {
+            "default": 45,
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_publish_status"
+    },
+    {
+      "description": "List recent uploads recorded by this plugin.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 15,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_list_uploads"
+    },
+    {
+      "description": "Diagnostic: capture a YouTube Studio proof screenshot without uploading.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "default": "published",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "video_url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_proof_test"
+    },
+    {
+      "description": "Diagnostic: dump visible controls/inputs/buttons (Shadow DOM aware) on the active YouTube Studio screen.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after_click_ms": {
+            "type": "integer"
+          },
+          "click_text": {
+            "type": "string"
+          },
+          "filter": {
+            "type": "string"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "wait_ms": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_studio_inspect"
+    },
+    {
+      "description": "Diagnostic: evaluate a JavaScript expression via CDP inside the YouTube Studio tab.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expression": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "type": "object"
+      },
+      "name": "yt_studio_eval"
+    },
+    {
+      "description": "Check built-in DeepX Google Flow login state (Standard Mode only) in AntiGem browser.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "deepx_yt_status"
+    },
+    {
+      "description": "Generate 1 or an A/B batch (ab_count: 2-4) of high-CTR YouTube thumbnails (16:9 Long Video or 9:16 Shorts) using MeiGen-Blueprint prompting only and built-in DeepX Google Flow Standard Mode (Nano Banana 2.1/Pro; never Agent Mode, never MeiGen image generation). Poll deepx_job_status and pass files[0].path as thumbnail_path.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ab_count": {
+            "default": 1,
+            "description": "Set 2-4 to batch-generate distinct A/B thumbnail variations in one DeepX job.",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "archetype": {
+            "enum": [
+              "swiss_youtube_growth",
+              "split_before_after",
+              "dual_exposure_portrait",
+              "spatial_typography_3d",
+              "dark_pro_ui_showcase",
+              "dark_neon_saas_dashboard",
+              "isometric_tech_cutaway",
+              "tactile_workspace",
+              "classical_fusion",
+              "surreal_metaphor",
+              "kinetic_blueprint",
+              "minimalist_monolith"
+            ],
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "default": "16:9",
+            "enum": [
+              "16:9",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "auto_fallback": {
+            "default": false,
+            "type": "boolean"
+          },
+          "color_palette": {
+            "type": "string"
+          },
+          "draft_prompt": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "generation_mode": {
+            "default": "standard",
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "default": "Nano Banana 2.1",
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "style_mode": {
+            "default": "realistic",
+            "enum": [
+              "realistic",
+              "anime",
+              "illustration"
+            ],
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "title_hook": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "visual_scene": {
+            "description": "Optional concrete visual scene/prop/emotion description for layered studio composite staging.",
+            "type": "string"
+          },
+          "wait_seconds": {
+            "maximum": 40,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "deepx_yt_generate_thumbnail"
+    },
+    {
+      "description": "Generate B-roll or Short video clips on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite) through synced DeepX v1.2.6.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "default": "16:9",
+            "enum": [
+              "16:9",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "auto_fallback": {
+            "default": false,
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "duration": {
+            "default": 8,
+            "type": "integer"
+          },
+          "generation_mode": {
+            "default": "standard",
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "default": "omni-flash-1.2",
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "wait_seconds": {
+            "maximum": 40,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "name": "deepx_yt_generate_video"
+    },
+    {
+      "description": "Built-in DeepX v1.2.6 Google Flow generator (images/videos, Standard Mode only in youtube-automation; Agent Mode disabled). MeiGen is local prompt-only. Poll deepx_job_status until done.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4"
+            ],
+            "type": "string"
+          },
+          "auto_fallback": {
+            "default": false,
+            "type": "boolean"
+          },
+          "count": {
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "download": {
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "duration": {
+            "type": "integer"
+          },
+          "generation_mode": {
+            "default": "standard",
+            "enum": [
+              "standard"
+            ],
+            "type": "string"
+          },
+          "image_model": {
+            "type": "string"
+          },
+          "media_type": {
+            "enum": [
+              "image",
+              "video"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "prompts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "video_model": {
+            "type": "string"
+          },
+          "wait_seconds": {
+            "maximum": 45,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deepx_generate"
+    },
+    {
+      "description": "Poll any DeepX Google Flow job until done.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wait_seconds": {
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deepx_job_status"
+    },
+    {
+      "description": "Check Google Flow login in AntiGem browser.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "deepx_check_login"
+    },
+    {
+      "description": "Check Google Flow tab, project and Standard Mode state (Agent Mode disabled in youtube-automation).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "deepx_status"
+    },
+    {
+      "description": "Cancel a running DeepX job.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deepx_cancel_job"
+    },
+    {
+      "description": "Get available Google Flow models, aspect ratios and durations (Standard Mode only in youtube-automation).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "deepx_get_options"
+    },
+    {
+      "description": "Upscale a Flow image or video.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "media_id": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "image",
+              "video"
+            ],
+            "type": "string"
+          },
+          "wait_seconds": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deepx_upscale_media"
+    },
+    {
+      "description": "Download Flow media locally.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "media_id": {
+            "type": "string"
+          },
+          "media_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wait_seconds": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deepx_download_media"
+    },
+    {
+      "description": "Upload local reference image/video to Flow.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_path": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "type": "object"
+      },
+      "name": "deepx_upload_asset"
+    },
+    {
+      "description": "Get newest Flow images/videos.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "flow_get_last_media"
+    },
+    {
+      "description": "Download and view a Flow media item locally.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "media_id": {
+            "type": "string"
+          },
+          "view": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "type": "object"
+      },
+      "name": "flow_get_media"
+    },
+    {
+      "description": "List media items in current Flow project.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "pending_only": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "flow_list_media"
+    }
+  ],
+  "name": "YouTube Automation",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "debugger",
+    "cookies",
+    "storage",
+    "alarms",
+    "downloads",
+    "antigemFiles"
+  ],
+  "skills": "skills",
+  "tool_count": 45,
+  "version": "1.9.1",
+  "worker": "worker.js"
+}

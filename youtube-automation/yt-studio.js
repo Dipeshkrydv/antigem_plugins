@@ -1,0 +1,5334 @@
+/**
+ * YouTube Studio WebView Automation Engine (studio.youtube.com) for youtube-automation.
+ * Modeled on meta-suite-automation/meta-bs.js for AntiGem WebView MCP (Android & Desktop).
+ *
+ * Uses Shadow DOM traversal (ytcp-* / tp-yt-*), chrome.antigem.automation screen lock,
+ * chrome.antigem.uploadFiles / chunked DataTransfer for large videos, CDP keyboard/paste,
+ * and Page.captureScreenshot proof capture.
+ *
+ * Loaded by worker.js via importScripts("yt-studio.js"); relies on helpers defined in worker.js:
+ * sleep, getStorage, setStorage, waitForTabComplete, resolveLocalFile, ensureDebuggerAttached,
+ * releaseDebugger, isVideoPath.
+ */
+
+const YT_ORIGIN = "https://studio.youtube.com";
+const YT_WATCH_ORIGIN = "https://www.youtube.com";
+const YT_W = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const YT_CHUNK = 3 * 1024 * 1024; // 3 MiB base64 chunk transfer
+const YT_BIG_FILE = 20 * 1024 * 1024; // >20 MiB streams via AntiGem native file chooser (under PC 25 MiB in-page cap)
+const YT_MAX_THUMB_BYTES = 2 * 1024 * 1024; // YouTube strict 2 MiB thumbnail ceiling
+const YT_CATALOG_TTL_MS = 5 * 60 * 1000;
+let YT_FORCE_CHOOSER = false;
+const ytCatalogCache = new Map();
+const ytTabChains = new Map();
+const ytExplicitLocks = new Set();
+
+const YT_DEFAULT_SAFETY = {
+  default_visibility: "PRIVATE",
+  max_uploads_per_day: 10,
+  min_gap_minutes: 2,
+  strict_metadata_verify: true,
+  halt_on_checks_issue: true,
+  fallback_private_on_warning: false,
+  duplicate_guard: true,
+  require_channel_confirmation: true,
+  require_lock_during_upload: true,
+  blocked_channels: []
+};
+
+function ytNormChannelToken(s) {
+  return String(s || "").trim().toLowerCase().replace(/^@/, "");
+}
+
+function ytIsChannelBlocked(cfg, channelId = "", channelName = "", handle = "") {
+  const list = Array.isArray(cfg && cfg.blocked_channels) ? cfg.blocked_channels : [];
+  if (!list.length) return false;
+  const candidates = [channelId, channelName, handle].map(ytNormChannelToken).filter(Boolean);
+  if (!candidates.length) return false;
+  return list.some((entry) => {
+    const t = ytNormChannelToken(entry);
+    return Boolean(t && candidates.some((c) => c === t || (!/^uc[a-z0-9_-]{10,}$/i.test(t) && c.includes(t))));
+  });
+}
+
+const YT_CATEGORY_MAP = {
+  "1": "Film & Animation",
+  "2": "Autos & Vehicles",
+  "10": "Music",
+  "15": "Pets & Animals",
+  "17": "Sports",
+  "19": "Travel & Events",
+  "20": "Gaming",
+  "22": "People & Blogs",
+  "23": "Comedy",
+  "24": "Entertainment",
+  "25": "News & Politics",
+  "26": "Howto & Style",
+  "27": "Education",
+  "28": "Science & Technology",
+  "29": "Nonprofits & Activism"
+};
+
+const YT_LANGUAGE_MAP = {
+  en: "English", "en-us": "English (United States)", "en-gb": "English (United Kingdom)", "en-in": "English (India)",
+  hi: "Hindi", "hi-in": "Hindi", hinglish: "Hindi",
+  es: "Spanish", fr: "French", de: "German", pt: "Portuguese", it: "Italian", ru: "Russian",
+  ja: "Japanese", ko: "Korean", zh: "Chinese", ar: "Arabic", bn: "Bengali", ta: "Tamil",
+  te: "Telugu", mr: "Marathi", gu: "Gujarati", pa: "Punjabi", id: "Indonesian", tr: "Turkish",
+  vi: "Vietnamese", th: "Thai", ur: "Urdu", ne: "Nepali"
+};
+
+function resolveYtCategoryName(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  return YT_CATEGORY_MAP[s] || s;
+}
+
+function resolveYtLanguageName(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  return YT_LANGUAGE_MAP[s.toLowerCase()] || s;
+}
+
+function ytCoerceBool(val) {
+  if (typeof val === "boolean") return val;
+  if (typeof val === "string") {
+    const low = val.trim().toLowerCase();
+    if (["true", "yes", "1", "ai", "kids"].includes(low)) return true;
+    if (["false", "no", "0", "not_kids", "human"].includes(low)) return false;
+  }
+  return undefined;
+}
+
+function resolveYtCommentsMode(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s) return "";
+  if (s === "all" || s === "allow_all" || s === "on") return "ALL";
+  if (s.includes("hold_all") || s === "review_all") return "HOLD_ALL";
+  if (s.includes("hold") || s.includes("inappropriate") || s === "moderate") return "HOLD_POTENTIALLY_INAPPROPRIATE";
+  if (s === "disabled" || s === "off" || s === "disable" || s === "none") return "DISABLED";
+  return s.toUpperCase();
+}
+
+function ytInvalidateCatalog(channelId) {
+  if (channelId) {
+    ytCatalogCache.delete(channelId);
+    ytCatalogCache.delete(`${channelId}:shorts`);
+  } else {
+    ytCatalogCache.clear();
+  }
+}
+
+function ytNormalizeArgs(args = {}) {
+  const out = { ...args };
+  if (!out.title && out.primary_title) {
+    out.title = String(out.primary_title);
+  }
+  const aiAlias = out.altered_content != null
+    ? out.altered_content
+    : (out.contains_synthetic_media != null ? out.contains_synthetic_media : (out.ai_generated != null ? out.ai_generated : out.is_ai_content));
+  const aiBool = ytCoerceBool(aiAlias);
+  if (typeof aiBool === "boolean") out.altered_content = aiBool;
+
+  const kidsBool = ytCoerceBool(out.made_for_kids);
+  if (typeof kidsBool === "boolean") out.made_for_kids = kidsBool;
+
+  const paidBool = ytCoerceBool(out.paid_promotion);
+  if (typeof paidBool === "boolean") out.paid_promotion = paidBool;
+
+  const chapBool = ytCoerceBool(out.automatic_chapters);
+  if (typeof chapBool === "boolean") out.automatic_chapters = chapBool;
+
+  if (!out.visibility && out.privacy_status) {
+    out.visibility = String(out.privacy_status).toUpperCase();
+  }
+  if (!out.schedule_time_iso && out.publish_at) {
+    out.schedule_time_iso = out.publish_at;
+  }
+  if (!out.srt_path && out.subtitle_path) {
+    out.srt_path = out.subtitle_path;
+  }
+  if (!out.language && out.video_language) {
+    out.language = out.video_language;
+  }
+  if (out.language) {
+    out.language = resolveYtLanguageName(out.language);
+  }
+  if (!out.category && (out.suggested_category || out.category_id || out.suggested_category_id)) {
+    out.category = resolveYtCategoryName(out.suggested_category || out.category_id || out.suggested_category_id);
+  } else if (out.category) {
+    out.category = resolveYtCategoryName(out.category);
+  }
+  if (out.comments_mode) {
+    out.comments_mode = resolveYtCommentsMode(out.comments_mode);
+  }
+  if ((!Array.isArray(out.playlists) || !out.playlists.length) && out.playlist_id) {
+    out.playlists = [out.playlist_id];
+  }
+  if (typeof out.tags === "string") {
+    out.tags = out.tags.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  return out;
+}
+
+function extractYouTubeVideoId(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:youtu\.be\/|v=|\/shorts\/|\/video\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : s;
+}
+
+function isYouTubeStudioUrl(u) {
+  return /^https:\/\/studio\.youtube\.com\//i.test(String(u || ""));
+}
+
+function isGoogleLoginUrl(u) {
+  const s = String(u || "");
+  try {
+    const host = new URL(s).hostname.toLowerCase();
+    if (host === "accounts.youtube.com" || host === "myaccount.google.com" || /^accounts\.google\.[a-z.]+$/.test(host)) {
+      return true;
+    }
+  } catch (_) {}
+  return /^https:\/\/accounts\.(google|youtube)\./i.test(s) || /\/ServiceLogin|\/signin/i.test(s);
+}
+
+async function ytExec(tabId, func, args = []) {
+  const [r] = await chrome.scripting.executeScript({ world: "MAIN", target: { tabId }, func, args });
+  return r ? r.result : undefined;
+}
+
+async function ytWaitFor(tabId, func, args = [], timeoutMs = 15000, every = 400) {
+  const end = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < end) {
+    last = await ytExec(tabId, func, args).catch(() => null);
+    if (last && (last === true || last.ok)) return last;
+    await YT_W(every);
+  }
+  return last || null;
+}
+
+function ytTabSerial(tabId, fn) {
+  const key = String(tabId || "default");
+  const prev = ytTabChains.get(key) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  const tail = next.catch(() => {});
+  ytTabChains.set(key, tail);
+  tail.then(() => {
+    if (ytTabChains.get(key) === tail) ytTabChains.delete(key);
+  });
+  return next;
+}
+
+async function ytDetectEnvironment() {
+  const env = {
+    browser_connected: false,
+    connection_mode: "none",
+    platform_os: "unknown",
+    capabilities: {
+      tabs: false,
+      scripting: Boolean(chrome.scripting && typeof chrome.scripting.executeScript === "function"),
+      antigem_automation: Boolean(chrome.antigem && typeof chrome.antigem.automation === "function"),
+      antigem_upload_files: Boolean(chrome.antigem && typeof chrome.antigem.uploadFiles === "function"),
+      antigem_files: Boolean(chrome.antigem && typeof chrome.antigem.readFile === "function" && typeof chrome.antigem.stat === "function"),
+      antigem_media: Boolean(chrome.antigem && typeof chrome.antigem.mediaInfo === "function"),
+      debugger: Boolean(chrome.debugger && typeof chrome.debugger.attach === "function"),
+      cdp_zoom: false
+    },
+    error: null
+  };
+  try {
+    if (chrome.runtime && typeof chrome.runtime.getPlatformInfo === "function") {
+      const pi = await chrome.runtime.getPlatformInfo().catch(() => null);
+      if (pi && pi.os) env.platform_os = pi.os;
+    }
+    const tabs = await chrome.tabs.query({});
+    env.browser_connected = true;
+    env.capabilities.tabs = true;
+    env.tab_count = tabs.length;
+    if (tabs.length && typeof chrome.tabs.getZoom === "function") {
+      try {
+        await chrome.tabs.getZoom(tabs[0].id);
+        env.capabilities.cdp_zoom = true;
+        env.connection_mode = "android_webview";
+      } catch (zErr) {
+        const msg = String((zErr && zErr.message) || zErr || "");
+        env.connection_mode = /Chrome extension|not available/i.test(msg) ? "pc_chrome_extension" : "android_webview";
+      }
+    } else {
+      env.connection_mode = "connected_no_tabs";
+    }
+  } catch (err) {
+    env.error = String((err && err.message) || err || "Browser not connected");
+  }
+  return env;
+}
+
+async function ytGetLockStorage() {
+  const st = await getStorage(["yt_lock_state"]);
+  const cur = st.yt_lock_state && typeof st.yt_lock_state === "object" ? st.yt_lock_state : { tabs: {} };
+  if (!cur.tabs || typeof cur.tabs !== "object") cur.tabs = {};
+  return cur;
+}
+
+async function ytSaveLockEntry(tabId, entry) {
+  const st = await ytGetLockStorage();
+  if (entry) st.tabs[String(tabId)] = entry;
+  else delete st.tabs[String(tabId)];
+  await setStorage({ yt_lock_state: st });
+}
+
+async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", channelId = null, uploadActive = false, paused = null } = {}) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || isGoogleLoginUrl(tab.url)) return { skipped: "google_login_page" };
+  return await ytExec(tabId, (opts) => {
+    const isNarrow = (window.innerWidth || 1024) < 760 || /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "");
+    const state = window.__agYtDeepLock || {
+      token: `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      pausedByUser: false,
+      unlockedByUser: false,
+      dockPosition: "top",
+      navigating: false,
+      uploadActive: false,
+      expectedChannelId: opts.channelId || null,
+      stage: opts.stage
+    };
+    state.stage = opts.stage || state.stage;
+    if (opts.channelId) state.expectedChannelId = opts.channelId;
+    if (typeof opts.uploadActive === "boolean") state.uploadActive = opts.uploadActive;
+    if (typeof opts.paused === "boolean") {
+      state.pausedByUser = opts.paused;
+      if (!opts.paused) state.unlockedByUser = false;
+    }
+    state.lastHeartbeatAt = Date.now();
+    window.__agYtDeepLock = state;
+
+    if (!window.__agYtBeforeUnloadBound) {
+      window.__agYtBeforeUnloadBound = true;
+      window.addEventListener("beforeunload", (ev) => {
+        const s = window.__agYtDeepLock;
+        if (s && s.uploadActive && !s.navigating && !s.pausedByUser && !s.unlockedByUser) {
+          ev.preventDefault();
+          ev.returnValue = "YouTube AI upload is active.";
+          return ev.returnValue;
+        }
+      });
+    }
+
+    let frame = document.getElementById("ag-yt-deep-lock-frame");
+    if (!frame && document.documentElement) {
+      frame = document.createElement("div");
+      frame.id = "ag-yt-deep-lock-frame";
+      frame.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483645;border:${isNarrow ? 2 : 3}px solid rgba(239,68,68,0.58);box-sizing:border-box;transition:border-color 0.2s;`;
+      document.documentElement.appendChild(frame);
+    }
+
+    const applyPillPosition = (el, pos) => {
+      if (!el) return;
+      if (pos === "bottom") {
+        el.style.top = "auto";
+        el.style.bottom = "74px";
+      } else {
+        el.style.bottom = "auto";
+        el.style.top = "8px";
+      }
+      el.style.left = "50%";
+      el.style.transform = "translateX(-50%)";
+    };
+
+    const syncVisualState = () => {
+      const s = window.__agYtDeepLock;
+      const lbl = document.getElementById("ag-yt-deep-lock-text");
+      const pauseBtn = document.getElementById("ag-yt-deep-lock-pause");
+      const fr = document.getElementById("ag-yt-deep-lock-frame");
+      if (!s) return;
+      if (s.unlockedByUser) {
+        if (lbl) lbl.textContent = "Unlocked by User";
+        if (fr) fr.style.borderColor = "rgba(148,163,184,0.45)";
+      } else if (s.pausedByUser) {
+        if (lbl) lbl.textContent = "AI Paused · Tap Resume";
+        if (pauseBtn) {
+          pauseBtn.textContent = "Resume AI";
+          pauseBtn.style.background = "#10b981";
+        }
+        if (fr) fr.style.borderColor = "rgba(250,204,21,0.72)";
+      } else {
+        if (lbl) lbl.textContent = `AI Lock · ${s.stage}`;
+        if (pauseBtn) {
+          pauseBtn.textContent = "Pause AI";
+          pauseBtn.style.background = "#ef4444";
+        }
+        if (fr) fr.style.borderColor = "rgba(239,68,68,0.58)";
+      }
+    };
+
+    const bindMobileTap = (el, handler) => {
+      if (!el || el.__agTapBound) return;
+      el.__agTapBound = true;
+      let lastFire = 0;
+      const run = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        if (e) e.stopPropagation();
+        const now = Date.now();
+        if (now - lastFire < 240) return;
+        lastFire = now;
+        handler();
+      };
+      el.addEventListener("pointerup", run, { passive: false });
+      el.addEventListener("touchend", run, { passive: false });
+      el.addEventListener("click", run, { passive: false });
+    };
+
+    let pill = document.getElementById("ag-yt-deep-lock-pill");
+    if (!pill && document.documentElement) {
+      pill = document.createElement("div");
+      pill.id = "ag-yt-deep-lock-pill";
+      pill.style.cssText = `position:fixed;z-index:2147483647;display:flex;align-items:center;gap:${isNarrow ? 6 : 8}px;max-width:94vw;padding:${isNarrow ? "5px 9px" : "6px 11px"};border-radius:999px;background:rgba(13,15,20,0.92);color:#fff;font:600 ${isNarrow ? 11 : 12}px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.18);pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;`;
+      applyPillPosition(pill, state.dockPosition);
+
+      const dot = document.createElement("span");
+      dot.style.cssText = "width:8px;height:8px;border-radius:999px;background:#ef4444;flex:0 0 auto;";
+
+      const txt = document.createElement("span");
+      txt.id = "ag-yt-deep-lock-text";
+      txt.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48vw;";
+
+      const btn = document.createElement("button");
+      btn.id = "ag-yt-deep-lock-pause";
+      btn.type = "button";
+      btn.style.cssText = "background:#ef4444;color:#fff;border:0;border-radius:999px;padding:4px 9px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
+      bindMobileTap(btn, () => {
+        const s = window.__agYtDeepLock;
+        if (!s) return;
+        s.pausedByUser = !s.pausedByUser;
+        if (s.pausedByUser) s.uploadActive = false;
+        syncVisualState();
+      });
+
+      const dockBtn = document.createElement("button");
+      dockBtn.id = "ag-yt-deep-lock-dock";
+      dockBtn.type = "button";
+      dockBtn.title = "Move Lock Bar";
+      dockBtn.textContent = "⇅";
+      dockBtn.style.cssText = "background:rgba(255,255,255,0.14);color:#e2e8f0;border:0;border-radius:999px;padding:4px 7px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
+      bindMobileTap(dockBtn, () => {
+        const s = window.__agYtDeepLock;
+        if (!s) return;
+        s.dockPosition = s.dockPosition === "bottom" ? "top" : "bottom";
+        applyPillPosition(pill, s.dockPosition);
+      });
+
+      const unlockBtn = document.createElement("button");
+      unlockBtn.id = "ag-yt-deep-lock-unlock";
+      unlockBtn.type = "button";
+      unlockBtn.title = "Release AI Lock";
+      unlockBtn.textContent = "Unlock";
+      unlockBtn.style.cssText = "background:rgba(255,255,255,0.14);color:#fca5a5;border:0;border-radius:999px;padding:4px 8px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
+      bindMobileTap(unlockBtn, () => {
+        if (window.__agYtDeepLock) {
+          window.__agYtDeepLock.pausedByUser = true;
+          window.__agYtDeepLock.unlockedByUser = true;
+          window.__agYtDeepLock.uploadActive = false;
+        }
+        document.getElementById("ag-yt-deep-lock-frame")?.remove();
+        document.getElementById("ag-yt-deep-lock-pill")?.remove();
+      });
+
+      pill.appendChild(dot);
+      pill.appendChild(txt);
+      pill.appendChild(btn);
+      pill.appendChild(dockBtn);
+      pill.appendChild(unlockBtn);
+      document.documentElement.appendChild(pill);
+    }
+    syncVisualState();
+    return {
+      ok: true,
+      token: state.token,
+      pausedByUser: state.pausedByUser,
+      unlockedByUser: state.unlockedByUser,
+      stage: state.stage,
+      mobileMode: isNarrow,
+      dockPosition: state.dockPosition
+    };
+  }, [{ stage, channelId, uploadActive, paused }]).catch((e) => ({ ok: false, error: e.message }));
+}
+
+async function ytRemoveInPageShield(tabId) {
+  await ytExec(tabId, () => {
+    if (window.__agYtDeepLock) {
+      window.__agYtDeepLock.uploadActive = false;
+      window.__agYtDeepLock.navigating = false;
+    }
+    document.getElementById("ag-yt-deep-lock-frame")?.remove();
+    document.getElementById("ag-yt-deep-lock-pill")?.remove();
+    delete window.__agYtDeepLock;
+    return true;
+  }).catch(() => {});
+}
+
+async function ytDeepLockSetNavigating(tabId, navigating) {
+  await ytExec(tabId, (flag) => {
+    if (window.__agYtDeepLock) window.__agYtDeepLock.navigating = !!flag;
+    return true;
+  }, [navigating]).catch(() => {});
+}
+
+async function ytDeepLockAssert(tabId, expectedChannelId = null) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab) throw new Error("YouTube Studio tab was closed during automation.");
+  if (isGoogleLoginUrl(tab.url)) {
+    const err = new Error("Google sign-in redirect detected during automation. Please sign in and retry.");
+    err.code = "LOGIN_REQUIRED";
+    throw err;
+  }
+  const state = await ytExec(tabId, () => ({
+    url: location.href,
+    shield: window.__agYtDeepLock || null
+  })).catch(() => null);
+  if (state && state.shield && state.shield.unlockedByUser) {
+    await ytDeepLockRelease(tabId, { forceUnlock: true }).catch(() => {});
+    const err = new Error("Automation stopped because user unlocked the tab via phone AI Lock controls.");
+    err.code = "USER_UNLOCKED_LOCK";
+    throw err;
+  }
+  if (state && state.shield && state.shield.pausedByUser) {
+    const err = new Error("Automation paused by user via Deep AI Lock shield. Tap 'Resume AI' or call yt_lock_tab { action: 'resume' }.");
+    err.code = "USER_PAUSED_LOCK";
+    throw err;
+  }
+  if (state && !state.shield) {
+    const ledger = await ytGetLockStorage();
+    const entry = ledger.tabs && ledger.tabs[String(tabId)];
+    if (entry || ytExplicitLocks.has(tabId)) {
+      await ytInstallInPageShield(tabId, {
+        stage: (entry && entry.stage) || "Deep AI Lock Active",
+        channelId: expectedChannelId || (entry && entry.channelId) || null,
+        uploadActive: true
+      }).catch(() => {});
+    }
+  }
+  const liveUrl = (state && state.url) || tab.url || "";
+  const activeChannelMatch = liveUrl.match(/\/channel\/(UC[a-zA-Z0-9_-]+)/);
+  const activeCid = activeChannelMatch ? activeChannelMatch[1] : null;
+  const cfg = await ytGetSafetyConfig().catch(() => YT_DEFAULT_SAFETY);
+  if (ytIsChannelBlocked(cfg, activeCid || expectedChannelId || "", "", "")) {
+    const err = new Error(`Target YouTube channel (${activeCid || expectedChannelId}) is blocked by user safety policy.`);
+    err.code = "CHANNEL_BLOCKED_BY_USER";
+    throw err;
+  }
+  if (expectedChannelId) {
+    if (activeCid && activeCid !== expectedChannelId) {
+      const err = new Error(`Active channel switched in tab (${activeCid} != confirmed ${expectedChannelId}). Aborting safely.`);
+      err.code = "CHANNEL_DRIFT";
+      throw err;
+    }
+  }
+  return { ok: true, url: liveUrl, shield: state ? state.shield : null };
+}
+
+async function ytDeepLockAcquire(tabId, { reason = "YouTube Studio Automation", stage = "Locking Studio Tab", channelId = null, uploadActive = false, explicit = false, forceResume = false } = {}) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab) throw new Error(`Tab ${tabId} not found.`);
+  if (isGoogleLoginUrl(tab.url)) {
+    const err = new Error("Cannot lock Google sign-in page. Sign in first, then recheck yt_status.");
+    err.code = "LOGIN_REQUIRED";
+    throw err;
+  }
+  if (chrome.antigem && chrome.antigem.automation) {
+    await chrome.antigem.automation({ tabId, busy: true, locked: true }).catch(() => {});
+  }
+  if (explicit) ytExplicitLocks.add(tabId);
+  const shield = await ytInstallInPageShield(tabId, {
+    stage,
+    channelId,
+    uploadActive,
+    ...(forceResume ? { paused: false } : {})
+  });
+  await ytSaveLockEntry(tabId, {
+    tabId,
+    url: tab.url || "",
+    channelId: channelId || null,
+    reason,
+    stage,
+    explicit: explicit || ytExplicitLocks.has(tabId),
+    lockedAt: Date.now()
+  });
+  return { ok: true, tab_id: tabId, locked: true, stage, shield };
+}
+
+async function ytDeepLockUpdateStage(tabId, stage, { uploadActive } = {}) {
+  await ytInstallInPageShield(tabId, { stage, uploadActive }).catch(() => {});
+  const st = await ytGetLockStorage();
+  if (st.tabs[String(tabId)]) {
+    st.tabs[String(tabId)].stage = stage;
+    if (typeof uploadActive === "boolean") st.tabs[String(tabId)].uploadActive = uploadActive;
+    await setStorage({ yt_lock_state: st });
+  }
+}
+
+async function ytDeepLockRelease(tabId, { forceUnlock = false } = {}) {
+  const keepNativeLock = !forceUnlock && ytExplicitLocks.has(tabId);
+  if (forceUnlock) ytExplicitLocks.delete(tabId);
+  await ytRemoveInPageShield(tabId);
+  try {
+    if (chrome.antigem && chrome.antigem.automation) {
+      await chrome.antigem.automation(keepNativeLock ? { tabId, busy: false } : { tabId, locked: false, busy: false });
+    }
+  } catch (_) {}
+  if (!keepNativeLock) await ytSaveLockEntry(tabId, null);
+}
+
+async function ytLock(tabId, on) {
+  if (on) return ytDeepLockAcquire(tabId, { stage: "Active Session" });
+  return ytDeepLockRelease(tabId, { forceUnlock: false });
+}
+
+let ytBatchDepth = 0;
+async function ytSession(tabId, fn, opts = {}) {
+  return ytTabSerial(tabId, async () => {
+    if (ytBatchDepth > 0) {
+      const dbg = await ensureDebuggerAttached(tabId);
+      try { return await fn(dbg); } finally { if (dbg) await releaseDebugger(tabId); }
+    }
+    await ytDeepLockAcquire(tabId, {
+      reason: opts.reason || "YouTube Studio Session",
+      stage: opts.stage || "Preparing Studio",
+      channelId: opts.channelId || null,
+      uploadActive: Boolean(opts.uploadActive)
+    });
+    const hb = setInterval(() => {
+      chrome.antigem && chrome.antigem.automation && chrome.antigem.automation({ tabId, busy: true }).catch(() => {});
+    }, 12000);
+    const dbg = await ensureDebuggerAttached(tabId);
+    try {
+      return await fn(dbg);
+    } finally {
+      clearInterval(hb);
+      if (dbg) await releaseDebugger(tabId);
+      await ytDeepLockRelease(tabId, { forceUnlock: false });
+    }
+  });
+}
+
+const ytCdp = (tabId, m, p = {}) => chrome.debugger.sendCommand({ tabId }, m, p);
+
+async function ytKey(tabId, key) {
+  const map = { Enter: [13, "\r", "Enter"], Tab: [9, "", "Tab"], Escape: [27, "", "Escape"], Backspace: [8, "", "Backspace"], ",": [188, ",", "Comma"] };
+  const [code, text, domCode] = map[key] || [0, "", key];
+  await ytCdp(tabId, "Input.dispatchKeyEvent", {
+    type: "keyDown", key, code: domCode, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, text: text || undefined
+  });
+  await ytCdp(tabId, "Input.dispatchKeyEvent", {
+    type: "keyUp", key, code: domCode, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code
+  });
+}
+
+async function ytSelectAll(tabId) {
+  // Send both Ctrl+A (modifiers=2) and Meta+A (modifiers=4) across Linux/Android/macOS WebViews
+  for (const mod of [2, 4]) {
+    await ytCdp(tabId, "Input.dispatchKeyEvent", {
+      type: "keyDown", key: "a", code: "KeyA", modifiers: mod, windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65
+    }).catch(() => {});
+    await ytCdp(tabId, "Input.dispatchKeyEvent", {
+      type: "keyUp", key: "a", code: "KeyA", modifiers: mod, windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65
+    }).catch(() => {});
+  }
+}
+
+const ytType = (tabId, text) => ytCdp(tabId, "Input.insertText", { text });
+
+/**
+ * Finds or opens the YouTube Studio tab.
+ */
+async function ytEnsureTab(url = YT_ORIGIN, { navigate = true } = {}) {
+  let tab = null;
+  try {
+    const tabs = await chrome.tabs.query({});
+    tab = tabs.find((t) => isYouTubeStudioUrl(t.url || t.pendingUrl));
+    if (!tab) {
+      tab = tabs.find((t) => isGoogleLoginUrl(t.url || t.pendingUrl) && /youtube/i.test(t.url || t.pendingUrl || ""));
+    }
+  } catch (_) {}
+  if (!tab) {
+    tab = await chrome.tabs.create({ url, active: true });
+    await waitForTabComplete(tab.id, 25000).catch(() => {});
+    await YT_W(1200);
+    return await chrome.tabs.get(tab.id).catch(() => tab);
+  }
+  if (!tab.active) tab = await chrome.tabs.update(tab.id, { active: true });
+  if (navigate && url) {
+    const live = await ytExec(tab.id, () => location.href).catch(() => tab.url);
+    if (live !== url) await ytNavigate(tab.id, url);
+  }
+  return await chrome.tabs.get(tab.id).catch(() => tab);
+}
+
+/**
+ * Navigates the Studio tab cleanly across both PC Chrome Extension (tabs.update) and Android WebView (CDP Page.navigate).
+ */
+async function ytNavigate(tabId, url) {
+  await ytDeepLockSetNavigating(tabId, true);
+  const currentTab = await chrome.tabs.get(tabId).catch(() => null);
+  const skipDbg = currentTab && isGoogleLoginUrl(currentTab.url);
+  const dbg = skipDbg ? false : await ensureDebuggerAttached(tabId);
+  const onEv = (src, method) => {
+    if (src && src.tabId === tabId && method === "Page.javascriptDialogOpening") {
+      chrome.debugger.sendCommand({ tabId }, "Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
+    }
+  };
+  try {
+    if (dbg) {
+      chrome.debugger.onEvent.addListener(onEv);
+      await chrome.debugger.sendCommand({ tabId }, "Page.enable", {}).catch(() => {});
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // Clear any in-page beforeunload trap before navigating
+      await ytExec(tabId, () => {
+        if (window.__agYtDeepLock) window.__agYtDeepLock.navigating = true;
+      }).catch(() => {});
+      let navigated = false;
+      if (dbg) {
+        try {
+          await chrome.debugger.sendCommand({ tabId }, "Page.navigate", { url });
+          navigated = true;
+        } catch (_) {
+          navigated = false;
+        }
+      }
+      if (!navigated) {
+        await chrome.tabs.update(tabId, { url });
+      }
+      await YT_W(900);
+      await waitForTabComplete(tabId, 25000).catch(() => {});
+      await YT_W(1000);
+      const cur = await ytExec(tabId, () => location.href).catch(async () => {
+        const t = await chrome.tabs.get(tabId).catch(() => null);
+        return (t && t.url) || "";
+      });
+      if (cur && (cur.startsWith(url) || isGoogleLoginUrl(cur) || isYouTubeStudioUrl(cur))) break;
+    }
+  } finally {
+    await ytDeepLockSetNavigating(tabId, false);
+    const ledger = await ytGetLockStorage().catch(() => ({ tabs: {} }));
+    const entry = ledger.tabs && ledger.tabs[String(tabId)];
+    if (entry || ytExplicitLocks.has(tabId)) {
+      await ytInstallInPageShield(tabId, {
+        stage: (entry && entry.stage) || "Protected AI Control",
+        channelId: (entry && entry.channelId) || null,
+        uploadActive: Boolean(entry && entry.uploadActive)
+      }).catch(() => {});
+    }
+    if (dbg) {
+      chrome.debugger.onEvent.removeListener(onEv);
+      await releaseDebugger(tabId);
+    }
+  }
+}
+
+/**
+ * Diagnostic: compact Shadow-DOM-aware dump of visible controls/inputs/dialogs in YouTube Studio.
+ */
+async function ytInspect(args = {}) {
+  const url = args.url
+    ? (String(args.url).startsWith("http") ? args.url : `${YT_ORIGIN}${args.url}`)
+    : null;
+  const tab = await ytEnsureTab(url || YT_ORIGIN, { navigate: !!url });
+  if (args.wait_ms) await YT_W(Math.min(15000, +args.wait_ms));
+  if (args.click_text) {
+    await ytExec(tab.id, (t) => {
+      const re = new RegExp(t, "i");
+      const out = [];
+      const walk = (root) => {
+        if (!root) return;
+        for (const el of root.querySelectorAll('ytcp-button,tp-yt-paper-button,tp-yt-paper-item,tp-yt-paper-radio-button,button,[role="button"],[role="tab"],[role="menuitem"],a,label')) {
+          out.push(el);
+        }
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) walk(n.shadowRoot); n = tw.nextNode(); }
+      };
+      walk(document);
+      const el = out.find((e) => re.test((e.getAttribute("aria-label") || e.innerText || e.textContent || "").trim()));
+      if (el) el.click();
+      return !!el;
+    }, [args.click_text]);
+    await YT_W(+args.after_click_ms || 2000);
+  }
+  const data = await ytExec(tab.id, (flt, max) => {
+    const vis = (el) => {
+      const b = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return b.width > 2 && b.height > 2 && s.visibility !== "hidden" && s.display !== "none";
+    };
+    const re = flt ? new RegExp(flt, "i") : null;
+    const items = [];
+    const seen = new Set();
+    const sel = 'ytcp-button,tp-yt-paper-button,tp-yt-paper-item,tp-yt-paper-radio-button,tp-yt-paper-checkbox,ytcp-checkbox-lit,ytcp-form-select,button,[role="button"],[role="tab"],[role="menuitem"],[role="radio"],[role="checkbox"],[role="option"],input,textarea,[contenteditable="true"],[role="textbox"]';
+    const walk = (root) => {
+      if (!root || items.length >= max) return;
+      for (const el of root.querySelectorAll(sel)) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        const isFile = el.tagName === "INPUT" && el.type === "file";
+        if (!isFile && !vis(el)) continue;
+        const label = (el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.innerText || el.value || el.id || "").replace(/\s+/g, " ").trim().slice(0, 75);
+        if (re && !re.test(label) && !isFile && !re.test(el.id || "")) continue;
+        const b = el.getBoundingClientRect();
+        items.push({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || undefined,
+          name: el.getAttribute("name") || undefined,
+          role: el.getAttribute("role") || undefined,
+          type: el.type || undefined,
+          label,
+          accept: isFile ? el.getAttribute("accept") : undefined,
+          checked: el.getAttribute("aria-checked") || (el.checked ? "true" : undefined),
+          disabled: el.getAttribute("aria-disabled") === "true" || el.disabled || undefined,
+          xy: [Math.round(b.left), Math.round(b.top)]
+        });
+        if (items.length >= max) break;
+      }
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n && items.length < max) { if (n.shadowRoot) walk(n.shadowRoot); n = tw.nextNode(); }
+    };
+    walk(document);
+    return { url: location.href, title: document.title, viewport: [innerWidth, innerHeight], items };
+  }, [args.filter || "", Math.min(350, +args.max || 140)]);
+  return { success: true, tab_id: tab.id, ...data };
+}
+
+async function ytCdpEval(tabId, expression, { returnByValue = true, awaitPromise = true } = {}) {
+  const ok = await ensureDebuggerAttached(tabId);
+  if (!ok) throw new Error("Could not attach debugger to the YouTube Studio tab.");
+  try {
+    const r = await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
+      expression, returnByValue, awaitPromise, userGesture: true
+    });
+    if (r && r.exceptionDetails) {
+      throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text || "evaluate failed");
+    }
+    return r && r.result;
+  } finally {
+    await releaseDebugger(tabId);
+  }
+}
+
+async function ytEvalTool(args = {}) {
+  const tab = await ytEnsureTab(args.url || YT_ORIGIN, { navigate: !!args.url });
+  const r = await ytCdpEval(tab.id, String(args.expression || "location.href"));
+  return { success: true, tab_id: tab.id, value: r ? (r.value !== undefined ? r.value : r.description) : null };
+}
+
+// ===========================================================================
+// Channel Status & Discovery
+// ===========================================================================
+
+async function ytStatus({ openBrowser = true, confirmChannel = false } = {}) {
+  const st = await getStorage(["yt_default_channel", "yt_confirmed_channel_id"]);
+  const cached = st.yt_default_channel || null;
+  let confirmedId = st.yt_confirmed_channel_id || null;
+  const startUrl = YT_ORIGIN;
+
+  let tab = null;
+  if (openBrowser) {
+    tab = await ytEnsureTab(startUrl, { navigate: false });
+    const live = await ytExec(tab.id, () => location.href).catch(() => "");
+    if (!isYouTubeStudioUrl(live) && !isGoogleLoginUrl(live)) {
+      await ytNavigate(tab.id, startUrl);
+    }
+  } else {
+    const tabs = await chrome.tabs.query({}).catch(() => []);
+    tab = tabs.find((t) => isYouTubeStudioUrl(t.url || t.pendingUrl) || isGoogleLoginUrl(t.url || t.pendingUrl)) || null;
+    if (!tab) {
+      return {
+        opened: false,
+        logged_in: null,
+        channel_connected: null,
+        channel_confirmed: false,
+        default_channel: cached
+      };
+    }
+  }
+
+  const probeTabStatus = () => ytWaitFor(tab.id, () => {
+    const u = location.href;
+    if (/accounts\.google\.com|ServiceLogin|\/signin/i.test(u)) {
+      return { ok: true, logged_in: false, needs_channel_creation: false, url: u, reason: "google_login_redirect" };
+    }
+    const bodyTxt = (document.body ? document.body.innerText : "") || "";
+    if (/Sign in to continue|Choose an account|Use your Google Account/i.test(bodyTxt) && !/studio\.youtube\.com\/channel\//i.test(u)) {
+      return { ok: true, logged_in: false, needs_channel_creation: false, url: u, reason: "signin_screen" };
+    }
+    if (/you don['’]t have permission to view this page|return to studio/i.test(bodyTxt) || /^Oops\b/i.test(document.title || "")) {
+      return { ok: true, no_permission: true, logged_in: true, url: u };
+    }
+
+    const walkFind = (selectors, root = document) => {
+      for (const s of selectors) {
+        try { const d = root.querySelector(s); if (d) return d; } catch (_) {}
+      }
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) {
+        if (n.shadowRoot) { const r = walkFind(selectors, n.shadowRoot); if (r) return r; }
+        n = tw.nextNode();
+      }
+      return null;
+    };
+
+    const needsChannelCreation = Boolean(
+      /channel_create|create_channel/i.test(u) ||
+      (/Create a channel|How you'll appear|You don't have a YouTube channel|Your channel is being created/i.test(bodyTxt) && !/studio\.youtube\.com\/channel\/UC/i.test(u)) ||
+      walkFind(["ytd-channel-creation-dialog-renderer", "#create-channel-button"])
+    );
+
+    let channelId = (u.match(/\/channel\/(UC[a-zA-Z0-9_-]+)/) || [])[1] || null;
+    try {
+      if (!channelId && window.ytcfg && typeof window.ytcfg.get === "function") {
+        channelId = window.ytcfg.get("CHANNEL_ID") || null;
+      }
+    } catch (_) {}
+    if (!channelId) {
+      for (const s of document.querySelectorAll("script")) {
+        const m = (s.textContent || "").match(/"(?:CHANNEL_ID|channelId)"\s*:\s*"(UC[a-zA-Z0-9_-]+)"/);
+        if (m) { channelId = m[1]; break; }
+      }
+    }
+
+    const nameEl = walkFind(["#entity-name", "#channel-title", "ytcp-entity-page-header .entity-name", "ytcp-navigation-drawer #entity-name"]);
+    let channelName = nameEl ? (nameEl.textContent || "").trim() : null;
+    if (!channelName && document.title && document.title.includes("YouTube Studio")) {
+      const parts = document.title.split(" - ").map((p) => p.trim());
+      if (parts.length >= 3 && !/dashboard|content|channel/i.test(parts[1])) channelName = parts[1];
+    }
+    const handleEl = walkFind(["#channel-handle", ".entity-handle", "ytcp-entity-page-header .secondary-title"]);
+    const handle = handleEl ? (handleEl.textContent || "").trim() : null;
+    const avatarEl = walkFind(["#avatar-btn img", "#entity-image", "ytcp-entity-page-header img"]);
+    const avatarUrl = avatarEl ? avatarEl.src : null;
+
+    if (needsChannelCreation || channelId || channelName || /studio\.youtube\.com/i.test(u)) {
+      if (!needsChannelCreation && !channelId && !channelName && document.readyState !== "complete") return null;
+      const isSignedIn = Boolean(
+        needsChannelCreation || channelId || channelName || walkFind(["#create-icon", "ytcp-button#create-icon", "#avatar-btn"])
+      );
+      return {
+        ok: true,
+        logged_in: isSignedIn,
+        needs_channel_creation: needsChannelCreation,
+        channel_id: channelId,
+        channel_name: channelName || (channelId ? "YouTube Creator" : null),
+        handle: handle || null,
+        avatar_url: avatarUrl || null,
+        url: u
+      };
+    }
+    return null;
+  }, [], 20000, 600);
+
+  let info = await probeTabStatus();
+  if (info && info.no_permission) {
+    try { await chrome.storage.local.remove(["yt_default_channel", "yt_confirmed_channel_id"]); } catch (_) {}
+    confirmedId = null;
+    if (openBrowser) {
+      await ytNavigate(tab.id, YT_ORIGIN);
+      info = await probeTabStatus();
+    } else {
+      info = null;
+    }
+  }
+
+  if (info && info.logged_in && !info.no_permission) {
+    const cfg = await ytGetSafetyConfig();
+    const resolvedId = info.channel_id || (!info.needs_channel_creation && cached && cached.channel_id) || null;
+    if (ytIsChannelBlocked(cfg, resolvedId, info.channel_name, info.handle)) {
+      if (cached && ytIsChannelBlocked(cfg, cached.channel_id, cached.channel_name, cached.handle)) {
+        await chrome.storage.local.remove(["yt_default_channel", "yt_confirmed_channel_id"]).catch(() => {});
+      }
+      return {
+        tab_id: tab.id,
+        opened: true,
+        logged_in: true,
+        channel_connected: false,
+        channel_confirmed: false,
+        channel_blocked: true,
+        channel_id: resolvedId,
+        channel_name: info.channel_name || null,
+        handle: info.handle || null,
+        url: info.url,
+        action_required: "CHANNEL_BLOCKED_BY_USER",
+        stop_loop: true,
+        message: `Connected channel "${info.channel_name || resolvedId}" is blocked by user policy (blocked_channels). Switch to a non-personal channel in the browser and recheck.`,
+        ask_user: {
+          question: `The open Studio tab is signed into blocked personal channel "${info.channel_name || resolvedId}". Switch accounts before continuing?`,
+          options: ["Switch YouTube channel in browser", "Cancel"]
+        }
+      };
+    }
+    const channelConnected = Boolean(!info.needs_channel_creation && resolvedId && /^UC[a-zA-Z0-9_-]{10,}$/.test(resolvedId));
+
+    if (!channelConnected) {
+      return {
+        tab_id: tab.id,
+        opened: true,
+        logged_in: true,
+        channel_connected: false,
+        channel_confirmed: false,
+        channel_id: null,
+        channel_name: null,
+        handle: null,
+        url: info.url,
+        action_required: "CHANNEL_NOT_CONNECTED",
+        stop_loop: true,
+        message: "Signed in to Google, but no active YouTube channel is connected. Please create or select your YouTube channel in the open browser tab, or switch accounts.",
+        ask_user: {
+          question: "You are signed in to Google, but no active YouTube channel is connected yet. What would you like to do?",
+          options: ["I connected/created my channel — recheck", "Switch Google account / channel", "Cancel"]
+        }
+      };
+    }
+
+    const ch = {
+      channel_id: resolvedId,
+      channel_name: info.channel_name || (cached && cached.channel_name) || "YouTube Creator",
+      handle: info.handle || null,
+      url: `${YT_ORIGIN}/channel/${resolvedId}`
+    };
+    await setStorage({ yt_default_channel: ch });
+
+    if (confirmChannel) {
+      confirmedId = resolvedId;
+      await setStorage({ yt_confirmed_channel_id: confirmedId });
+    }
+    const isConfirmed = Boolean(confirmedId && confirmedId === resolvedId);
+
+    return {
+      tab_id: tab.id,
+      opened: true,
+      logged_in: true,
+      channel_connected: true,
+      channel_confirmed: isConfirmed,
+      ...ch,
+      url: info.url,
+      ask_user: {
+        question: `YouTube login detected and connected to channel "${ch.channel_name}" (${ch.handle || ch.channel_id}). Continue with this channel?`,
+        options: [`Yes, continue with ${ch.channel_name}`, "Switch to another YouTube channel"]
+      }
+    };
+  }
+
+  return {
+    tab_id: tab ? tab.id : null,
+    opened: !!tab,
+    logged_in: false,
+    channel_connected: false,
+    channel_confirmed: false,
+    url: (info && info.url) || (tab && tab.url) || YT_ORIGIN,
+    action_required: "LOGIN_REQUIRED",
+    stop_loop: true,
+    message: "YouTube Studio is open in the AntiGem browser. Please sign in to your Google / YouTube account once in that tab, then reply 'continue'.",
+    ask_user: {
+      question: "YouTube / Google login is not detected in the AntiGem browser. Sign in on the open tab?",
+      options: ["I signed in — recheck login & channel", "Cancel"]
+    }
+  };
+}
+
+async function ytRequireReadySession({ openBrowser = false, requireConfirmed = false } = {}) {
+  const statusCheck = await ytStatus({ openBrowser });
+  if (!statusCheck.logged_in) {
+    const err = new Error(statusCheck.message || "Please sign in to YouTube Studio in the AntiGem browser.");
+    err.code = "LOGIN_REQUIRED";
+    throw err;
+  }
+  if (!statusCheck.channel_connected) {
+    const err = new Error(statusCheck.message || "No active YouTube channel is connected to this Google account.");
+    err.code = "CHANNEL_NOT_CONNECTED";
+    throw err;
+  }
+  if (requireConfirmed && !statusCheck.channel_confirmed) {
+    const err = new Error(`Target channel "${statusCheck.channel_name}" (${statusCheck.channel_id}) is not yet confirmed. Call yt_status { confirm_channel: true } first.`);
+    err.code = "CHANNEL_CONFIRMATION_REQUIRED";
+    err.status = statusCheck;
+    throw err;
+  }
+  return statusCheck;
+}
+
+// ===========================================================================
+// Safety Governor, Connection Diagnostics, Lock Tool & Crash Checkpoints
+// ===========================================================================
+
+const ytNormKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+async function ytGetSafetyConfig() {
+  const st = await getStorage(["yt_safety_config"]);
+  return { ...YT_DEFAULT_SAFETY, ...(st.yt_safety_config || {}) };
+}
+
+async function ytSetSafetyConfig(patch = {}) {
+  const cur = await ytGetSafetyConfig();
+  const next = {
+    ...cur,
+    blocked_channels: Array.isArray(cur.blocked_channels) ? [...cur.blocked_channels] : []
+  };
+  if (patch.default_visibility != null) {
+    const v = String(patch.default_visibility).toUpperCase();
+    if (!["PRIVATE", "UNLISTED", "PUBLIC"].includes(v)) {
+      throw new Error('default_visibility must be "PRIVATE", "UNLISTED", or "PUBLIC".');
+    }
+    next.default_visibility = v;
+  }
+  if (patch.max_uploads_per_day != null) {
+    const n = Number(patch.max_uploads_per_day);
+    if (!Number.isFinite(n) || n < 1 || n > 100) throw new Error("max_uploads_per_day must be between 1 and 100.");
+    next.max_uploads_per_day = Math.floor(n);
+  }
+  if (patch.min_gap_minutes != null) {
+    const g = Number(patch.min_gap_minutes);
+    if (!Number.isFinite(g) || g < 0 || g > 1440) throw new Error("min_gap_minutes must be between 0 and 1440.");
+    next.min_gap_minutes = g;
+  }
+  for (const key of ["strict_metadata_verify", "halt_on_checks_issue", "fallback_private_on_warning", "duplicate_guard", "require_channel_confirmation", "require_lock_during_upload"]) {
+    if (typeof patch[key] === "boolean") next[key] = patch[key];
+  }
+  if (Array.isArray(patch.blocked_channels)) {
+    next.blocked_channels = [...new Set(patch.blocked_channels.map((s) => String(s || "").trim()).filter(Boolean))];
+  }
+  const addBlocks = Array.isArray(patch.block_channel)
+    ? patch.block_channel
+    : (patch.block_channel ? [patch.block_channel] : []);
+  for (const b of addBlocks) {
+    const clean = String(b || "").trim();
+    if (clean && !next.blocked_channels.some((x) => ytNormChannelToken(x) === ytNormChannelToken(clean))) {
+      next.blocked_channels.push(clean);
+    }
+  }
+  const remBlocks = Array.isArray(patch.unblock_channel)
+    ? patch.unblock_channel
+    : (patch.unblock_channel ? [patch.unblock_channel] : []);
+  if (remBlocks.length) {
+    const remSet = new Set(remBlocks.map(ytNormChannelToken).filter(Boolean));
+    next.blocked_channels = next.blocked_channels.filter((x) => !remSet.has(ytNormChannelToken(x)));
+  }
+  if (patch.reset_defaults) {
+    const keptBlocked = [...next.blocked_channels];
+    Object.assign(next, YT_DEFAULT_SAFETY, { blocked_channels: patch.blocked_channels ? next.blocked_channels : keptBlocked });
+  }
+  await setStorage({ yt_safety_config: next });
+  return next;
+}
+
+async function ytPurgeChannelData(targets) {
+  const list = Array.isArray(targets) ? targets : [targets];
+  const rawTokens = list.map((t) => ytNormChannelToken(t)).filter(Boolean);
+  if (!rawTokens.length) return { purged: false, removed: {} };
+  const purgeAll = rawTokens.includes("*") || rawTokens.includes("all");
+  const matchesToken = (val) => {
+    const c = ytNormChannelToken(val);
+    if (!c) return false;
+    if (purgeAll) return true;
+    return rawTokens.some((t) => c === t || (!/^uc[a-z0-9_-]{10,}$/i.test(t) && c.includes(t)));
+  };
+
+  const st = await getStorage([
+    "yt_default_channel",
+    "yt_confirmed_channel_id",
+    "yt_channels",
+    "yt_upload_checkpoints",
+    "yt_upload_history",
+    "yt_uploads_history",
+    "yt_safety_stats",
+    "yt_lock_state"
+  ]);
+  const removed = {
+    default_channel_cleared: false,
+    confirmed_channel_cleared: false,
+    channels_removed: 0,
+    checkpoints_removed: 0,
+    safety_history_removed: 0,
+    uploads_history_removed: 0,
+    safety_stats_removed: 0,
+    locks_removed: 0
+  };
+  const removedJobIds = new Set();
+  const removedVideoIds = new Set();
+
+  const chList = Array.isArray(st.yt_channels) ? st.yt_channels : [];
+  const nextChannels = chList.filter((c) => {
+    const hit = matchesToken(c.id) || matchesToken(c.channel_id) || matchesToken(c.name) || matchesToken(c.handle) || matchesToken(c.url);
+    if (hit && (c.id || c.channel_id)) rawTokens.push(ytNormChannelToken(c.id || c.channel_id));
+    if (hit) removed.channels_removed++;
+    return !hit;
+  });
+
+  const defCh = st.yt_default_channel;
+  const rmKeys = [];
+  if (defCh && (matchesToken(defCh.channel_id) || matchesToken(defCh.channel_name) || matchesToken(defCh.handle))) {
+    if (defCh.channel_id) rawTokens.push(ytNormChannelToken(defCh.channel_id));
+    rmKeys.push("yt_default_channel");
+    removed.default_channel_cleared = true;
+  }
+  if (st.yt_confirmed_channel_id && matchesToken(st.yt_confirmed_channel_id)) {
+    rmKeys.push("yt_confirmed_channel_id");
+    removed.confirmed_channel_cleared = true;
+  }
+
+  const cpMap = st.yt_upload_checkpoints && typeof st.yt_upload_checkpoints === "object" ? { ...st.yt_upload_checkpoints } : {};
+  for (const [jid, cp] of Object.entries(cpMap)) {
+    const vid = extractYouTubeVideoId(cp && (cp.video_id || cp.video_url));
+    const hit = matchesToken(cp && cp.channel_id) || matchesToken(vid);
+    if (hit) {
+      removedJobIds.add(jid);
+      if (vid) removedVideoIds.add(vid);
+      delete cpMap[jid];
+      removed.checkpoints_removed++;
+    }
+  }
+
+  const safetyHist = Array.isArray(st.yt_upload_history) ? st.yt_upload_history : [];
+  const nextSafetyHist = safetyHist.filter((h) => {
+    const vid = extractYouTubeVideoId(h && (h.video_id || h.video_url));
+    const hit = matchesToken(h && h.channel_id) || matchesToken(vid) || (vid && removedVideoIds.has(vid));
+    if (hit) {
+      if (vid) removedVideoIds.add(vid);
+      removed.safety_history_removed++;
+    }
+    return !hit;
+  });
+
+  const upHist = Array.isArray(st.yt_uploads_history) ? st.yt_uploads_history : [];
+  const nextUpHist = upHist.filter((u) => {
+    const vid = extractYouTubeVideoId(u && (u.video_id || u.video_url));
+    const hit =
+      matchesToken(u && u.channel_id) ||
+      matchesToken(vid) ||
+      (u && removedJobIds.has(u.id)) ||
+      (vid && removedVideoIds.has(vid));
+    if (hit) removed.uploads_history_removed++;
+    return !hit;
+  });
+
+  const rawStats = st.yt_safety_stats && typeof st.yt_safety_stats === "object" ? { ...st.yt_safety_stats } : null;
+  if (rawStats && rawStats.by_channel && typeof rawStats.by_channel === "object") {
+    const nextBy = {};
+    for (const [k, v] of Object.entries(rawStats.by_channel)) {
+      if (matchesToken(k)) removed.safety_stats_removed++;
+      else nextBy[k] = v;
+    }
+    rawStats.by_channel = nextBy;
+  }
+
+  const lockState = st.yt_lock_state && typeof st.yt_lock_state === "object" ? { ...st.yt_lock_state } : null;
+  if (lockState && lockState.tabs && typeof lockState.tabs === "object") {
+    const nextTabs = {};
+    for (const [tid, entry] of Object.entries(lockState.tabs)) {
+      if (entry && matchesToken(entry.channelId)) removed.locks_removed++;
+      else nextTabs[tid] = entry;
+    }
+    lockState.tabs = nextTabs;
+  }
+
+  for (const tok of rawTokens) {
+    ytInvalidateCatalog(tok);
+    for (const k of Array.from(ytCatalogCache.keys())) {
+      if (ytNormChannelToken(k).startsWith(tok)) ytCatalogCache.delete(k);
+    }
+  }
+  for (const jid of removedJobIds) {
+    if (typeof ytJobs !== "undefined" && ytJobs.delete) ytJobs.delete(jid);
+  }
+
+  const patch = {
+    yt_channels: nextChannels,
+    yt_upload_checkpoints: cpMap,
+    yt_upload_history: nextSafetyHist,
+    yt_uploads_history: nextUpHist
+  };
+  if (rawStats) patch.yt_safety_stats = rawStats;
+  if (lockState) patch.yt_lock_state = lockState;
+  await setStorage(patch);
+  if (rmKeys.length) await chrome.storage.local.remove(rmKeys).catch(() => {});
+
+  return { purged: true, targets: [...new Set(rawTokens)], removed };
+}
+
+async function ytGetSafetyStats() {
+  const st = await getStorage(["yt_safety_stats", "yt_upload_history", "yt_upload_checkpoints"]);
+  const today = new Date().toISOString().slice(0, 10);
+  const rawStats = st.yt_safety_stats || { day: today, by_channel: {} };
+  const byChannel = rawStats.day === today ? (rawStats.by_channel || {}) : {};
+  return {
+    day: today,
+    by_channel: byChannel,
+    history: Array.isArray(st.yt_upload_history) ? st.yt_upload_history : [],
+    checkpoints: st.yt_upload_checkpoints && typeof st.yt_upload_checkpoints === "object" ? st.yt_upload_checkpoints : {}
+  };
+}
+
+async function ytRecordUploadStat({ channelId, fingerprint, videoPath, fileSize, title, videoId, videoUrl, status }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const st = await ytGetSafetyStats();
+  const chKey = channelId || "default";
+  const cur = st.by_channel[chKey] || { count_today: 0, last_upload_at: 0 };
+  st.by_channel[chKey] = {
+    count_today: cur.count_today + 1,
+    last_upload_at: Date.now()
+  };
+  const history = [
+    {
+      fingerprint,
+      channel_id: chKey,
+      video_path: videoPath,
+      file_size: fileSize || 0,
+      title: String(title || ""),
+      title_norm: ytNormKey(title),
+      video_id: videoId || null,
+      video_url: videoUrl || null,
+      status: status || "uploaded",
+      uploaded_at: Date.now()
+    },
+    ...st.history
+  ].slice(0, 100);
+  await setStorage({
+    yt_safety_stats: { day: today, by_channel: st.by_channel },
+    yt_upload_history: history
+  });
+}
+
+function ytBuildUploadFingerprint(videoFile, title, channelId) {
+  const sz = Number(videoFile && videoFile.size) || 0;
+  const mt = Number((videoFile && (videoFile.mtimeMs || videoFile.mtime)) || 0);
+  return `${channelId || "default"}::${sz}::${mt}::${ytNormKey(title)}`;
+}
+
+async function ytSaveCheckpoint(jobId, data) {
+  if (!jobId) return;
+  const st = await getStorage(["yt_upload_checkpoints"]);
+  const map = (st.yt_upload_checkpoints && typeof st.yt_upload_checkpoints === "object") ? st.yt_upload_checkpoints : {};
+  map[jobId] = {
+    job_id: jobId,
+    updated_at: Date.now(),
+    ...data
+  };
+  const keys = Object.keys(map).sort((a, b) => (map[b].updated_at || 0) - (map[a].updated_at || 0));
+  const trimmed = {};
+  for (const k of keys.slice(0, 40)) trimmed[k] = map[k];
+  await setStorage({ yt_upload_checkpoints: trimmed });
+}
+
+async function ytUpdateCheckpoint(jobId, patch) {
+  if (!jobId) return;
+  const st = await getStorage(["yt_upload_checkpoints"]);
+  const map = (st.yt_upload_checkpoints && typeof st.yt_upload_checkpoints === "object") ? st.yt_upload_checkpoints : {};
+  const existing = map[jobId] || { job_id: jobId };
+  map[jobId] = { ...existing, ...patch, updated_at: Date.now() };
+  await setStorage({ yt_upload_checkpoints: map });
+}
+
+async function ytPreflightCheckSafety(rawArgs = {}) {
+  const args = ytNormalizeArgs(rawArgs);
+  const cfg = await ytGetSafetyConfig();
+  const videoPath = args.video_path || args.file_path || args.path;
+  if (!videoPath) throw new Error("video_path is required for YouTube upload.");
+  const videoFile = await resolveLocalFile(videoPath, true);
+  let thumbFile = null;
+  if (args.thumbnail_path) {
+    thumbFile = await resolveLocalFile(args.thumbnail_path, false);
+    if (thumbFile.size > YT_MAX_THUMB_BYTES && args.auto_optimize_thumbnail === false) {
+      throw new Error(`Thumbnail file size (${(thumbFile.size / (1024 * 1024)).toFixed(2)} MB) exceeds YouTube's 2 MB limit.`);
+    }
+  }
+  if (args.srt_path) await resolveLocalFile(args.srt_path, false);
+
+  const whenRaw = args.schedule_ms != null ? Number(args.schedule_ms) : (args.schedule_time_iso ? Date.parse(args.schedule_time_iso) : null);
+  const hasScheduleInput = args.schedule_ms != null || Boolean(args.schedule_time_iso);
+  if (hasScheduleInput && (!Number.isFinite(whenRaw) || whenRaw < Date.now() + 5 * 60000)) {
+    throw new Error("Scheduled YouTube time must be a valid future timestamp (>= 5 minutes in the future).");
+  }
+  const when = whenRaw;
+
+  const visibility = String(args.visibility || (when ? "SCHEDULE" : cfg.default_visibility || "PRIVATE")).toUpperCase();
+  const title = String(args.title || "").trim().slice(0, 100);
+  if (!title && !args.save_draft) throw new Error("title is required.");
+
+  if (args.dry_run) {
+    return {
+      ok: true,
+      dry_run: true,
+      args,
+      videoFile,
+      thumbFile,
+      when,
+      visibility,
+      title,
+      cfg
+    };
+  }
+
+  const stCheck = await ytStatus({ openBrowser: true });
+  if (!stCheck.logged_in || !stCheck.channel_connected) {
+    return { ok: false, payload: stCheck };
+  }
+  if (cfg.require_channel_confirmation && !stCheck.channel_confirmed && !args.confirm_channel) {
+    return {
+      ok: false,
+      payload: {
+        success: false,
+        action_required: "CHANNEL_CONFIRMATION_REQUIRED",
+        channel_id: stCheck.channel_id,
+        channel_name: stCheck.channel_name,
+        handle: stCheck.handle,
+        message: `Target channel "${stCheck.channel_name}" (${stCheck.channel_id}) is not yet confirmed for auto-upload. Ask the user to confirm, then call yt_status { confirm_channel: true }.`,
+        ask_user: stCheck.ask_user
+      }
+    };
+  }
+
+  const stats = await ytGetSafetyStats();
+  const chStats = stats.by_channel[stCheck.channel_id] || { count_today: 0, last_upload_at: 0 };
+  if (chStats.count_today >= cfg.max_uploads_per_day) {
+    return {
+      ok: false,
+      payload: {
+        success: false,
+        action_required: "DAILY_QUOTA_REACHED",
+        message: `Safety Governor blocked upload: ${chStats.count_today}/${cfg.max_uploads_per_day} uploads already recorded today on ${stCheck.channel_name}. Adjust with yt_safety_settings if intended.`
+      }
+    };
+  }
+
+  if (cfg.min_gap_minutes > 0 && chStats.last_upload_at && !args.bypass_cooldown) {
+    const gapMs = cfg.min_gap_minutes * 60000;
+    const elapsed = Date.now() - chStats.last_upload_at;
+    if (elapsed < gapMs) {
+      const waitSec = Math.ceil((gapMs - elapsed) / 1000);
+      return {
+        ok: false,
+        payload: {
+          success: false,
+          action_required: "COOLDOWN_ACTIVE",
+          retry_after_seconds: waitSec,
+          message: `Safety Governor cooldown active (${cfg.min_gap_minutes}m min gap between uploads). Retry in ${waitSec}s.`
+        }
+      };
+    }
+  }
+
+  const fp = ytBuildUploadFingerprint(videoFile, title, stCheck.channel_id);
+  if (cfg.duplicate_guard && !args.allow_duplicate) {
+    const titleNorm = ytNormKey(title);
+    const dup = stats.history.find((h) => {
+      if (h.channel_id !== stCheck.channel_id) return false;
+      if (h.fingerprint === fp) return true;
+      return Boolean(videoFile.size > 0 && h.file_size === videoFile.size && h.title_norm === titleNorm);
+    });
+    if (dup) {
+      return {
+        ok: false,
+        payload: {
+          success: false,
+          action_required: "DUPLICATE_UPLOAD_BLOCKED",
+          duplicate_of: {
+            title: dup.title,
+            video_id: dup.video_id,
+            video_url: dup.video_url,
+            uploaded_at: new Date(dup.uploaded_at).toISOString()
+          },
+          message: `Duplicate upload firewall blocked "${title}": matches previous upload (${dup.video_url || dup.video_id || "history"}). Pass allow_duplicate: true to force re-upload.`
+        }
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    dry_run: false,
+    args,
+    videoFile,
+    when,
+    visibility,
+    title,
+    cfg,
+    statusCheck: stCheck,
+    fingerprint: fp
+  };
+}
+
+async function ytDryRunPublish(rawArgs = {}) {
+  const pre = await ytPreflightCheckSafety({ ...rawArgs, dry_run: true });
+  const { args, videoFile, thumbFile, when, visibility, title, cfg } = pre;
+  const st = await getStorage(["yt_default_channel", "yt_confirmed_channel_id", "yt_lock_state"]);
+  const ch = st.yt_default_channel || null;
+  const confirmed = Boolean(ch && ch.channel_id && st.yt_confirmed_channel_id === ch.channel_id);
+  const env = await ytDetectEnvironment();
+  const sz = Number(videoFile.size) || 0;
+  const transferMethod = (sz > YT_BIG_FILE || YT_FORCE_CHOOSER) ? "antigem_chooser_point" : "chunked_data_transfer";
+  const fp = ytBuildUploadFingerprint(videoFile, title, ch && ch.channel_id);
+  const stats = await ytGetSafetyStats();
+  const dup = cfg.duplicate_guard && !args.allow_duplicate && ch
+    ? stats.history.find((h) => h.channel_id === ch.channel_id && (h.fingerprint === fp || (sz > 0 && h.file_size === sz && h.title_norm === ytNormKey(title))))
+    : null;
+  const thumbNeedsOpt = Boolean(thumbFile && thumbFile.size > YT_MAX_THUMB_BYTES);
+  const missingDetails = [
+    ...(!String(args.description || "").trim() ? ["description"] : []),
+    ...(!(Array.isArray(args.tags) && args.tags.length) ? ["tags"] : []),
+    ...(!args.thumbnail_path ? ["thumbnail_path"] : []),
+    ...(typeof args.altered_content !== "boolean" ? ["altered_content (AI yes/no)"] : []),
+    ...(typeof args.made_for_kids !== "boolean" ? ["made_for_kids (Kids yes/no)"] : []),
+    ...(!args.category ? ["category"] : []),
+    ...(!args.language ? ["language"] : [])
+  ];
+
+  return {
+    success: true,
+    dry_run: true,
+    side_effects: false,
+    status: "dry_run_validated",
+    runtime: env.connection_mode,
+    platform_os: env.platform_os,
+    title,
+    visibility: when ? "SCHEDULED" : visibility,
+    scheduled_for: when ? new Date(when).toISOString() : undefined,
+    channel: ch ? { channel_id: ch.channel_id, channel_name: ch.channel_name, handle: ch.handle, confirmed } : null,
+    file_check: {
+      path: videoFile.path,
+      filename: videoFile.filename,
+      mime_type: videoFile.mimeType,
+      bytes: sz,
+      transfer_method: transferMethod,
+      video_format: args._video_format || undefined
+    },
+    thumbnail_checked: Boolean(args.thumbnail_path),
+    thumbnail_check: thumbFile ? { path: thumbFile.path, bytes: thumbFile.size, exceeds_2mb: thumbNeedsOpt, will_auto_optimize: thumbNeedsOpt && args.auto_optimize_thumbnail !== false } : null,
+    subtitles_checked: Boolean(args.srt_path),
+    metadata_fields: {
+      has_title: Boolean(title),
+      has_description: Boolean(String(args.description || "").trim()),
+      tags_count: Array.isArray(args.tags) ? args.tags.length : 0,
+      made_for_kids: typeof args.made_for_kids === "boolean" ? args.made_for_kids : "unspecified",
+      altered_content: typeof args.altered_content === "boolean" ? args.altered_content : "unspecified",
+      paid_promotion: typeof args.paid_promotion === "boolean" ? args.paid_promotion : false,
+      category: args.category || "unspecified",
+      language: args.language || "unspecified",
+      comments_mode: args.comments_mode || "default",
+      automatic_chapters: typeof args.automatic_chapters === "boolean" ? args.automatic_chapters : "default"
+    },
+    duplicate_match: dup ? { title: dup.title, video_url: dup.video_url } : null,
+    safety_config: cfg,
+    warnings: [
+      ...(!ch ? ["No cached Studio channel yet; call yt_status before live upload."] : []),
+      ...(cfg.require_channel_confirmation && !confirmed ? ["Channel not yet confirmed; live upload will ask or require yt_status { confirm_channel: true }."] : []),
+      ...(dup ? ["Duplicate upload firewall would block a live upload without allow_duplicate: true."] : []),
+      ...(thumbNeedsOpt ? ["Thumbnail exceeds 2 MB; auto-optimization will resize/compress to <1.85 MB JPEG during upload."] : []),
+      ...(missingDetails.length ? [`Missing metadata/permission fields: ${missingDetails.join(", ")}. Run yt_creative_autopilot or pass explicitly.`] : [])
+    ]
+  };
+}
+
+async function ytSafetySettingsTool(args = {}) {
+  const mutKeys = [
+    "default_visibility", "max_uploads_per_day", "min_gap_minutes",
+    "strict_metadata_verify", "halt_on_checks_issue", "fallback_private_on_warning",
+    "duplicate_guard", "require_channel_confirmation", "require_lock_during_upload",
+    "blocked_channels", "block_channel", "unblock_channel", "reset_defaults"
+  ];
+  const hasMutation = mutKeys.some((k) => args[k] !== undefined);
+  const config = hasMutation ? await ytSetSafetyConfig(args) : await ytGetSafetyConfig();
+
+  const purgeTargets = [];
+  if (args.purge_channel) {
+    if (Array.isArray(args.purge_channel)) purgeTargets.push(...args.purge_channel);
+    else purgeTargets.push(args.purge_channel);
+  }
+  if (args.block_channel) {
+    if (Array.isArray(args.block_channel)) purgeTargets.push(...args.block_channel);
+    else purgeTargets.push(args.block_channel);
+  }
+  const purgeResult = purgeTargets.length ? await ytPurgeChannelData(purgeTargets) : null;
+
+  const stats = await ytGetSafetyStats();
+  return {
+    success: true,
+    updated: hasMutation || Boolean(purgeResult && purgeResult.purged),
+    purged: purgeResult,
+    config,
+    stats: {
+      day: stats.day,
+      by_channel: stats.by_channel,
+      recent_uploads: stats.history.length,
+      checkpoints_count: Object.keys(stats.checkpoints).length
+    }
+  };
+}
+
+async function ytConnectionStatus(args = {}) {
+  const env = await ytDetectEnvironment();
+  const tabs = await chrome.tabs.query({}).catch(() => []);
+  const studioTabs = tabs
+    .filter((t) => isYouTubeStudioUrl(t.url || t.pendingUrl) || isGoogleLoginUrl(t.url || t.pendingUrl))
+    .map((t) => ({ id: t.id, active: !!t.active, url: t.url || t.pendingUrl || "", title: t.title || "" }));
+  const lockStorage = await ytGetLockStorage();
+  const st = await getStorage(["yt_default_channel", "yt_confirmed_channel_id", "yt_safety_config", "yt_upload_checkpoints"]);
+  const ch = st.yt_default_channel || null;
+  const cpMap = st.yt_upload_checkpoints || {};
+  const recoverable = Object.values(cpMap).filter((c) => c && c.stage !== "submitted_verified").length;
+
+  let activeLockLive = false;
+  if (args.probe_tab && studioTabs[0] && !isGoogleLoginUrl(studioTabs[0].url)) {
+    const live = await ytExec(studioTabs[0].id, () => Boolean(window.__agYtDeepLock)).catch(() => false);
+    activeLockLive = !!live;
+  }
+
+  return {
+    success: true,
+    environment: env,
+    studio_tabs: studioTabs,
+    channel: ch ? { ...ch, confirmed: Boolean(st.yt_confirmed_channel_id === ch.channel_id) } : null,
+    lock_ledger: lockStorage,
+    explicit_lock_tabs: [...ytExplicitLocks],
+    active_inpage_shield: args.probe_tab ? activeLockLive : undefined,
+    safety_config: { ...YT_DEFAULT_SAFETY, ...(st.yt_safety_config || {}) },
+    checkpoints: { total: Object.keys(cpMap).length, incomplete_or_recoverable: recoverable }
+  };
+}
+
+async function ytLockTabTool(args = {}) {
+  const action = String(args.action || (args.locked === true ? "lock" : args.locked === false ? "unlock" : "status")).toLowerCase();
+  const tabs = await chrome.tabs.query({}).catch(() => []);
+  let tabId = args.tab_id != null ? Number(args.tab_id) : null;
+  if (!tabId) {
+    const existing = tabs.find((t) => isYouTubeStudioUrl(t.url || t.pendingUrl));
+    if (existing) tabId = existing.id;
+  }
+
+  const probeMobileViewport = async (tid) => {
+    if (!tid) return null;
+    return await ytExec(tid, () => {
+      const v = window.visualViewport;
+      return {
+        inner_width: window.innerWidth || 0,
+        inner_height: window.innerHeight || 0,
+        visual_scale: v ? Number((v.scale || 1).toFixed(2)) : 1,
+        touch_capable: ("ontouchstart" in window) || ((navigator.maxTouchPoints || 0) > 0),
+        user_agent_mobile: /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || ""),
+        shield_dock_present: Boolean(document.getElementById("ag-yt-deep-lock-pill"))
+      };
+    }).catch(() => null);
+  };
+
+  const applyDockIfRequested = async (tid) => {
+    const dp = String(args.dock_position || "").toLowerCase();
+    if (dp !== "top" && dp !== "bottom") return null;
+    return await ytExec(tid, (want) => {
+      const st = window.__agYtDeepLock;
+      const dockBtn = document.getElementById("ag-yt-dock");
+      if (st && st.dockPosition !== want && dockBtn) {
+        dockBtn.click();
+      }
+      return window.__agYtDeepLock ? window.__agYtDeepLock.dockPosition : want;
+    }, [dp]).catch(() => dp);
+  };
+
+  if (action === "status") {
+    const lockStorage = await ytGetLockStorage();
+    const targetTab = tabId ? tabs.find((t) => t.id === tabId) : null;
+    const isRealStudio = Boolean(targetTab && !isGoogleLoginUrl(targetTab.url));
+    const inPage = isRealStudio
+      ? await ytExec(targetTab.id, () => window.__agYtDeepLock || null).catch(() => null)
+      : null;
+    const viewport = isRealStudio ? await probeMobileViewport(targetTab.id) : null;
+    return {
+      success: true,
+      action: "status",
+      tab_id: tabId,
+      explicit_locked: tabId ? ytExplicitLocks.has(tabId) : false,
+      paused_by_user: Boolean(inPage && inPage.pausedByUser),
+      unlocked_by_user: Boolean(inPage && inPage.unlockedByUser),
+      dock_position: (inPage && inPage.dockPosition) || null,
+      in_page_shield: inPage,
+      mobile_viewport: viewport,
+      lock_ledger: lockStorage
+    };
+  }
+
+  if (action === "dock") {
+    if (!tabId) throw new Error("No YouTube Studio tab found to reposition dock.");
+    const dp = String(args.dock_position || "").toLowerCase();
+    const docked = await ytExec(tabId, (want) => {
+      const st = window.__agYtDeepLock;
+      const dockBtn = document.getElementById("ag-yt-dock");
+      if (!st || !dockBtn) return null;
+      if (want === "top" || want === "bottom") {
+        if (st.dockPosition !== want) dockBtn.click();
+      } else {
+        dockBtn.click();
+      }
+      return window.__agYtDeepLock ? window.__agYtDeepLock.dockPosition : null;
+    }, [dp]).catch(() => null);
+    const viewport = await probeMobileViewport(tabId);
+    return { success: true, action: "dock", tab_id: tabId, dock_position: docked, mobile_viewport: viewport };
+  }
+
+  if (action === "pause") {
+    if (!tabId) throw new Error("No YouTube Studio tab found to pause.");
+    const st = await getStorage(["yt_default_channel"]);
+    const shield = await ytInstallInPageShield(tabId, {
+      stage: args.stage || "AI Paused by User",
+      channelId: st.yt_default_channel && st.yt_default_channel.channel_id,
+      uploadActive: false,
+      paused: true
+    });
+    const dockPosition = await applyDockIfRequested(tabId);
+    if (chrome.antigem && chrome.antigem.automation) {
+      await chrome.antigem.automation({ tabId, busy: false, locked: true }).catch(() => {});
+    }
+    const viewport = await probeMobileViewport(tabId);
+    return { success: true, action: "pause", tab_id: tabId, paused: true, ...(dockPosition ? { dock_position: dockPosition } : {}), shield, mobile_viewport: viewport };
+  }
+
+  if (action === "resume") {
+    const tab = tabId
+      ? await chrome.tabs.get(tabId).catch(() => null)
+      : await ytEnsureTab(YT_ORIGIN, { navigate: false });
+    if (!tab) throw new Error("No YouTube Studio tab found to resume.");
+    const st = await getStorage(["yt_default_channel"]);
+    const res = await ytDeepLockAcquire(tab.id, {
+      reason: args.reason || "Resumed Deep AI Lock",
+      stage: args.stage || "Protected AI Control",
+      channelId: st.yt_default_channel && st.yt_default_channel.channel_id,
+      explicit: true,
+      forceResume: true
+    });
+    const dockPosition = await applyDockIfRequested(tab.id);
+    const viewport = await probeMobileViewport(tab.id);
+    return { success: true, action: "resume", paused: false, ...(dockPosition ? { dock_position: dockPosition } : {}), ...res, mobile_viewport: viewport };
+  }
+
+  if (action === "lock" || action === "ensure") {
+    const tab = tabId
+      ? await chrome.tabs.get(tabId).catch(() => null)
+      : await ytEnsureTab(YT_ORIGIN, { navigate: false });
+    if (!tab) throw new Error("No YouTube Studio tab found to lock.");
+    const st = await getStorage(["yt_default_channel"]);
+    const res = await ytDeepLockAcquire(tab.id, {
+      reason: args.reason || "Explicit Deep AI Lock",
+      stage: args.stage || "Protected AI Control",
+      channelId: st.yt_default_channel && st.yt_default_channel.channel_id,
+      explicit: true,
+      forceResume: action === "lock"
+    });
+    const dockPosition = await applyDockIfRequested(tab.id);
+    const viewport = await probeMobileViewport(tab.id);
+    return { success: true, action, ...(dockPosition ? { dock_position: dockPosition } : {}), ...res, mobile_viewport: viewport };
+  }
+
+  if (action === "unlock") {
+    if (!tabId) {
+      const ledger = await ytGetLockStorage();
+      const firstKey = Object.keys(ledger.tabs || {})[0];
+      if (firstKey) tabId = Number(firstKey);
+    }
+    if (!tabId) return { success: true, action: "unlock", locked: false, message: "No locked Studio tab found." };
+    await ytDeepLockRelease(tabId, { forceUnlock: true });
+    return { success: true, action: "unlock", tab_id: tabId, locked: false };
+  }
+
+  throw new Error('Invalid yt_lock_tab action. Use "lock", "unlock", "pause", "resume", "dock", "ensure", or "status".');
+}
+
+async function ytRecoverUploads(args = {}) {
+  const st = await getStorage(["yt_upload_checkpoints", "yt_default_channel"]);
+  const map = (st.yt_upload_checkpoints && typeof st.yt_upload_checkpoints === "object") ? { ...st.yt_upload_checkpoints } : {};
+
+  if (args.clear_job_id && map[args.clear_job_id]) {
+    delete map[args.clear_job_id];
+    await setStorage({ yt_upload_checkpoints: map });
+    return { success: true, cleared: args.clear_job_id, remaining: Object.keys(map).length };
+  }
+  if (args.clear_completed) {
+    for (const [k, v] of Object.entries(map)) {
+      if (v && (v.stage === "submitted_verified" || v.stage === "draft_saved" || v.stage === "failed_before_submit")) {
+        delete map[k];
+      }
+    }
+    await setStorage({ yt_upload_checkpoints: map });
+  }
+
+  const now = Date.now();
+  const staleMs = 5 * 60000;
+  let dirty = false;
+  const entries = Object.values(map).map((cp) => {
+    const out = { ...cp };
+    if (out.stage && !["submitted_verified", "draft_saved", "failed_before_submit", "interrupted_recoverable"].includes(out.stage)) {
+      if ((now - (out.updated_at || 0)) > staleMs) {
+        out.stage = "interrupted_recoverable";
+        out.recovery_hint = out.video_id
+          ? `Draft already created in Studio (${out.video_url || `${YT_ORIGIN}/video/${out.video_id}/edit`}). Complete via yt_update_video.`
+          : "Interrupted before video ID assignment; safe to re-run yt_publish.";
+        map[out.job_id] = out;
+        dirty = true;
+      }
+    }
+    return out;
+  }).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+
+  if (dirty) await setStorage({ yt_upload_checkpoints: map });
+
+  return {
+    success: true,
+    count: entries.length,
+    channel: st.yt_default_channel || null,
+    checkpoints: entries
+  };
+}
+
+// ===========================================================================
+// File Capture & Large-File Upload Engine (Video, Thumbnail, SRT Subtitles)
+// ===========================================================================
+
+async function ytInstallFileCapture(tabId) {
+  await ytExec(tabId, () => {
+    window.__agYtCap = null;
+    if (!window.__agYtOrigClick) window.__agYtOrigClick = HTMLInputElement.prototype.click;
+    if (!window.__agYtOrigPicker) window.__agYtOrigPicker = HTMLInputElement.prototype.showPicker || null;
+    HTMLInputElement.prototype.click = function (...a) {
+      if (this.type === "file") { window.__agYtCap = this; return; }
+      return window.__agYtOrigClick.apply(this, a);
+    };
+    HTMLInputElement.prototype.showPicker = function (...a) {
+      if (this.type === "file") { window.__agYtCap = this; return; }
+      return window.__agYtOrigPicker && window.__agYtOrigPicker.apply(this, a);
+    };
+  });
+}
+
+async function ytRestoreFileCapture(tabId) {
+  await ytExec(tabId, () => {
+    if (window.__agYtOrigClick) HTMLInputElement.prototype.click = window.__agYtOrigClick;
+    if (window.__agYtOrigPicker) HTMLInputElement.prototype.showPicker = window.__agYtOrigPicker;
+  }).catch(() => {});
+}
+
+async function ytFindInputsDeep(tabId, acceptHint = "") {
+  return await ytExec(tabId, (hint) => {
+    const found = [];
+    const walk = (root) => {
+      if (!root) return;
+      for (const el of root.querySelectorAll('input[type="file"]')) {
+        const acc = el.getAttribute("accept") || "";
+        if (!hint || acc.toLowerCase().includes(hint.toLowerCase()) || el.id === hint || el.name === hint) {
+          found.push({ id: el.id || "", name: el.name || "", accept: acc });
+        }
+      }
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walk(n.shadowRoot); n = tw.nextNode(); }
+    };
+    walk(document);
+    return found;
+  }, [acceptHint]);
+}
+
+async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHint = "", containerSelector = "") {
+  await ytExec(tabId, () => { window.__agYtBuf = []; });
+  const raw = await chrome.antigem.readFile({ path: file.path, encoding: "base64" });
+  const b64 = typeof raw === "string" ? raw : raw && raw.data;
+  if (!b64) throw new Error(`Could not read local file: ${file.path}`);
+
+  for (let off = 0; off < b64.length; off += YT_CHUNK) {
+    const part = b64.slice(off, off + YT_CHUNK);
+    await ytExec(tabId, (p) => {
+      const bin = atob(p);
+      const u = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+      window.__agYtBuf.push(u);
+    }, [part]);
+  }
+
+  return await ytExec(tabId, (meta, mode, hint, cSel) => {
+    const findContainer = (sel, root = document) => {
+      if (!root || !sel) return null;
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) {
+        if (n.shadowRoot) { const hit = findContainer(sel, n.shadowRoot); if (hit) return hit; }
+        n = tw.nextNode();
+      }
+      return null;
+    };
+    const findDeepInput = (root) => {
+      if (!root) return null;
+      const all = [...root.querySelectorAll('input[type="file"]')];
+      for (const el of all) {
+        const acc = (el.getAttribute("accept") || "").toLowerCase();
+        if (!hint || acc.includes(hint.toLowerCase()) || el.id === hint || el.name === hint) return el;
+      }
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) {
+        if (n.shadowRoot) { const hit = findDeepInput(n.shadowRoot); if (hit) return hit; }
+        n = tw.nextNode();
+      }
+      return null;
+    };
+
+    const scopedRoot = cSel ? (findContainer(cSel, document)?.shadowRoot || findContainer(cSel, document)) : null;
+    const inp = mode === "captured"
+      ? (window.__agYtCap || (scopedRoot && findDeepInput(scopedRoot)) || findDeepInput(document))
+      : ((scopedRoot && findDeepInput(scopedRoot)) || findDeepInput(document));
+    if (!inp) return { ok: false, error: "file input not found" };
+
+    const dt = new DataTransfer();
+    dt.items.add(new File(window.__agYtBuf || [], meta.filename, { type: meta.mimeType, lastModified: Date.now() }));
+    window.__agYtBuf = [];
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    inp.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    return { ok: true, count: inp.files.length, id: inp.id || "", accept: inp.accept || "", scoped: Boolean(scopedRoot) };
+  }, [{ filename: file.filename, mimeType: file.mimeType }, targetMode, acceptHint, containerSelector]);
+}
+
+async function ytGetElementCenterPoint(tabId, selectors, attrVal = "1") {
+  return await ytExec(tabId, (sels, val) => {
+    const walk = (sel, root = document) => {
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    let el = null;
+    for (const s of sels) {
+      el = walk(s);
+      if (el) break;
+    }
+    if (!el) return { ok: false };
+    try { el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); } catch (_) {}
+    el.setAttribute("data-ag-yt-upload", val);
+    const r = el.getBoundingClientRect();
+    const v = window.visualViewport;
+    const vw = Math.max(1, (v && v.width) || window.innerWidth || 1280);
+    const vh = Math.max(1, (v && v.height) || window.innerHeight || 800);
+    const ox = (v && v.offsetLeft) || 0;
+    const oy = (v && v.offsetTop) || 0;
+    const fx = r.width > 0 ? Math.min(0.992, Math.max(0.008, (r.left + r.width / 2 - ox) / vw)) : undefined;
+    const fy = r.height > 0 ? Math.min(0.992, Math.max(0.008, (r.top + r.height / 2 - oy) / vh)) : undefined;
+    return {
+      ok: true,
+      selector: '[data-ag-yt-upload="' + val + '"]',
+      point: (fx != null && fy != null) ? { fx, fy } : undefined
+    };
+  }, [selectors, attrVal]).catch(() => ({ ok: false }));
+}
+
+async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
+  const file = await resolveLocalFile(rawPath, true);
+  let sz = file.size;
+  if (!sz && chrome.antigem && chrome.antigem.stat) {
+    sz = (await chrome.antigem.stat({ path: file.path }).catch(() => ({}))).size || 0;
+  }
+
+  // Wait for upload modal file picker or #select-files-button
+  const ready = await ytWaitFor(tabId, () => {
+    const walk = (sel, root = document) => {
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const inp = walk('ytcp-uploads-file-picker input[type="file"], input[type="file"][name="Filedata"], input[type="file"]');
+    const btn = walk('#select-files-button, ytcp-uploads-file-picker #select-files-button');
+    return inp || btn ? { ok: true, hasInput: !!inp, hasBtn: !!btn } : null;
+  }, [], 15000, 400);
+
+  if (!ready || !ready.ok) {
+    throw new Error("YouTube Studio upload dialog did not open (#select-files-button not found).");
+  }
+
+  if ((sz > YT_BIG_FILE || preferChooser || YT_FORCE_CHOOSER) && chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+    const target = await ytGetElementCenterPoint(tabId, [
+      '#select-files-button button',
+      '#select-files-button',
+      'ytcp-uploads-file-picker input[type="file"]'
+    ], "video");
+    if (target && target.ok) {
+      const up = await chrome.antigem.uploadFiles({
+        tabId,
+        files: [file.path],
+        selector: target.selector,
+        point: target.point,
+        method: "chooser",
+        timeoutMs: 20000
+      }).catch((e) => ({ error: e.message }));
+      if (up && !up.error) return { ok: true, method: "antigem_chooser", file: file.filename, bytes: sz };
+    }
+  }
+
+  // Standard DataTransfer via direct or captured file input
+  await ytInstallFileCapture(tabId);
+  try {
+    let pushed = await ytPushFileToInput(tabId, file, "direct", "Filedata");
+    if (!pushed || !pushed.ok) {
+      // Click Select Files button so file input gets captured
+      await ytExec(tabId, () => {
+        const walk = (sel, root = document) => {
+          try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        const btn = walk('#select-files-button button, #select-files-button');
+        if (btn) btn.click();
+      });
+      await YT_W(600);
+      pushed = await ytPushFileToInput(tabId, file, "captured", "");
+    }
+    if (!pushed || !pushed.ok) {
+      if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+        const up = await chrome.antigem.uploadFiles({
+          tabId, files: [file.path], method: "drop", selector: 'input[type="file"]'
+        }).catch((e) => ({ error: e.message }));
+        if (up && !up.error) return { ok: true, method: "antigem_drop", file: file.filename, bytes: sz };
+      }
+      throw new Error(`Could not attach video to YouTube Studio (${pushed && pushed.error || "input not found"}).`);
+    }
+    return { ok: true, method: "data_transfer", file: file.filename, bytes: sz };
+  } finally {
+    await ytRestoreFileCapture(tabId);
+  }
+}
+
+// ===========================================================================
+// Shadow-DOM Action Helpers (Click, Textbox Write, Dropdown, Radio)
+// ===========================================================================
+
+async function ytClickDeep(tabId, selectors, textRegex = null, opts = {}) {
+  if (opts && opts.blurFirst) await ytBlurKeyboardAndSettle(tabId);
+  const prep = await ytExec(tabId, (sels, reSrc, deferClick) => {
+    const re = reSrc ? new RegExp(reSrc, "i") : null;
+    const vis = (el) => {
+      const b = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return b.width > 1 && b.height > 1 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity || 1) >= 0.01;
+    };
+    const walk = (root, out = []) => {
+      if (!root) return out;
+      for (const s of sels) {
+        try { for (const el of root.querySelectorAll(s)) out.push(el); } catch (_) {}
+      }
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walk(n.shadowRoot, out); n = tw.nextNode(); }
+      return out;
+    };
+    const list = walk(document);
+    const inActiveScope = (el) => Boolean(el.closest && el.closest("ytcp-uploads-dialog, tp-yt-paper-dialog, ytcp-video-visibility-select, ytcp-text-menu, ytcp-playlist-dialog, ytcp-video-metadata-editor"));
+
+    const candidates = list.filter((e) => {
+      if (!vis(e)) return false;
+      if (!re) return true;
+      const t = (e.getAttribute("aria-label") || e.innerText || e.textContent || "").replace(/\s+/g, " ").trim();
+      return re.test(t);
+    });
+    candidates.sort((a, b) => (inActiveScope(b) ? 1 : 0) - (inActiveScope(a) ? 1 : 0));
+    const target = candidates.find((e) => e.getAttribute("aria-disabled") !== "true" && !e.disabled) || candidates[0];
+    if (!target) return { clicked: false };
+    if (target.getAttribute("aria-disabled") === "true" || target.disabled) {
+      return { clicked: false, disabled: true, label: (target.innerText || "").trim() };
+    }
+
+    const innerBtn = (target.shadowRoot && target.shadowRoot.querySelector("button, #radioContainer, #checkboxContainer")) || target;
+    try { innerBtn.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (_) {}
+    // Nudge scrollable container clear of fixed dialog header/footer in mobile desktop mode
+    const v = window.visualViewport;
+    const vw = (v && v.width) || window.innerWidth || 1280;
+    const vh = (v && v.height) || window.innerHeight || 800;
+    const ox = (v && v.offsetLeft) || 0;
+    const oy = (v && v.offsetTop) || 0;
+    let br = innerBtn.getBoundingClientRect();
+    if (br.top < 72 || br.bottom > vh - 80) {
+      let p = innerBtn.parentElement || (innerBtn.getRootNode && innerBtn.getRootNode().host);
+      while (p && p !== document.body) {
+        try {
+          const st = getComputedStyle(p);
+          if ((st.overflowY === "auto" || st.overflowY === "scroll") && p.scrollHeight > p.clientHeight + 20) {
+            const targetCenter = br.top + br.height / 2;
+            p.scrollTop += targetCenter - vh / 2;
+            break;
+          }
+        } catch (_) {}
+        p = p.parentElement || (p.getRootNode && p.getRootNode().host);
+      }
+      br = innerBtn.getBoundingClientRect();
+    }
+    const tapCoords = {
+      fx: Math.max(0.008, Math.min(0.992, (br.left + br.width / 2 - ox) / vw)),
+      fy: Math.max(0.008, Math.min(0.992, (br.top + br.height / 2 - oy) / vh)),
+      x: Math.round(br.left + br.width / 2),
+      y: Math.round(br.top + br.height / 2)
+    };
+    const label = (target.getAttribute("aria-label") || target.innerText || target.id || "").replace(/\s+/g, " ").trim().slice(0, 60);
+
+    document.querySelectorAll('[data-ag-yt-tap="1"]').forEach((x) => x.removeAttribute("data-ag-yt-tap"));
+    if (deferClick) {
+      innerBtn.setAttribute("data-ag-yt-tap", "1");
+      return { found: true, deferred: true, label, tapCoords };
+    }
+    innerBtn.click();
+    return { clicked: true, label, tapCoords };
+  }, [Array.isArray(selectors) ? selectors : [selectors], textRegex, Boolean(opts && opts.preferTrustedTap)]).catch(() => ({ clicked: false }));
+
+  if (prep && prep.deferred && prep.found) {
+    let tapped = prep.tapCoords ? await ytTrustedTap(tabId, prep.tapCoords) : false;
+    if (!tapped) {
+      await ytExec(tabId, () => {
+        const el = document.querySelector('[data-ag-yt-tap="1"]');
+        if (el) {
+          el.removeAttribute("data-ag-yt-tap");
+          try { el.click(); } catch (_) {}
+          return true;
+        }
+        // Check inside Shadow DOM too
+        const walkTap = (root) => {
+          const hit = root.querySelector('[data-ag-yt-tap="1"]');
+          if (hit) return hit;
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walkTap(n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        const deepHit = walkTap(document);
+        if (deepHit) {
+          deepHit.removeAttribute("data-ag-yt-tap");
+          try { deepHit.click(); } catch (_) {}
+          return true;
+        }
+        return false;
+      }).catch(() => false);
+    } else {
+      await ytExec(tabId, () => {
+        const walkClean = (root) => {
+          root.querySelectorAll('[data-ag-yt-tap="1"]').forEach((x) => x.removeAttribute("data-ag-yt-tap"));
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) walkClean(n.shadowRoot); n = tw.nextNode(); }
+        };
+        walkClean(document);
+      }).catch(() => {});
+    }
+    return { clicked: true, label: prep.label, tapCoords: prep.tapCoords, method: tapped ? "trusted_tap" : "dom_click" };
+  }
+  return prep || { clicked: false };
+}
+
+function ytNormalizeCompare(s) {
+  return String(s || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function ytVerifyTextValue(actual, expected, { stemHint = "", checkTitleLength = false } = {}) {
+  const a = ytNormalizeCompare(actual);
+  const expNorm = ytNormalizeCompare(expected);
+  const lines = String(expected || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) {
+    return { ok: true, duplicated: false, headOk: true, tailOk: true, lengthOk: true, stemOk: true, actualLen: a.length };
+  }
+  const head = ytNormalizeCompare(lines[0]).slice(0, 24);
+  const tail = ytNormalizeCompare(lines[lines.length - 1]).slice(-18);
+  const headCount = head ? a.split(head).length - 1 : 1;
+  const expectedHeadCount = head ? Math.max(1, expNorm.split(head).length - 1) : 1;
+  const headOk = Boolean(a.length >= Math.min(4, expNorm.length) && (!head || headCount >= 1));
+  const duplicated = Boolean(head && headCount > expectedHeadCount);
+  const tailOk = expNorm.length <= 24 || !tail || a.includes(tail);
+  const lengthOk = !checkTitleLength || a.length <= expNorm.length + 6;
+  const stemNorm = ytNormalizeCompare(stemHint);
+  const stemOk = !stemNorm || !checkTitleLength || expNorm.includes(stemNorm) || !a.startsWith(stemNorm);
+  return {
+    ok: headOk && !duplicated && tailOk && lengthOk && stemOk,
+    duplicated,
+    headOk,
+    tailOk,
+    lengthOk,
+    stemOk,
+    actualLen: a.length
+  };
+}
+
+function ytImgSizeFromDataUrl(url) {
+  try {
+    const b64 = String(url || "").split(",")[1];
+    if (!b64) return null;
+    const bin = atob(b64.slice(0, 65536));
+    if (bin.charCodeAt(0) === 0x89 && bin.charCodeAt(1) === 0x50) {
+      return {
+        w: ((bin.charCodeAt(16) << 24) | (bin.charCodeAt(17) << 16) | (bin.charCodeAt(18) << 8) | bin.charCodeAt(19)) >>> 0,
+        h: ((bin.charCodeAt(20) << 24) | (bin.charCodeAt(21) << 16) | (bin.charCodeAt(22) << 8) | bin.charCodeAt(23)) >>> 0
+      };
+    }
+    let i = 2;
+    while (i + 9 < bin.length) {
+      if (bin.charCodeAt(i) !== 0xFF) { i++; continue; }
+      const m = bin.charCodeAt(i + 1);
+      if (m >= 0xC0 && m <= 0xC3) {
+        return {
+          h: (bin.charCodeAt(i + 5) << 8) | bin.charCodeAt(i + 6),
+          w: (bin.charCodeAt(i + 7) << 8) | bin.charCodeAt(i + 8)
+        };
+      }
+      i += 2 + Math.max(2, (bin.charCodeAt(i + 2) << 8) | bin.charCodeAt(i + 3));
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function ytArmTapProbe(tabId) {
+  return await ytExec(tabId, () => {
+    const p = window.__agYtTapProbe || (window.__agYtTapProbe = { seq: 0, seenSeq: 0, events: 0, armed: false });
+    if (!p.armed) {
+      p.armed = true;
+      const onTap = () => { p.seenSeq = p.seq; p.events++; };
+      for (const ev of ["pointerdown", "mousedown", "click", "touchstart", "focusin"]) {
+        window.addEventListener(ev, onTap, true);
+      }
+    }
+    p.seq += 1;
+    const v = window.visualViewport;
+    return {
+      seq: p.seq,
+      vw: Math.max(1, (v && v.width) || window.innerWidth || 1280),
+      vh: Math.max(1, (v && v.height) || window.innerHeight || 800),
+      ox: (v && v.offsetLeft) || 0,
+      oy: (v && v.offsetTop) || 0
+    };
+  }).catch(() => null);
+}
+
+async function ytCheckTapProbe(tabId, seq) {
+  if (!seq) return true;
+  for (const waitMs of [25, 65]) {
+    await YT_W(waitMs);
+    const seen = await ytExec(tabId, (targetSeq) => {
+      const p = window.__agYtTapProbe;
+      return Boolean(p && p.seenSeq >= targetSeq);
+    }, [seq]).catch(() => false);
+    if (seen) return true;
+  }
+  return false;
+}
+
+async function ytTrustedTap(tabId, coords) {
+  if (!coords) return false;
+  const hasFrac = typeof coords.fx === "number" && Number.isFinite(coords.fx) && typeof coords.fy === "number" && Number.isFinite(coords.fy);
+  const hasPx = typeof coords.x === "number" && Number.isFinite(coords.x) && typeof coords.y === "number" && Number.isFinite(coords.y);
+  if (!hasFrac && !hasPx) return false;
+
+  const fx = hasFrac ? Math.max(0.008, Math.min(0.992, coords.fx)) : null;
+  const fy = hasFrac ? Math.max(0.008, Math.min(0.992, coords.fy)) : null;
+  let shotDims = null;
+
+  // Activate tab and capture a low-quality frame so desktop WebView native tap calibration lands cleanly.
+  if (chrome.tabs && typeof chrome.tabs.captureVisibleTab === "function") {
+    const tabInfo = await chrome.tabs.get(tabId).catch(() => null);
+    await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+    const dataUrl = await chrome.tabs.captureVisibleTab((tabInfo && tabInfo.windowId) ?? null, { format: "jpeg", quality: 15 }).catch(() => null);
+    if (dataUrl) shotDims = ytImgSizeFromDataUrl(dataUrl);
+  }
+
+  const probe = await ytArmTapProbe(tabId);
+  const vw = (probe && probe.vw) || 1280;
+  const vh = (probe && probe.vh) || 800;
+  const cssX = hasPx ? Math.round(coords.x) : Math.round(fx * vw + ((probe && probe.ox) || 0));
+  const cssY = hasPx ? Math.round(coords.y) : Math.round(fy * vh + ((probe && probe.oy) || 0));
+
+  if (hasFrac && chrome.antigem && typeof chrome.antigem.automation === "function") {
+    try {
+      await chrome.antigem.automation({ tabId, busy: true, tap: { fx, fy } });
+      if (await ytCheckTapProbe(tabId, probe && probe.seq)) return true;
+    } catch (_) {}
+  }
+
+  if (await ensureDebuggerAttached(tabId)) {
+    try {
+      const dispatchCdpTap = async (x, y) => {
+        const cdpProbe = await ytArmTapProbe(tabId);
+        for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+          await chrome.debugger.sendCommand({ tabId }, "Input.dispatchMouseEvent", {
+            type,
+            x,
+            y,
+            button: "left",
+            clickCount: 1,
+            buttons: type === "mousePressed" ? 1 : 0
+          });
+        }
+        return await ytCheckTapProbe(tabId, cdpProbe && cdpProbe.seq);
+      };
+
+      let zoom = 1;
+      try { if (chrome.tabs && typeof chrome.tabs.getZoom === "function") zoom = (await chrome.tabs.getZoom(tabId)) || 1; } catch (_) {}
+      const zoomedX = Math.round(cssX * (Math.abs(zoom - 1) > 0.01 ? zoom : 1));
+      const zoomedY = Math.round(cssY * (Math.abs(zoom - 1) > 0.01 ? zoom : 1));
+      if (await dispatchCdpTap(zoomedX, zoomedY)) return true;
+
+      if (hasFrac && shotDims && shotDims.w > 0 && shotDims.h > 0) {
+        const shotX = Math.round(fx * shotDims.w);
+        const shotY = Math.round(fy * shotDims.h);
+        if ((shotX !== zoomedX || shotY !== zoomedY) && await dispatchCdpTap(shotX, shotY)) return true;
+      }
+    } catch (_) {} finally {
+      await releaseDebugger(tabId);
+    }
+  }
+
+  if (hasPx && chrome.antigem && typeof chrome.antigem.automation === "function") {
+    try {
+      const pxProbe = await ytArmTapProbe(tabId);
+      await chrome.antigem.automation({ tabId, busy: true, tap: { x: cssX, y: cssY, ...(hasFrac ? { fx, fy } : {}) } });
+      if (await ytCheckTapProbe(tabId, pxProbe && pxProbe.seq)) return true;
+    } catch (_) {}
+  }
+
+  return false;
+}
+
+async function ytBlurKeyboardAndSettle(tabId) {
+  try {
+    await ytExec(tabId, () => {
+      try {
+        let a = document.activeElement;
+        while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+        if (a && typeof a.blur === "function" && a !== document.body && a !== document.documentElement) {
+          a.blur();
+        }
+        window.getSelection()?.removeAllRanges();
+      } catch (_) {}
+    });
+    await YT_W(150);
+  } catch (_) {}
+}
+
+async function ytWriteTextbox(tabId, selectors, text, dbg, { maxLen = 5000, label = "field", stemHint = "" } = {}) {
+  let raw = String(text || "").replace(/\r\n/g, "\n");
+  if (label === "title") raw = raw.replace(/\n+/g, " ");
+  const clean = raw.slice(0, maxLen).trim();
+  if (!clean) return { ok: true, skipped: true };
+
+  const extraSelectors =
+    label === "title"
+      ? [
+          "ytcp-video-title ytcp-social-suggestions-textbox #textbox",
+          "ytcp-video-title #textbox",
+          "#title-textarea ytcp-social-suggestions-textbox #textbox",
+          '#title-textarea [contenteditable="true"]',
+          'ytcp-social-suggestions-textbox#title-textarea #textbox',
+          '[aria-label*="Add a title" i]',
+          '[aria-label*="title that describes" i]'
+        ]
+      : label === "description"
+        ? [
+            "ytcp-video-description ytcp-social-suggestions-textbox #textbox",
+            "ytcp-video-description #textbox",
+            "#description-textarea ytcp-social-suggestions-textbox #textbox",
+            '#description-textarea [contenteditable="true"]',
+            'ytcp-social-suggestions-textbox#description-textarea #textbox',
+            '[aria-label*="Tell viewers" i]',
+            '[aria-label*="description" i]'
+          ]
+        : [];
+  const allSelectors = [...new Set([...(Array.isArray(selectors) ? selectors : [selectors]), ...extraSelectors])];
+  const checkTitleLength = label === "title";
+  const expectsMultiline = label !== "title" && clean.includes("\n");
+
+  let lastExecErr = null;
+  const runBoxOp = async (mode, valStr = "") => {
+    return await ytExec(tabId, (sels, opMode, val, lbl) => {
+      const isVis = (el) => {
+        if (!el) return false;
+        const b = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return b.width > 20 && b.height > 10 && st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity || 1) >= 0.01;
+      };
+      const isExcluded = (el) => {
+        if (!el) return true;
+        const aria = (el.getAttribute("aria-label") || "").toLowerCase();
+        if (el.closest('[role="search"], ytcp-omnisearch') || /search/i.test(aria)) return true;
+        if (lbl === "title" && el.closest("#description-textarea, ytcp-video-description")) return true;
+        if (lbl === "description" && el.closest("#title-textarea, ytcp-video-title")) return true;
+        return false;
+      };
+      const collectRoots = () => {
+        const prioritized = [];
+        const walkScopes = (root) => {
+          if (!root) return;
+          try {
+            for (const d of root.querySelectorAll("ytcp-uploads-dialog, ytcp-video-metadata-details, ytcp-video-metadata-editor")) {
+              if (isVis(d)) prioritized.push(d);
+            }
+          } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) walkScopes(n.shadowRoot); n = tw.nextNode(); }
+        };
+        walkScopes(document);
+        return prioritized.length ? [...prioritized, document] : [document];
+      };
+      const findInRoot = (sel, root) => {
+        if (!root) return null;
+        try {
+          for (const el of root.querySelectorAll(sel)) {
+            if (isVis(el) && !isExcluded(el)) return el;
+          }
+        } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) {
+          if (n.shadowRoot) {
+            const hit = findInRoot(sel, n.shadowRoot);
+            if (hit) return hit;
+          }
+          n = tw.nextNode();
+        }
+        return null;
+      };
+      let el = null;
+      for (const scope of collectRoots()) {
+        for (const s of sels) {
+          el = findInRoot(s, scope.shadowRoot || scope) || (scope !== document ? findInRoot(s, scope) : null);
+          if (el) break;
+        }
+        if (el) break;
+      }
+      if (!el) return { found: false };
+
+      if (opMode !== "verify") {
+        try { el.scrollIntoView({ block: "center", inline: "nearest" }); } catch (_) {}
+      }
+      const r = el.getBoundingClientRect();
+      const v = window.visualViewport;
+      const vw = (v && v.width) || window.innerWidth || 1;
+      const vh = (v && v.height) || window.innerHeight || 1;
+      const ox = (v && v.offsetLeft) || 0;
+      const oy = (v && v.offsetTop) || 0;
+      const tapCoords = {
+        fx: Math.max(0.008, Math.min(0.992, (r.left + Math.min(48, Math.max(12, r.width * 0.25)) - ox) / vw)),
+        fy: Math.max(0.008, Math.min(0.992, (r.top + Math.min(20, Math.max(8, r.height * 0.5)) - oy) / vh))
+      };
+
+      const isInput = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+      const readText = () =>
+        String(isInput ? el.value || "" : el.innerText || el.textContent || "")
+          .replace(/[\u200B-\u200D\uFEFF]/g, "")
+          .trim();
+      const deepActive = () => {
+        let a = document.activeElement;
+        while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+        return a;
+      };
+      const placeCaret = () => {
+        el.focus({ preventScroll: true });
+        if (!isInput) {
+          try {
+            const rng = document.createRange();
+            rng.selectNodeContents(el);
+            rng.collapse(false);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(rng);
+          } catch (_) {}
+        }
+      };
+      const setNativeInput = (target, value) => {
+        const proto = target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        if (setter) setter.call(target, value);
+        else target.value = value;
+      };
+      const dispatchSyncEvents = (inputType, data) => {
+        try {
+          el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType, data }));
+        } catch (_) {
+          el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        }
+        el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+      };
+      const clearEl = () => {
+        el.focus({ preventScroll: true });
+        if (isInput) {
+          setNativeInput(el, "");
+          dispatchSyncEvents("deleteContentBackward", "");
+          return;
+        }
+        try {
+          const rng = document.createRange();
+          rng.selectNodeContents(el);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(rng);
+          document.execCommand("selectAll", false, null);
+          document.execCommand("delete", false, null);
+        } catch (_) {}
+        if (readText()) {
+          el.textContent = "";
+        }
+        try {
+          el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "deleteContentBackward", data: "" }));
+        } catch (_) {}
+      };
+
+      if (opMode === "focus") {
+        placeCaret();
+        return { found: true, isInput, tapCoords, hasFocus: deepActive() === el, text: readText() };
+      }
+      if (opMode === "clear") {
+        clearEl();
+        return { found: true, isInput, tapCoords, hasFocus: deepActive() === el, text: readText() };
+      }
+      if (opMode === "paste") {
+        clearEl();
+        placeCaret();
+        if (isInput) {
+          setNativeInput(el, val);
+          dispatchSyncEvents("insertFromPaste", val);
+        } else {
+          try {
+            const dt = new DataTransfer();
+            dt.setData("text/plain", val);
+            el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true, composed: true }));
+          } catch (_) {}
+          if (readText()) dispatchSyncEvents("insertFromPaste", val);
+        }
+        return { found: true, isInput, tapCoords, text: readText() };
+      }
+      if (opMode === "lines") {
+        clearEl();
+        placeCaret();
+        if (isInput) {
+          setNativeInput(el, val);
+          dispatchSyncEvents("insertText", val);
+        } else {
+          const lines = val.split("\n");
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i]) document.execCommand("insertText", false, lines[i]);
+            if (i < lines.length - 1) {
+              const okPara = document.execCommand("insertParagraph", false, null);
+              if (!okPara) document.execCommand("insertLineBreak", false, null);
+            }
+          }
+          if (readText()) dispatchSyncEvents("insertText", val);
+        }
+        return { found: true, isInput, tapCoords, text: readText() };
+      }
+      if (opMode === "direct") {
+        clearEl();
+        placeCaret();
+        if (isInput) setNativeInput(el, val);
+        else el.textContent = val;
+        dispatchSyncEvents("insertText", val);
+        return { found: true, isInput, tapCoords, text: readText() };
+      }
+      if (opMode === "commit") {
+        el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+        try { el.blur(); } catch (_) {}
+        return { found: true, isInput, tapCoords, text: readText() };
+      }
+      return { found: true, isInput, tapCoords, hasFocus: deepActive() === el, text: readText() };
+    }, [allSelectors, mode, valStr, label]).catch((e) => {
+      lastExecErr = e && e.message ? e.message : String(e);
+      return { found: false, error: lastExecErr };
+    });
+  };
+
+  // Wait up to 4.5s for textbox to mount cleanly
+  let boxState = null;
+  const mountDeadline = Date.now() + 4500;
+  while (Date.now() < mountDeadline) {
+    boxState = await runBoxOp("focus");
+    if (boxState && boxState.found) break;
+    await YT_W(250);
+  }
+  if (!boxState || !boxState.found) {
+    throw new Error(`YouTube Studio ${label} textbox not found.${lastExecErr ? ` (${lastExecErr})` : ""}`);
+  }
+
+  const writeOnce = async () => {
+    // Grant real user activation/focus before insertion tiers
+    if (boxState && boxState.tapCoords) {
+      await ytTrustedTap(tabId, boxState.tapCoords);
+      await YT_W(140);
+    }
+
+    // Tier 1 & 2: Synthetic ClipboardEvent("paste") -> clean line-by-line execCommand
+    for (const mode of ["paste", "lines"]) {
+      const st = await runBoxOp(mode, clean);
+      if (!st || !st.found) continue;
+      await YT_W(160);
+      const stCheck = await runBoxOp("verify");
+      const textAfter = (stCheck && stCheck.text) || st.text || "";
+      const v = ytVerifyTextValue(textAfter, clean, { stemHint, checkTitleLength });
+      if (v.ok) {
+        return { ok: true, method: st.isInput ? "native_input" : mode, text: textAfter };
+      }
+      if (st.isInput) break;
+    }
+
+    // Tier 3: Trusted tap + CDP Input.insertText line by line
+    if (dbg) {
+      const focused = await runBoxOp("focus");
+      if (focused && focused.tapCoords) {
+        await ytTrustedTap(tabId, focused.tapCoords);
+        await YT_W(140);
+      }
+      await runBoxOp("clear");
+      await ytSelectAll(tabId);
+      await ytKey(tabId, "Backspace");
+      await YT_W(100);
+      await runBoxOp("clear");
+
+      const rawLines = clean.split("\n");
+      for (let i = 0; i < rawLines.length; i++) {
+        if (rawLines[i]) await ytType(tabId, rawLines[i]);
+        if (i < rawLines.length - 1) await ytKey(tabId, "Enter");
+      }
+      await YT_W(240);
+      const stCheck = await runBoxOp("verify");
+      const textAfter = (stCheck && stCheck.text) || "";
+      const v = ytVerifyTextValue(textAfter, clean, { stemHint, checkTitleLength });
+      if (v.ok) {
+        return { ok: true, method: "cdp_lines", text: textAfter };
+      }
+    }
+
+    // Tier 4: Direct textContent/value setter + synthetic Polymer sync
+    const directSt = await runBoxOp("direct", clean);
+    await YT_W(180);
+    const directCheck = await runBoxOp("verify");
+    const directText = (directCheck && directCheck.text) || (directSt && directSt.text) || "";
+    const directV = ytVerifyTextValue(directText, clean, { stemHint, checkTitleLength });
+    if (directV.ok) {
+      return { ok: true, method: "direct_sync", text: directText };
+    }
+
+    return { ok: false, text: directText, verify: directV };
+  };
+
+  let attempt = await writeOnce();
+  if (!attempt.ok) {
+    await YT_W(350);
+    boxState = await runBoxOp("focus");
+    attempt = await writeOnce();
+  }
+  if (!attempt.ok) {
+    throw new Error(`YouTube Studio ${label} did not retain clean text (got "${String(attempt.text || "").slice(0, 60)}").`);
+  }
+
+  // Commit Polymer/Lit binding & re-verify after 700ms so late Studio filename prefill cannot overwrite Title/Desc
+  await runBoxOp("commit");
+  await YT_W(700);
+  const settled = await runBoxOp("verify");
+  const settledText = (settled && settled.text) || attempt.text || "";
+  const settledV = ytVerifyTextValue(settledText, clean, { stemHint, checkTitleLength });
+  let finalText = settledText;
+  let finalMethod = attempt.method;
+
+  if (!settledV.ok) {
+    boxState = await runBoxOp("focus");
+    const recovered = await writeOnce();
+    if (!recovered.ok) {
+      throw new Error(`YouTube Studio ${label} lost text after settle (got "${String(recovered.text || "").slice(0, 60)}").`);
+    }
+    await runBoxOp("commit");
+    await YT_W(400);
+    const postRecover = await runBoxOp("verify");
+    finalText = (postRecover && postRecover.text) || recovered.text || "";
+    const finalV = ytVerifyTextValue(finalText, clean, { stemHint, checkTitleLength });
+    if (!finalV.ok) {
+      throw new Error(`YouTube Studio ${label} failed stability check (got "${String(finalText).slice(0, 60)}").`);
+    }
+    finalMethod = `${recovered.method}_recovered`;
+  }
+
+  return {
+    ok: true,
+    method: finalMethod,
+    length: finalText.length,
+    text_head: finalText.slice(0, 40),
+    formatting_preserved: !expectsMultiline || /\n/.test(finalText),
+    stability_verified: true
+  };
+}
+
+// ===========================================================================
+// Metadata, Thumbnail, Show More, Video Elements, Checks, Visibility
+// ===========================================================================
+
+async function ytOptimizeThumbnailIfNeeded(tabId, file) {
+  if (!file || file.size <= YT_MAX_THUMB_BYTES) return { file, optimized: false };
+  if (!chrome.antigem || typeof chrome.antigem.readFile !== "function" || typeof chrome.antigem.writeFile !== "function") {
+    throw new Error(`Thumbnail file size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds YouTube's 2 MB limit.`);
+  }
+  const raw = await chrome.antigem.readFile({ path: file.path, encoding: "base64" });
+  const b64 = typeof raw === "string" ? raw : raw && raw.data;
+  if (!b64) throw new Error("Unable to read oversized thumbnail for compression.");
+
+  const startRes = await ytExec(tabId, (inB64, mime, maxBytes) => {
+    const jobKey = "__agYtThumbOptJob";
+    window[jobKey] = { done: false };
+    try {
+      const bin = atob(inB64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: mime || "image/png" });
+      const objUrl = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          URL.revokeObjectURL(objUrl);
+          let w = img.naturalWidth || 1280;
+          let h = img.naturalHeight || 720;
+          const scale = Math.min(1, 1920 / w, 1920 / h);
+          w = Math.max(320, Math.round(w * scale));
+          h = Math.max(320, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          for (const q of [0.92, 0.84, 0.76, 0.68, 0.58]) {
+            const dataUrl = canvas.toDataURL("image/jpeg", q);
+            const b64Out = dataUrl.split(",")[1] || "";
+            const estBytes = Math.floor(b64Out.length * 0.75);
+            if (estBytes <= maxBytes) {
+              window[jobKey] = { done: true, ok: true, b64: b64Out, bytes: estBytes, quality: q, width: w, height: h };
+              return;
+            }
+          }
+          const fallbackUrl = canvas.toDataURL("image/jpeg", 0.5);
+          const fb = fallbackUrl.split(",")[1] || "";
+          window[jobKey] = { done: true, ok: true, b64: fb, bytes: Math.floor(fb.length * 0.75), quality: 0.5, width: w, height: h };
+        } catch (err) {
+          window[jobKey] = { done: true, ok: false, error: err && err.message ? err.message : String(err) };
+        }
+      };
+      img.onerror = () => {
+        try { URL.revokeObjectURL(objUrl); } catch (_) {}
+        window[jobKey] = { done: true, ok: false, error: "Thumbnail image decode failed" };
+      };
+      img.src = objUrl;
+      return { started: true };
+    } catch (e) {
+      window[jobKey] = { done: true, ok: false, error: e && e.message ? e.message : String(e) };
+      return { started: false, error: window[jobKey].error };
+    }
+  }, [b64, file.mimeType, Math.floor(1.85 * 1024 * 1024)]).catch(() => ({ started: false }));
+
+  if (!startRes || !startRes.started) {
+    throw new Error(`Thumbnail optimization could not start (${(startRes && startRes.error) || "exec failed"}).`);
+  }
+
+  let outJpgB64 = null;
+  const deadline = Date.now() + 12000;
+  while (Date.now() < deadline) {
+    await YT_W(120);
+    const poll = await ytExec(tabId, () => {
+      const j = window.__agYtThumbOptJob;
+      if (j && j.done) {
+        try { delete window.__agYtThumbOptJob; } catch (_) {}
+        return j;
+      }
+      return { done: false };
+    }).catch(() => ({ done: false }));
+    if (poll && poll.done) {
+      outJpgB64 = poll;
+      break;
+    }
+  }
+  await ytExec(tabId, () => { try { delete window.__agYtThumbOptJob; } catch (_) {} }).catch(() => {});
+
+  if (!outJpgB64 || !outJpgB64.ok || !outJpgB64.b64 || outJpgB64.bytes > YT_MAX_THUMB_BYTES) {
+    throw new Error(`Thumbnail (${(file.size / (1024 * 1024)).toFixed(2)} MB) could not be compressed under 2 MB.`);
+  }
+  const stem = String(file.filename || "thumb").replace(/\.[^.]+$/, "");
+  const outPath = `~/yt-thumbs/${stem}_yt.jpg`;
+  const written = await chrome.antigem.writeFile({ path: outPath, data: outJpgB64.b64, encoding: "base64" });
+  const finalPath = (written && written.path) || outPath;
+  const optFile = await resolveLocalFile(finalPath, false);
+  return { file: optFile, optimized: true, original_bytes: file.size, optimized_bytes: optFile.size, quality: outJpgB64.quality };
+}
+
+async function ytSetThumbnail(tabId, thumbnailPath, opts = {}) {
+  const rawFile = await resolveLocalFile(thumbnailPath, false);
+  let file = rawFile;
+  let optimizedMeta = null;
+  if (rawFile.size > YT_MAX_THUMB_BYTES) {
+    if (opts.auto_optimize_thumbnail === false) {
+      throw new Error(`Thumbnail file size (${(rawFile.size / (1024 * 1024)).toFixed(2)} MB) exceeds YouTube's 2 MB limit.`);
+    }
+    const opt = await ytOptimizeThumbnailIfNeeded(tabId, rawFile);
+    file = opt.file;
+    optimizedMeta = { original_bytes: opt.original_bytes, optimized_bytes: opt.optimized_bytes, quality: opt.quality };
+  }
+
+  const check = await ytExec(tabId, () => {
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    const ed = walkAll("ytcp-video-thumbnail-editor")[0];
+    const bodyTxt = ed ? (ed.innerText || "") : "";
+    const blocked = /can['’]t change the thumbnail on your short|verify.*phone/i.test(bodyTxt);
+    const scopedInputs = ed ? walkAll('input#file-loader[type="file"], input[type="file"]', ed.shadowRoot || ed) : [];
+    const fallbackInputs = walkAll('ytcp-video-thumbnail-editor input[type="file"], input#file-loader[type="file"]');
+    return {
+      hasEditor: !!ed,
+      blocked,
+      blockedReason: blocked ? bodyTxt.slice(0, 120) : null,
+      hasInput: (scopedInputs.length + fallbackInputs.length) > 0
+    };
+  });
+
+  if (check && check.blocked && !check.hasInput) {
+    return { ok: false, status: "unavailable_in_studio", detail: check.blockedReason };
+  }
+  if (!check || !check.hasInput) {
+    return { ok: false, status: "thumbnail_input_not_found" };
+  }
+
+  let pushed = await ytPushFileToInput(tabId, file, "direct", "image", "ytcp-video-thumbnail-editor");
+  if ((!pushed || !pushed.ok) && chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+    const target = await ytGetElementCenterPoint(tabId, [
+      'ytcp-video-thumbnail-editor #select-button button',
+      'ytcp-video-thumbnail-editor button',
+      'ytcp-video-thumbnail-editor input#file-loader[type="file"]',
+      'ytcp-video-thumbnail-editor input[type="file"]'
+    ], "thumb");
+    if (target && target.ok) {
+      const up = await chrome.antigem.uploadFiles({
+        tabId,
+        files: [file.path],
+        selector: target.selector,
+        point: target.point,
+        method: "chooser",
+        timeoutMs: 15000
+      }).catch((e) => ({ error: e.message }));
+      if (up && !up.error) pushed = { ok: true, method: "antigem_chooser" };
+    }
+  }
+  if (!pushed || !pushed.ok) {
+    return { ok: false, status: "thumbnail_upload_failed", error: pushed && pushed.error };
+  }
+
+  const verified = await ytWaitFor(tabId, () => {
+    const walk = (sel, root = document) => {
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const ed = walk("ytcp-video-thumbnail-editor");
+    if (!ed) return { ok: true, preview_confirmed: false };
+    const edRoot = ed.shadowRoot || ed;
+    const txt = ed.innerText || "";
+    if (/file is larger than 2mb|verify|something went wrong|invalid file/i.test(txt)) {
+      return { ok: true, errorBanner: txt.slice(0, 140) };
+    }
+    const img = walk('img#img-with-fallback[src], img[src^="data:"], img[src^="blob:"], ytcp-thumbnail-uploader img[src]', edRoot);
+    const hasUploadedThumb = Boolean(img && (img.naturalWidth > 0 || (img.src || "").startsWith("blob:") || (img.src || "").startsWith("data:")));
+    return hasUploadedThumb ? { ok: true, preview_confirmed: true } : null;
+  }, [], 8000, 400);
+
+  if (verified && verified.errorBanner) {
+    return { ok: false, status: "thumbnail_warning", detail: verified.errorBanner };
+  }
+  return {
+    ok: true,
+    status: "uploaded",
+    file: file.filename,
+    path: file.path,
+    preview_confirmed: Boolean(verified && verified.preview_confirmed),
+    ...(optimizedMeta ? { optimized: optimizedMeta } : {})
+  };
+}
+
+async function ytClickRadioVerified(tabId, selectors, textRegex = null) {
+  await ytBlurKeyboardAndSettle(tabId);
+  const res = await ytExec(tabId, (sels, reSrc) => {
+    const re = reSrc ? new RegExp(reSrc, "i") : null;
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    const vis = (el) => {
+      const b = el.getBoundingClientRect();
+      return b.width > 1 && b.height > 1 && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none";
+    };
+    const pool = [];
+    for (const s of sels) pool.push(...walkAll(s));
+    const target = pool.find((el) => {
+      if (!vis(el)) return false;
+      if (!re) return true;
+      const t = (el.getAttribute("aria-label") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+      return re.test(t);
+    });
+    if (!target) return { clicked: false, checked: false };
+    const hitNode = (target.shadowRoot && target.shadowRoot.querySelector("#radioContainer, #offRadio")) || target;
+    try { target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (_) {}
+    const v = window.visualViewport;
+    const vw = (v && v.width) || window.innerWidth || 1;
+    const vh = (v && v.height) || window.innerHeight || 1;
+    const ox = (v && v.offsetLeft) || 0;
+    const oy = (v && v.offsetTop) || 0;
+    const br = hitNode.getBoundingClientRect();
+    const tapCoords = {
+      fx: Math.max(0.008, Math.min(0.992, (br.left + Math.min(24, Math.max(8, br.width * 0.25)) - ox) / vw)),
+      fy: Math.max(0.008, Math.min(0.992, (br.top + br.height / 2 - oy) / vh))
+    };
+
+    const alreadyChecked = target.hasAttribute("checked") || target.getAttribute("aria-checked") === "true";
+    if (alreadyChecked) return { clicked: true, checked: true, tapCoords };
+
+    target.click();
+    let checked = target.hasAttribute("checked") || target.getAttribute("aria-checked") === "true";
+    if (!checked && target.shadowRoot) {
+      const inner = target.shadowRoot.querySelector("#radioContainer, #offRadio, #ink");
+      if (inner) {
+        inner.click();
+        checked = target.hasAttribute("checked") || target.getAttribute("aria-checked") === "true";
+      }
+    }
+    return { clicked: true, checked, tapCoords };
+  }, [selectors, textRegex]).catch(() => ({ clicked: false, checked: false }));
+
+  if (res && res.clicked && !res.checked && res.tapCoords) {
+    await ytTrustedTap(tabId, res.tapCoords);
+    await YT_W(220);
+    const recheck = await ytExec(tabId, (sels, reSrc) => {
+      const re = reSrc ? new RegExp(reSrc, "i") : null;
+      const walkAll = (sel, root = document, acc = []) => {
+        try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+        return acc;
+      };
+      const pool = [];
+      for (const s of sels) pool.push(...walkAll(s));
+      const target = pool.find((el) => {
+        const b = el.getBoundingClientRect();
+        if (b.width <= 1 || b.height <= 1) return false;
+        if (!re) return true;
+        const t = (el.getAttribute("aria-label") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        return re.test(t);
+      });
+      return target ? Boolean(target.hasAttribute("checked") || target.getAttribute("aria-checked") === "true") : false;
+    }, [selectors, textRegex]).catch(() => false);
+    return { clicked: true, checked: Boolean(recheck), tapCoords: res.tapCoords };
+  }
+  return res;
+}
+
+async function ytSetAudienceKids(tabId, madeForKids) {
+  const wantMfk = Boolean(madeForKids);
+  const sel = wantMfk
+    ? [
+        'ytcp-audience-picker tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_MFK"]',
+        'tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_MFK"]',
+        'tp-yt-paper-radio-button[name="MADE_FOR_KIDS"]'
+      ]
+    : [
+        'ytcp-audience-picker tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]',
+        'tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]',
+        'tp-yt-paper-radio-button[name="NOT_MADE_FOR_KIDS"]'
+      ];
+  let kr = await ytClickRadioVerified(tabId, sel);
+  if (!kr.clicked) {
+    kr = await ytClickRadioVerified(
+      tabId,
+      ['ytcp-audience-picker tp-yt-paper-radio-button', 'ytcp-audience-picker [role="radio"]', 'tp-yt-paper-radio-button'],
+      wantMfk ? "Yes, it'?s made for kids" : "No, it'?s not made for kids"
+    );
+  }
+  await YT_W(220);
+  return { clicked: Boolean(kr && kr.clicked), checked: Boolean(kr && kr.checked), made_for_kids: wantMfk };
+}
+
+async function ytPickDropdownOption(tabId, triggerSelectors, patterns, dbg = false) {
+  let opened = await ytClickDeep(tabId, triggerSelectors, null, { blurFirst: true, preferTrustedTap: true });
+  if (!opened.clicked) return { ok: false, reason: "dropdown_not_found" };
+
+  const waitMenu = () => ytWaitFor(tabId, () => {
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    const items = walkAll("ytcp-text-menu tp-yt-paper-item, tp-yt-paper-listbox tp-yt-paper-item, tp-yt-paper-item")
+      .filter((el) => el.getBoundingClientRect().width > 10 && getComputedStyle(el).display !== "none");
+    return items.length > 0 ? { ok: true, count: items.length } : null;
+  }, [], 4000, 220);
+
+  let menuReady = await waitMenu();
+  if (!menuReady || !menuReady.ok) {
+    opened = await ytClickDeep(tabId, triggerSelectors, null, { blurFirst: true, preferTrustedTap: false });
+    menuReady = await waitMenu();
+  }
+
+  if (!menuReady || !menuReady.ok) {
+    if (dbg) await ytKey(tabId, "Escape").catch(() => {});
+    return { ok: false, reason: "dropdown_menu_did_not_open" };
+  }
+
+  const pickRes = await ytExec(tabId, (pats) => {
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    const items = walkAll("ytcp-text-menu tp-yt-paper-item, tp-yt-paper-listbox tp-yt-paper-item, tp-yt-paper-item")
+      .filter((el) => el.getBoundingClientRect().width > 10 && getComputedStyle(el).display !== "none");
+    for (const pat of pats) {
+      const re = new RegExp(pat, "i");
+      const hit = items.find((el) => {
+        const t = (el.innerText || el.textContent || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+        return re.test(t);
+      });
+      if (hit) {
+        hit.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        const v = window.visualViewport;
+        const vw = (v && v.width) || window.innerWidth || 1;
+        const vh = (v && v.height) || window.innerHeight || 1;
+        const ox = (v && v.offsetLeft) || 0;
+        const oy = (v && v.offsetTop) || 0;
+        const br = hit.getBoundingClientRect();
+        const tapCoords = {
+          fx: Math.max(0.008, Math.min(0.992, (br.left + br.width / 2 - ox) / vw)),
+          fy: Math.max(0.008, Math.min(0.992, (br.top + br.height / 2 - oy) / vh))
+        };
+        const txt = (hit.innerText || hit.textContent || "").replace(/\s+/g, " ").trim();
+        hit.click();
+        return { ok: true, selected: txt, tapCoords };
+      }
+    }
+    return { ok: false };
+  }, [patterns]).catch(() => ({ ok: false }));
+
+  if (!pickRes || !pickRes.ok) {
+    if (dbg) await ytKey(tabId, "Escape").catch(() => {});
+    return { ok: false, reason: "option_not_found" };
+  }
+  await YT_W(220);
+  // If menu is still open on Android WebView (DOM click ignored), tap the item natively
+  const stillOpen = await ytExec(tabId, () => {
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    return walkAll("ytcp-text-menu tp-yt-paper-item, tp-yt-paper-listbox tp-yt-paper-item")
+      .some((el) => el.getBoundingClientRect().width > 10 && getComputedStyle(el).display !== "none");
+  }).catch(() => false);
+  if (stillOpen && pickRes.tapCoords) {
+    await ytTrustedTap(tabId, pickRes.tapCoords);
+  }
+  await YT_W(300);
+  return { ok: true, selected: pickRes.selected };
+}
+
+async function ytSetPlaylists(tabId, playlists) {
+  if (!Array.isArray(playlists) || !playlists.length) return { skipped: true };
+  const opened = await ytClickDeep(tabId, ["ytcp-video-metadata-playlists ytcp-dropdown-trigger", "ytcp-video-metadata-playlists .dropdown-trigger"]);
+  if (!opened.clicked) return { ok: false, reason: "playlist_dropdown_not_found" };
+  await YT_W(900);
+
+  const selected = [];
+  for (const name of playlists) {
+    const hit = await ytClickDeep(tabId, ["ytcp-playlist-dialog ytcp-checkbox-lit", "ytcp-playlist-dialog tp-yt-paper-checkbox", "ytcp-playlist-dialog label"], `^${String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+    if (hit.clicked) selected.push(name);
+  }
+  await ytClickDeep(tabId, ["ytcp-playlist-dialog ytcp-button", "ytcp-playlist-dialog button"], "^Done$");
+  await YT_W(400);
+  return { ok: true, selected };
+}
+
+async function ytSetShowMoreFields(tabId, opts, dbg) {
+  const needExpand = Boolean(
+    (opts.tags && opts.tags.length) ||
+    typeof opts.altered_content === "boolean" ||
+    typeof opts.paid_promotion === "boolean" ||
+    typeof opts.automatic_chapters === "boolean" ||
+    opts.language ||
+    opts.category ||
+    opts.comments_mode
+  );
+  if (!needExpand) return { skipped: true };
+
+  // Expand Show More specifically inside metadata editor (never click sidebar drawer #toggle-button!)
+  const expandRes = await ytExec(tabId, () => {
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    const vis = (el) => {
+      const b = el.getBoundingClientRect();
+      return b.width > 10 && b.height > 10;
+    };
+    const scopedBtns = walkAll(
+      'ytcp-video-metadata-editor #toggle-button, ytcp-video-metadata-details #toggle-button, ytcp-video-metadata-editor ytcp-button#toggle-button'
+    ).filter(vis);
+    const textBtns = walkAll('#toggle-button, ytcp-button').filter((b) => vis(b) && /^\s*show\s+(more|less)\s*$/i.test((b.innerText || b.textContent || "").trim()));
+    const btn = textBtns[0] || scopedBtns[0] || null;
+    if (!btn) return { found: false };
+    const expanded = btn.getAttribute("aria-expanded") === "true" || /show\s+less/i.test(btn.innerText || "");
+    if (!expanded) {
+      btn.scrollIntoView({ block: "center", inline: "nearest" });
+      const b = btn.getBoundingClientRect();
+      const v = window.visualViewport;
+      const vw = (v && v.width) || window.innerWidth || 1;
+      const vh = (v && v.height) || window.innerHeight || 1;
+      const ox = (v && v.offsetLeft) || 0;
+      const oy = (v && v.offsetTop) || 0;
+      const tapCoords = {
+        fx: Math.max(0.008, Math.min(0.992, (b.left + b.width * 0.5 - ox) / vw)),
+        fy: Math.max(0.008, Math.min(0.992, (b.top + b.height * 0.5 - oy) / vh))
+      };
+      const inner = (btn.shadowRoot && btn.shadowRoot.querySelector("button")) || btn;
+      inner.click();
+      return { found: true, clicked: true, tapCoords };
+    }
+    return { found: true, alreadyExpanded: true };
+  }).catch(() => ({ found: false }));
+
+  const advFieldSelector = '#tags-container #text-input, ytcp-form-input-container#tags-container input, ytcp-chip-bar #text-input, ytcp-altered-content-select, #category ytcp-dropdown-trigger, #language-input';
+  const checkAdvMounted = () => ytWaitFor(tabId, (sel) => {
+    const walk = (s, root = document) => {
+      try { const d = root.querySelector(s); if (d && d.getBoundingClientRect().height > 0) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(s, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    return walk(sel) ? { ok: true } : null;
+  }, [advFieldSelector], 5500, 300);
+
+  // Dynamically wait for lazy advanced fields (#tags-container / #category / altered content) to render
+  let advMounted = await checkAdvMounted();
+  if ((!advMounted || !advMounted.ok) && expandRes && expandRes.found && !expandRes.alreadyExpanded && expandRes.tapCoords) {
+    await ytTrustedTap(tabId, expandRes.tapCoords);
+    await YT_W(220);
+    advMounted = await checkAdvMounted();
+  }
+
+  const details = { show_more_expanded: Boolean((expandRes && expandRes.found) || (advMounted && advMounted.ok)) };
+
+  // Helper to toggle a checkbox matching state
+  const setCheckboxByMatch = async (selectors, textRe, wantChecked) => {
+    return await ytExec(tabId, (sels, reSrc, want) => {
+      const re = new RegExp(reSrc, "i");
+      const walkAll = (sel, root = document, acc = []) => {
+        try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+        return acc;
+      };
+      for (const s of sels) {
+        for (const el of walkAll(s)) {
+          const txt = (el.getAttribute("aria-label") || el.innerText || el.textContent || "").replace(/\s+/g, " ");
+          if (!reSrc || re.test(txt)) {
+            const cur = el.hasAttribute("checked") || el.getAttribute("aria-checked") === "true";
+            if (cur !== want) {
+              el.scrollIntoView({ block: "center" });
+              el.click();
+              const mid = el.hasAttribute("checked") || el.getAttribute("aria-checked") === "true";
+              if (mid !== want && el.shadowRoot) {
+                el.shadowRoot.querySelector("#checkbox, #checkboxContainer")?.click();
+              }
+            }
+            const after = el.hasAttribute("checked") || el.getAttribute("aria-checked") === "true";
+            return { found: true, checked: after };
+          }
+        }
+      }
+      return { found: false };
+    }, [selectors, textRe, wantChecked]).catch(() => ({ found: false }));
+  };
+
+  // 1. Paid Promotion checkbox
+  if (typeof opts.paid_promotion === "boolean") {
+    const pr = await setCheckboxByMatch(
+      ['ytcp-video-metadata-paid-promotion ytcp-checkbox-lit', 'ytcp-checkbox-lit[name*="paid" i]', 'ytcp-video-metadata-editor-advanced ytcp-checkbox-lit', 'tp-yt-paper-checkbox'],
+      "paid promotion",
+      opts.paid_promotion
+    );
+    details.paid_promotion = pr.found ? pr.checked : "not_found";
+  }
+
+  // 2. Altered / Synthetic Content radio (Yes / No) with checked verification
+  if (typeof opts.altered_content === "boolean") {
+    const wantYes = opts.altered_content;
+    const radioSel = wantYes
+      ? [
+          'ytcp-altered-content-select tp-yt-paper-radio-button[name*="YES" i]',
+          'tp-yt-paper-radio-button[name*="ALTERED_CONTENT_YES" i]',
+          'tp-yt-paper-radio-button[name*="SYNTHETIC" i]'
+        ]
+      : [
+          'ytcp-altered-content-select tp-yt-paper-radio-button[name*="NO" i]',
+          'tp-yt-paper-radio-button[name*="ALTERED_CONTENT_NO" i]'
+        ];
+    let r = await ytClickRadioVerified(tabId, radioSel);
+    if (!r.clicked || !r.checked) {
+      r = await ytExec(tabId, (yesFlag) => {
+        const walkAll = (sel, root = document, acc = []) => {
+          try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+          return acc;
+        };
+        const groups = walkAll('ytcp-altered-content-select, tp-yt-paper-radio-group, [role="radiogroup"]');
+        let matchedGroup = groups.find((g) => /altered\s+content|synthetic|disclos/i.test((g.closest && g.closest("div")?.innerText) || g.parentElement?.innerText || g.innerText || ""));
+        if (!matchedGroup) {
+          const headings = walkAll("div, section, ytcp-video-metadata-editor-advanced").filter((d) => /Altered content/i.test(d.innerText || ""));
+          headings.sort((a, b) => (a.innerText || "").length - (b.innerText || "").length);
+          matchedGroup = headings[0] || null;
+        }
+        if (!matchedGroup) return { clicked: false, checked: false };
+        matchedGroup.scrollIntoView({ block: "center" });
+        const radios = walkAll('tp-yt-paper-radio-button, [role="radio"]', matchedGroup.shadowRoot || matchedGroup);
+        const target = radios.find((x) => (yesFlag ? /\byes\b/i : /\bno\b/i).test((x.getAttribute("aria-label") || x.innerText || x.textContent || "").trim()));
+        if (target) {
+          target.scrollIntoView({ block: "center" });
+          target.click();
+          let checked = target.hasAttribute("checked") || target.getAttribute("aria-checked") === "true";
+          if (!checked && target.shadowRoot) {
+            target.shadowRoot.querySelector("#radioContainer, #offRadio")?.click();
+            checked = target.hasAttribute("checked") || target.getAttribute("aria-checked") === "true";
+          }
+          return { clicked: true, checked };
+        }
+        return { clicked: false, checked: false };
+      }, [wantYes]).catch(() => ({ clicked: false, checked: false }));
+    }
+    details.altered_content = r && r.clicked && r.checked ? wantYes : (r && r.clicked ? "clicked_unverified" : "not_found");
+  }
+
+  // 3. Automatic Chapters checkbox
+  if (typeof opts.automatic_chapters === "boolean") {
+    const chRes = await setCheckboxByMatch(
+      ['ytcp-checkbox-lit[name*="CHAPTER" i]', 'ytcp-video-metadata-editor-advanced ytcp-checkbox-lit', 'tp-yt-paper-checkbox'],
+      "automatic chapters",
+      opts.automatic_chapters
+    );
+    details.automatic_chapters = chRes.found ? chRes.checked : "not_found";
+  }
+
+  // 4. Tags (max 500 chars total, Meta-grade trusted-tap + paste_batch + probed CDP comma/Enter + chip verification)
+  if (Array.isArray(opts.tags) && opts.tags.length) {
+    const bounded = [];
+    const seenTag = new Set();
+    let chars = 0;
+    for (const raw of opts.tags) {
+      const t = String(raw || "").replace(/[,<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!t || seenTag.has(t.toLowerCase())) continue;
+      const addLen = (bounded.length ? 1 : 0) + t.length;
+      if (chars + addLen > 495) break;
+      seenTag.add(t.toLowerCase());
+      bounded.push(t);
+      chars += addLen;
+    }
+    if (bounded.length) {
+      let lastTagExecErr = null;
+      const runTagsOp = async (mode, arg = "") => {
+        return await ytExec(tabId, (opMode, val) => {
+          const isVis = (el) => {
+            if (!el) return false;
+            const b = el.getBoundingClientRect();
+            const st = getComputedStyle(el);
+            return b.width > 10 && b.height > 8 && st.display !== "none" && st.visibility !== "hidden";
+          };
+          const isExcludedInp = (el) => {
+            if (!el) return true;
+            const meta = `${el.getAttribute("aria-label") || ""} ${el.getAttribute("placeholder") || ""}`.toLowerCase();
+            if (el.closest('[role="search"], ytcp-omnisearch') || /search|\bfilter\b/.test(meta)) return true;
+            return false;
+          };
+          const walk = (sel, root = document, filterFn = null) => {
+            try {
+              for (const el of root.querySelectorAll(sel)) {
+                if (isVis(el) && (!filterFn || !filterFn(el))) return el;
+              }
+            } catch (_) {}
+            const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let n = tw.currentNode;
+            while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot, filterFn); if (r) return r; } n = tw.nextNode(); }
+            return null;
+          };
+          const walkAll = (sel, root = document, acc = []) => {
+            try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+            const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let n = tw.currentNode;
+            while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+            return acc;
+          };
+          const scopedDialog = walk("ytcp-video-metadata-editor-advanced, ytcp-video-metadata-editor, ytcp-video-metadata-details");
+          const scopeRoot = (scopedDialog && (scopedDialog.shadowRoot || scopedDialog)) || document;
+          const inpSel = '#tags-container #text-input, ytcp-form-input-container#tags-container input#text-input, ytcp-form-input-container#tags-container input, ytcp-video-metadata-editor-advanced ytcp-chip-bar #text-input, ytcp-video-tag-input #text-input, input[aria-label*="Tags" i]';
+          const inp = walk(inpSel, scopeRoot, isExcludedInp) || walk(inpSel, document, isExcludedInp);
+          const boxSel = '#tags-container, ytcp-form-input-container#tags-container, ytcp-video-metadata-editor-advanced ytcp-chip-bar, ytcp-video-tag-input';
+          const box = (inp && inp.closest && inp.closest(boxSel)) || walk(boxSel, scopeRoot) || walk(boxSel, document);
+
+          const extractChipLabels = () => {
+            if (!box) return [];
+            const chips = walkAll("ytcp-chip", box.shadowRoot || box);
+            return chips
+              .map((c) => {
+                const lbl = c.shadowRoot
+                  ? (c.shadowRoot.querySelector("#chip-text, #text, .chip-text, span:not(.remove-icon)") || c)
+                  : (c.querySelector("#chip-text, #text, .chip-text, span") || c);
+                return String((lbl && (lbl.innerText || lbl.textContent)) || c.innerText || c.textContent || "")
+                  .replace(/\s*(close|cancel|remove|clear|×)\s*$/i, "")
+                  .replace(/[\u200B-\u200D\uFEFF]/g, "")
+                  .replace(/\s+/g, " ")
+                  .trim();
+              })
+              .filter(Boolean);
+          };
+
+          if (!inp) {
+            return { found: false, chips: extractChipLabels() };
+          }
+          if (opMode !== "inspect") {
+            try { inp.scrollIntoView({ block: "center", inline: "nearest" }); } catch (_) {}
+          }
+          const r = inp.getBoundingClientRect();
+          const v = window.visualViewport;
+          const vw = (v && v.width) || window.innerWidth || 1;
+          const vh = (v && v.height) || window.innerHeight || 1;
+          const ox = (v && v.offsetLeft) || 0;
+          const oy = (v && v.offsetTop) || 0;
+          const tapCoords = {
+            fx: Math.max(0.008, Math.min(0.992, (r.left + Math.min(36, Math.max(10, r.width * 0.25)) - ox) / vw)),
+            fy: Math.max(0.008, Math.min(0.992, (r.top + r.height * 0.5 - oy) / vh))
+          };
+          const deepActive = () => {
+            let a = document.activeElement;
+            while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+            return a;
+          };
+          const setNativeVal = (target, s) => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+            if (setter) setter.call(target, s);
+            else target.value = s;
+          };
+          const clearInp = () => {
+            inp.focus({ preventScroll: true });
+            if (inp.value) {
+              setNativeVal(inp, "");
+              try { inp.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "deleteContentBackward", data: "" })); } catch (_) {
+                inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+              }
+            }
+          };
+          const fireDelim = (k, codeStr, keyCodeNum) => {
+            for (const t of ["keydown", "keypress", "keyup"]) {
+              inp.dispatchEvent(new KeyboardEvent(t, {
+                key: k, code: codeStr, keyCode: keyCodeNum, which: keyCodeNum, bubbles: true, cancelable: true, composed: true
+              }));
+            }
+          };
+
+          if (opMode === "focus") {
+            if (val === "clear") clearInp();
+            else inp.focus({ preventScroll: true });
+            return { found: true, tapCoords, deepFocused: deepActive() === inp, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+          }
+          if (opMode === "clear") {
+            clearInp();
+            return { found: true, tapCoords, deepFocused: deepActive() === inp, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+          }
+          if (opMode === "paste_batch") {
+            clearInp();
+            inp.focus({ preventScroll: true });
+            try {
+              const dt = new DataTransfer();
+              dt.setData("text/plain", val);
+              inp.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true, composed: true }));
+            } catch (_) {}
+            return { found: true, tapCoords, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+          }
+          if (opMode === "tokenize_input") {
+            if ((inp.value || "").trim()) {
+              try { inp.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertFromPaste", data: inp.value })); } catch (_) {
+                inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+              }
+              fireDelim(",", "Comma", 188);
+              fireDelim("Enter", "Enter", 13);
+            }
+            return { found: true, tapCoords, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+          }
+          if (opMode === "single_js") {
+            clearInp();
+            inp.focus({ preventScroll: true });
+            let okExec = false;
+            try { okExec = document.execCommand("insertText", false, val + ","); } catch (_) {}
+            if (!okExec || !(inp.value || "").trim()) {
+              setNativeVal(inp, val + ",");
+            }
+            try { inp.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertText", data: val + "," })); } catch (_) {
+              inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            }
+            fireDelim(",", "Comma", 188);
+            if ((inp.value || "").trim()) {
+              if ((inp.value || "").endsWith(",")) setNativeVal(inp, val);
+              fireDelim("Enter", "Enter", 13);
+            }
+            return { found: true, tapCoords, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+          }
+          if (opMode === "commit") {
+            if ((inp.value || "").trim()) {
+              fireDelim(",", "Comma", 188);
+              fireDelim("Enter", "Enter", 13);
+            }
+            inp.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+            try { inp.blur(); } catch (_) {}
+            return { found: true, tapCoords, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+          }
+          return { found: true, tapCoords, deepFocused: deepActive() === inp, inputValue: (inp.value || "").trim(), chips: extractChipLabels() };
+        }, [mode, arg]).catch((e) => {
+          lastTagExecErr = e && e.message ? e.message : String(e);
+          return { found: false, chips: [], error: lastTagExecErr };
+        });
+      };
+
+      const getMissing = (chipList) => {
+        const have = new Set((chipList || []).map((c) => ytNormalizeCompare(c)).filter(Boolean));
+        return bounded.filter((t) => !have.has(ytNormalizeCompare(t)));
+      };
+
+      let st = await runTagsOp("focus", "clear");
+      if (st && st.found) {
+        let missing = getMissing(st.chips);
+        let tagMethod = missing.length === 0 ? "already_present" : "none";
+
+        if (missing.length > 0) {
+          if (st.tapCoords) {
+            await ytTrustedTap(tabId, st.tapCoords);
+            await YT_W(140);
+          }
+
+          // Tier 1: Synthetic ClipboardEvent("paste") of comma-separated missing tags
+          const beforePasteCount = (st.chips || []).length;
+          const pasteStr = missing.join(",") + ",";
+          await runTagsOp("paste_batch", pasteStr);
+          await YT_W(220);
+          st = await runTagsOp("inspect");
+          if ((st.chips || []).length <= beforePasteCount && (st.inputValue || "").trim()) {
+            await runTagsOp("tokenize_input");
+            await YT_W(180);
+            st = await runTagsOp("inspect");
+          }
+          let afterPasteMissing = getMissing(st.chips);
+          if (afterPasteMissing.length < missing.length) {
+            tagMethod = "clipboard_paste";
+            missing = afterPasteMissing;
+          }
+          // CRITICAL: If unsplit comma text remains in #text-input, clear it so Enter won't create one malformed giant tag
+          if ((st.inputValue || "").includes(",")) {
+            await runTagsOp("clear");
+          }
+
+          // Tier 2: Probed Sequential Entry with CDP (trusted tap + Comma ',' vs 'Enter' probe on tag #1)
+          if (missing.length > 0 && dbg) {
+            st = await runTagsOp("focus", "clear");
+            if (st && st.tapCoords) {
+              await ytTrustedTap(tabId, st.tapCoords);
+              await YT_W(140);
+            }
+            await runTagsOp("clear");
+            const beforeProbeCount = (st.chips || []).length;
+            let delimKey = ",";
+            await ytType(tabId, missing[0]);
+            await YT_W(50);
+            await ytKey(tabId, ",");
+            await YT_W(130);
+            let probeSt = await runTagsOp("inspect");
+            if ((probeSt.chips || []).length <= beforeProbeCount && (probeSt.inputValue || "").trim()) {
+              // Trailing comma didn't tokenize automatically — try Enter
+              await ytKey(tabId, "Enter");
+              await YT_W(130);
+              probeSt = await runTagsOp("inspect");
+              if ((probeSt.chips || []).length > beforeProbeCount) delimKey = "Enter";
+            }
+
+            let probeWorked = (probeSt.chips || []).length > beforeProbeCount;
+            if (!probeWorked) {
+              // One recovery tap + clear if initial OS focus missed
+              probeSt = await runTagsOp("focus", "clear");
+              if (probeSt && probeSt.tapCoords) {
+                await ytTrustedTap(tabId, probeSt.tapCoords);
+                await YT_W(150);
+              }
+              await ytSelectAll(tabId);
+              await ytKey(tabId, "Backspace");
+              await runTagsOp("clear");
+              await ytType(tabId, missing[0]);
+              await YT_W(50);
+              await ytKey(tabId, "Enter");
+              await YT_W(130);
+              probeSt = await runTagsOp("inspect");
+              if ((probeSt.chips || []).length > beforeProbeCount) {
+                delimKey = "Enter";
+                probeWorked = true;
+              }
+            }
+
+            if (probeWorked) {
+              tagMethod = tagMethod === "clipboard_paste" ? "clipboard_paste+cdp" : `cdp_${delimKey === "," ? "comma" : "enter"}`;
+              let afterProbeMissing = getMissing(probeSt.chips);
+              const queue = afterProbeMissing.slice(0, 24);
+              for (let idx = 0; idx < queue.length; idx++) {
+                if (idx > 0 && idx % 8 === 0) {
+                  const reSt = await runTagsOp("focus");
+                  if (reSt && reSt.tapCoords && !reSt.deepFocused) {
+                    await ytTrustedTap(tabId, reSt.tapCoords);
+                    await YT_W(100);
+                  }
+                }
+                await ytType(tabId, queue[idx]);
+                await YT_W(35);
+                await ytKey(tabId, delimKey);
+                await YT_W(65);
+              }
+              await YT_W(220);
+              st = await runTagsOp("inspect");
+              missing = getMissing(st.chips);
+            } else if ((probeSt.inputValue || "").trim()) {
+              await ytSelectAll(tabId);
+              await ytKey(tabId, "Backspace");
+              await runTagsOp("clear");
+            }
+          }
+
+          // Tier 3: JS per-tag fallback for any tags STILL missing
+          if (missing.length > 0) {
+            st = await runTagsOp("focus", "clear");
+            if (st && st.tapCoords) {
+              await ytTrustedTap(tabId, st.tapCoords);
+              await YT_W(120);
+            }
+            for (const singleTag of missing.slice(0, 24)) {
+              await runTagsOp("single_js", singleTag);
+              await YT_W(75);
+            }
+            tagMethod = tagMethod === "none" ? "js_comma_enter" : `${tagMethod}+js`;
+          }
+
+          await runTagsOp("commit");
+          await YT_W(550);
+        }
+
+        const finalState = await runTagsOp("inspect");
+        const matchedCount = bounded.length - getMissing(finalState.chips).length;
+        details.tags_count = bounded.length;
+        details.tags_matched = matchedCount;
+        details.tags_chips_verified = (finalState.chips || []).length;
+        details.tags_sample = (finalState.chips || []).slice(0, 8);
+        details.tags_chars = chars;
+        details.tags_method = tagMethod;
+      } else {
+        details.tags_status = "tags_input_not_found";
+      }
+    }
+  }
+
+  // 5. Category dropdown (supports scrollIntoView + selection read-back)
+  if (opts.category) {
+    const esc = String(opts.category).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const catRes = await ytPickDropdownOption(
+      tabId,
+      ['#category ytcp-dropdown-trigger', 'ytcp-form-select#category-select', '#category-container ytcp-dropdown-trigger'],
+      [`^${esc}$`, esc],
+      Boolean(dbg)
+    );
+    details.category = catRes.ok ? (catRes.selected || opts.category) : catRes.reason;
+  }
+
+  // 6. Video Language dropdown (handles locale variants e.g. English (United States), Hindi / हिन्दी)
+  if (opts.language) {
+    const resolvedLang = resolveYtLanguageName(opts.language);
+    const esc = String(resolvedLang).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const patterns = [`^${esc}$`, `^${esc}\\s*\\(`, esc];
+    if (/^hindi$/i.test(resolvedLang)) patterns.push("हिन्दी");
+    const langRes = await ytPickDropdownOption(
+      tabId,
+      ['#language-input ytcp-dropdown-trigger', 'ytcp-video-language-select ytcp-dropdown-trigger'],
+      patterns,
+      Boolean(dbg)
+    );
+    details.language = langRes.ok ? (langRes.selected || resolvedLang) : langRes.reason;
+  }
+
+  // 7. Comments Mode (On / Hold / Off)
+  if (opts.comments_mode) {
+    const cm = resolveYtCommentsMode(opts.comments_mode);
+    const labelMap = {
+      ALL: "^On$|Allow all",
+      HOLD_POTENTIALLY_INAPPROPRIATE: "Hold|basic|strict",
+      HOLD_ALL: "Hold all",
+      DISABLED: "^Off$|Disable comments"
+    };
+    const cmRes = await ytClickRadioVerified(tabId, [
+      'ytcp-comments-settings tp-yt-paper-radio-button',
+      'ytcp-video-metadata-editor-advanced tp-yt-paper-radio-button'
+    ], labelMap[cm] || "Hold").catch(() => ({ clicked: false, checked: false }));
+    details.comments_mode = cmRes.clicked ? cm : "not_found";
+  }
+
+  return details;
+}
+
+async function ytVerifyDetailsStep(tabId, expected = {}) {
+  return await ytExec(tabId, (exp) => {
+    const norm = (s) =>
+      String(s || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    const walkAll = (sel, root = document, acc = []) => {
+      try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+      return acc;
+    };
+    const isVis = (el) => {
+      if (!el) return false;
+      const b = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      return b.width > 12 && b.height > 8 && st.display !== "none" && st.visibility !== "hidden";
+    };
+    const walk = (sel, root = document) => {
+      const all = walkAll(sel, root);
+      return all.find(isVis) || all[0] || null;
+    };
+    const isChecked = (el) => Boolean(el && (el.hasAttribute("checked") || el.getAttribute("aria-checked") === "true"));
+
+    const titleBox = walk('ytcp-video-title #textbox, #title-textarea #textbox, #title-textarea [contenteditable="true"], [aria-label*="Add a title" i]');
+    const actualTitle = titleBox ? String(titleBox.innerText || titleBox.textContent || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim() : "";
+    const descBox = walk('ytcp-video-description #textbox, #description-textarea #textbox, #description-textarea [contenteditable="true"], [aria-label*="Tell viewers" i]');
+    const actualDesc = descBox ? String(descBox.innerText || descBox.textContent || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim() : "";
+
+    const tagEls = walkAll('#tags-container ytcp-chip, ytcp-video-metadata-editor-advanced ytcp-chip-bar ytcp-chip, ytcp-video-tag-input ytcp-chip');
+    const tagLabels = tagEls
+      .map((c) => {
+        const lbl = c.shadowRoot
+          ? (c.shadowRoot.querySelector("#chip-text, #text, .chip-text, span:not(.remove-icon)") || c)
+          : (c.querySelector("#chip-text, #text, .chip-text, span") || c);
+        return String((lbl && (lbl.innerText || lbl.textContent)) || c.innerText || c.textContent || "")
+          .replace(/\s*(close|cancel|remove|clear|×)\s*$/i, "")
+          .replace(/[\u200B-\u200D\uFEFF]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      })
+      .filter(Boolean);
+    const tagChips = tagLabels.length;
+    const tagNormSet = new Set(tagLabels.map(norm));
+
+    const thumbEd = walk('ytcp-video-thumbnail-editor');
+    const thumbImg = thumbEd ? walk('img#img-with-fallback[src], img[src^="blob:"], img[src^="data:"]', thumbEd.shadowRoot || thumbEd) : null;
+    const kYes = walk('tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_MFK"], tp-yt-paper-radio-button[name="MADE_FOR_KIDS"]');
+    const kNo = walk('tp-yt-paper-radio-button[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"], tp-yt-paper-radio-button[name="NOT_MADE_FOR_KIDS"]');
+
+    const altYes = walk('ytcp-altered-content-select tp-yt-paper-radio-button[name*="YES" i], tp-yt-paper-radio-button[name*="ALTERED_CONTENT_YES" i]');
+    const altNo = walk('ytcp-altered-content-select tp-yt-paper-radio-button[name*="NO" i], tp-yt-paper-radio-button[name*="ALTERED_CONTENT_NO" i]');
+    const alteredSelected = isChecked(altYes) ? true : isChecked(altNo) ? false : null;
+
+    const catEl = walk('#category .dropdown-trigger-text, ytcp-form-select#category-select .dropdown-trigger-text');
+    const langEl = walk('#language-input .dropdown-trigger-text, ytcp-video-language-select .dropdown-trigger-text');
+    const actualCat = catEl ? (catEl.innerText || catEl.textContent || "").trim() : "";
+    const actualLang = langEl ? (langEl.innerText || langEl.textContent || "").trim() : "";
+
+    const issues = [];
+    if (exp.title) {
+      const expTitleNorm = norm(exp.title);
+      const actTitleNorm = norm(actualTitle);
+      const head = expTitleNorm.slice(0, 20);
+      const tail = expTitleNorm.slice(-14);
+      const dup = head && expTitleNorm && (actTitleNorm.split(head).length - 1) > Math.max(1, expTitleNorm.split(head).length - 1);
+      if (!actTitleNorm.includes(head) || (expTitleNorm.length > 24 && tail && !actTitleNorm.includes(tail)) || dup || actTitleNorm.length > expTitleNorm.length + 8) {
+        issues.push("title_not_retained");
+      }
+    }
+    if (exp.description) {
+      const actDescNorm = norm(actualDesc);
+      const descLines = String(exp.description_sample || "").replace(/\r\n/g, "\n").split("\n").map((l) => norm(l)).filter(Boolean);
+      const dHead = descLines[0] ? descLines[0].slice(0, 22) : "";
+      const dTail = descLines.length ? descLines[descLines.length - 1].slice(-16) : "";
+      if (!actDescNorm || actDescNorm.length < Math.min(exp.description_min_len || 20, 20) || (dHead && !actDescNorm.includes(dHead)) || (descLines.length > 1 && dTail && !actDescNorm.includes(dTail))) {
+        issues.push("description_empty");
+      }
+    }
+    if (exp.tags_expected) {
+      const expTags = Array.isArray(exp.tags) ? exp.tags.map((t) => norm(String(t || "").replace(/[,<>]/g, ""))).filter(Boolean) : [];
+      const matched = expTags.filter((t) => tagNormSet.has(t)).length;
+      if (tagChips === 0 || (expTags.length && matched === 0)) {
+        issues.push("tags_0_chips_created");
+      }
+    }
+    if (exp.thumbnail_expected && !thumbImg) {
+      issues.push("thumbnail_preview_missing");
+    }
+    if (!isChecked(kYes) && !isChecked(kNo)) {
+      issues.push("made_for_kids_not_selected");
+    }
+    if (typeof exp.altered_content === "boolean" && alteredSelected !== exp.altered_content) {
+      issues.push("altered_content_not_selected");
+    }
+    if (exp.category && actualCat && !actualCat.toLowerCase().includes(String(exp.category).toLowerCase().slice(0, 6))) {
+      issues.push("category_not_matched");
+    }
+    if (exp.language && actualLang && !actualLang.toLowerCase().includes(String(exp.language).toLowerCase().slice(0, 4))) {
+      issues.push("language_not_matched");
+    }
+
+    return {
+      ok: issues.length === 0,
+      issues,
+      actual_title: actualTitle.slice(0, 80),
+      description_length: actualDesc.length,
+      tags_chips: tagChips,
+      tags_sample: tagLabels.slice(0, 5),
+      thumbnail_preview: Boolean(thumbImg),
+      made_for_kids_selected: isChecked(kYes) ? true : isChecked(kNo) ? false : null,
+      altered_content_selected: alteredSelected,
+      category_selected: actualCat || null,
+      language_selected: actualLang || null
+    };
+  }, [expected]).catch((e) => ({ ok: false, issues: [e.message] }));
+}
+
+async function ytHandleVideoElements(tabId, opts) {
+  const res = {};
+  if (opts.srt_path) {
+    try {
+      const srtFile = await resolveLocalFile(opts.srt_path, false);
+      // Click Subtitles -> Add
+      const addBtn = await ytClickDeep(tabId, ['#subtitles-button ytcp-button', '#subtitles-button', 'ytcp-video-elements-section ytcp-button'], "^Add$");
+      if (addBtn.clicked) {
+        await YT_W(1200);
+        const upFile = await ytClickDeep(tabId, ['ytcp-captions-upload-dialog ytcp-button', 'tp-yt-paper-dialog ytcp-button', 'div[role="button"]'], "Upload file");
+        if (upFile.clicked) {
+          await YT_W(600);
+          await ytClickDeep(tabId, ['tp-yt-paper-radio-button', 'ytcp-button'], "With timing").catch(() => {});
+          await ytClickDeep(tabId, ['#confirm-button', 'ytcp-button'], "^Continue$").catch(() => {});
+          await YT_W(700);
+          const pushed = await ytPushFileToInput(tabId, srtFile, "direct", "");
+          await YT_W(1200);
+          await ytClickDeep(tabId, ['#save-button', 'ytcp-button'], "^Done$").catch(() => {});
+          res.subtitles = pushed && pushed.ok ? { ok: true, file: srtFile.filename } : { ok: false, status: "srt_input_not_found" };
+          await YT_W(800);
+        } else {
+          await ytClickDeep(tabId, ['#close-button', 'ytcp-button'], "^(Cancel|Close)$").catch(() => {});
+          res.subtitles = { ok: false, status: "upload_file_option_not_found" };
+        }
+      } else {
+        res.subtitles = { ok: false, status: addBtn.disabled ? "disabled_while_processing" : "add_button_not_found" };
+      }
+    } catch (e) {
+      res.subtitles = { ok: false, error: e.message };
+    }
+  }
+
+  if (opts.import_end_screen) {
+    const imp = await ytClickDeep(tabId, ['#endscreens-button ytcp-button', '#endscreens-button'], "^Import from video$");
+    if (imp.clicked) {
+      await YT_W(1200);
+      await ytClickDeep(tabId, ['ytcp-endscreen-editor ytcp-video-list-cell', 'ytcp-video-picker-dialog .video-row']);
+      await YT_W(700);
+      await ytClickDeep(tabId, ['#save-button', 'ytcp-button'], "^Save$");
+      res.end_screen = "imported";
+      await YT_W(700);
+    } else {
+      res.end_screen = imp.disabled ? "disabled" : "not_available";
+    }
+  }
+  return res;
+}
+
+async function ytWaitUploadComplete(tabId, timeoutMs = 15 * 60000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const st = await ytExec(tabId, () => {
+      const walk = (sel, root = document) => {
+        try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+        return null;
+      };
+      const prog = walk("ytcp-video-upload-progress");
+      const txt = prog ? (prog.innerText || "").replace(/\s+/g, " ").trim() : "";
+      const doneBtn = walk("#done-button");
+      const doneEnabled = doneBtn && !doneBtn.hasAttribute("disabled") && doneBtn.getAttribute("aria-disabled") !== "true";
+      const uploading = /\bUploading\s+\d{1,2}%|\b\d{1,2}%\s+uploaded/i.test(txt);
+      const finished = /Checks complete|Upload complete|Processing|SD.*complete|HD.*complete/i.test(txt);
+      return { txt, uploading, finished, doneEnabled };
+    }).catch(() => null);
+    if (st && !st.uploading && (st.finished || st.doneEnabled)) return st;
+    await YT_W(2000);
+  }
+  return { timedOut: true };
+}
+
+function ytSchedParts(ms) {
+  const d = new Date(ms);
+  const mon = d.toLocaleString("en-US", { month: "short" });
+  const day = d.getDate();
+  const day2 = String(day).padStart(2, "0");
+  const monNum = d.getMonth() + 1;
+  const mon2 = String(monNum).padStart(2, "0");
+  const yr = d.getFullYear();
+  const hour24 = d.getHours();
+  const ap = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 || 12;
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return {
+    mon,
+    day,
+    day2,
+    monNum,
+    mon2,
+    yr,
+    hour24,
+    hour12,
+    mm,
+    ap,
+    usLabel: `${mon} ${day}, ${yr}`,
+    intlLabel: `${day} ${mon} ${yr}`,
+    slashMDY: `${mon2}/${day2}/${yr}`,
+    slashDMY: `${day2}/${mon2}/${yr}`,
+    isoYMD: `${yr}-${mon2}-${day2}`,
+    dateLabel: `${mon} ${day}, ${yr}`,
+    dateSlash: `${mon2}/${day2}/${yr}`,
+    timeStr: `${hour12}:${mm} ${ap}`,
+    time12: `${hour12}:${mm} ${ap}`,
+    time12Padded: `${String(hour12).padStart(2, "0")}:${mm} ${ap}`,
+    time24: `${String(hour24).padStart(2, "0")}:${mm}`
+  };
+}
+
+async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
+  await ytBlurKeyboardAndSettle(tabId);
+  let radio = await ytClickRadioVerified(tabId, [
+    '#schedule-radio-button',
+    'tp-yt-paper-radio-button[name="SCHEDULE"]',
+    'ytcp-video-visibility-select tp-yt-paper-radio-button'
+  ]);
+  if (!radio.clicked || !radio.checked) {
+    radio = await ytClickRadioVerified(tabId, ['tp-yt-paper-radio-button', '[role="radio"]'], "^Schedule$");
+  }
+  if (!radio.clicked || !radio.checked) {
+    throw new Error("YouTube Studio Schedule radio option could not be selected.");
+  }
+
+  // Wait dynamically for date & time inputs to mount in visibility panel
+  const fieldsReady = await ytWaitFor(tabId, () => {
+    const walk = (sel, root = document) => {
+      try {
+        for (const d of root.querySelectorAll(sel)) {
+          const b = d.getBoundingClientRect();
+          if (b.width > 12 && b.height > 8 && getComputedStyle(d).display !== "none") return d;
+        }
+      } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const dateTrigger = walk('#datepicker-trigger, ytcp-date-picker ytcp-text-dropdown-trigger, ytcp-date-picker');
+    const timeInput = walk('#time-of-day-container input, ytcp-form-autocomplete input[aria-label*="Time" i], input[aria-label*="Time" i]');
+    return (dateTrigger || timeInput) ? { ok: true, hasDate: !!dateTrigger, hasTime: !!timeInput } : null;
+  }, [], 6000, 250);
+
+  if (!fieldsReady || !fieldsReady.ok) {
+    throw new Error("YouTube Studio Schedule date/time controls did not appear.");
+  }
+
+  const P = ytSchedParts(ms);
+  const matchesTargetDate = (txt) => {
+    const raw = String(txt || "").trim();
+    if (!raw) return false;
+    const yrOk = !/\b\d{4}\b/.test(raw) || raw.includes(String(P.yr));
+    const dayRx = new RegExp(`(?:^|\\D)0?${P.day}(?:\\D|$)`);
+    const monNameOk = new RegExp(`\\b${P.mon}\\b`, "i").test(raw);
+    const monNumOk = new RegExp(`(?:^|\\D)0?${P.monNum}(?:\\D|$)`).test(raw);
+    return yrOk && dayRx.test(raw) && (monNameOk || monNumOk);
+  };
+  const matchesTargetTime = (val) => {
+    const s = String(val || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!s) return false;
+    const stripZero = (t) => t.toLowerCase().replace(/^0(\d:)/, "$1");
+    const normS = stripZero(s);
+    if (normS === stripZero(P.time12) || normS === P.time24.toLowerCase()) return true;
+    // Handle numeric equivalence like "14:30" vs "2:30 pm"
+    const m24 = normS.match(/^(\d{1,2}):(\d{2})$/);
+    if (m24 && Number(m24[1]) === P.hour24 && Number(m24[2]) === Number(P.mm)) return true;
+    const m12 = normS.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/);
+    if (m12 && Number(m12[1]) === P.hour12 && Number(m12[2]) === Number(P.mm) && m12[3] === P.ap.toLowerCase()) return true;
+    return false;
+  };
+
+  // Detect browser/Studio current date & time format before choosing format candidates
+  const curProbe = await ytExec(tabId, () => {
+    const walk = (sel, root = document) => {
+      try {
+        for (const d of root.querySelectorAll(sel)) {
+          const b = d.getBoundingClientRect();
+          if (b.width > 12 && b.height > 8) return d;
+        }
+      } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const dt = walk('#datepicker-trigger, ytcp-date-picker ytcp-text-dropdown-trigger');
+    const ti = walk('#time-of-day-container input, ytcp-form-autocomplete input[aria-label*="Time" i], input[aria-label*="Time" i]');
+    const sampleParts = new Intl.DateTimeFormat(undefined).formatToParts(new Date(2026, 11, 28));
+    const dIdx = sampleParts.findIndex((p) => p.type === "day");
+    const mIdx = sampleParts.findIndex((p) => p.type === "month");
+    return {
+      dateText: dt ? (dt.innerText || dt.textContent || "").replace(/\s+/g, " ").trim() : "",
+      timeVal: ti ? (ti.value || "").trim() : "",
+      dayBeforeMonth: dIdx >= 0 && mIdx >= 0 ? dIdx < mIdx : false
+    };
+  }).catch(() => ({ dateText: "", timeVal: "", dayBeforeMonth: false }));
+
+  const dateCandidates = [];
+  if (/^\d+\s+[A-Za-z]{3,}\s+\d{4}/.test(curProbe.dateText)) dateCandidates.push(P.intlLabel);
+  else if (/^[A-Za-z]{3,}\s+\d+,\s+\d{4}/.test(curProbe.dateText)) dateCandidates.push(P.usLabel);
+  else if (/^\d{4}-\d{2}-\d{2}/.test(curProbe.dateText)) dateCandidates.push(P.isoYMD);
+  else if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(curProbe.dateText)) dateCandidates.push(curProbe.dayBeforeMonth ? P.slashDMY : P.slashMDY);
+  for (const c of [P.usLabel, P.intlLabel, curProbe.dayBeforeMonth ? P.slashDMY : P.slashMDY, P.slashMDY, P.slashDMY, P.isoYMD]) {
+    if (!dateCandidates.includes(c)) dateCandidates.push(c);
+  }
+
+  // ---- DATE PICKER ----
+  const readDateTrigger = async () => await ytExec(tabId, () => {
+    const walk = (sel, root = document) => {
+      try {
+        for (const d of root.querySelectorAll(sel)) {
+          if (d.getBoundingClientRect().width > 12) return d;
+        }
+      } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const dt = walk('#datepicker-trigger, ytcp-date-picker ytcp-text-dropdown-trigger');
+    const di = walk('ytcp-date-picker tp-yt-paper-dialog input, ytcp-date-picker input, tp-yt-paper-dialog input[aria-label*="date" i], tp-yt-iron-input input');
+    return {
+      triggerText: dt ? (dt.innerText || dt.textContent || "").replace(/\s+/g, " ").trim() : "",
+      inputVal: di ? (di.value || "").trim() : "",
+      dialogOpen: Boolean(di && di.getBoundingClientRect().width > 10)
+    };
+  }).catch(() => ({ triggerText: "", inputVal: "", dialogOpen: false }));
+
+  let dateState = await readDateTrigger();
+  if (!matchesTargetDate(dateState.triggerText)) {
+    const dateOpened = await ytClickDeep(tabId, ['#datepicker-trigger', 'ytcp-date-picker ytcp-text-dropdown-trigger'], null, { blurFirst: true, preferTrustedTap: true });
+    if (dateOpened.clicked) {
+      const dateInputReady = await ytWaitFor(tabId, () => {
+        const walk = (sel, root = document) => {
+          try {
+            for (const d of root.querySelectorAll(sel)) {
+              const b = d.getBoundingClientRect();
+              if (b.width > 12 && b.height > 8) return d;
+            }
+          } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        const inp = walk('ytcp-date-picker tp-yt-paper-dialog input, ytcp-date-picker input, tp-yt-paper-dialog input[aria-label*="date" i], tp-yt-iron-input input');
+        if (!inp) return null;
+        try { inp.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (_) {}
+        const v = window.visualViewport;
+        const vw = (v && v.width) || window.innerWidth || 1;
+        const vh = (v && v.height) || window.innerHeight || 1;
+        const br = inp.getBoundingClientRect();
+        return {
+          ok: true,
+          tapCoords: {
+            fx: Math.max(0.008, Math.min(0.992, (br.left + br.width * 0.4 - ((v && v.offsetLeft) || 0)) / vw)),
+            fy: Math.max(0.008, Math.min(0.992, (br.top + br.height * 0.5 - ((v && v.offsetTop) || 0)) / vh))
+          }
+        };
+      }, [], 4500, 200);
+
+      if (dateInputReady && dateInputReady.ok) {
+        for (const cand of dateCandidates.slice(0, 3)) {
+          if (dateInputReady.tapCoords) {
+            await ytTrustedTap(tabId, dateInputReady.tapCoords);
+            await YT_W(120);
+          }
+          // Tier 1: Native value setter + ClipboardEvent/InputEvent + Enter
+          await ytExec(tabId, (dStr) => {
+            const walk = (sel, root = document) => {
+              try {
+                for (const d of root.querySelectorAll(sel)) {
+                  if (d.getBoundingClientRect().width > 10) return d;
+                }
+              } catch (_) {}
+              const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+              let n = tw.currentNode;
+              while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+              return null;
+            };
+            const inp = walk('ytcp-date-picker tp-yt-paper-dialog input, ytcp-date-picker input, tp-yt-paper-dialog input[aria-label*="date" i], tp-yt-iron-input input');
+            if (!inp) return;
+            inp.focus({ preventScroll: true });
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+            if (setter) setter.call(inp, dStr);
+            else inp.value = dStr;
+            try { inp.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertText", data: dStr })); } catch (_) {
+              inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            }
+            inp.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+            for (const evType of ["keydown", "keypress", "keyup"]) {
+              inp.dispatchEvent(new KeyboardEvent(evType, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }));
+            }
+          }, [cand]).catch(() => {});
+          await YT_W(300);
+          dateState = await readDateTrigger();
+          if (matchesTargetDate(dateState.triggerText) && !dateState.dialogOpen) break;
+
+          // Tier 2: CDP select-all + insertText + Enter
+          if (dbg) {
+            if (!dateState.dialogOpen) {
+              await ytClickDeep(tabId, ['#datepicker-trigger', 'ytcp-date-picker ytcp-text-dropdown-trigger'], null, { blurFirst: true, preferTrustedTap: true });
+              await YT_W(220);
+            }
+            if (dateInputReady.tapCoords) {
+              await ytTrustedTap(tabId, dateInputReady.tapCoords);
+              await YT_W(120);
+            }
+            await ytSelectAll(tabId);
+            await ytKey(tabId, "Backspace");
+            await YT_W(60);
+            await ytType(tabId, cand);
+            await ytKey(tabId, "Enter");
+            await YT_W(350);
+            dateState = await readDateTrigger();
+            if (matchesTargetDate(dateState.triggerText) && !dateState.dialogOpen) break;
+          }
+        }
+
+        // Tier 3: Calendar day-cell click fallback if input remained open or did not commit
+        if (!matchesTargetDate(dateState.triggerText)) {
+          const calClick = await ytExec(tabId, (monStr, dayNum, yrNum) => {
+            const walkAll = (sel, root = document, acc = []) => {
+              try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+              const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+              let n = tw.currentNode;
+              while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+              return acc;
+            };
+            const cells = walkAll('ytcp-date-picker [role="gridcell"], ytcp-date-picker .calendar-day, ytcp-date-picker button[aria-label]');
+            const reDay = new RegExp(`(?:${monStr}\\s+0?${dayNum}\\b|\\b0?${dayNum}\\s+${monStr})`, "i");
+            const hit = cells.find((c) => {
+              const lbl = c.getAttribute("aria-label") || "";
+              const b = c.getBoundingClientRect();
+              return b.width > 10 && reDay.test(lbl) && (!/\b\d{4}\b/.test(lbl) || lbl.includes(String(yrNum)));
+            });
+            if (!hit) return { clicked: false };
+            hit.click();
+            return { clicked: true, label: hit.getAttribute("aria-label") || "" };
+          }, [P.mon, P.day, P.yr]).catch(() => ({ clicked: false }));
+          if (calClick.clicked) await YT_W(350);
+        }
+      }
+
+      // Close calendar popup cleanly if still open so backdrop never intercepts Time input
+      dateState = await readDateTrigger();
+      if (dateState.dialogOpen) {
+        if (dbg) await ytKey(tabId, "Escape").catch(() => {});
+        await ytBlurKeyboardAndSettle(tabId);
+        dateState = await readDateTrigger();
+      }
+    }
+  }
+
+  // ---- TIME INPUT ----
+  const is24hCurrent = Boolean(curProbe.timeVal && !/\b(?:am|pm)\b/i.test(curProbe.timeVal) && /\d{1,2}:\d{2}/.test(curProbe.timeVal));
+  const timeCandidates = is24hCurrent ? [P.time24, P.time12] : [P.time12, P.time24];
+
+  const getTimeInputState = async () => await ytExec(tabId, () => {
+    const walk = (sel, root = document) => {
+      try {
+        for (const d of root.querySelectorAll(sel)) {
+          const b = d.getBoundingClientRect();
+          if (b.width > 12 && b.height > 8) return d;
+        }
+      } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const inp = walk('#time-of-day-container input, ytcp-form-autocomplete input[aria-label*="Time" i], input[aria-label*="Time" i]');
+    if (!inp) return { found: false };
+    try { inp.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (_) {}
+    const v = window.visualViewport;
+    const vw = (v && v.width) || window.innerWidth || 1;
+    const vh = (v && v.height) || window.innerHeight || 1;
+    const br = inp.getBoundingClientRect();
+    return {
+      found: true,
+      val: (inp.value || "").trim(),
+      tapCoords: {
+        fx: Math.max(0.008, Math.min(0.992, (br.left + br.width * 0.4 - ((v && v.offsetLeft) || 0)) / vw)),
+        fy: Math.max(0.008, Math.min(0.992, (br.top + br.height * 0.5 - ((v && v.offsetTop) || 0)) / vh))
+      }
+    };
+  }).catch(() => ({ found: false }));
+
+  let timeState = await getTimeInputState();
+  if (timeState.found && !matchesTargetTime(timeState.val)) {
+    for (const tCand of timeCandidates) {
+      await ytTrustedTap(tabId, timeState.tapCoords);
+      await YT_W(160);
+
+      // Tier 1: Native value setter + input/change + matching dropdown option or Enter
+      await ytExec(tabId, (tStr) => {
+        const walkAll = (sel, root = document, acc = []) => {
+          try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+          return acc;
+        };
+        const inp = walkAll('#time-of-day-container input, ytcp-form-autocomplete input[aria-label*="Time" i], input[aria-label*="Time" i]')
+          .find((d) => d.getBoundingClientRect().width > 10);
+        if (!inp) return;
+        inp.focus({ preventScroll: true });
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        if (setter) setter.call(inp, tStr);
+        else inp.value = tStr;
+        try { inp.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertText", data: tStr })); } catch (_) {
+          inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        }
+        inp.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+        const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase().replace(/^0(\d:)/, "$1");
+        const targetNorm = norm(tStr);
+        const listHit = walkAll('#time-of-day-container tp-yt-paper-item, tp-yt-paper-listbox tp-yt-paper-item, tp-yt-paper-item')
+          .find((el) => el.getBoundingClientRect().width > 10 && norm(el.innerText || el.textContent) === targetNorm);
+        if (listHit) {
+          listHit.click();
+        } else {
+          for (const evType of ["keydown", "keypress", "keyup"]) {
+            inp.dispatchEvent(new KeyboardEvent(evType, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }));
+          }
+        }
+      }, [tCand]).catch(() => {});
+      await YT_W(220);
+      await ytBlurKeyboardAndSettle(tabId);
+      timeState = await getTimeInputState();
+      if (matchesTargetTime(timeState.val)) break;
+
+      // Tier 2: CDP select-all + insertText + Enter + Tab/blur
+      if (dbg) {
+        await ytTrustedTap(tabId, timeState.tapCoords);
+        await YT_W(150);
+        await ytSelectAll(tabId);
+        await ytKey(tabId, "Backspace");
+        await YT_W(60);
+        await ytType(tabId, tCand);
+        await YT_W(120);
+        await ytKey(tabId, "Enter");
+        await YT_W(120);
+        await ytKey(tabId, "Tab");
+        await ytBlurKeyboardAndSettle(tabId);
+        timeState = await getTimeInputState();
+        if (matchesTargetTime(timeState.val)) break;
+      }
+    }
+  }
+
+  if (premiere) {
+    const premBox = await ytExec(tabId, () => {
+      const walkAll = (sel, root = document, acc = []) => {
+        try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+        return acc;
+      };
+      const el = walkAll('ytcp-checkbox-lit[name*="premiere" i], ytcp-checkbox-lit')
+        .find((c) => /premiere/i.test(c.innerText || c.textContent || c.getAttribute("aria-label") || ""));
+      if (!el) return { found: false };
+      return { found: true, checked: el.hasAttribute("checked") || el.getAttribute("aria-checked") === "true" };
+    }).catch(() => ({ found: false }));
+    if (premBox.found && !premBox.checked) {
+      await ytClickDeep(tabId, ['ytcp-checkbox-lit[name*="premiere" i]', 'ytcp-checkbox-lit'], "premiere", { blurFirst: true, preferTrustedTap: true }).catch(() => {});
+    }
+  }
+
+  await YT_W(350);
+  const finalCheck = await ytExec(tabId, () => {
+    const walk = (sel, root = document) => {
+      try {
+        for (const d of root.querySelectorAll(sel)) {
+          if (d.getBoundingClientRect().width > 8) return d;
+        }
+      } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const dt = walk('#datepicker-trigger, ytcp-date-picker ytcp-text-dropdown-trigger');
+    const ti = walk('#time-of-day-container input, ytcp-form-autocomplete input[aria-label*="Time" i], input[aria-label*="Time" i]');
+    const errEl = walk('ytcp-video-visibility-select .error-short, ytcp-video-visibility-select #error-message, ytcp-date-picker[invalid] .error, #time-of-day-container[invalid] .error');
+    const schRadio = walk('#schedule-radio-button, tp-yt-paper-radio-button[name="SCHEDULE"]');
+    return {
+      date: dt ? (dt.innerText || dt.textContent || "").replace(/\s+/g, " ").trim() : "",
+      time: ti ? (ti.value || "").trim() : "",
+      error: errEl ? (errEl.innerText || errEl.textContent || "").trim() : "",
+      radioChecked: Boolean(schRadio && (schRadio.hasAttribute("checked") || schRadio.getAttribute("aria-checked") === "true"))
+    };
+  }).catch(() => ({ date: "", time: "", error: "", radioChecked: false }));
+
+  if (!finalCheck.radioChecked || !matchesTargetDate(finalCheck.date) || !matchesTargetTime(finalCheck.time) || finalCheck.error) {
+    throw new Error(
+      `YouTube Studio Schedule did not retain requested slot (wanted ${P.usLabel} ${P.time12}, got date="${finalCheck.date}" time="${finalCheck.time}"${finalCheck.error ? `, Studio error="${finalCheck.error}"` : ""}).`
+    );
+  }
+
+  return { date: finalCheck.date, time: finalCheck.time, premiere: !!premiere, verified: true };
+}
+
+// ===========================================================================
+// Main Publish Entry & Proof Screenshot
+// ===========================================================================
+
+async function ytInspectChecksStep(tabId) {
+  return await ytExec(tabId, () => {
+    const walk = (sel, root = document) => {
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const panel = walk("ytcp-uploads-checks");
+    const txt = (panel ? panel.innerText : "") || "";
+    const norm = txt.replace(/\s+/g, " ").trim();
+    const stillChecking = /checking if your video contains|still running|checking\.\.\./i.test(norm);
+    const noIssues = /no issues found/i.test(norm);
+    const hasCopyrightIssue = /copyright claim|copyright strike|blocked in some|restricted|cannot be monetized|ineligible/i.test(norm) && !noIssues;
+    return {
+      ok: true,
+      has_panel: !!panel,
+      still_checking: stillChecking,
+      no_issues: noIssues,
+      has_warning: hasCopyrightIssue,
+      summary: norm.slice(0, 260)
+    };
+  }).catch(() => ({ ok: false, has_panel: false, has_warning: false, summary: "" }));
+}
+
+async function ytVerifyBeforeSubmit(tabId, expected = {}) {
+  return await ytExec(tabId, (exp) => {
+    const norm = (s) =>
+      String(s || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    const walk = (sel, root = document) => {
+      try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+      return null;
+    };
+    const mismatches = [];
+    const titleBox = walk('ytcp-video-title #textbox, #title-textarea #textbox, #title-textarea [contenteditable="true"], [aria-label*="Add a title" i]');
+    const actualTitle = titleBox ? String(titleBox.innerText || titleBox.textContent || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim() : null;
+    if (exp.title && actualTitle != null) {
+      const head = norm(exp.title).slice(0, 24);
+      if (head && !norm(actualTitle).includes(head)) {
+        mismatches.push(`Title mismatch (expected starts "${String(exp.title).trim().slice(0, 24)}", got "${actualTitle.slice(0, 32)}")`);
+      }
+    }
+    const visName = exp.scheduled ? "SCHEDULE" : exp.visibility;
+    if (visName) {
+      const rBtn = walk(`tp-yt-paper-radio-button[name="${visName}"]`);
+      const checked = rBtn && (rBtn.hasAttribute("checked") || rBtn.getAttribute("aria-checked") === "true");
+      if (rBtn && !checked) {
+        mismatches.push(`Visibility radio "${visName}" is not checked.`);
+      }
+      if (exp.scheduled) {
+        const dt = walk('#datepicker-trigger, ytcp-date-picker ytcp-text-dropdown-trigger');
+        const ti = walk('#time-of-day-container input, ytcp-form-autocomplete input[aria-label*="Time" i], input[aria-label*="Time" i]');
+        const errEl = walk('ytcp-video-visibility-select .error-short, ytcp-video-visibility-select #error-message, ytcp-date-picker[invalid] .error, #time-of-day-container[invalid] .error');
+        if (!dt || !(dt.innerText || dt.textContent || "").trim()) {
+          mismatches.push("Schedule date trigger is empty.");
+        }
+        if (!ti || !(ti.value || "").trim()) {
+          mismatches.push("Schedule time input is empty.");
+        }
+        if (errEl && (errEl.innerText || errEl.textContent || "").trim()) {
+          mismatches.push(`Schedule error: ${(errEl.innerText || errEl.textContent || "").trim()}`);
+        }
+      }
+    }
+    return { ok: mismatches.length === 0, mismatches, actual_title: actualTitle };
+  }, [expected]).catch((e) => ({ ok: false, mismatches: [e.message] }));
+}
+
+async function ytPublish(rawArgs = {}) {
+  const pre = await ytPreflightCheckSafety(rawArgs);
+  if (pre.dry_run) return await ytDryRunPublish(rawArgs);
+  if (!pre.ok) return pre.payload;
+
+  const { args, videoFile, cfg, statusCheck, fingerprint } = pre;
+  const t0 = Date.now();
+  const jobId = args._job_id || `yt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  let when = pre.when;
+  let visibility = pre.visibility;
+  const title = pre.title;
+  const channelId = statusCheck.channel_id;
+  YT_FORCE_CHOOSER = args.upload_method === "chooser";
+
+  const studioUrl = channelId ? `${YT_ORIGIN}/channel/${channelId}/videos/upload` : YT_ORIGIN;
+  await ytSaveCheckpoint(jobId, {
+    title,
+    video_path: videoFile.path,
+    channel_id: channelId,
+    visibility: when ? "SCHEDULE" : visibility,
+    stage: "starting"
+  });
+
+  const tab = await ytEnsureTab(studioUrl, { navigate: false });
+  const tabId = tab.id;
+
+  try {
+    return await ytSession(tabId, async (dbg) => {
+      const steps = [];
+      let assignedVideoUrl = null;
+      let assignedVideoId = null;
+
+      // Ensure Studio is loaded, signed in, and confirmed channel matches
+      await ytDeepLockUpdateStage(tabId, "Verifying Studio Session", { uploadActive: true });
+      const live = await ytExec(tabId, () => location.href).catch(() => "");
+      if (!isYouTubeStudioUrl(live)) await ytNavigate(tabId, studioUrl);
+      await ytDeepLockAssert(tabId, channelId);
+      await ytRequireReadySession({ openBrowser: false, requireConfirmed: cfg.require_channel_confirmation });
+
+      // Close any leftover upload dialog cleanly before starting
+      await ytClickDeep(tabId, ['ytcp-uploads-dialog #close-button', 'ytcp-uploads-dialog [aria-label="Close"]']).catch(() => {});
+      await YT_W(400);
+
+      // Open Create -> Upload videos if file picker isn't already visible
+      const pickerOpen = await ytExec(tabId, () => {
+        const walk = (sel, root = document) => {
+          try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        return !!walk("ytcp-uploads-file-picker");
+      });
+
+      if (!pickerOpen) {
+        let directUpload = await ytClickDeep(tabId, ['#upload-icon', '#upload-button', 'ytcp-icon-button[aria-label*="Upload videos" i]'], "Upload videos", { blurFirst: true, preferTrustedTap: true });
+        if (!directUpload.clicked) {
+          const createRes = await ytClickDeep(tabId, [
+            '#create-icon', 'ytcp-button#create-icon', 'ytcp-button#create-button',
+            'ytcp-button', 'button[aria-label*="Create" i]', '[aria-label="Create"]'
+          ], "^Create$", { blurFirst: true, preferTrustedTap: true });
+          if (!createRes.clicked) throw new Error("YouTube Studio Create button not found.");
+          await YT_W(900);
+          const uploadRes = await ytClickDeep(tabId, [
+            'tp-yt-paper-item#text-item-0', '[test-id="upload-beta"]', 'tp-yt-paper-item', 'ytcp-text-menu tp-yt-paper-item'
+          ], "Upload video", { blurFirst: true, preferTrustedTap: true });
+          if (!uploadRes.clicked) throw new Error("Upload videos menu item not found.");
+        }
+        await YT_W(900);
+      }
+
+      // Step 0: Attach video file
+      await ytDeepLockAssert(tabId, channelId);
+      await ytDeepLockUpdateStage(tabId, "Uploading Video File", { uploadActive: true });
+      await ytUpdateCheckpoint(jobId, { stage: "uploading_video" });
+      const upRes = await ytAttachVideoFile(tabId, videoFile.path, YT_FORCE_CHOOSER);
+      steps.push(`video:${upRes.method}`);
+
+      // Wait for Details form
+      const formReady = await ytWaitFor(tabId, () => {
+        const walk = (sel, root = document) => {
+          try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 20) return d; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        return walk('ytcp-video-title #textbox, #title-textarea #textbox, #title-textarea [contenteditable="true"], [aria-label*="Add a title" i]') ? { ok: true } : null;
+      }, [], 30000, 500);
+      if (!formReady || !formReady.ok) throw new Error("YouTube Studio Details form did not appear after attaching video.");
+
+      // Step 1: Details — Title, Description, Thumbnail, Playlist, Audience, Show More
+      // Wait briefly so Studio finishes its async filename prefill before we overwrite Title cleanly
+      await YT_W(650);
+      await ytDeepLockAssert(tabId, channelId);
+      await ytDeepLockUpdateStage(tabId, "Step 1: Metadata & Thumbnail");
+      const fileStemHint = String(videoFile.filename || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      if (title) {
+        const titleRes = await ytWriteTextbox(tabId, ['#title-textarea #textbox', '[aria-label*="Add a title" i]'], title, dbg, { maxLen: 100, label: "title", stemHint: fileStemHint });
+        steps.push(`title:${titleRes.method || "ok"}`);
+      }
+      if (args.description) {
+        const descRes = await ytWriteTextbox(tabId, ['#description-textarea #textbox', '[aria-label*="Tell viewers" i]', '[aria-label*="description" i]'], args.description, dbg, { maxLen: 5000, label: "description" });
+        steps.push(`description:${descRes.method || "ok"}`);
+      }
+
+      let thumbRes = null;
+      if (args.thumbnail_path) {
+        thumbRes = await ytSetThumbnail(tabId, args.thumbnail_path, args);
+        steps.push(`thumbnail:${thumbRes.status}`);
+        if (!thumbRes.ok && thumbRes.status !== "unavailable_in_studio" && !args.allow_missing_thumbnail) {
+          throw new Error(`Thumbnail upload failed (${thumbRes.status}): ${thumbRes.detail || thumbRes.error || "Unknown Studio thumbnail error"}`);
+        }
+      }
+
+      if (Array.isArray(args.playlists) && args.playlists.length) {
+        await ytSetPlaylists(tabId, args.playlists);
+        steps.push("playlists");
+      }
+
+      const kidsRes = await ytSetAudienceKids(tabId, typeof args.made_for_kids === "boolean" ? args.made_for_kids : false);
+      if (kidsRes.clicked) steps.push(kidsRes.made_for_kids ? "kids:yes" : "kids:no");
+
+      let advRes = await ytSetShowMoreFields(tabId, args, dbg);
+      if (!advRes.skipped) {
+        steps.push(advRes.tags_method ? `show_more(tags:${advRes.tags_method}:${advRes.tags_matched || 0})` : "show_more");
+      }
+
+      // Re-verify ALL Step 1 Details BEFORE leaving Step 1 (prevents dropped title, description, tags, altered content, kids, thumbnail)
+      const expectThumb = Boolean(args.thumbnail_path && thumbRes && thumbRes.ok);
+      const verifySpec = {
+        title,
+        description: Boolean(args.description),
+        description_sample: args.description ? String(args.description).slice(0, 5000) : "",
+        description_min_len: args.description ? Math.min(40, String(args.description).trim().length) : 0,
+        tags_expected: Boolean(args.tags && args.tags.length),
+        tags: Array.isArray(args.tags) ? args.tags.slice(0, 24) : [],
+        thumbnail_expected: expectThumb,
+        altered_content: typeof args.altered_content === "boolean" ? args.altered_content : undefined,
+        category: args.category || undefined,
+        language: args.language ? resolveYtLanguageName(args.language) : undefined
+      };
+      let detailsVerify = await ytVerifyDetailsStep(tabId, verifySpec);
+      if (!detailsVerify.ok) {
+        if (detailsVerify.issues.includes("title_not_retained") && title) {
+          await ytWriteTextbox(tabId, ['#title-textarea #textbox', '[aria-label*="Add a title" i]'], title, dbg, { maxLen: 100, label: "title", stemHint: fileStemHint });
+        }
+        if (detailsVerify.issues.includes("description_empty") && args.description) {
+          await ytWriteTextbox(tabId, ['#description-textarea #textbox', '[aria-label*="Tell viewers" i]', '[aria-label*="description" i]'], args.description, dbg, { maxLen: 5000, label: "description" });
+        }
+        if (detailsVerify.issues.includes("made_for_kids_not_selected")) {
+          await ytSetAudienceKids(tabId, typeof args.made_for_kids === "boolean" ? args.made_for_kids : false);
+        }
+        if (detailsVerify.issues.some((x) => ["tags_0_chips_created", "altered_content_not_selected", "category_not_matched", "language_not_matched"].includes(x))) {
+          advRes = await ytSetShowMoreFields(tabId, {
+            ...(detailsVerify.issues.includes("tags_0_chips_created") ? { tags: args.tags } : {}),
+            ...(detailsVerify.issues.includes("altered_content_not_selected") ? { altered_content: args.altered_content } : {}),
+            ...(detailsVerify.issues.includes("category_not_matched") ? { category: args.category } : {}),
+            ...(detailsVerify.issues.includes("language_not_matched") ? { language: args.language } : {})
+          }, dbg);
+        }
+        detailsVerify = await ytVerifyDetailsStep(tabId, verifySpec);
+      }
+      if (!detailsVerify.ok && cfg.strict_metadata_verify && args.strict_safety !== false) {
+        const critical = detailsVerify.issues.filter((x) => [
+          "title_not_retained",
+          "description_empty",
+          "made_for_kids_not_selected",
+          "tags_0_chips_created",
+          "altered_content_not_selected",
+          ...(args.allow_missing_thumbnail ? [] : ["thumbnail_preview_missing"])
+        ].includes(x));
+        if (critical.length) {
+          throw new Error(`Step 1 Details verification failed before proceeding: ${critical.join(", ")}`);
+        }
+      }
+      steps.push(detailsVerify.ok ? "details:verified" : `details:warn(${detailsVerify.issues.join("|")})`);
+
+      // Extract assigned watch URL from Studio side panel & save durable checkpoint
+      assignedVideoUrl = await ytExec(tabId, () => {
+        const walk = (sel, root = document) => {
+          try { const d = root.querySelector(sel); if (d && d.href) return d.href; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        return walk('a.ytcp-video-info[href*="youtu"], a[href*="youtu.be/"], a[href*="youtube.com/shorts/"]');
+      });
+      assignedVideoId = extractYouTubeVideoId(assignedVideoUrl) || null;
+      await ytUpdateCheckpoint(jobId, {
+        stage: "metadata_filled",
+        video_url: assignedVideoUrl || null,
+        video_id: assignedVideoId,
+        details_verified: detailsVerify
+      });
+
+      // Step 2: Video Elements (Subtitles .srt + End Screen)
+      await ytDeepLockAssert(tabId, channelId);
+      await ytDeepLockUpdateStage(tabId, "Step 2: Video Elements");
+      await ytClickDeep(tabId, ['#next-button ytcp-button', '#next-button'], null, { blurFirst: true, preferTrustedTap: true });
+      await YT_W(1200);
+      const elemRes = await ytHandleVideoElements(tabId, args);
+      if (elemRes.subtitles || elemRes.end_screen) steps.push("video_elements");
+
+      // Step 3: Checks (inspect copyright / suitability warnings before visibility)
+      await ytDeepLockAssert(tabId, channelId);
+      await ytDeepLockUpdateStage(tabId, "Step 3: Copyright Checks");
+      await ytClickDeep(tabId, ['#next-button ytcp-button', '#next-button'], null, { blurFirst: true, preferTrustedTap: true });
+      await YT_W(1500);
+      let checksRes = await ytInspectChecksStep(tabId);
+      if (checksRes.still_checking) {
+        await YT_W(2500);
+        checksRes = await ytInspectChecksStep(tabId);
+      }
+      steps.push(checksRes.has_warning ? "checks:warning" : "checks:ok");
+      await ytUpdateCheckpoint(jobId, { stage: "checks_reviewed", checks: checksRes });
+
+      let downgradedVisibility = false;
+      const shouldHaltOnWarning = Boolean(checksRes.has_warning && cfg.halt_on_checks_issue && !args.ignore_checks_warning);
+      if (shouldHaltOnWarning) {
+        if (args.fallback_private_on_warning || cfg.fallback_private_on_warning) {
+          when = null;
+          visibility = "PRIVATE";
+          downgradedVisibility = true;
+          steps.push("safety_downgraded:private");
+        } else {
+          await ytUpdateCheckpoint(jobId, { stage: "halted_on_checks", video_url: assignedVideoUrl, video_id: assignedVideoId });
+          return {
+            success: false,
+            action_required: "CHECKS_WARNING_HALTED",
+            job_id: jobId,
+            title,
+            video_id: assignedVideoId,
+            video_url: assignedVideoUrl || studioUrl,
+            checks: checksRes,
+            message: `Safety Governor halted before Visibility submit because Studio Checks flagged a warning (${checksRes.summary}). Draft remains saved in Studio; pass ignore_checks_warning: true or fallback_private_on_warning: true to proceed safely.`,
+            steps,
+            ms: Date.now() - t0
+          };
+        }
+      }
+
+      // Step 4: Visibility
+      await ytDeepLockAssert(tabId, channelId);
+      await ytDeepLockUpdateStage(tabId, "Step 4: Visibility & Safety Gate");
+      await ytClickDeep(tabId, ['#next-button ytcp-button', '#next-button'], null, { blurFirst: true, preferTrustedTap: true });
+      await YT_W(1200);
+
+      // Ensure upload transfer finishes before saving/publishing
+      const uploadState = await ytWaitUploadComplete(tabId);
+      if (uploadState && uploadState.timedOut) throw new Error("Video upload timed out before Visibility save.");
+
+      if (args.save_draft) {
+        await ytClickDeep(tabId, ['ytcp-uploads-dialog #close-button', '#close-button'], null, { blurFirst: true, preferTrustedTap: true });
+        await YT_W(1000);
+        await ytUpdateCheckpoint(jobId, { stage: "draft_saved", video_id: assignedVideoId, video_url: assignedVideoUrl || studioUrl });
+        return {
+          __proof: !args.no_proof,
+          success: true,
+          job_id: jobId,
+          status: "draft",
+          title,
+          video_id: assignedVideoId,
+          video_url: assignedVideoUrl || studioUrl,
+          thumbnail: thumbRes,
+          elements: elemRes,
+          advanced: advRes,
+          checks: checksRes,
+          steps,
+          ms: Date.now() - t0
+        };
+      }
+
+      let scheduleInfo = null;
+      if (when) {
+        scheduleInfo = await ytSetSchedule(tabId, when, dbg, !!args.premiere);
+        steps.push("scheduled");
+      } else {
+        const visName = visibility === "UNLISTED" ? "UNLISTED" : visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE";
+        const visClick = await ytClickRadioVerified(tabId, [`tp-yt-paper-radio-button[name="${visName}"]`]);
+        if (!visClick.clicked || !visClick.checked) throw new Error(`Visibility radio "${visName}" could not be selected.`);
+        if (visName === "PUBLIC" && args.premiere) {
+          await ytClickDeep(tabId, ['ytcp-checkbox-lit[name*="premiere" i]', 'ytcp-checkbox-lit'], "instant Premiere", { blurFirst: true, preferTrustedTap: true }).catch(() => {});
+        }
+        steps.push(`visibility:${visName.toLowerCase()}`);
+      }
+
+      // Strict Pre-Submit Verification Gate
+      await ytDeepLockAssert(tabId, channelId);
+      if (cfg.strict_metadata_verify && args.strict_safety !== false) {
+        const verify = await ytVerifyBeforeSubmit(tabId, { title, visibility, scheduled: !!when });
+        if (!verify.ok) {
+          await ytUpdateCheckpoint(jobId, { stage: "halted_on_verify", verify });
+          throw new Error(`Pre-submit DOM verification failed before Publish/Save: ${verify.mismatches.join("; ")}`);
+        }
+        steps.push("pre_submit_verified");
+      }
+
+      // Wait for Save/Publish button to be enabled, then click
+      const doneReady = await ytWaitFor(tabId, () => {
+        const walk = (sel, root = document) => {
+          try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        const btn = walk('#done-button ytcp-button, ytcp-button#done-button, #done-button');
+        return btn && !btn.hasAttribute("disabled") && btn.getAttribute("aria-disabled") !== "true" ? { ok: true } : null;
+      }, [], 60000, 600);
+
+      if (!doneReady || !doneReady.ok) throw new Error("Final Publish/Save button stayed disabled.");
+      await ytBlurKeyboardAndSettle(tabId);
+      await ytDeepLockAssert(tabId, channelId);
+      await ytUpdateCheckpoint(jobId, { stage: "submitting", video_id: assignedVideoId, video_url: assignedVideoUrl || studioUrl });
+      const doneClick = await ytClickDeep(tabId, ['#done-button ytcp-button', 'ytcp-button#done-button', '#done-button'], null, { blurFirst: true, preferTrustedTap: true });
+      if (!doneClick.clicked) throw new Error("Could not press Publish/Save button.");
+      steps.push("submitted");
+
+      // Wait for confirmation modal or dialog close (never auto-retry after clicking Publish/Save)
+      try {
+        await YT_W(2500);
+        await ytClickDeep(tabId, ['ytcp-video-share-dialog #close-button', 'tp-yt-paper-dialog #close-button', 'ytcp-button'], "^Close$").catch(() => {});
+        await YT_W(800);
+      } catch (postErr) {
+        const e = new Error(`Upload was submitted but confirmation failed: ${postErr.message}`);
+        e.submitted = true;
+        throw e;
+      }
+
+      ytInvalidateCatalog(channelId);
+      const status = when ? "scheduled" : visibility === "PUBLIC" ? "published" : visibility.toLowerCase();
+      await ytUpdateCheckpoint(jobId, { stage: "submitted_verified", status, video_id: assignedVideoId, video_url: assignedVideoUrl || studioUrl });
+      await ytRecordUploadStat({
+        channelId,
+        fingerprint,
+        videoPath: videoFile.path,
+        fileSize: videoFile.size,
+        title,
+        videoId: assignedVideoId,
+        videoUrl: assignedVideoUrl || studioUrl,
+        status
+      });
+
+      return {
+        __proof: !args.no_proof,
+        success: true,
+        via: "youtube_studio",
+        job_id: jobId,
+        channel_id: channelId,
+        status,
+        title,
+        video_id: assignedVideoId,
+        video_url: assignedVideoUrl || studioUrl,
+        safety_downgraded_visibility: downgradedVisibility || undefined,
+        scheduled_for: when ? new Date(when).toLocaleString() : undefined,
+        schedule_fields: scheduleInfo || undefined,
+        thumbnail: thumbRes,
+        elements: elemRes,
+        advanced: advRes,
+        details_verified: detailsVerify,
+        checks: checksRes,
+        steps,
+        ms: Date.now() - t0
+      };
+    }, { reason: "Safe YouTube Upload", stage: "Initializing Studio", channelId, uploadActive: true });
+  } catch (err) {
+    await ytUpdateCheckpoint(jobId, {
+      stage: err.submitted ? "submitted_unconfirmed" : "failed_before_submit",
+      error: err.message
+    }).catch(() => {});
+    throw err;
+  }
+}
+
+// ===========================================================================
+// Post-Upload Update, Live Video Catalog & Channel Discovery
+// (Inspired by anwerj/youtube-uploader-mcp update_video, list_videos, channels)
+// ===========================================================================
+
+async function ytUpdateVideo(rawArgs = {}) {
+  const args = ytNormalizeArgs(rawArgs);
+  const videoId = extractYouTubeVideoId(args.video_id || args.video_url);
+  if (!videoId) throw new Error("video_id (or video_url) is required.");
+
+  const hasStatusChange = Boolean(
+    args.schedule_time_iso ||
+    args.made_for_kids != null ||
+    args.visibility ||
+    args.altered_content != null
+  );
+  const hasMetadataChange = Boolean(
+    args.title ||
+    args.description ||
+    args.thumbnail_path ||
+    args.srt_path ||
+    (Array.isArray(args.playlists) && args.playlists.length) ||
+    (Array.isArray(args.tags) && args.tags.length) ||
+    args.category ||
+    args.language
+  );
+  if (!hasStatusChange && !hasMetadataChange) {
+    throw new Error("At least one update field (title, description, thumbnail_path, srt_path, playlists, tags, visibility, schedule_time_iso, altered_content, made_for_kids, category, or language) must be provided.");
+  }
+
+  let when = args.schedule_ms != null ? Number(args.schedule_ms) : (args.schedule_time_iso ? Date.parse(args.schedule_time_iso) : null);
+  if ((args.schedule_ms != null || args.schedule_time_iso) && (!Number.isFinite(when) || when < Date.now() + 5 * 60000)) {
+    throw new Error("publish_at / schedule_time_iso must be a valid future ISO timestamp (>= 5 minutes ahead).");
+  }
+
+  if (args.thumbnail_path) {
+    const tf = await resolveLocalFile(args.thumbnail_path, false);
+    if (tf.size > YT_MAX_THUMB_BYTES && args.auto_optimize_thumbnail === false) {
+      throw new Error(`Thumbnail file size (${(tf.size / (1024 * 1024)).toFixed(2)} MB) exceeds YouTube's 2 MB limit.`);
+    }
+  }
+  if (args.srt_path) {
+    await resolveLocalFile(args.srt_path, false);
+  }
+
+  const editUrl = `${YT_ORIGIN}/video/${videoId}/edit`;
+  const tab = await ytEnsureTab(editUrl, { navigate: false });
+  const tabId = tab.id;
+
+  const result = {
+    success: true,
+    video_id: videoId,
+    edit_url: editUrl,
+    errors: {}
+  };
+
+  await ytSession(tabId, async (dbg) => {
+    await ytNavigate(tabId, editUrl);
+    await ytRequireReadySession({ openBrowser: false });
+
+    const ready = await ytWaitFor(tabId, () => {
+      const walk = (sel, root = document) => {
+        try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 20) return d; } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+        return null;
+      };
+      return walk('#title-textarea #textbox, [aria-label*="Add a title" i]') ? { ok: true } : null;
+    }, [], 25000, 500);
+    if (!ready || !ready.ok) throw new Error(`Could not load Studio edit page for video ${videoId}.`);
+
+    // 1. Pre-flight check if scheduling on an already-public video
+    if (when) {
+      const curVis = await ytExec(tabId, () => {
+        const walk = (sel, root = document) => {
+          try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 2) return d; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        const v = walk('ytcp-video-metadata-visibility #visibility-button, #visibility-button');
+        return v ? (v.innerText || "").trim() : "";
+      });
+      if (/^public$/i.test(curVis || "")) {
+        throw new Error("Video is already public; scheduling would unpublish it.");
+      }
+    }
+
+    if (args.title) {
+      try {
+        await ytWriteTextbox(tabId, ['#title-textarea #textbox', '[aria-label*="Add a title" i]'], args.title, dbg, { maxLen: 100, label: "title" });
+        result.title_status = "success";
+      } catch (e) { result.title_status = "failed"; result.errors.title = e.message; }
+    }
+    if (args.description) {
+      try {
+        await ytWriteTextbox(tabId, ['#description-textarea #textbox', '[aria-label*="Tell viewers" i]', '[aria-label*="description" i]'], args.description, dbg, { maxLen: 5000, label: "description" });
+        result.description_status = "success";
+      } catch (e) { result.description_status = "failed"; result.errors.description = e.message; }
+    }
+    if (args.thumbnail_path) {
+      try {
+        const tr = await ytSetThumbnail(tabId, args.thumbnail_path, args);
+        result.thumbnail_status = tr.ok ? "success" : "failed";
+        if (tr.optimized) result.thumbnail_optimized = tr.optimized;
+        if (!tr.ok) result.errors.thumbnail = tr.detail || tr.status;
+      } catch (e) { result.thumbnail_status = "failed"; result.errors.thumbnail = e.message; }
+    }
+    if (Array.isArray(args.playlists) && args.playlists.length) {
+      try {
+        const pr = await ytSetPlaylists(tabId, args.playlists);
+        result.playlist_status = pr.ok ? "success" : "failed";
+        if (!pr.ok) result.errors.playlist = pr.reason;
+      } catch (e) { result.playlist_status = "failed"; result.errors.playlist = e.message; }
+    }
+    if (typeof args.made_for_kids === "boolean") {
+      const kr = await ytSetAudienceKids(tabId, args.made_for_kids);
+      result.made_for_kids_status = kr.clicked && kr.checked !== false ? "success" : "failed";
+      if (!kr.clicked || kr.checked === false) result.errors.made_for_kids = kr.clicked ? "audience radio did not stay checked" : "audience radio not found";
+    }
+    if ((args.tags && args.tags.length) || typeof args.altered_content === "boolean" || typeof args.paid_promotion === "boolean" || typeof args.automatic_chapters === "boolean" || args.category || args.language || args.comments_mode) {
+      const adv = await ytSetShowMoreFields(tabId, args, dbg);
+      result.advanced_details = adv;
+      if (typeof args.altered_content === "boolean") {
+        result.synthetic_media_status = adv.altered_content === args.altered_content ? "success" : "failed";
+        if (result.synthetic_media_status === "failed") result.errors.synthetic_media = String(adv.altered_content || "not_found");
+      }
+      if (args.tags && args.tags.length) {
+        const tagOk = adv.tags_matched != null ? adv.tags_matched > 0 : (adv.tags_chips_verified || 0) > 0;
+        result.tags_status = tagOk ? "success" : "failed";
+        if (result.tags_status === "failed") result.errors.tags = adv.tags_status || "0 matching tag chips created";
+      }
+      if (args.category) {
+        result.category_status = adv.category && adv.category !== "option_not_found" && adv.category !== "dropdown_not_found" ? "success" : "failed";
+        if (result.category_status === "failed") result.errors.category = String(adv.category || "not_found");
+      }
+      if (args.language) {
+        result.language_status = adv.language && adv.language !== "option_not_found" && adv.language !== "dropdown_not_found" ? "success" : "failed";
+        if (result.language_status === "failed") result.errors.language = String(adv.language || "not_found");
+      }
+    }
+
+    // Visibility / Schedule popover on Edit page
+    if (when || args.visibility) {
+      const openVis = await ytClickDeep(tabId, ['ytcp-video-metadata-visibility #visibility-button', '#visibility-button', 'ytcp-dropdown-trigger[aria-label*="Visibility" i]'], null, { blurFirst: true, preferTrustedTap: true });
+      if (openVis.clicked) {
+        await ytWaitFor(tabId, () => {
+          const walk = (sel, root = document) => {
+            try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 10) return d; } catch (_) {}
+            const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let n = tw.currentNode;
+            while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+            return null;
+          };
+          return walk('ytcp-video-visibility-select, #schedule-radio-button, tp-yt-paper-radio-button[name="PRIVATE"]') ? { ok: true } : null;
+        }, [], 5000, 220);
+        if (when) {
+          try {
+            const sch = await ytSetSchedule(tabId, when, dbg, !!args.premiere);
+            result.schedule_status = "success";
+            result.schedule_fields = sch;
+          } catch (e) { result.schedule_status = "failed"; result.errors.schedule = e.message; }
+        } else if (args.visibility) {
+          const vName = String(args.visibility).toUpperCase();
+          const vr = await ytClickRadioVerified(tabId, [`tp-yt-paper-radio-button[name="${vName}"]`]);
+          result.privacy_status = vr.clicked && vr.checked ? "success" : "failed";
+          if (!vr.clicked || !vr.checked) result.errors.privacy_status = `visibility option ${vName} not selected`;
+        }
+        await ytClickDeep(tabId, ['ytcp-video-visibility-select #save-button', 'tp-yt-paper-dialog #save-button', '#done-button', 'ytcp-button'], "^(Done|Save)$", { blurFirst: true, preferTrustedTap: true }).catch(() => {});
+        await ytWaitFor(tabId, () => {
+          const walk = (sel, root = document) => {
+            try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 10 && getComputedStyle(d).display !== "none") return d; } catch (_) {}
+            const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let n = tw.currentNode;
+            while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+            return null;
+          };
+          return !walk('ytcp-video-visibility-select #save-button, tp-yt-paper-dialog ytcp-video-visibility-select') ? { ok: true } : null;
+        }, [], 3500, 200);
+      } else {
+        result.errors.visibility = "visibility selector not found on Edit page";
+      }
+    }
+
+    // Click top-right Save button on Edit page
+    await ytBlurKeyboardAndSettle(tabId);
+    const saveReady = await ytWaitFor(tabId, () => {
+      const walk = (sel, root = document) => {
+        try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 10) return d; } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+        return null;
+      };
+      const b = walk('#save ytcp-button, ytcp-button#save, #save-button');
+      return b && !b.hasAttribute("disabled") && b.getAttribute("aria-disabled") !== "true" ? { ok: true } : null;
+    }, [], 2500, 200);
+    if (saveReady && saveReady.ok) {
+      const saveBtn = await ytClickDeep(tabId, ['#save ytcp-button', 'ytcp-button#save', '#save-button'], "^Save$", { blurFirst: true, preferTrustedTap: true });
+      if (saveBtn.clicked) {
+        await ytWaitFor(tabId, () => {
+          const walk = (sel, root = document) => {
+            try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+            const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let n = tw.currentNode;
+            while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+            return null;
+          };
+          const b = walk('#save ytcp-button, ytcp-button#save, #save-button');
+          const savedToast = /changes saved/i.test((document.body && document.body.innerText) || "");
+          return savedToast || (b && (b.hasAttribute("disabled") || b.getAttribute("aria-disabled") === "true")) ? { ok: true } : null;
+        }, [], 4500, 300);
+      }
+    }
+
+    // Optional Subtitles (.srt) upload via Translations/Subtitles tab
+    if (args.srt_path) {
+      try {
+        const subUrl = `${YT_ORIGIN}/video/${videoId}/translations`;
+        await ytNavigate(tabId, subUrl);
+        await YT_W(1800);
+        const srtFile = await resolveLocalFile(args.srt_path, false);
+        const addSub = await ytClickDeep(tabId, ['#add-translations-button', 'ytcp-button'], "^(Add|Add language)$");
+        if (addSub.clicked) await YT_W(700);
+        const uploadAction = await ytClickDeep(tabId, ['ytcp-button', 'button', 'a'], "^(Add|Upload file)$");
+        if (uploadAction.clicked) {
+          await YT_W(800);
+          await ytClickDeep(tabId, ['tp-yt-paper-radio-button', 'ytcp-button'], "With timing").catch(() => {});
+          await ytClickDeep(tabId, ['#confirm-button', 'ytcp-button'], "^Continue$").catch(() => {});
+          await YT_W(700);
+          const pushed = await ytPushFileToInput(tabId, srtFile, "direct", "");
+          await YT_W(1200);
+          await ytClickDeep(tabId, ['#publish-button', '#save-button', 'ytcp-button'], "^(Publish|Done|Save)$").catch(() => {});
+          result.subtitles_status = pushed && pushed.ok ? "success" : "failed";
+          if (!pushed || !pushed.ok) result.errors.subtitles = "subtitle file input not found";
+        } else {
+          result.subtitles_status = "failed";
+          result.errors.subtitles = "subtitle upload button not found on translations tab";
+        }
+      } catch (e) {
+        result.subtitles_status = "failed";
+        result.errors.subtitles = e.message;
+      }
+    }
+  });
+
+  const st = await getStorage(["yt_default_channel"]);
+  ytInvalidateCatalog(st.yt_default_channel && st.yt_default_channel.channel_id);
+
+  if (!Object.keys(result.errors).length) delete result.errors;
+  else {
+    const statuses = Object.entries(result).filter(([k]) => k.endsWith("_status")).map(([, v]) => v);
+    if (statuses.length && statuses.every((s) => s === "failed")) result.success = false;
+  }
+
+  if (!args.no_proof && result.success) {
+    result.proof = await ytProof("updated", args.title || videoId, `https://youtu.be/${videoId}`).catch((e) => ({ ok: false, error: e.message }));
+    if (result.proof && result.proof.screenshot) result.show_user = `![YouTube Update Proof](${result.proof.screenshot})`;
+  }
+  return result;
+}
+
+async function ytListVideos(args = {}) {
+  const cfg = await ytGetSafetyConfig();
+  const st = await getStorage(["yt_default_channel"]);
+  let ch = st.yt_default_channel;
+  let channelId = args.channel_id || (ch && ch.channel_id);
+  if (channelId && ytIsChannelBlocked(cfg, channelId)) {
+    throw new Error(`Channel ${channelId} is blocked by user policy (blocked_channels).`);
+  }
+  if (!channelId) {
+    const s = await ytStatus({ openBrowser: true });
+    if (!s.logged_in || !s.channel_connected) return s;
+    channelId = s.channel_id;
+  }
+  if (ytIsChannelBlocked(cfg, channelId)) {
+    throw new Error(`Channel ${channelId} is blocked by user policy (blocked_channels).`);
+  }
+
+  const isShorts = String(args.type || "").toLowerCase() === "shorts";
+  const cacheKey = isShorts ? `${channelId}:shorts` : channelId;
+  const cached = ytCatalogCache.get(cacheKey);
+  let videos = null;
+
+  if (!args.refresh && cached && Date.now() - cached.fetchedAt < YT_CATALOG_TTL_MS) {
+    videos = cached.videos;
+  } else {
+    const listUrl = `${YT_ORIGIN}/channel/${channelId}/videos/${isShorts ? "short" : "upload"}`;
+    const tab = await ytEnsureTab(listUrl, { navigate: false });
+    await ytNavigate(tab.id, listUrl);
+    const statusCheck = await ytStatus({ openBrowser: false });
+    if (!statusCheck.logged_in || !statusCheck.channel_connected) return statusCheck;
+
+    let scraped = await ytWaitFor(tab.id, () => {
+      const bodyTxt = (document.body ? document.body.innerText : "") || "";
+      if (/you don['’]t have permission to view this page|return to studio/i.test(bodyTxt) || /^Oops\b/i.test(document.title || "")) {
+        return { ok: true, no_permission: true, videos: [] };
+      }
+      const walkAll = (sel, root = document, acc = []) => {
+        try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let node = tw.currentNode;
+        while (node) { if (node.shadowRoot) walkAll(sel, node.shadowRoot, acc); node = tw.nextNode(); }
+        return acc;
+      };
+      const rows = walkAll("ytcp-video-row");
+      if (!rows.length) {
+        if (/No content available/i.test(bodyTxt)) return { ok: true, videos: [] };
+        return null;
+      }
+      const out = rows.map((row) => {
+        const link = walkAll('a[href*="/video/"]', row)[0];
+        const m = link && link.href ? link.href.match(/\/video\/([a-zA-Z0-9_-]{11})/) : null;
+        const id = m ? m[1] : null;
+        const titleEl = walkAll("#video-title, a#video-title, .video-title", row)[0];
+        const descEl = walkAll(".video-description, #video-description", row)[0];
+        const imgEl = walkAll("img", row)[0];
+        const txt = (row.innerText || "").replace(/\s+/g, " ").trim();
+        let privacy = "unknown";
+        if (/\bPublic\b/i.test(txt)) privacy = "public";
+        else if (/\bUnlisted\b/i.test(txt)) privacy = "unlisted";
+        else if (/\bPrivate\b/i.test(txt)) privacy = "private";
+        else if (/\bScheduled\b/i.test(txt)) privacy = "scheduled";
+        else if (/\bDraft\b/i.test(txt)) privacy = "draft";
+        const dateMatch = txt.match(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s+\d{4}\b/);
+        return {
+          id,
+          title: titleEl ? (titleEl.innerText || "").trim() : txt.slice(0, 80),
+          description: descEl ? (descEl.innerText || "").trim() : "",
+          privacy_status: privacy,
+          published_at: dateMatch ? dateMatch[0] : "",
+          thumbnail_url: imgEl ? imgEl.src : "",
+          edit_url: id ? `https://studio.youtube.com/video/${id}/edit` : null,
+          watch_url: id ? `https://youtu.be/${id}` : null
+        };
+      }).filter((v) => v.id || v.title);
+      return { ok: true, videos: out };
+    }, [], 18000, 700);
+
+    if (scraped && scraped.no_permission && !args.channel_id) {
+      await chrome.storage.local.remove(["yt_default_channel", "yt_confirmed_channel_id"]).catch(() => {});
+      await ytNavigate(tab.id, YT_ORIGIN);
+      const s = await ytStatus({ openBrowser: true });
+      if (s && s.channel_id && s.channel_id !== channelId) {
+        channelId = s.channel_id;
+        return await ytListVideos({ ...args, channel_id: channelId, refresh: true });
+      }
+    }
+
+    videos = (scraped && scraped.videos) || [];
+    ytCatalogCache.set(cacheKey, { videos, fetchedAt: Date.now() });
+  }
+
+  const query = String(args.query || "").trim().toLowerCase();
+  const privFilter = String(args.privacy_status || "").trim().toLowerCase();
+  let filtered = videos.filter((v) => {
+    if (privFilter && v.privacy_status !== privFilter) return false;
+    if (query && !v.title.toLowerCase().includes(query) && !v.description.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  if (String(args.direction || "desc").toLowerCase() === "asc") {
+    filtered = [...filtered].reverse();
+  }
+
+  const max = Math.min(200, Math.max(1, Number(args.max) || 25));
+  const offset = Math.max(0, Number(args.offset) || 0);
+  return {
+    success: true,
+    channel_id: channelId,
+    total_matched: filtered.length,
+    offset,
+    max,
+    videos: filtered.slice(offset, offset + max)
+  };
+}
+
+async function ytListChannels(args = {}) {
+  const status = await ytStatus({ openBrowser: true });
+  if (!status.logged_in) return status;
+  if (!status.channel_connected && !args.refresh) return status;
+
+  const st = await getStorage(["yt_channels"]);
+  let channels = Array.isArray(st.yt_channels) ? st.yt_channels : [];
+  if (status.channel_id) {
+    const active = { id: status.channel_id, name: status.channel_name, handle: status.handle || null, url: status.url, active: true };
+    channels = [active, ...channels.filter((c) => c.id !== status.channel_id).map((c) => ({ ...c, active: false }))];
+  }
+
+  if (args.refresh && status.tab_id) {
+    // Open account menu -> Switch account to discover any additional channels on this Google login
+    const openedMenu = await ytClickDeep(status.tab_id, ['#avatar-btn', 'button#avatar-btn']);
+    if (openedMenu.clicked) {
+      await YT_W(700);
+      const sw = await ytClickDeep(status.tab_id, ['tp-yt-paper-item', 'ytd-compact-link-renderer', 'a'], "Switch account");
+      if (sw.clicked) {
+        await YT_W(1200);
+        const discovered = await ytExec(status.tab_id, () => {
+          const walkAll = (sel, root = document, acc = []) => {
+            try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+            const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let n = tw.currentNode;
+            while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
+            return acc;
+          };
+          const items = walkAll("ytd-account-item-renderer, tp-yt-paper-icon-item");
+          return items.map((el) => (el.innerText || "").split("\n").map((s) => s.trim()).filter(Boolean))
+            .filter((lines) => lines.length >= 1 && !/Add account|Sign out|Switch account/i.test(lines[0]))
+            .map((lines) => ({ name: lines[0], handle: lines.find((l) => l.startsWith("@")) || null, meta: lines[1] || null }));
+        }).catch(() => []);
+        if (Array.isArray(discovered) && discovered.length) {
+          for (const d of discovered) {
+            if (!channels.some((c) => c.name === d.name)) channels.push({ id: null, name: d.name, handle: d.handle, meta: d.meta, active: false });
+          }
+        }
+        await ytClickDeep(status.tab_id, ['body']).catch(() => {});
+      }
+    }
+  }
+
+  const cfg = await ytGetSafetyConfig();
+  channels = channels.filter((c) => !ytIsChannelBlocked(cfg, c.id || c.channel_id || "", c.name || "", c.handle || ""));
+  await setStorage({ yt_channels: channels });
+  return { success: true, active_channel_id: status.channel_id, active_channel_name: status.channel_name, channels };
+}
+
+async function ytCapture(tabId, name) {
+  const path = `~/yt-proof/${name}.jpg`;
+  const ok = await ensureDebuggerAttached(tabId);
+  if (ok) {
+    try {
+      const shot = await chrome.debugger.sendCommand({ tabId }, "Page.captureScreenshot", { format: "jpeg", quality: 75 });
+      if (shot && shot.data) {
+        const r = await chrome.antigem.writeFile({ path, data: shot.data, encoding: "base64" });
+        return (r && r.path) || path;
+      }
+    } catch (_) {} finally {
+      await releaseDebugger(tabId);
+    }
+  }
+  if (chrome.tabs && typeof chrome.tabs.captureVisibleTab === "function") {
+    try {
+      const tabInfo = await chrome.tabs.get(tabId).catch(() => null);
+      await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+      const dataUrl = await chrome.tabs.captureVisibleTab((tabInfo && tabInfo.windowId) ?? null, { format: "jpeg", quality: 75 });
+      const b64 = String(dataUrl || "").split(",")[1];
+      if (b64) {
+        const r = await chrome.antigem.writeFile({ path, data: b64, encoding: "base64" });
+        return (r && r.path) || path;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function ytProof(status, title, videoUrl) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const st = await getStorage(["yt_default_channel"]);
+  const ch = st.yt_default_channel;
+  const listUrl = ch && ch.channel_id ? `${YT_ORIGIN}/channel/${ch.channel_id}/videos/upload` : `${YT_ORIGIN}`;
+  const tab = await ytEnsureTab(listUrl, { navigate: false });
+  await ytLock(tab.id, true);
+  try {
+    await ytNavigate(tab.id, listUrl);
+    await YT_W(2200);
+    const needle = String(title || "").trim().slice(0, 35);
+    const found = await ytWaitFor(tab.id, (n) => {
+      const walkAll = (sel, root = document, acc = []) => {
+        try { acc.push(...root.querySelectorAll(sel)); } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let node = tw.currentNode;
+        while (node) { if (node.shadowRoot) walkAll(sel, node.shadowRoot, acc); node = tw.nextNode(); }
+        return acc;
+      };
+      const rows = walkAll("ytcp-video-row");
+      if (!rows.length) return null;
+      const hit = n ? rows.find((r) => (r.innerText || "").includes(n)) : rows[0];
+      if (!hit) return null;
+      hit.scrollIntoView({ block: "center" });
+      return { ok: true, snippet: (hit.innerText || "").replace(/\s+/g, " ").slice(0, 160) };
+    }, [needle], 15000, 800);
+    await YT_W(800);
+    const shot = await ytCapture(tab.id, `yt_${status}_${stamp}`);
+    return { ok: !!found, confirmed_in_studio: !!found, where: videoUrl || listUrl, snippet: found && found.snippet, screenshot: shot };
+  } finally {
+    await ytLock(tab.id, false);
+  }
+}
+
+async function ytPublishWithProof(args) {
+  const r = await ytPublish(args);
+  if (r && r.__proof && r.success && !r.dry_run) {
+    delete r.__proof;
+    r.proof = await ytProof(r.status, r.title, r.video_url).catch((e) => ({ ok: false, error: e.message }));
+    if (r.proof && r.proof.screenshot) r.show_user = `![YouTube Proof](${r.proof.screenshot})`;
+  } else if (r) {
+    delete r.__proof;
+  }
+  return r;
+}
+
+function ytPlanTimes(n, timing = {}) {
+  const mode = String(timing.mode || "").toLowerCase();
+  if (mode === "now" || mode === "private" || mode === "unlisted" || mode === "draft") return Array(n).fill(null);
+  if (mode === "exact") {
+    const t = (timing.times || []).map((x) => Date.parse(x));
+    if (t.length !== n || t.some((x) => !Number.isFinite(x))) throw new Error(`timing.times needs ${n} valid ISO date/times.`);
+    return t;
+  }
+  if (mode === "gap") {
+    const gap = +timing.gap_minutes;
+    if (!(gap > 0)) throw new Error("timing.gap_minutes must be > 0.");
+    const start = timing.start_time_iso ? Date.parse(timing.start_time_iso) : Date.now() + 30 * 60000;
+    if (!Number.isFinite(start)) throw new Error("timing.start_time_iso is not a valid date/time.");
+    return Array.from({ length: n }, (_, i) => start + i * gap * 60000);
+  }
+  throw new Error('timing.mode is required: "now", "exact", "gap", "private", "unlisted" or "draft".');
+}
+
+async function ytRunBatch(items, timing, onProgress) {
+  if (!Array.isArray(items) || !items.length) throw new Error("items[] is empty.");
+  const times = ytPlanTimes(items.length, timing);
+  const mode = String((timing && timing.mode) || "").toLowerCase();
+  const batchDefaults = mode === "private"
+    ? { visibility: "PRIVATE" }
+    : mode === "unlisted"
+      ? { visibility: "UNLISTED" }
+      : mode === "draft"
+        ? { save_draft: true, visibility: "PRIVATE" }
+        : {};
+  if (items.every((it) => it && it.dry_run)) {
+    const dryResults = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = { ...batchDefaults, ...items[i] };
+      const when = times[i];
+      try {
+        const dr = await ytDryRunPublish({ ...it, schedule_ms: when || undefined });
+        dryResults.push({ index: i + 1, ok: true, ...dr });
+      } catch (e) {
+        dryResults.push({ index: i + 1, ok: false, title: it.title, error: e.message });
+      }
+    }
+    dryResults.proofs = [];
+    return dryResults;
+  }
+
+  const results = [];
+  const tab = await ytEnsureTab(YT_ORIGIN, { navigate: false });
+  await ytDeepLockAcquire(tab.id, {
+    reason: `Batch YouTube Upload (${items.length} videos)`,
+    stage: `Batch 1/${items.length}`,
+    uploadActive: true
+  });
+  const hb = setInterval(() => {
+    chrome.antigem && chrome.antigem.automation && chrome.antigem.automation({ tabId: tab.id, busy: true }).catch(() => {});
+  }, 12000);
+  ytBatchDepth++;
+  try {
+    for (let i = 0; i < items.length; i++) {
+      const it = { ...batchDefaults, ...items[i] };
+      const when = times[i];
+      await ytDeepLockUpdateStage(tab.id, `Batch ${i + 1}/${items.length}: ${String(it.title || "").slice(0, 22)}`, { uploadActive: true });
+      let r = null, lastErr = null, submitted = false;
+      for (let attempt = 1; attempt <= 2 && !(r && r.success) && !submitted; attempt++) {
+        try {
+          r = await ytPublish({ ...it, schedule_ms: when || undefined, no_proof: true });
+          if (r && r.__proof) delete r.__proof;
+          if (r && r.action_required) {
+            lastErr = r.message || r.action_required;
+            break;
+          }
+        } catch (e) {
+          lastErr = e.message;
+          r = null;
+          submitted = !!e.submitted;
+          if (!submitted && e.code !== "USER_PAUSED_LOCK" && e.code !== "LOGIN_REQUIRED" && e.code !== "CHANNEL_DRIFT") {
+            await YT_W(2000 * attempt);
+          } else {
+            break;
+          }
+        }
+      }
+      results.push(r && r.success
+        ? { index: i + 1, ok: true, status: r.status, job_id: r.job_id, channel_id: r.channel_id, title: r.title, video_id: r.video_id, video_url: r.video_url, scheduled_for: r.scheduled_for, ms: r.ms }
+        : { index: i + 1, ok: false, title: it.title, action_required: r && r.action_required, error: lastErr || "unknown error", may_have_posted: submitted || undefined });
+      if (onProgress) await onProgress(results, items.length);
+      if (r && r.action_required === "CHANNEL_CONFIRMATION_REQUIRED") break;
+      if (!when && i < items.length - 1) await YT_W(3000);
+    }
+  } finally {
+    ytBatchDepth--;
+    clearInterval(hb);
+    await ytDeepLockRelease(tab.id, { forceUnlock: false });
+  }
+
+  const lastOk = [...results].reverse().find((r) => r.ok);
+  const proofs = [];
+  if (lastOk) {
+    proofs.push({ status: lastOk.status, ...(await ytProof(lastOk.status, lastOk.title, lastOk.video_url).catch((e) => ({ ok: false, error: e.message }))) });
+  }
+  results.proofs = proofs;
+  return results;
+}
+
+self.YTStudio = {
+  ytStatus,
+  ytConnectionStatus,
+  ytLockTabTool,
+  ytSafetySettingsTool,
+  ytRecoverUploads,
+  ytPreflightCheckSafety,
+  ytDryRunPublish,
+  ytInspect,
+  ytEvalTool,
+  ytPublish,
+  ytPublishWithProof,
+  ytUpdateVideo,
+  ytListVideos,
+  ytListChannels,
+  ytNormalizeArgs,
+  ytInvalidateCatalog,
+  resolveYtCategoryName,
+  resolveYtLanguageName,
+  YT_CATEGORY_MAP,
+  YT_LANGUAGE_MAP,
+  YT_MAX_THUMB_BYTES,
+  ytProof,
+  ytPlanTimes,
+  ytRunBatch,
+  isYouTubeStudioUrl
+};
