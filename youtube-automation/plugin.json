@@ -1,8 +1,8 @@
 {
   "name": "youtube-automation",
   "displayName": "YouTube Automation",
-  "version": "1.9.3",
-  "description": "Production YouTube Automation & SEO Engine (v1.9.3): Fast Copy-Paste Video Upload & Phone Desktop Mode Smooth Engine (synthetic ClipboardEvent paste + native C++ base64 file decode <=40MB without Android picker stall, lazy CDP debugger, zero-animation mobile CSS, active-dialog Shadow-DOM scoping & soft-keyboard-free paste), Trained Human Creator & Documentary Thumbnail System (scripts/render_thumbnail.py), Full Video Format Understanding, Phone Deep AI Lock & Mobile Control, Adaptive Schedule Engine, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
+  "version": "2.0.0",
+  "description": "Production YouTube Automation & Master SEO Engine (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
   "logo": "assets/logo.png",
   "author": {
     "name": "Dipesh Kr Yadav",

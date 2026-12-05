@@ -118,21 +118,28 @@
   }
 
   function buildFormulaTitlesAndHooks(args = {}) {
-    const topic = String(args.topic || args.subject || "YouTube Growth System").trim();
+    const rawTopic = String(args.topic || args.subject || "YouTube Growth System").trim();
+    const adv = global.YTSeoAdvanced;
+    const topic = adv && typeof adv.compactSubject === "function"
+      ? adv.compactSubject(rawTopic, 28)
+      : (rawTopic.length <= 28 ? rawTopic : rawTopic.slice(0, 28).replace(/\s+\S*$/, "").trim());
+    const fit = (s, maxLen = 60) => (adv && typeof adv.fitTitleClean === "function"
+      ? adv.fitTitleClean(s, maxLen)
+      : (s.length <= maxLen ? s : s.slice(0, maxLen).replace(/\s+\S*$/, "").trim()));
     const isShort = Boolean(args.is_short);
     const numberHint = String(args.number || "3").trim();
     const timeframe = String(args.timeframe || "14 days").trim();
-    const rival = String(args.versus || "the manual workflow").trim();
-    const caseName = String(args.person || "a solo creator").trim();
+    const rival = String(args.versus || "Manual Setup").trim().slice(0, 18);
+    const caseName = String(args.person || "One Creator").trim().slice(0, 18);
 
     const cleanTopicForVerb = topic.replace(/^automat(?:ed|ing|e)\s+/i, "");
     const formulas = [
-      { formula: "Y1", ...TITLE_FORMULAS.Y1, title: `Why ${topic} Works Backwards`, complementary_thumb: "BEFORE / AFTER" },
-      { formula: "Y3", ...TITLE_FORMULAS.Y3, title: `How I Built ${topic} in ${timeframe} (No Extra Cost)`, complementary_thumb: `${timeframe.toUpperCase()} RESULT` },
-      { formula: "Y4", ...TITLE_FORMULAS.Y4, title: `Stop Doing ${topic} Manually`, complementary_thumb: "WASTING HOURS" },
-      { formula: "Y5", ...TITLE_FORMULAS.Y5, title: `I Automated ${cleanTopicForVerb || topic} for ${timeframe}. Here Is What Changed.`, complementary_thumb: "ZERO TO LIVE" },
-      { formula: "Y6", ...TITLE_FORMULAS.Y6, title: `${topic} vs ${rival}: Same Test, Real Winner`, complementary_thumb: "REAL WINNER" },
-      { formula: "Y11", ...TITLE_FORMULAS.Y11, title: `How ${caseName} Scaled ${topic} From Zero`, complementary_thumb: "FROM ZERO" }
+      { formula: "Y1", ...TITLE_FORMULAS.Y1, title: fit(`Why ${topic} Works Backwards`, 60), complementary_thumb: "BEFORE / AFTER" },
+      { formula: "Y3", ...TITLE_FORMULAS.Y3, title: fit(`How I Built ${topic} in ${timeframe} ($0)`, 60), complementary_thumb: `${timeframe.toUpperCase()} RESULT` },
+      { formula: "Y4", ...TITLE_FORMULAS.Y4, title: fit(`Stop Doing ${topic} Manually!`, 60), complementary_thumb: "WASTING HOURS" },
+      { formula: "Y5", ...TITLE_FORMULAS.Y5, title: fit(`I Automated ${cleanTopicForVerb || topic} — Real Results`, 60), complementary_thumb: "ZERO TO LIVE" },
+      { formula: "Y6", ...TITLE_FORMULAS.Y6, title: fit(`${topic} vs ${rival}: Real Winner`, 60), complementary_thumb: "REAL WINNER" },
+      { formula: "Y11", ...TITLE_FORMULAS.Y11, title: fit(`How ${caseName} Scaled ${topic} From Zero`, 60), complementary_thumb: "FROM ZERO" }
     ].map((f) => ({
       ...f,
       chars: f.title.length,

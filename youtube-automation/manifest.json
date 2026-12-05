@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Production YouTube Automation & SEO Engine (v1.9.3): Fast Copy-Paste Video Upload & Phone Desktop Mode Boost (synthetic ClipboardEvent paste + native C++ base64 file staging <=40MB without Android picker lag, lazy CDP debugger, animation-killer CSS, active-dialog Shadow-DOM scoping & soft-keyboard-free paste), Trained Human Creator & Documentary Thumbnail System (scripts/render_thumbnail.py), Full Video Format Understanding, Full Phone Deep AI Lock, Adaptive Schedule Engine, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
+  "description": "Production YouTube Automation & Master SEO Engine (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -260,7 +260,7 @@
       "name": "yt_inspect_media"
     },
     {
-      "description": "Creative Director \u0026 Video-Aware Upload Orchestrator: inspects video duration/resolution/filename/transcript, auto-infers language, category, altered_content (AI yes/no), made_for_kids, paid_promotion, automatic_chapters, and comments_mode, generates high-CTR scrubbed SEO metadata + zero-overlap MeiGen-Blueprint thumbnail prompts (optional auto DeepX generation + \u003c2MB check), runs 100-point SEO audit, and outputs a complete ready_for_yt_publish payload + safe dry-run check.",
+      "description": "Creative Director & Video-Aware Upload Orchestrator: inspects video duration/resolution/filename/transcript, auto-infers language, category, altered_content (AI yes/no), made_for_kids, paid_promotion, automatic_chapters, and comments_mode, generates high-CTR scrubbed SEO metadata + zero-overlap MeiGen-Blueprint thumbnail prompts (optional auto DeepX generation + <2MB check), runs 100-point SEO audit, and outputs a complete ready_for_yt_publish payload + safe dry-run check.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -409,7 +409,7 @@
       "name": "yt_creative_autopilot"
     },
     {
-      "description": "Generate full YouTube SEO metadata, inferred video permissions (language, AI altered_content, made_for_kids, paid_promotion, category, automatic_chapters), zero-overlap MeiGen-Blueprint thumbnail prompt \u0026 ready_for_publish fields directly from transcript/analysis.",
+      "description": "World-class YouTube SEO generator from transcript/video: runs live YouTube Suggest + live Competitor Analysis + optional public channel past-SEO comparison, generates mobile-safe <=60 char Browse/Search viral titles, clean natural keyword-woven descriptions (with resources, watch-next links, chapters, FAQ, <=3 hashtags), real-time ranked <500 char tags, 60s hook + last-30s CTR blueprint, non-overlapping thumbnail prompts, and self-audit score.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -492,11 +492,44 @@
             "type": "string"
           },
           "use_live_suggest": {
-            "default": true,
-            "type": "boolean"
+            "type": "boolean",
+            "default": true
           },
           "video_path": {
             "type": "string"
+          },
+          "geo": {
+            "type": "string",
+            "default": "IN"
+          },
+          "use_competitor_analysis": {
+            "type": "boolean",
+            "default": true
+          },
+          "channel_handle": {
+            "type": "string",
+            "description": "Optional public @handle for read-only past SEO & Watch-Next comparison."
+          },
+          "channel_url": {
+            "type": "string"
+          },
+          "whatsapp_url": {
+            "type": "string"
+          },
+          "github_url": {
+            "type": "string"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "related_videos": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         },
         "type": "object"
@@ -504,7 +537,7 @@
       "name": "yt_seo_from_transcript"
     },
     {
-      "description": "Audit YouTube SEO metadata against modern Reinforce recommender signals: title truncation, surface keyword placement (Browse/Search/Shorts), above-fold hook, 0:00 Key Moments chapters, hashtag sweet spot (\u003c=3), 500-char tag budget, title vs thumbnail_text non-overlap, -14 LUFS loudness, thumbnail, and .srt subtitles. Returns 0-100 score and niche benchmarks.",
+      "description": "Audit YouTube SEO metadata against modern Reinforce recommender signals: title truncation, surface keyword placement (Browse/Search/Shorts), above-fold hook, 0:00 Key Moments chapters, hashtag sweet spot (<=3), 500-char tag budget, title vs thumbnail_text non-overlap, -14 LUFS loudness, thumbnail, and .srt subtitles. Returns 0-100 score and niche benchmarks.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -610,6 +643,29 @@
           },
           "topic": {
             "type": "string"
+          },
+          "geo": {
+            "type": "string",
+            "default": "IN",
+            "description": "Country code (e.g. IN, US) for real-time YouTube Suggest."
+          },
+          "language": {
+            "type": "string",
+            "default": "en",
+            "description": "Language code (en or hi) for real-time Suggest."
+          },
+          "expand_alphabet": {
+            "type": "boolean",
+            "default": true
+          },
+          "transcript": {
+            "type": "string"
+          },
+          "extra_seeds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "type": "object"
@@ -617,7 +673,51 @@
       "name": "yt_keyword_research"
     },
     {
-      "description": "Generate surface-targeted YouTube optimization kit: Browse \u0026 Search title variants (tagged by hook \u0026 keyword pos), 15-second retention hook script, Knowledge Graph entity checklist, end-screen session plan, and Google Key Moments VideoObject JSON-LD schema.",
+      "name": "yt_competitor_analysis",
+      "description": "Live public YouTube competitor & gap analyzer (zero OAuth): fetches real-time ranking YouTube search results for a query, extracts top outliers, view counts, title patterns, competitor keywords, and untapped content gaps (Android/mobile, $0 free, Hindi/Hinglish, short titles), plus optional public @channel past-SEO comparison.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query or niche topic to inspect live ranking competitors."
+          },
+          "topic": {
+            "type": "string",
+            "description": "Alias for query."
+          },
+          "geo": {
+            "type": "string",
+            "default": "IN",
+            "description": "Country code (IN, US, etc.)."
+          },
+          "language": {
+            "type": "string",
+            "default": "en",
+            "description": "Language code (en or hi)."
+          },
+          "limit": {
+            "type": "integer",
+            "default": 10,
+            "minimum": 5,
+            "maximum": 15
+          },
+          "channel_handle": {
+            "type": "string",
+            "description": "Optional public channel @handle or URL for read-only past video comparison."
+          },
+          "channel_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "description": "Live Real-Time YouTube SEO & Competitor Optimizer: runs live YouTube Suggest + live competitor analysis (optional public channel comparison), builds mobile-safe <=60 char Browse & Search viral titles + non-overlapping thumbnail hooks, 60s retention hook + last-30s CTR bridge, Knowledge Graph entities, and Key Moments JSON-LD.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -673,6 +773,34 @@
             "type": "string"
           },
           "video_url": {
+            "type": "string"
+          },
+          "geo": {
+            "type": "string",
+            "default": "IN"
+          },
+          "language": {
+            "type": "string",
+            "default": "en"
+          },
+          "live_research": {
+            "type": "boolean",
+            "default": true
+          },
+          "channel_handle": {
+            "type": "string",
+            "description": "Optional public channel @handle or URL to compare past top videos (read-only, zero OAuth)."
+          },
+          "channel_url": {
+            "type": "string"
+          },
+          "transcript": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "thumbnail_text": {
             "type": "string"
           }
         },
@@ -1128,7 +1256,7 @@
       "name": "yt_trend_search"
     },
     {
-      "description": "Upload, optimize, and publish/schedule/draft a Video or Short directly in YouTube Studio (studio.youtube.com) with custom thumbnail (\u003c2MB), description+chapters, tags, playlists, made_for_kids, altered_content/contains_synthetic_media, paid_promotion, category/category_id, language/video_language, .srt subtitles, end screen import, deterministic duplicate-upload protection, and proof screenshot. Enforces single-round preflight (timing, thumbnail, SEO approval) unless dry_run=true.",
+      "description": "Upload, optimize, and publish/schedule/draft a Video or Short directly in YouTube Studio (studio.youtube.com) with custom thumbnail (<2MB), description+chapters, tags, playlists, made_for_kids, altered_content/contains_synthetic_media, paid_promotion, category/category_id, language/video_language, .srt subtitles, end screen import, deterministic duplicate-upload protection, and proof screenshot. Enforces single-round preflight (timing, thumbnail, SEO approval) unless dry_run=true.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1345,7 +1473,7 @@
       "name": "yt_publish"
     },
     {
-      "description": "Update an existing uploaded YouTube video in YouTube Studio without re-uploading: change title, description, tags, add to playlist, upload custom thumbnail (\u003c2MB), attach .srt subtitles, schedule publish time (publish_at/schedule_time_iso), update visibility/privacy_status, set altered/synthetic content disclosure (contains_synthetic_media), or update made_for_kids. Returns per-field status and proof screenshot.",
+      "description": "Update an existing uploaded YouTube video in YouTube Studio without re-uploading: change title, description, tags, add to playlist, upload custom thumbnail (<2MB), attach .srt subtitles, schedule publish time (publish_at/schedule_time_iso), update visibility/privacy_status, set altered/synthetic content disclosure (contains_synthetic_media), or update made_for_kids. Returns per-field status and proof screenshot.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1439,7 +1567,7 @@
             "type": "array"
           },
           "thumbnail_path": {
-            "description": "Custom thumbnail path (must be \u003c= 2MB).",
+            "description": "Custom thumbnail path (must be <= 2MB).",
             "type": "string"
           },
           "title": {
@@ -2144,6 +2272,6 @@
   ],
   "skills": "skills",
   "tool_count": 45,
-  "version": "1.9.3",
+  "version": "2.0.0",
   "worker": "worker.js"
 }

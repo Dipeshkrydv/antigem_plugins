@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.6), Facebook Automation & SEO Studio (v1.8.5), Meta Suite Page Management (v2.9.5), DeepX Google Flow Studio (v1.2.5), and YouTube Automation (v1.9.3).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.6), Facebook Automation & SEO Studio (v1.8.5), Meta Suite Page Management (v2.9.5), DeepX Google Flow Studio (v1.2.5), and YouTube Automation (v2.0.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -128,8 +128,8 @@
       "name": "youtube-automation",
       "source": "./youtube-automation",
       "displayName": "YouTube Automation",
-      "description": "Production YouTube Automation & SEO Engine (v1.9.3): Fast Copy-Paste Video Upload & Phone Desktop Mode Boost (synthetic ClipboardEvent paste + native C++ base64 file staging <=40MB without Android picker lag, lazy CDP debugger, animation-killer CSS, active-dialog Shadow-DOM scoping & soft-keyboard-free paste), Trained Human Creator & Documentary Thumbnail System (scripts/render_thumbnail.py), Full Video Format Understanding (20+ containers, MP4/MOV/WebM header + rotation probing, Shorts 60s/180s), Full Phone Deep AI Lock (touch Pause/Resume/Unlock/Dock HUD), Adaptive Schedule Engine, Meta-Suite-grade Metadata Injection, Detailed Explainer SEO Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
-      "version": "1.9.3",
+      "description": "Production YouTube Automation & Master SEO Engine (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
+      "version": "2.0.0",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {

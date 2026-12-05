@@ -1,9 +1,9 @@
 ---
 name: youtube-automation
-description: "Production YouTube Automation & SEO Studio (v1.9.3): Phone Desktop Mode Speed Boost (in-page fast CSS, lazy on-demand CDP debugger, active-dialog scoped DOM, zero pre-paste soft-keyboard pop, fast Studio proof) + Copy-Paste Video Upload Engine (ClipboardEvent/DataTransfer/Drop via Uint8Array.fromBase64 without Android file-picker stall, up to 40 MiB on mobile), Trained Human Creator Thumbnail System, Full Video Format Understanding, Phone Deep AI Lock, Adaptive Schedule Engine, Meta-Suite-grade Metadata Injection, Blocked-Channel Safety Firewall, Recommender SEO, and synced DeepX v1.2.6."
+description: "Production YouTube Automation & Master SEO Studio (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Viral Browse/Search Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero comma-dump spam, Resources + Watch-Next + Chapters + FAQ), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + SPA Observer + Fast Copy-Paste Video Upload (<=40 MiB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall, and synced DeepX v1.2.6."
 ---
 
-# YouTube Automation Studio (v1.9.3)
+# YouTube Automation Studio (v2.0.0)
 
 This plugin automates the full YouTube upload pipeline **inside YouTube Studio (`studio.youtube.com`)** across both **PC Chrome Extension (`ChromeExtensionBrowser`)** and **Android WebView (`BrowserAPI`)** in AntiGem's browser, protected by the **Multi-Tier Deep AI Lock** (`chrome.antigem.automation` lock + serialized tab queue + persistent ledger + mobile-touch in-page border & `Pause AI / Resume AI / Unlock` dock + `beforeunload` close guard; skipped on Google sign-in pages) and the **Safe Auto-Upload Safety Governor**.
 
@@ -52,7 +52,7 @@ This plugin automates the full YouTube upload pipeline **inside YouTube Studio (
 2. **Analyze + Transcribe**:
    - Run `python3 scripts/analyze_video.py "<video_path>" --json` (creates `~/yt-analysis/<stem>_<hash>/analysis.json`, `subtitles.srt`, `transcript.txt`, and `frame_*.jpg`).
 3. **Transcript → Full SEO**:
-   - Call `yt_seo_from_transcript { analysis_json_path: "<analysis.json>" }`
+   - Call `yt_competitor_analysis { query, geo, language, channel_handle? }` + `yt_seo_from_transcript { analysis_json_path: "<analysis.json>", whatsapp_url?, github_url?, related_videos?, channel_handle? }` for live real-time Search + Competitor gap analysis, mobile-safe `<=60`-char Browse/Search titles, natural keyword-woven descriptions, and `<500`-char real-time tags.
    - Call `yt_audit_seo { title, description, tags, is_short, has_thumbnail, has_subtitles: !!srt_path }`
 4. **Preflight Question Round (1 call)**:
    - Call `yt_publish` (or check missing items directly) and present Timing + Thumbnail + exact SEO Preview in ONE `ask_question` call.

@@ -40,7 +40,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "1.9.3";
+const PLUGIN_VERSION = "2.0.0";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();
@@ -548,7 +548,7 @@ function deriveChaptersFromSegments(segments, durationSec) {
   return fallback.length >= 3 ? fallback : [];
 }
 
-function generateYouTubeTags({ topic, keywords = [], isShort = false, channelName = "", maxChars = 495 }) {
+function generateYouTubeTags({ topic, keywords = [], liveKeywords = [], competitorKeywords = [], isShort = false, channelName = "", maxChars = 490 }) {
   const cleanPhrase = (s) =>
     String(s || "")
       .toLowerCase()
@@ -562,14 +562,27 @@ function generateYouTubeTags({ topic, keywords = [], isShort = false, channelNam
   const coreWords = coreTopic.split(" ").filter((w) => w && !["the", "a", "an", "and", "or", "with", "for"].includes(w));
   const anchor = coreTopic.length > 34 ? coreWords.slice(0, 4).join(" ") : coreTopic;
   const anchorWords = new Set(anchor.split(" ").filter(Boolean));
-  const weakSingleTags = new Set(["non", "runs", "handles", "think", "means", "part", "way", "thing", "things", "using", "used", "gets", "makes"]);
+  const weakSingleTags = new Set(["non", "runs", "handles", "think", "means", "part", "way", "thing", "things", "using", "used", "gets", "makes", "video", "youtube", "viral", "free", "best", "full"]);
 
-  const topicKeywords = [];
-  if (base && base.length <= 45) topicKeywords.push(base);
-  if (anchor && anchor !== base && anchor.length <= 45) topicKeywords.push(anchor);
+  // Priority order:
+  // 1) Verified real-time YouTube Suggest multi-word queries (highest search ranking signal)
+  // 2) Live competitor ranking n-grams
+  // 3) Core topic / extracted transcript entities
+  // 4) Clean long-tail suffixes (only if space remains)
+  // 5) Brand/channel handle at the VERY END (never waste slots #1-#3 on channel handle!)
+  const pool = [];
+  for (const lk of (liveKeywords || [])) {
+    const k = cleanPhrase(lk);
+    if (k && k.length >= 4 && k.length <= 45) pool.push(k);
+  }
+  for (const ck of (competitorKeywords || [])) {
+    const k = cleanPhrase(ck);
+    if (k && k.length >= 4 && k.length <= 45) pool.push(k);
+  }
+  if (base && base.length <= 45) pool.push(base);
+  if (anchor && anchor !== base && anchor.length <= 45) pool.push(anchor);
 
-  const pool = [...topicKeywords];
-  for (const kw of keywords) {
+  for (const kw of (keywords || [])) {
     const k = cleanPhrase(kw);
     if (!k) continue;
     const kWords = k.split(" ").filter(Boolean);
@@ -580,36 +593,42 @@ function generateYouTubeTags({ topic, keywords = [], isShort = false, channelNam
     }
   }
 
-  for (const suf of ["explained", "step by step", "full guide", "tutorial", "setup", "for beginners", "mistakes", "2026"]) {
+  for (const suf of ["tutorial", "free", "2026", "step by step", "for beginners"]) {
     const sufWords = suf.split(" ");
-    if (!sufWords.some((w) => anchorWords.has(w))) {
+    if (anchor && !sufWords.some((w) => anchorWords.has(w)) && `${anchor} ${suf}`.length <= 45) {
       pool.push(`${anchor} ${suf}`);
     }
   }
-  if (!anchor.startsWith("how to ") && /\b(automate|setup|build|create|fix|make|use|optimize|grow|rank|handle)\b/i.test(anchor)) {
+  if (anchor && !anchor.startsWith("how to ") && /\b(automate|setup|build|create|fix|make|use|optimize|grow|rank|handle)\b/i.test(anchor)) {
     pool.push(`how to ${anchor}`);
   }
-  if (isShort) pool.push("shorts", "youtube shorts", `${anchor} shorts`, "short tutorial");
-  if (channelName && channelName !== "YouTube Creator") pool.push(cleanPhrase(channelName));
+  if (isShort) pool.push("youtube shorts", `${anchor} shorts`, "shorts");
+
+  const brandTag = channelName && channelName !== "YouTube Creator" ? cleanPhrase(channelName).replace(/^@/, "") : "";
+  const brandReserve = brandTag ? brandTag.length + 1 : 0;
 
   const seen = new Set();
   const wordCounts = new Map();
   const tags = [];
   let charTotal = 0;
+  const budgetBeforeBrand = Math.max(120, maxChars - brandReserve);
 
   for (const raw of pool) {
     const tag = cleanPhrase(raw);
-    if (!tag || tag.length < 2 || tag.length > 45 || seen.has(tag)) continue;
-    // Reject tags with repeated adjacent tokens or excessive single-word repetition
+    if (!tag || tag.length < 2 || tag.length > 45 || seen.has(tag) || tag === brandTag) continue;
     const words = tag.split(" ");
     if (words.some((w, idx) => idx > 0 && w === words[idx - 1])) continue;
-    if (words.some((w) => (wordCounts.get(w) || 0) >= 6)) continue;
+    if (words.some((w) => (wordCounts.get(w) || 0) >= 5)) continue;
     const added = (tags.length ? 1 : 0) + tag.length;
-    if (charTotal + added > maxChars) continue;
+    if (charTotal + added > budgetBeforeBrand) continue;
     seen.add(tag);
     tags.push(tag);
     charTotal += added;
     for (const w of words) wordCounts.set(w, (wordCounts.get(w) || 0) + 1);
+  }
+
+  if (brandTag && !seen.has(brandTag) && charTotal + (tags.length ? 1 : 0) + brandTag.length <= maxChars) {
+    tags.push(brandTag);
   }
   return tags;
 }
@@ -1201,17 +1220,62 @@ async function generateSeoFromTranscript(args = {}) {
   const inferredTopic = toCleanTitleCase(rawTopic);
   const coreSubject = inferredTopic.replace(/^(How to|How|Why|What|When|Where)\s+/i, "").trim() || inferredTopic;
 
-  // Pull real YouTube Suggest search keywords when topic is concrete (non-blocking 2.2s timeout)
-  if (hasExplicitContext && args.use_live_suggest !== false && self.YTSeoAdvanced && typeof self.YTSeoAdvanced.ytKeywordResearch === "function") {
+  // Pull BOTH live real-time YouTube Suggest keywords AND live YouTube Competitor Analysis (non-blocking 4.8s budget)
+  const adv = self.YTSeoAdvanced;
+  const detectedHindi = adv && typeof adv.detectHindiContext === "function"
+    ? adv.detectHindiContext(`${inferredTopic} ${transcriptText}`, args.language || "")
+    : /[\u0900-\u097F]/.test(transcriptText);
+  const seoGeo = String(args.geo || (detectedHindi ? "IN" : "IN")).toUpperCase().slice(0, 2);
+  const seoLang = String(args.language || (detectedHindi ? "hi" : "en"));
+
+  let liveResearch = null;
+  let competitorData = null;
+  let liveKeywords = [];
+  let competitorKeywords = [];
+
+  if (hasExplicitContext && args.use_live_suggest !== false && adv) {
     try {
-      const kwRes = await Promise.race([
-        self.YTSeoAdvanced.ytKeywordResearch({ seed: inferredTopic, expand_az: false, limit: 12 }),
-        sleep(2200).then(() => null)
-      ]);
+      const kwPromise = typeof adv.ytKeywordResearch === "function"
+        ? Promise.race([
+            adv.ytKeywordResearch({
+              seed: inferredTopic,
+              transcript: transcriptText.slice(0, 2000),
+              geo: seoGeo,
+              language: seoLang,
+              expand_az: false,
+              limit: 20
+            }).catch(() => null),
+            sleep(4500).then(() => null)
+          ])
+        : Promise.resolve(null);
+
+      const compQuery = adv.extractCoreSeeds
+        ? (adv.extractCoreSeeds(inferredTopic, transcriptText.slice(0, 1500), seoLang)[0] || inferredTopic)
+        : (adv.compactSubject ? adv.compactSubject(inferredTopic, 36) : inferredTopic);
+      const compPromise = args.use_competitor_analysis !== false && typeof adv.ytCompetitorAnalysis === "function"
+        ? Promise.race([
+            adv.ytCompetitorAnalysis({
+              query: compQuery,
+              geo: seoGeo,
+              language: seoLang,
+              limit: 8,
+              timeout_ms: 8500,
+              channel_handle: args.channel_handle || args.channel_url || ""
+            }).catch(() => null),
+            sleep(9500).then(() => null)
+          ])
+        : Promise.resolve(null);
+
+      const [kwRes, compRes] = await Promise.all([kwPromise, compPromise]);
+      liveResearch = kwRes;
+      competitorData = compRes;
       if (kwRes && Array.isArray(kwRes.keywords) && kwRes.keywords.length) {
-        const liveTerms = kwRes.keywords.map((k) => k.keyword).filter(Boolean);
-        keywords = [...new Set([...keywords, ...liveTerms])].slice(0, 18);
+        liveKeywords = kwRes.keywords.map((k) => k.keyword).filter(Boolean);
       }
+      if (compRes && Array.isArray(compRes.competitor_keywords) && compRes.competitor_keywords.length) {
+        competitorKeywords = compRes.competitor_keywords.filter(Boolean);
+      }
+      keywords = [...new Set([...liveKeywords, ...competitorKeywords, ...keywords])].slice(0, 24);
     } catch (_) {}
   }
 
@@ -1219,132 +1283,94 @@ async function generateSeoFromTranscript(args = {}) {
   const pw = config.power_words;
   const durSecs = Math.max(5, Math.min(180, Math.round(duration || 15)));
 
-  const shortTopicFit = (suffix = "") => {
-    const budget = Math.max(18, 60 - suffix.length);
-    if (inferredTopic.length <= budget) return `${inferredTopic}${suffix}`;
-    const trimmed = inferredTopic.slice(0, budget).replace(/\s+\S*$/, "").trim() || inferredTopic.slice(0, budget).trim();
-    return `${trimmed}${suffix}`;
-  };
-
   const fitTitle = (t, maxLen) => {
+    if (adv && typeof adv.fitTitleClean === "function") return adv.fitTitleClean(t, maxLen);
     if (t.length <= maxLen) return t;
-    const hasShortsTag = /\s#Shorts$/i.test(t);
-    if (hasShortsTag) {
-      const core = t.replace(/\s#Shorts$/i, "").trim();
-      const budget = Math.max(20, maxLen - 8);
-      let cut = core.slice(0, budget).replace(/\s+\S*$/, "").trim() || core.slice(0, budget).trim();
-      cut = cut.replace(/[:|-]\s*(?:Complete|Full|Step|How|The|Why|With|And|For)$/i, "").trim();
-      return `${cut} #Shorts`;
-    }
     let cut = t.slice(0, maxLen).replace(/\s+\S*$/, "").trim() || t.slice(0, maxLen).trim();
-    cut = cut.replace(/[:|-]\s*(?:Complete|Full|Step|How|The|Why|With|And|For)$/i, "").trim();
     return cut.replace(/[:|-]\s*$/, "").trim();
   };
 
-  const rawTitlePool = isShort
-    ? [
-        shortTopicFit(` in ${durSecs}s #Shorts`),
-        `Wait for the End - ${shortTopicFit(" #Shorts")}`,
-        `How ${shortTopicFit(" Works #Shorts")}`,
-        `${shortTopicFit(`: ${pw[0]} #Shorts`)}`,
-        `3 Seconds Into ${shortTopicFit(" #Shorts")}`
-      ]
+  const primaryKw = String(
+    args.primary_keyword ||
+    liveKeywords.find((k) => k.length >= 6 && k.length <= 42) ||
+    competitorKeywords.find((k) => k.length >= 6 && k.length <= 42) ||
+    (adv && adv.compactSubject ? adv.compactSubject(inferredTopic, 34).toLowerCase() : inferredTopic.toLowerCase())
+  ).trim();
+
+  const surfaceTitles = adv
+    ? adv.buildSurfaceTitles({
+        topic: inferredTopic,
+        primaryKeyword: primaryKw,
+        liveKeywords,
+        competitorData,
+        transcriptText,
+        isShort,
+        language: seoLang,
+        powerWords: pw
+      })
     : [
-        `${inferredTopic}: Step-by-Step Guide`,
-        `How ${coreSubject} Works (${pw[0]} Method)`,
-        `${coreSubject} Explained (${pw[0]} Setup)`,
-        `7 Mistakes People Make With ${coreSubject}`,
-        `${coreSubject}: What Actually Changes Results`
+        { id: "A", title: fitTitle(`How ${coreSubject} Runs on Autopilot ($0)`, 60), surface: "Browse", hook_type: "Outcome", chars: 0, mobile_safe: true }
       ];
 
-  const titleOptions = rawTitlePool.map((t) => {
-    const scrubbed = self.YTCreatorSuite ? self.YTCreatorSuite.scrubVoiceAndStyle(t).cleaned_text : t;
-    return fitTitle(dedupeTitleWords(scrubbed), isShort ? 60 : 70);
+  const titleOptions = surfaceTitles.map((v) => {
+    const scrubbed = self.YTCreatorSuite ? self.YTCreatorSuite.scrubVoiceAndStyle(v.title).cleaned_text : v.title;
+    return fitTitle(dedupeTitleWords(scrubbed), isShort ? 58 : 60);
   });
 
   const primaryTitle = args.preferred_title
-    ? fitTitle(dedupeTitleWords(String(args.preferred_title)), 95)
-    : titleOptions[0];
+    ? fitTitle(dedupeTitleWords(String(args.preferred_title)), 60)
+    : (titleOptions[0] || fitTitle(inferredTopic, 60));
 
-  // Extract crisp transcript takeaways or craft detailed niche-aware explainer breakdown
+  // Extract genuine transcript sentences & concrete entities (NO canned robotic filler!)
   const sentences = transcriptText
     .split(/(?<=[.!?।])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 25 && s.length <= 200);
+    .filter((s) => s.length >= 24 && s.length <= 220);
 
-  const nicheAngles = {
-    tech_ai: {
-      focus: `architecture, exact configuration rules, and verification checks for ${coreSubject}`,
-      pitfall: `most setups drop inputs on timing races or missing state checks`,
-      check: `timing races, dropped inputs, and missing state checks`,
-      action: `every required setting and fallback guard is laid out step by step for repeatable results`
-    },
-    finance_business: {
-      focus: `real unit economics, execution order, and downside risks behind ${coreSubject}`,
-      pitfall: `surface-level summaries skip hidden fees, constraints, and decision trade-offs`,
-      check: `hidden costs, margin assumptions, and downside trade-offs`,
-      action: `each assumption and milestone is walked through with concrete metrics and checks`
-    },
-    story_explainer: {
-      focus: `exact timeline, root causes, and decisive turning points behind ${coreSubject}`,
-      pitfall: `short recaps skip the evidence and cause-and-effect chain behind what actually happened`,
-      check: `timeline gaps, source contradictions, and overlooked turning points`,
-      action: `key dates, primary evidence, and overlooked context are unpacked in sequence`
-    },
-    motivation_mindset: {
-      focus: `practical systems, behavioral cues, and daily habits around ${coreSubject}`,
-      pitfall: `generic advice fades without removing friction and tracking daily execution`,
-      check: `habit drop-off triggers and unclear daily checkpoints`,
-      action: `clear habits and realistic weekly checkpoints are structured for immediate practice`
-    },
-    fitness_health: {
-      focus: `form mechanics, progression pacing, and recovery basics for ${coreSubject}`,
-      pitfall: `rushing intensity before dialing in movement control causes stalled gains or strain`,
-      check: `form breakdowns, pacing errors, and recovery bottlenecks`,
-      action: `technique cues, weekly volume rules, and simple adjustments are explained clearly`
-    }
-  };
-  const angle = nicheAngles[niche] || nicheAngles.tech_ai;
-
-  const cleanTopicEntities = extractedKeywords
+  const cleanTopicEntities = [...new Set([...extractedKeywords, ...competitorKeywords])]
     .map((k) => String(k || "").trim())
     .filter((k) => {
       if (k.length < 3) return false;
       const low = k.toLowerCase();
       if (low === inferredTopic.toLowerCase() || low === coreSubject.toLowerCase()) return false;
-      if (/^(how to|best |top |free |20\d{2}\b)|\b20\d{2}$/i.test(low)) return false;
       return true;
     })
-    .slice(0, 6);
+    .slice(0, 8);
 
-  const hookSentence = sentences[0] || `${coreSubject} explained in detail: ${angle.focus}.`;
-  const overviewText = sentences.length >= 3
-    ? sentences.slice(1, 3).join(" ")
-    : `Quick guides rarely explain why ${angle.pitfall}. Here, ${angle.action}, giving you an end-to-end reference for ${coreSubject}.`;
-  const overviewBlock = `📖 DETAILED OVERVIEW\n${overviewText}`;
+  const ctxAll = `${inferredTopic} ${transcriptText}`.toLowerCase();
+  const isPhoneFlow = /\b(android|phone|mobile|antigem|termux|no laptop|bina laptop)\b/.test(ctxAll);
+  const isFreeFlow = /\b(free|\$0|₹0|zero cost|without paid|no subscription|मुफ्त|फ्री)\b/.test(ctxAll);
 
+  // 1) High-CTR Above-the-Fold 2-Line Opening (Browse Hook + Primary Search Keyword in first 150 chars)
+  const leadHook = sentences[0]
+    ? `${sentences[0]}${!sentences[0].toLowerCase().includes(primaryKw.toLowerCase().split(" ")[0]) ? ` Full walkthrough of ${primaryKw}${isPhoneFlow ? " directly on an Android phone" : ""}${isFreeFlow ? " for $0" : ""}.` : ""}`
+    : isPhoneFlow
+      ? `Watch ${coreSubject} run end to end directly on an Android phone${isFreeFlow ? " for $0 with no laptop or paid tools" : ""}. This step-by-step walkthrough covers ${primaryKw} from clean setup to the finished live result.`
+      : `See how ${coreSubject} works from start to finish${isFreeFlow ? " without paid subscriptions" : ""}. This full walkthrough breaks down ${primaryKw} with real live verification.`;
+
+  // 2) Natural Keyword-Woven Context Paragraph (NEVER raw comma-dump spam!)
+  const weaveTerms = [...new Set([
+    ...liveKeywords.slice(0, 5),
+    ...competitorKeywords.slice(0, 3),
+    ...cleanTopicEntities.slice(0, 4)
+  ])].filter((t) => t.length >= 3 && t.length <= 44).slice(0, 6);
+
+  const naturalSummary = sentences.length >= 3
+    ? `${sentences.slice(1, 3).join(" ")}${weaveTerms.length ? ` Inside this workflow, we cover ${weaveTerms.slice(0, 4).join(", ")}${weaveTerms[4] ? `, and ${weaveTerms[4]}` : ""} in practical detail.` : ""}`
+    : weaveTerms.length
+      ? `Instead of vague theory, this video walks through ${weaveTerms.slice(0, 3).join(", ")}${weaveTerms.length > 3 ? ` alongside ${weaveTerms.slice(3, 6).join(", ")}` : ""} so you can replicate the exact result cleanly without hitting common setup errors.`
+      : `Every setting, tool connection, and final check for ${coreSubject} is shown live on screen so you can copy the exact workflow without guesswork.`;
+
+  // 3) Real Takeaways grounded in transcript sentences (or concrete competitor gaps — zero fake filler!)
   const extraSentences = sentences.slice(3, 8);
+  const compGaps = (competitorData && Array.isArray(competitorData.content_gaps)) ? competitorData.content_gaps : [];
   const takeaways = extraSentences.length >= 2
     ? extraSentences.map((s) => `- ${s}`)
-    : sentences.length >= 2
-      ? [
-          `- Main mechanism: Explains how ${cleanTopicEntities.slice(0, 3).join(", ") || coreSubject} work together in practice.`,
-          `- Error prevention: Highlights the specific failure points and edge cases mentioned in the walkthrough.`,
-          `- Practical takeaway: Gives a concrete rule set you can apply on your next build or upload.`
-        ]
-      : isShort
-        ? [
-            `- Core mechanism: Visual breakdown of ${coreSubject} in ${durSecs} seconds.`,
-            `- Critical check: Highlights the decisive detail viewers usually overlook.`,
-            `- Quick next step: Save this clip to verify your setup frame by frame.`
-          ]
-        : [
-            `- Foundation & inputs: Maps out every prerequisite before you start ${coreSubject}.`,
-            `- Execution sequence: Breaks down the exact order of steps from initialization to completion.`,
-            `- Reliability checks: Shows how to catch ${angle.check} before anything goes live.`,
-            `- Edge-case fixes: Covers recovery steps when default settings do not behave as expected.`,
-            `- Final verification: Confirms the finished output meets production quality standards.`
-          ];
+    : [
+        `- Complete setup order for ${coreSubject}${isPhoneFlow ? " on mobile without a PC" : ""}.`,
+        ...(weaveTerms.length >= 2 ? [`- How ${weaveTerms[0]} connects with ${weaveTerms[1]} cleanly in real time.`] : []),
+        ...(compGaps[0] ? [`- Key advantage covered here: ${compGaps[0]}`] : [`- Exact error checks and final output verification before publishing.`])
+      ];
 
   let chapters = Array.isArray(args.chapters) && args.chapters.length
     ? args.chapters
@@ -1352,16 +1378,15 @@ async function generateSeoFromTranscript(args = {}) {
         ? analysisData.transcript.chapters
         : deriveChaptersFromSegments(segments, duration));
 
-  // If long-form video lacks segment timestamps, generate structured 00:00 breakdown chapters scaled to duration
   if (!isShort && (!chapters || chapters.length < 3)) {
-    const refDur = duration >= 45 ? duration : 180;
-    const shortChTopic = coreSubject.length > 34 ? `${coreSubject.slice(0, 34).replace(/\s+\S*$/, "")}` : coreSubject;
+    const refDur = duration >= 45 ? duration : 300;
+    const shortChTopic = adv && adv.compactSubject ? adv.compactSubject(coreSubject, 28) : coreSubject.slice(0, 28);
     const marks = [
-      { frac: 0, label: `Introduction & ${shortChTopic} Overview` },
-      { frac: 0.18, label: `Core Setup & Key Components` },
-      { frac: 0.45, label: `Step-by-Step Execution & Settings` },
-      { frac: 0.72, label: `Troubleshooting & Verification Checks` },
-      { frac: 0.9, label: `Summary & Next Steps` }
+      { frac: 0, label: `Live Result Proof & ${shortChTopic} Overview` },
+      { frac: 0.16, label: `Clean Setup & Required Connections` },
+      { frac: 0.44, label: `Live Workflow Execution (${weaveTerms[0] ? toCleanTitleCase(weaveTerms[0]).slice(0, 26) : "Autopilot"})` },
+      { frac: 0.74, label: `Error Fixes & Output Quality Check` },
+      { frac: 0.90, label: `Final Result & Next Step Guide` }
     ];
     chapters = marks.map((m) => ({
       time: m.frac === 0 ? "00:00" : formatTs(Math.max(10, Math.round(refDur * m.frac))),
@@ -1370,20 +1395,53 @@ async function generateSeoFromTranscript(args = {}) {
   }
 
   const chaptersBlock = (!isShort && chapters.length >= 3)
-    ? `⏱️ TIMESTAMPS & CHAPTERS\n${chapters.map((c) => `${c.time} ${c.title}`).join("\n")}`
+    ? `Chapters:\n${chapters.map((c) => `${c.time} ${c.title}`).join("\n")}`
     : "";
 
-  const conceptsBlock = !isShort && cleanTopicEntities.length
-    ? `🧩 KEY CONCEPTS COVERED\n• ${cleanTopicEntities.map((k) => toCleanTitleCase(k)).join("  •  ")}`
+  // 4) Optional Resources / Links + Watch-Next Series Links (boosts Session Watch Time)
+  const resourceLines = [];
+  if (args.whatsapp_url) resourceLines.push(`- Assets, Skill ZIP & Community: ${args.whatsapp_url}`);
+  if (args.github_url) resourceLines.push(`- GitHub Repository: ${args.github_url}`);
+  if (Array.isArray(args.resources)) {
+    for (const r of args.resources) {
+      if (typeof r === "string" && r.trim()) resourceLines.push(`- ${r.trim()}`);
+      else if (r && r.url) resourceLines.push(`- ${r.label || "Resource"}: ${r.url}`);
+    }
+  }
+  if (Array.isArray(args.links)) {
+    for (const l of args.links) {
+      if (typeof l === "string" && l.trim()) resourceLines.push(`- ${l.trim()}`);
+    }
+  }
+  const resourcesBlock = resourceLines.length ? `Links & Assets Mentioned:\n${resourceLines.join("\n")}` : "";
+
+  const relatedList = Array.isArray(args.related_videos) && args.related_videos.length
+    ? args.related_videos
+    : (competitorData && competitorData.channel_comparison && Array.isArray(competitorData.channel_comparison.watch_next_links)
+        ? competitorData.channel_comparison.watch_next_links.slice(0, 4)
+        : []);
+  const relatedBlock = relatedList.length
+    ? `Watch Next (Related Guides):\n${relatedList.map((v) => typeof v === "string" ? `- ${v}` : `- ${v.title || "Related Video"}: ${v.url}`).join("\n")}`
     : "";
 
-  const cleanTagsForHash = keywords
+  // 5) Concise Natural FAQ (great for Google Search + YouTube query matching without keyword spam)
+  const faqBlock = !isShort
+    ? [
+        "Quick FAQ:",
+        `Can you run ${coreSubject}${isPhoneFlow ? " on a normal Android phone without a laptop" : " without paid tools"}? Yes — the walkthrough above shows every free setting and fallback step live.`,
+        weaveTerms.length >= 2
+          ? `What is covered in this tutorial? Real-time steps for ${weaveTerms.slice(0, 3).join(", ")}, common error fixes, and final export checks.`
+          : `Stuck on any step? Drop your exact error or device model in the comments so we can troubleshoot it.`
+      ].join("\n")
+    : "";
+
+  const cleanTagsForHash = [...liveKeywords, ...keywords]
     .map((k) => k.replace(/[^a-zA-Z0-9\u0900-\u097F]/g, ""))
-    .filter((k) => k.length >= 2)
-    .map((k) => (k.length <= 2 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)));
+    .filter((k) => k.length >= 3 && k.length <= 24)
+    .map((k) => (k.length <= 3 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)));
   const seenHash = new Set();
   const hashtags = [];
-  for (const cand of [...cleanTagsForHash, isShort ? "Shorts" : "YouTube", "Tutorial", "Explained"]) {
+  for (const cand of [...cleanTagsForHash, isShort ? "Shorts" : "YouTubeAutomation", "AITools", "Tutorial"]) {
     const low = cand.toLowerCase();
     if (seenHash.has(low)) continue;
     seenHash.add(low);
@@ -1391,45 +1449,50 @@ async function generateSeoFromTranscript(args = {}) {
     if (hashtags.length >= 3) break;
   }
 
-  const subscribeLine = args.subscribe_url
-    ? `\n▶ Subscribe: ${args.subscribe_url}`
-    : "";
-  const extraLinks = Array.isArray(args.links) && args.links.length
-    ? `\n${args.links.map((l) => `🔗 ${l}`).join("\n")}`
-    : "";
+  const subscribeLine = args.subscribe_url ? `\nSubscribe: ${args.subscribe_url}` : "";
 
   const rawDescription = [
-    `${hookSentence}`,
+    leadHook,
     "",
-    overviewBlock,
-    "",
-    `🔍 STEP-BY-STEP TAKEAWAYS (${coreSubject})`,
-    ...takeaways,
-    conceptsBlock ? "" : null,
-    conceptsBlock || null,
+    naturalSummary,
+    resourcesBlock ? "" : null,
+    resourcesBlock || null,
     chaptersBlock ? "" : null,
     chaptersBlock || null,
+    relatedBlock ? "" : null,
+    relatedBlock || null,
     "",
-    `❓ KEY QUESTION FOR YOU: Which part of ${coreSubject} are you implementing or debugging right now? Share below and I'll reply!${subscribeLine}${extraLinks}`,
+    `Key Highlights:`,
+    ...takeaways,
+    faqBlock ? "" : null,
+    faqBlock || null,
+    "",
+    `Have a question or hit a setup error on your device? Comment below with your exact step and I'll help.${subscribeLine}`,
     "",
     hashtags.join(" ")
   ].filter((x) => x !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
   const description = (self.YTCreatorSuite ? self.YTCreatorSuite.scrubVoiceAndStyle(rawDescription).cleaned_text : rawDescription)
-    .replace(/—/g, "-");
+    .replace(/—/g, "-")
+    .slice(0, 4950);
 
   const tags = generateYouTubeTags({
     topic: inferredTopic,
     keywords,
+    liveKeywords,
+    competitorKeywords,
     isShort,
     channelName: args.channel_name || "",
-    maxChars: 495
+    maxChars: 490
   }).filter((t) => t.length <= 45);
 
-  const pinnedComment = `Which step of ${coreSubject} made the biggest difference for you, or where did you run into trouble? Ask below! 👇`;
+  const pinnedComment = args.whatsapp_url
+    ? `All assets & files from this video: ${args.whatsapp_url}\n\nDrop your device model or the exact step you want covered in Part 2 below!`
+    : `Which part of ${coreSubject} worked fastest for you, or where did you hit an error? Drop it below and I'll reply!`;
 
   const chosenArchetype = args.archetype || selectContentArchetype(`${inferredTopic} ${transcriptText}`, config.archetype);
-  const zeroOverlapHook = buildComplementaryThumbHook(primaryTitle, inferredTopic, niche);
+  const zeroOverlapHook = (surfaceTitles[0] && surfaceTitles[0].complementary_thumb)
+    || buildComplementaryThumbHook(primaryTitle, inferredTopic, niche);
   const thumbSpecArgs = {
     topic: inferredTopic,
     title_hook: zeroOverlapHook,
@@ -1451,16 +1514,9 @@ async function generateSeoFromTranscript(args = {}) {
     count: 3
   });
 
-  const adv = self.YTSeoAdvanced;
-  // Choose a primary keyword aligned with primaryTitle so audit & Search title stay consistent
-  const matchedKw = keywords.find((k) => k.length >= 4 && primaryTitle.toLowerCase().includes(k.toLowerCase()));
-  const primaryKw = args.primary_keyword || matchedKw || inferredTopic.toLowerCase();
-  const surfaceTitles = adv
-    ? adv.buildSurfaceTitles({ topic: inferredTopic, primaryKeyword: primaryKw, isShort, powerWords: pw })
-    : titleOptions.map((t, idx) => ({ id: String.fromCharCode(65 + idx), title: t, chars: t.length }));
-  const hookScript15s = adv ? adv.buildHookScript15s({ topic: inferredTopic, primaryKeyword: primaryKw, isShort }) : null;
+  const hookScript15s = adv ? adv.buildHookScript15s({ topic: inferredTopic, primaryKeyword: primaryKw, isShort, competitorData }) : null;
   const keyMomentsSchema = adv
-    ? adv.buildKeyMomentsSchema({ title: primaryTitle, description: hookSentence, durationSec: duration || 180, chapters, channelName: args.channel_name || "" })
+    ? adv.buildKeyMomentsSchema({ title: primaryTitle, description: leadHook, durationSec: duration || 180, chapters, channelName: args.channel_name || "" })
     : null;
 
   const inferredPerms = inferVideoUploadProfile({
@@ -1500,6 +1556,17 @@ async function generateSeoFromTranscript(args = {}) {
     filename: videoPath.split("/").pop() || ""
   }));
 
+  const selfAudit = auditYouTubeSeo({
+    title: primaryTitle,
+    description,
+    tags,
+    is_short: isShort,
+    has_thumbnail: true,
+    has_subtitles: Boolean(srtPath),
+    has_chapters: chapters.length >= 3,
+    niche
+  });
+
   return {
     success: true,
     niche,
@@ -1515,6 +1582,7 @@ async function generateSeoFromTranscript(args = {}) {
     title_options: titleOptions,
     surface_titles: surfaceTitles,
     description,
+    description_char_count: description.length,
     chapters,
     tags,
     tags_char_count: tags.join(",").length,
@@ -1522,6 +1590,25 @@ async function generateSeoFromTranscript(args = {}) {
     pinned_comment: pinnedComment,
     srt_path: srtPath,
     extracted_keywords: keywords,
+    live_search_keywords: (liveResearch && liveResearch.keywords ? liveResearch.keywords.slice(0, 15) : []),
+    competitor_analysis: competitorData
+      ? {
+          source: competitorData.source,
+          competitors_found: competitorData.competitors_found,
+          metrics: competitorData.metrics,
+          top_outliers: competitorData.top_outliers,
+          content_gaps: competitorData.content_gaps,
+          competitor_keywords: competitorData.competitor_keywords,
+          ...(competitorData.channel_comparison ? { channel_comparison: competitorData.channel_comparison } : {})
+        }
+      : null,
+    seo_audit: {
+      seo_score: selfAudit.seo_score,
+      tier: selfAudit.tier,
+      clean_score: selfAudit.voice_check ? selfAudit.voice_check.clean_score : 100,
+      penalties: selfAudit.penalties || [],
+      suggestions: selfAudit.suggestions || []
+    },
     hook_script_15s: hookScript15s,
     key_moments_json_ld: keyMomentsSchema,
     niche_benchmarks: (adv && adv.NICHE_BENCHMARKS[niche]) || null,
@@ -2342,6 +2429,14 @@ async function ytCreativeAutopilot(args = {}) {
     comments_mode: args.comments_mode,
     srt_path: args.srt_path,
     use_live_suggest: args.use_live_suggest,
+    use_competitor_analysis: args.use_competitor_analysis,
+    geo: args.geo,
+    channel_handle: args.channel_handle,
+    channel_url: args.channel_url,
+    whatsapp_url: args.whatsapp_url,
+    github_url: args.github_url,
+    resources: args.resources,
+    related_videos: args.related_videos,
     text_mode: args.text_mode,
     no_text: args.no_text,
     visual_scene: args.visual_scene,
@@ -2811,8 +2906,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "yt_keyword_research":
         return await self.YTSeoAdvanced.ytKeywordResearch(args);
 
+      case "yt_competitor_analysis":
+        return await self.YTSeoAdvanced.ytCompetitorAnalysis(args);
+
       case "yt_seo_optimize": {
-        const res = self.YTSeoAdvanced.ytSeoOptimize(args);
+        const res = await self.YTSeoAdvanced.ytSeoOptimize(args);
         if (self.YTCreatorSuite) {
           const pack = self.YTCreatorSuite.buildFormulaTitlesAndHooks(args);
           res.formula_titles_y1_y11 = pack.formulas;

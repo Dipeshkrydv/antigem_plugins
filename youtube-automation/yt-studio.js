@@ -283,11 +283,34 @@ async function ytSaveLockEntry(tabId, entry) {
   await setStorage({ yt_lock_state: st });
 }
 
+let _ytCachedAndroid = null;
+async function ytIsAndroidPlatform() {
+  if (_ytCachedAndroid !== null) return _ytCachedAndroid;
+  try {
+    if (chrome.runtime && typeof chrome.runtime.getPlatformInfo === "function") {
+      const pi = await chrome.runtime.getPlatformInfo().catch(() => null);
+      if (pi && pi.os) {
+        _ytCachedAndroid = String(pi.os).toLowerCase() === "android";
+        return _ytCachedAndroid;
+      }
+    }
+  } catch (_) {}
+  _ytCachedAndroid = /Android/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
+  return _ytCachedAndroid;
+}
+
 async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", channelId = null, uploadActive = false, paused = null } = {}) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab || isGoogleLoginUrl(tab.url)) return { skipped: "google_login_page" };
+  const isMobileHost = await ytIsAndroidPlatform();
   return await ytExec(tabId, (opts) => {
-    const isNarrow = (window.innerWidth || 1024) < 760 || /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "");
+    const touchCapable = ("ontouchstart" in window) || ((navigator.maxTouchPoints || 0) > 0);
+    const uaMobile = /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "");
+    const vw = window.innerWidth || 1024;
+    const isMobile = Boolean(opts.isMobileHost) || vw < 760 || uaMobile || touchCapable;
+    const isPhoneDesktopMode = isMobile && vw >= 760;
+    const hudScale = isPhoneDesktopMode ? Math.min(2.2, Math.max(1.35, vw / 480)) : 1;
+
     const state = window.__agYtDeepLock || {
       token: `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       pausedByUser: false,
@@ -320,10 +343,11 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       });
     }
 
-    if (isNarrow && document.head && !document.getElementById("ag-yt-mobile-fast")) {
+    if (isMobile && document.head && !document.getElementById("ag-yt-mobile-fast")) {
       const stFast = document.createElement("style");
       stFast.id = "ag-yt-mobile-fast";
       stFast.textContent = [
+        "html, body { overscroll-behavior: none !important; }",
         "ytcp-uploads-dialog, ytcp-uploads-dialog tp-yt-paper-dialog, tp-yt-paper-dialog, ytcp-playlist-dialog, ytcp-text-menu {",
         "  max-width: 98vw !important; touch-action: manipulation !important;",
         "}",
@@ -336,11 +360,29 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       document.head.appendChild(stFast);
     }
 
+    // Full-screen touch/click interceptor so accidental finger touches cannot break Studio while AI Lock is active
+    let blocker = document.getElementById("ag-yt-deep-lock-blocker");
+    if (!blocker && document.documentElement) {
+      blocker = document.createElement("div");
+      blocker.id = "ag-yt-deep-lock-blocker";
+      blocker.style.cssText = "position:fixed;inset:0;z-index:2147483644;background:rgba(10,12,18,0.08);pointer-events:auto;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;";
+      const swallow = (ev) => {
+        const s = window.__agYtDeepLock;
+        if (!s || s.pausedByUser || s.unlockedByUser || blocker.dataset.agTapPass === "1") return;
+        if (ev && ev.cancelable) ev.preventDefault();
+        if (ev) ev.stopPropagation();
+      };
+      for (const evt of ["touchstart", "touchmove", "touchend", "pointerdown", "pointerup", "mousedown", "click", "wheel"]) {
+        blocker.addEventListener(evt, swallow, { passive: false, capture: true });
+      }
+      document.documentElement.appendChild(blocker);
+    }
+
     let frame = document.getElementById("ag-yt-deep-lock-frame");
     if (!frame && document.documentElement) {
       frame = document.createElement("div");
       frame.id = "ag-yt-deep-lock-frame";
-      frame.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483645;border:${isNarrow ? 2 : 3}px solid rgba(239,68,68,0.58);box-sizing:border-box;transition:border-color 0.2s;`;
+      frame.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483645;border:${Math.round(3 * hudScale)}px solid rgba(239,68,68,0.72);box-sizing:border-box;transition:border-color 0.2s;`;
       document.documentElement.appendChild(frame);
     }
 
@@ -348,13 +390,14 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       if (!el) return;
       if (pos === "bottom") {
         el.style.top = "auto";
-        el.style.bottom = "74px";
+        el.style.bottom = `${Math.round(64 * hudScale)}px`;
       } else {
         el.style.bottom = "auto";
-        el.style.top = "8px";
+        el.style.top = `${Math.round(10 * hudScale)}px`;
       }
       el.style.left = "50%";
-      el.style.transform = "translateX(-50%)";
+      el.style.transform = `translateX(-50%) scale(${hudScale.toFixed(2)})`;
+      el.style.transformOrigin = pos === "bottom" ? "bottom center" : "top center";
     };
 
     const syncVisualState = () => {
@@ -362,24 +405,32 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       const lbl = document.getElementById("ag-yt-deep-lock-text");
       const pauseBtn = document.getElementById("ag-yt-deep-lock-pause");
       const fr = document.getElementById("ag-yt-deep-lock-frame");
+      const blk = document.getElementById("ag-yt-deep-lock-blocker");
       if (!s) return;
       if (s.unlockedByUser) {
         if (lbl) lbl.textContent = "Unlocked by User";
         if (fr) fr.style.borderColor = "rgba(148,163,184,0.45)";
+        if (blk) { blk.style.pointerEvents = "none"; blk.style.touchAction = "auto"; blk.style.background = "transparent"; }
       } else if (s.pausedByUser) {
         if (lbl) lbl.textContent = "AI Paused · Tap Resume";
         if (pauseBtn) {
           pauseBtn.textContent = "Resume AI";
           pauseBtn.style.background = "#10b981";
         }
-        if (fr) fr.style.borderColor = "rgba(250,204,21,0.72)";
+        if (fr) fr.style.borderColor = "rgba(250,204,21,0.78)";
+        if (blk) { blk.style.pointerEvents = "none"; blk.style.touchAction = "auto"; blk.style.background = "transparent"; }
       } else {
-        if (lbl) lbl.textContent = `AI Lock · ${s.stage}`;
+        if (lbl) lbl.textContent = `🔒 AI Lock · ${s.stage}`;
         if (pauseBtn) {
           pauseBtn.textContent = "Pause AI";
           pauseBtn.style.background = "#ef4444";
         }
-        if (fr) fr.style.borderColor = "rgba(239,68,68,0.58)";
+        if (fr) fr.style.borderColor = "rgba(239,68,68,0.72)";
+        if (blk && blk.dataset.agTapPass !== "1") {
+          blk.style.pointerEvents = "auto";
+          blk.style.touchAction = "none";
+          blk.style.background = "rgba(10,12,18,0.08)";
+        }
       }
     };
 
@@ -404,7 +455,7 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
     if (!pill && document.documentElement) {
       pill = document.createElement("div");
       pill.id = "ag-yt-deep-lock-pill";
-      pill.style.cssText = `position:fixed;z-index:2147483647;display:flex;align-items:center;gap:${isNarrow ? 6 : 8}px;max-width:94vw;padding:${isNarrow ? "5px 9px" : "6px 11px"};border-radius:999px;background:rgba(13,15,20,0.92);color:#fff;font:600 ${isNarrow ? 11 : 12}px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.18);pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;`;
+      pill.style.cssText = `position:fixed;z-index:2147483647;display:flex;align-items:center;gap:${isMobile ? 6 : 8}px;max-width:94vw;padding:${isMobile ? "6px 11px" : "6px 12px"};border-radius:999px;background:rgba(13,15,20,0.95);color:#fff;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.22);pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;`;
       applyPillPosition(pill, state.dockPosition);
 
       const dot = document.createElement("span");
@@ -412,12 +463,12 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
 
       const txt = document.createElement("span");
       txt.id = "ag-yt-deep-lock-text";
-      txt.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48vw;";
+      txt.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw;";
 
       const btn = document.createElement("button");
       btn.id = "ag-yt-deep-lock-pause";
       btn.type = "button";
-      btn.style.cssText = "background:#ef4444;color:#fff;border:0;border-radius:999px;padding:4px 9px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
+      btn.style.cssText = "background:#ef4444;color:#fff;border:0;border-radius:999px;padding:5px 10px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
       bindMobileTap(btn, () => {
         const s = window.__agYtDeepLock;
         if (!s) return;
@@ -431,7 +482,7 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       dockBtn.type = "button";
       dockBtn.title = "Move Lock Bar";
       dockBtn.textContent = "⇅";
-      dockBtn.style.cssText = "background:rgba(255,255,255,0.14);color:#e2e8f0;border:0;border-radius:999px;padding:4px 7px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
+      dockBtn.style.cssText = "background:rgba(255,255,255,0.16);color:#e2e8f0;border:0;border-radius:999px;padding:5px 8px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
       bindMobileTap(dockBtn, () => {
         const s = window.__agYtDeepLock;
         if (!s) return;
@@ -444,15 +495,17 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       unlockBtn.type = "button";
       unlockBtn.title = "Release AI Lock";
       unlockBtn.textContent = "Unlock";
-      unlockBtn.style.cssText = "background:rgba(255,255,255,0.14);color:#fca5a5;border:0;border-radius:999px;padding:4px 8px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
+      unlockBtn.style.cssText = "background:rgba(255,255,255,0.16);color:#fca5a5;border:0;border-radius:999px;padding:5px 9px;font:600 11px/1.1 inherit;cursor:pointer;touch-action:manipulation;flex:0 0 auto;";
       bindMobileTap(unlockBtn, () => {
         if (window.__agYtDeepLock) {
           window.__agYtDeepLock.pausedByUser = true;
           window.__agYtDeepLock.unlockedByUser = true;
           window.__agYtDeepLock.uploadActive = false;
         }
+        try { window.__agYtShieldObserver && window.__agYtShieldObserver.disconnect(); } catch (_) {}
         document.getElementById("ag-yt-mobile-fast")?.remove();
-    document.getElementById("ag-yt-deep-lock-frame")?.remove();
+        document.getElementById("ag-yt-deep-lock-blocker")?.remove();
+        document.getElementById("ag-yt-deep-lock-frame")?.remove();
         document.getElementById("ag-yt-deep-lock-pill")?.remove();
       });
 
@@ -462,18 +515,60 @@ async function ytInstallInPageShield(tabId, { stage = "Deep AI Lock Active", cha
       pill.appendChild(dockBtn);
       pill.appendChild(unlockBtn);
       document.documentElement.appendChild(pill);
+    } else if (pill) {
+      applyPillPosition(pill, state.dockPosition);
     }
     syncVisualState();
+
+    // SPA persistence guard: re-attach shield nodes if Studio clears documentElement children
+    if (!window.__agYtShieldObserver && typeof MutationObserver === "function" && document.documentElement) {
+      try {
+        window.__agYtShieldObserver = new MutationObserver(() => {
+          const s = window.__agYtDeepLock;
+          if (!s || s.unlockedByUser) return;
+          if (blocker && !blocker.isConnected) document.documentElement.appendChild(blocker);
+          if (frame && !frame.isConnected) document.documentElement.appendChild(frame);
+          if (pill && !pill.isConnected) document.documentElement.appendChild(pill);
+        });
+        window.__agYtShieldObserver.observe(document.documentElement, { childList: true });
+      } catch (_) {}
+    }
+
     return {
       ok: true,
       token: state.token,
       pausedByUser: state.pausedByUser,
       unlockedByUser: state.unlockedByUser,
       stage: state.stage,
-      mobileMode: isNarrow,
+      mobileMode: isMobile,
+      phoneDesktopMode: isPhoneDesktopMode,
+      touchBlockerActive: !state.pausedByUser && !state.unlockedByUser,
+      hudScale: Number(hudScale.toFixed(2)),
       dockPosition: state.dockPosition
     };
-  }, [{ stage, channelId, uploadActive, paused }]).catch((e) => ({ ok: false, error: e.message }));
+  }, [{ stage, channelId, uploadActive, paused, isMobileHost }]).catch((e) => ({ ok: false, error: e.message }));
+}
+
+async function ytWithBlockerPass(tabId, fn) {
+  const setPass = async (pass) => {
+    await ytExec(tabId, (p) => {
+      const blk = document.getElementById("ag-yt-deep-lock-blocker");
+      if (!blk) return;
+      blk.dataset.agTapPass = p ? "1" : "0";
+      const s = window.__agYtDeepLock;
+      if (p) {
+        blk.style.pointerEvents = "none";
+      } else if (s && !s.pausedByUser && !s.unlockedByUser) {
+        blk.style.pointerEvents = "auto";
+      }
+    }, [pass]).catch(() => {});
+  };
+  await setPass(true);
+  try {
+    return await fn();
+  } finally {
+    await setPass(false);
+  }
 }
 
 async function ytRemoveInPageShield(tabId) {
@@ -482,7 +577,10 @@ async function ytRemoveInPageShield(tabId) {
       window.__agYtDeepLock.uploadActive = false;
       window.__agYtDeepLock.navigating = false;
     }
+    try { window.__agYtShieldObserver && window.__agYtShieldObserver.disconnect(); } catch (_) {}
+    delete window.__agYtShieldObserver;
     document.getElementById("ag-yt-mobile-fast")?.remove();
+    document.getElementById("ag-yt-deep-lock-blocker")?.remove();
     document.getElementById("ag-yt-deep-lock-frame")?.remove();
     document.getElementById("ag-yt-deep-lock-pill")?.remove();
     delete window.__agYtDeepLock;
@@ -633,8 +731,8 @@ async function ytSession(tabId, fn, opts = {}) {
       uploadActive: Boolean(opts.uploadActive)
     });
     const hb = setInterval(() => {
-      chrome.antigem && chrome.antigem.automation && chrome.antigem.automation({ tabId, busy: true }).catch(() => {});
-    }, 12000);
+      chrome.antigem && chrome.antigem.automation && chrome.antigem.automation({ tabId, busy: true, locked: true }).catch(() => {});
+    }, 10000);
     try {
       return await fn(dbgToken);
     } finally {
@@ -746,7 +844,15 @@ async function ytNavigate(tabId, url) {
         const t = await chrome.tabs.get(tabId).catch(() => null);
         return (t && t.url) || "";
       });
-      if (cur && (cur.startsWith(url) || isGoogleLoginUrl(cur) || isYouTubeStudioUrl(cur))) break;
+      let targetPath = "";
+      try { targetPath = new URL(url).pathname.replace(/\/+$/, ""); } catch (_) {}
+      const reachedTarget = cur && (
+        cur.startsWith(url) ||
+        isGoogleLoginUrl(cur) ||
+        (targetPath && cur.includes(targetPath)) ||
+        (!targetPath && isYouTubeStudioUrl(cur))
+      );
+      if (reachedTarget) break;
     }
   } finally {
     await ytDeepLockSetNavigating(tabId, false);
@@ -1657,7 +1763,8 @@ async function ytLockTabTool(args = {}) {
         visual_scale: v ? Number((v.scale || 1).toFixed(2)) : 1,
         touch_capable: ("ontouchstart" in window) || ((navigator.maxTouchPoints || 0) > 0),
         user_agent_mobile: /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || ""),
-        shield_dock_present: Boolean(document.getElementById("ag-yt-deep-lock-pill"))
+        shield_dock_present: Boolean(document.getElementById("ag-yt-deep-lock-pill")),
+        touch_blocker_active: Boolean(document.getElementById("ag-yt-deep-lock-blocker") && document.getElementById("ag-yt-deep-lock-blocker").style.pointerEvents !== "none")
       };
     }).catch(() => null);
   };
@@ -1667,7 +1774,7 @@ async function ytLockTabTool(args = {}) {
     if (dp !== "top" && dp !== "bottom") return null;
     return await ytExec(tid, (want) => {
       const st = window.__agYtDeepLock;
-      const dockBtn = document.getElementById("ag-yt-dock");
+      const dockBtn = document.getElementById("ag-yt-deep-lock-dock");
       if (st && st.dockPosition !== want && dockBtn) {
         dockBtn.click();
       }
@@ -1702,7 +1809,7 @@ async function ytLockTabTool(args = {}) {
     const dp = String(args.dock_position || "").toLowerCase();
     const docked = await ytExec(tabId, (want) => {
       const st = window.__agYtDeepLock;
-      const dockBtn = document.getElementById("ag-yt-dock");
+      const dockBtn = document.getElementById("ag-yt-deep-lock-dock");
       if (!st || !dockBtn) return null;
       if (want === "top" || want === "bottom") {
         if (st.dockPosition !== want) dockBtn.click();
@@ -2065,7 +2172,7 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
     return Boolean((titleBox && titleBox.getBoundingClientRect().width > 20) || (prog && (prog.innerText || "").trim()) || pickerHidden);
   }).catch(() => false);
 
-  const isMobileEnv = await ytExec(tabId, () => /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "")).catch(() => false);
+  const isMobileEnv = (await ytIsAndroidPlatform()) || await ytExec(tabId, () => /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "") || ("ontouchstart" in window && (navigator.maxTouchPoints || 0) > 0)).catch(() => false);
   const copyPasteCeiling = isMobileEnv ? YT_BIG_FILE_MOBILE : YT_BIG_FILE;
   const forceCopyPaste = YT_UPLOAD_METHOD === "copy_paste";
   const wantChooser = preferChooser || YT_FORCE_CHOOSER || YT_UPLOAD_METHOD === "chooser" || (!forceCopyPaste && sz > copyPasteCeiling);
@@ -2115,14 +2222,14 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
       'ytcp-uploads-file-picker input[type="file"]'
     ], "video");
     if (target && target.ok) {
-      const up = await chrome.antigem.uploadFiles({
+      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles({
         tabId,
         files: [file.path],
         selector: target.selector,
         point: target.point,
         method: "chooser",
         timeoutMs: 20000
-      }).catch((e) => ({ error: e.message }));
+      })).catch((e) => ({ error: e.message }));
       if (up && !up.error) return { ok: true, method: "antigem_chooser", file: file.filename, bytes: sz };
     }
   }
@@ -2393,71 +2500,92 @@ async function ytTrustedTap(tabId, coords) {
 
   const fx = hasFrac ? Math.max(0.008, Math.min(0.992, coords.fx)) : null;
   const fy = hasFrac ? Math.max(0.008, Math.min(0.992, coords.fy)) : null;
-  let shotDims = null;
 
-  // Activate tab and capture a low-quality frame so desktop WebView native tap calibration lands cleanly.
-  if (chrome.tabs && typeof chrome.tabs.captureVisibleTab === "function") {
-    const tabInfo = await chrome.tabs.get(tabId).catch(() => null);
-    await chrome.tabs.update(tabId, { active: true }).catch(() => {});
-    const dataUrl = await chrome.tabs.captureVisibleTab((tabInfo && tabInfo.windowId) ?? null, { format: "jpeg", quality: 15 }).catch(() => null);
-    if (dataUrl) shotDims = ytImgSizeFromDataUrl(dataUrl);
-  }
-
-  const probe = await ytArmTapProbe(tabId);
-  const vw = (probe && probe.vw) || 1280;
-  const vh = (probe && probe.vh) || 800;
-  const cssX = hasPx ? Math.round(coords.x) : Math.round(fx * vw + ((probe && probe.ox) || 0));
-  const cssY = hasPx ? Math.round(coords.y) : Math.round(fy * vh + ((probe && probe.oy) || 0));
-
-  if (hasFrac && chrome.antigem && typeof chrome.antigem.automation === "function") {
-    try {
-      await chrome.antigem.automation({ tabId, busy: true, tap: { fx, fy } });
-      if (await ytCheckTapProbe(tabId, probe && probe.seq)) return true;
-    } catch (_) {}
-  }
-
-  if (await ensureDebuggerAttached(tabId)) {
-    try {
-      const dispatchCdpTap = async (x, y) => {
-        const cdpProbe = await ytArmTapProbe(tabId);
-        for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-          await chrome.debugger.sendCommand({ tabId }, "Input.dispatchMouseEvent", {
-            type,
-            x,
-            y,
-            button: "left",
-            clickCount: 1,
-            buttons: type === "mousePressed" ? 1 : 0
-          });
-        }
-        return await ytCheckTapProbe(tabId, cdpProbe && cdpProbe.seq);
-      };
-
-      let zoom = 1;
-      try { if (chrome.tabs && typeof chrome.tabs.getZoom === "function") zoom = (await chrome.tabs.getZoom(tabId)) || 1; } catch (_) {}
-      const zoomedX = Math.round(cssX * (Math.abs(zoom - 1) > 0.01 ? zoom : 1));
-      const zoomedY = Math.round(cssY * (Math.abs(zoom - 1) > 0.01 ? zoom : 1));
-      if (await dispatchCdpTap(zoomedX, zoomedY)) return true;
-
-      if (hasFrac && shotDims && shotDims.w > 0 && shotDims.h > 0) {
-        const shotX = Math.round(fx * shotDims.w);
-        const shotY = Math.round(fy * shotDims.h);
-        if ((shotX !== zoomedX || shotY !== zoomedY) && await dispatchCdpTap(shotX, shotY)) return true;
+  // Temporarily yield touch-blocker ONLY for this AI programmatic tap, then immediately re-lock in finally
+  const setBlockerPass = async (pass) => {
+    await ytExec(tabId, (p) => {
+      const blk = document.getElementById("ag-yt-deep-lock-blocker");
+      if (!blk) return;
+      blk.dataset.agTapPass = p ? "1" : "0";
+      const s = window.__agYtDeepLock;
+      if (p) {
+        blk.style.pointerEvents = "none";
+      } else if (s && !s.pausedByUser && !s.unlockedByUser) {
+        blk.style.pointerEvents = "auto";
       }
-    } catch (_) {} finally {
-      await releaseDebugger(tabId);
+    }, [pass]).catch(() => {});
+  };
+
+  await setBlockerPass(true);
+  try {
+    const probe = await ytArmTapProbe(tabId);
+    const vw = (probe && probe.vw) || 1280;
+    const vh = (probe && probe.vh) || 800;
+    const cssX = hasPx ? Math.round(coords.x) : Math.round(fx * vw + ((probe && probe.ox) || 0));
+    const cssY = hasPx ? Math.round(coords.y) : Math.round(fy * vh + ((probe && probe.oy) || 0));
+
+    // Fast path (zero screenshot lag on Android): native fractional tap directly through AntiGem
+    if (hasFrac && chrome.antigem && typeof chrome.antigem.automation === "function") {
+      try {
+        await chrome.antigem.automation({ tabId, busy: true, locked: true, tap: { fx, fy } });
+        if (await ytCheckTapProbe(tabId, probe && probe.seq)) return true;
+      } catch (_) {}
     }
-  }
 
-  if (hasPx && chrome.antigem && typeof chrome.antigem.automation === "function") {
-    try {
-      const pxProbe = await ytArmTapProbe(tabId);
-      await chrome.antigem.automation({ tabId, busy: true, tap: { x: cssX, y: cssY, ...(hasFrac ? { fx, fy } : {}) } });
-      if (await ytCheckTapProbe(tabId, pxProbe && pxProbe.seq)) return true;
-    } catch (_) {}
-  }
+    // Fallback calibration only if fast native tap did not land
+    let shotDims = null;
+    if (chrome.tabs && typeof chrome.tabs.captureVisibleTab === "function") {
+      const tabInfo = await chrome.tabs.get(tabId).catch(() => null);
+      await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+      const dataUrl = await chrome.tabs.captureVisibleTab((tabInfo && tabInfo.windowId) ?? null, { format: "jpeg", quality: 15 }).catch(() => null);
+      if (dataUrl) shotDims = ytImgSizeFromDataUrl(dataUrl);
+    }
 
-  return false;
+    if (await ensureDebuggerAttached(tabId)) {
+      try {
+        const dispatchCdpTap = async (x, y) => {
+          const cdpProbe = await ytArmTapProbe(tabId);
+          for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+            await chrome.debugger.sendCommand({ tabId }, "Input.dispatchMouseEvent", {
+              type,
+              x,
+              y,
+              button: "left",
+              clickCount: 1,
+              buttons: type === "mousePressed" ? 1 : 0
+            });
+          }
+          return await ytCheckTapProbe(tabId, cdpProbe && cdpProbe.seq);
+        };
+
+        let zoom = 1;
+        try { if (chrome.tabs && typeof chrome.tabs.getZoom === "function") zoom = (await chrome.tabs.getZoom(tabId)) || 1; } catch (_) {}
+        const zoomedX = Math.round(cssX * (Math.abs(zoom - 1) > 0.01 ? zoom : 1));
+        const zoomedY = Math.round(cssY * (Math.abs(zoom - 1) > 0.01 ? zoom : 1));
+        if (await dispatchCdpTap(zoomedX, zoomedY)) return true;
+
+        if (hasFrac && shotDims && shotDims.w > 0 && shotDims.h > 0) {
+          const shotX = Math.round(fx * shotDims.w);
+          const shotY = Math.round(fy * shotDims.h);
+          if ((shotX !== zoomedX || shotY !== zoomedY) && await dispatchCdpTap(shotX, shotY)) return true;
+        }
+      } catch (_) {} finally {
+        await releaseDebugger(tabId);
+      }
+    }
+
+    if (hasPx && chrome.antigem && typeof chrome.antigem.automation === "function") {
+      try {
+        const pxProbe = await ytArmTapProbe(tabId);
+        await chrome.antigem.automation({ tabId, busy: true, locked: true, tap: { x: cssX, y: cssY, ...(hasFrac ? { fx, fy } : {}) } });
+        if (await ytCheckTapProbe(tabId, pxProbe && pxProbe.seq)) return true;
+      } catch (_) {}
+    }
+
+    return false;
+  } finally {
+    await setBlockerPass(false);
+  }
 }
 
 async function ytBlurKeyboardAndSettle(tabId) {
@@ -2971,14 +3099,14 @@ async function ytSetThumbnail(tabId, thumbnailPath, opts = {}) {
       'ytcp-video-thumbnail-editor input[type="file"]'
     ], "thumb");
     if (target && target.ok) {
-      const up = await chrome.antigem.uploadFiles({
+      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles({
         tabId,
         files: [file.path],
         selector: target.selector,
         point: target.point,
         method: "chooser",
         timeoutMs: 15000
-      }).catch((e) => ({ error: e.message }));
+      })).catch((e) => ({ error: e.message }));
       if (up && !up.error) pushed = { ok: true, method: "antigem_chooser" };
     }
   }

@@ -6,19 +6,19 @@
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.5-purple.svg)](./meta-suite-automation)
 [![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.5_(Bidirectional_Mode_Switch)-orange.svg)](./deepx-google-flow)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v1.1.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
-[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v1.9.3-red.svg)](./youtube-automation)
+[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.0-red.svg)](./youtube-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.6)**, **Facebook Automation & SEO Studio (v1.8.5)**, **Meta Suite Page Management (v2.9.5)**, and **DeepX Google Flow Studio (v1.2.5)**, and **YouTube Automation (v1.9.3)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.6)**, **Facebook Automation & SEO Studio (v1.8.5)**, **Meta Suite Page Management (v2.9.5)**, and **DeepX Google Flow Studio (v1.2.5)**, and **YouTube Automation (v2.0.0)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. YouTube Automation (`v1.9.3`): Fast Copy-Paste Video Upload & Phone Desktop Mode Speed Boost
-- **Copy-Paste Video Upload Engine (`ytStageFileInPage`, `ytDispatchFileToPage`, `ytAttachVideoFile`, `YT_BIG_FILE_MOBILE = 40 MiB`)**: Stages video bytes into page memory via native C++ `Uint8Array.fromBase64` (`YT_CHUNK = 4 MiB` with `atob` fallback) and fires synthetic `ClipboardEvent("paste")` -> direct `<input type="file">` (`DataTransfer`) -> `DragEvent("drop")` cleanly WITHOUT popping Android's heavy native file chooser dialog (`<=40 MiB` on Android, `<=20 MiB` on PC, or `upload_method: "copy_paste"`).
-- **Phone Desktop Mode Speed Boost (`ytInstallInPageShield`, `ytRunWithDbg`, `ytWriteTextbox`, `ytSetShowMoreFields`, `ytProof`)**: Injects `#ag-yt-mobile-fast` (disables sluggish Polymer transitions/animations on narrow mobile viewports), keeps CDP debugger strictly lazy/on-demand (`"lazy"` until fallback keystrokes needed), scopes selectors to the active Studio dialog before falling back to `document`, and skips pre-paste `ytTrustedTap` on Title/Description/Tags to stop Android soft-keyboard bounce.
-- **Trained Human Art-Direction Thumbnail System & Video Format Engine**: Includes `scripts/render_thumbnail.py`, native MP4/MOV/WebM container + rotation probing, `Dock`/`Pause AI`/`Unlock` mobile lock HUD, Adaptive Schedule Engine, Detailed Explainer SEO, and `Dipeshkyd` blocked-channel firewall.
+### NEW. YouTube Automation (`v2.0.0`): Live Competitor SEO Engine + True Android Screen Lock
+- **Real-Time YouTube Suggest + Live Competitor & Gap Analyzer (`yt_competitor_analysis`, `yt_seo_from_transcript`, `yt_seo_optimize`)**: Fetches live ranking YouTube competitors + optional public `@channel` comparisons (zero OAuth), identifies untapped Android/$0/Hindi content gaps, filters foreign regional tags, and ranks real-time Suggest queries strictly by relevance to your main topic.
+- **Zero-Slop Viral Titles & Natural Keyword-Woven Descriptions**: Generates punchy mobile-safe (`<=60` chars) Browse/Search titles with non-overlapping thumbnail hooks, and weaves live search keywords cleanly inside natural prose, Resources, Watch-Next links, Chapters, and FAQ (`<=5,000` chars, zero comma-dump spam).
+- **True Android Touch-Blocking Screen Lock + Desktop-Mode Smoothness (`ytInstallInPageShield`, `ytWithBlockerPass`, `ytTrustedTap`)**: Detects Android reliably even under spoofed Desktop Mode UAs via `getPlatformInfo` + touch capability, installs `#ag-yt-deep-lock-blocker` + scaled HUD (`MutationObserver` SPA guard) blocking accidental human taps while yielding transparently for programmatic taps/choosers, fixes `#ag-yt-deep-lock-dock`, skips slow `captureVisibleTab` on Android fractional taps, and preserves `<=40 MiB` copy-paste video upload.
 
 ### NEW. DeepDoc (`v1.1.0`): Standalone Documentary & Brand Ad Production Skill
 - **Main Focus — Multi-Niche Documentary Production (`45s–30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Tech/Science, and Business (`cinematic_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`) with `CHAR_XX` + `LOC_XX` Reference Locking, Scene-Chained `Nano Banana` Keyframes & Start-Frame Video Lock, `30fps` Optical Motion + `2.8x` Quintic Smooth V-Zoom, Mixed `xfade` Scene Transitions, `18` Upright Caption & Text Animations, Pillow Die-Cut 2.5D Cutouts, Rotating Curated SFX + `48kHz` Sidechain BGM, and 12-Gate Strict QA (`deepdoc/skills/deepdoc/engine.py`).
@@ -119,7 +119,7 @@
 | **2** | **Facebook Automation & SEO Studio** | [`facebook-automation/`](./facebook-automation) | `1.8.4` | Dedicated Feed Posts (Photo/Carousel/Video), Anti-Comment Firewall, Reels (`/reels/create` + mobile fallback + event dispatch), Stories, Real Thumbnail/Cover Uploader, and Multiline Formatted Captions. |
 | **3** | **Meta Suite Page Management** | [`meta-suite-automation/`](./meta-suite-automation) | `2.9.4` | Enterprise Meta Business Suite Facebook Page management, 6-Step Sequential Order Execution Rule, dual-mode native & local queue scheduler, custom Reel covers & video thumbnails, DeepX Google Flow AI bridge, and anti-ad organic shield. |
 | **4** | **DeepX Google Flow Studio** | [`deepx-google-flow/`](./deepx-google-flow) | `1.2.4` | The full DeepX Google Flow extension as an MCP plugin (no side panel): **Google Flow Nov 2026 ready** (Agent spark switch, quick answers + auto side panel, semantic asset search `deepx_search_assets`), **asks Agent Mode vs Standard mode before every generation**, Agent Mode **auto-splits >24 prompts into ≤24-item parts pasted back-to-back** with 100% autopilot approvals, Standard mode **auto-switches to Agent Mode on Google "unusual activity / extension" blocks**, Nano Banana 2.1/Pro, Omni Flash 1.2, Veo 3.1, storyboard analyzer, characters, references, scene chaining, upscale, 89 tools. |
-| **5** | **YouTube Automation** | [`youtube-automation/`](./youtube-automation) | `1.9.3` | **Full Video Format Understanding** (`20+` containers, native binary MP4/MOV/WebM header + phone rotation probing, Shorts `60s`/`180s`), **Pro Human Editorial Thumbnail Design** (zero AI-slop), **Phone Deep AI Lock** (`Pause AI`/`Resume AI`/`Unlock`/`Top-Bottom Dock`), **Adaptive Schedule Engine**, Mobile Desktop Mode smoothness, `<ytcp-chip>` tags & Detailed Explainer SEO, Blocked-Channel Safety Firewall, Recommender SEO, local MeiGen prompt engine → DeepX Standard Mode, and `<2MB` auto-optimizer. |
+| **5** | **YouTube Automation** | [`youtube-automation/`](./youtube-automation) | `2.0.0` | **Full Video Format Understanding** (`20+` containers, native binary MP4/MOV/WebM header + phone rotation probing, Shorts `60s`/`180s`), **Pro Human Editorial Thumbnail Design** (zero AI-slop), **Phone Deep AI Lock** (`Pause AI`/`Resume AI`/`Unlock`/`Top-Bottom Dock`), **Adaptive Schedule Engine**, Mobile Desktop Mode smoothness, `<ytcp-chip>` tags & Detailed Explainer SEO, Blocked-Channel Safety Firewall, Recommender SEO, local MeiGen prompt engine → DeepX Standard Mode, and `<2MB` auto-optimizer. |
 
 ---
 
@@ -137,5 +137,5 @@
    - ✅ **Facebook Automation & SEO Studio (v1.8.4)**
    - ✅ **Meta Suite Page Management (v2.9.4)**
    - ✅ **DeepX Google Flow Studio (v1.2.4)**
-   - ✅ **YouTube Automation (v1.9.3)**
+   - ✅ **YouTube Automation (v2.0.0)**
 5. All skills, models, tools, and background workers will be registered instantly!
