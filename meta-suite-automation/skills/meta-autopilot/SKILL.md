@@ -1,11 +1,11 @@
 ---
 name: meta-autopilot
-description: "Meta Business Suite Page Autopilot (v2.9.5): use whenever the user wants to post, publish, schedule or batch-upload photos, posters, reels, videos or stories to their Facebook Page, or says manage page / page scheduler / meta suite. Uploads ONLY through Meta Business Suite via this plugin (never browser MCP, never facebook.com). First ask in one instant question round: timing (now / exact time / start + gap), reel thumbnail (Google Flow / own image / none) and caption approval; then run the whole project with fb_publish_batch and never stop until every post is done."
+description: "Meta Business Suite Page Autopilot (v2.9.6): use whenever the user wants to post, publish, schedule or batch-upload photos, posters, reels, videos or stories to their Facebook Page, or says manage page / page scheduler / meta suite. Uploads ONLY through Meta Business Suite via this plugin (never browser MCP, never facebook.com). First ask in one instant question round: timing (now / exact time / start + gap), reel thumbnail (Google Flow / own image / none) and caption approval; then run the whole project with fb_publish_batch and never stop until every post is done."
 ---
 
-# Meta Business Suite Page Autopilot (v2.9.5)
+# Meta Business Suite Page Autopilot (v2.9.6)
 
-## ⚡ v2.9.5 — META BUSINESS SUITE ENGINE (overrides anything below that disagrees)
+## ⚡ v2.9.6 — META BUSINESS SUITE ENGINE (overrides anything below that disagrees)
 
 Every Page upload now runs **inside Meta Business Suite** (`business.facebook.com`), driven by the plugin itself.
 It never uses the facebook.com composer, never switches profile, never needs native taps, and **locks the screen** while it works.
@@ -144,7 +144,7 @@ Antigravity operates with authentic, dynamically discovered Facebook Pages:
 | "make video", "promo reel", "generate reel video" | `deepx_meta_generate_video(...)` | Pipe result directly to `fb_publish_reel` |
 | "redesign", "make it more engaging", "edit this photo" | `deepx_meta_generate_design(...)` | Pipe result directly to `fb_publish` |
 
-**Google Flow protocol (v1.2.5):** the tool checks the Google Flow login first (`LOGIN_REQUIRED` → give the user its one sign-in message and stop). On `ASK_GENERATION_MODE`, ask once: "Agent Mode or Standard mode (without Agent)?" Then poll `deepx_job_status` until done and use `files[0].path`. Agent Mode and Standard Mode switch cleanly in both directions (closes expanded Agent side panels, toggles the spark switch/pill, and waits for Standard `Settings trigger`), and Standard mode auto-switches to Agent Mode on Google "unusual activity" errors. Never tell the user to generate in Google Flow manually or toggle modes via `browser_eval_js`.
+**Google Flow protocol (v1.2.6):** the tool checks the Google Flow login first (`LOGIN_REQUIRED` → give the user its one sign-in message and stop). On `ASK_GENERATION_MODE`, ask once: "Agent Mode or Standard mode (without Agent)?" Then poll `deepx_job_status` until done and use `files[0].path`. Agent Mode and Standard Mode switch cleanly in both directions (closes expanded Agent side panels, toggles the spark switch/pill, and waits for Standard `Settings trigger`), and Standard mode auto-switches to Agent Mode on Google "unusual activity" errors. Never tell the user to generate in Google Flow manually or toggle modes via `browser_eval_js`.
 
 **NEVER pause after generation to ask "should I post it?" — pipe directly to publish.**
 

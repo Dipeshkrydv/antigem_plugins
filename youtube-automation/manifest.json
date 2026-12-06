@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Production YouTube Automation & Master SEO Engine (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
+  "description": "Production YouTube Automation & Master SEO Engine (v2.0.1): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.7.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -332,6 +332,11 @@
             "default": "Nano Banana 2.1",
             "type": "string"
           },
+          "no_text": {
+            "default": false,
+            "description": "Set true to generate clean artwork without baked-in text so scripts/render_thumbnail.py can apply razor-sharp typography cleanly.",
+            "type": "boolean"
+          },
           "notes": {
             "type": "string"
           },
@@ -346,11 +351,6 @@
               "type": "object"
             },
             "type": "array"
-          },
-          "no_text": {
-            "default": false,
-            "description": "Set true to generate clean artwork without baked-in text so scripts/render_thumbnail.py can apply razor-sharp typography cleanly.",
-            "type": "boolean"
           },
           "srt_path": {
             "type": "string"
@@ -426,7 +426,14 @@
           "category": {
             "type": "string"
           },
+          "channel_handle": {
+            "description": "Optional public @handle for read-only past SEO & Watch-Next comparison.",
+            "type": "string"
+          },
           "channel_name": {
+            "type": "string"
+          },
+          "channel_url": {
             "type": "string"
           },
           "comments_mode": {
@@ -437,6 +444,13 @@
           },
           "duration": {
             "type": "number"
+          },
+          "geo": {
+            "default": "IN",
+            "type": "string"
+          },
+          "github_url": {
+            "type": "string"
           },
           "is_short": {
             "type": "boolean"
@@ -453,11 +467,27 @@
           "made_for_kids": {
             "type": "boolean"
           },
+          "no_text": {
+            "default": false,
+            "type": "boolean"
+          },
           "paid_promotion": {
             "type": "boolean"
           },
           "preferred_title": {
             "type": "string"
+          },
+          "related_videos": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "resources": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
           },
           "segments": {
             "description": "Optional timestamped segments [{start, end, text}].",
@@ -465,10 +495,6 @@
               "type": "object"
             },
             "type": "array"
-          },
-          "no_text": {
-            "default": false,
-            "type": "boolean"
           },
           "srt_path": {
             "type": "string"
@@ -491,45 +517,19 @@
             "description": "Full spoken transcript text or array of {start, end, text} segments.",
             "type": "string"
           },
+          "use_competitor_analysis": {
+            "default": true,
+            "type": "boolean"
+          },
           "use_live_suggest": {
-            "type": "boolean",
-            "default": true
+            "default": true,
+            "type": "boolean"
           },
           "video_path": {
             "type": "string"
           },
-          "geo": {
-            "type": "string",
-            "default": "IN"
-          },
-          "use_competitor_analysis": {
-            "type": "boolean",
-            "default": true
-          },
-          "channel_handle": {
-            "type": "string",
-            "description": "Optional public @handle for read-only past SEO & Watch-Next comparison."
-          },
-          "channel_url": {
-            "type": "string"
-          },
           "whatsapp_url": {
             "type": "string"
-          },
-          "github_url": {
-            "type": "string"
-          },
-          "resources": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          },
-          "related_videos": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
           }
         },
         "type": "object"
@@ -614,9 +614,29 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "expand_alphabet": {
+            "default": true,
+            "type": "boolean"
+          },
           "expand_az": {
             "default": true,
             "type": "boolean"
+          },
+          "extra_seeds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "geo": {
+            "default": "IN",
+            "description": "Country code (e.g. IN, US) for real-time YouTube Suggest.",
+            "type": "string"
+          },
+          "language": {
+            "default": "en",
+            "description": "Language code (en or hi) for real-time Suggest.",
+            "type": "string"
           },
           "limit": {
             "default": 40,
@@ -644,28 +664,8 @@
           "topic": {
             "type": "string"
           },
-          "geo": {
-            "type": "string",
-            "default": "IN",
-            "description": "Country code (e.g. IN, US) for real-time YouTube Suggest."
-          },
-          "language": {
-            "type": "string",
-            "default": "en",
-            "description": "Language code (en or hi) for real-time Suggest."
-          },
-          "expand_alphabet": {
-            "type": "boolean",
-            "default": true
-          },
           "transcript": {
             "type": "string"
-          },
-          "extra_seeds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
         "type": "object"
@@ -673,55 +673,62 @@
       "name": "yt_keyword_research"
     },
     {
-      "name": "yt_competitor_analysis",
       "description": "Live public YouTube competitor & gap analyzer (zero OAuth): fetches real-time ranking YouTube search results for a query, extracts top outliers, view counts, title patterns, competitor keywords, and untapped content gaps (Android/mobile, $0 free, Hindi/Hinglish, short titles), plus optional public @channel past-SEO comparison.",
       "inputSchema": {
         "additionalProperties": false,
-        "type": "object",
         "properties": {
-          "query": {
-            "type": "string",
-            "description": "Search query or niche topic to inspect live ranking competitors."
-          },
-          "topic": {
-            "type": "string",
-            "description": "Alias for query."
-          },
-          "geo": {
-            "type": "string",
-            "default": "IN",
-            "description": "Country code (IN, US, etc.)."
-          },
-          "language": {
-            "type": "string",
-            "default": "en",
-            "description": "Language code (en or hi)."
-          },
-          "limit": {
-            "type": "integer",
-            "default": 10,
-            "minimum": 5,
-            "maximum": 15
-          },
           "channel_handle": {
-            "type": "string",
-            "description": "Optional public channel @handle or URL for read-only past video comparison."
+            "description": "Optional public channel @handle or URL for read-only past video comparison.",
+            "type": "string"
           },
           "channel_url": {
+            "type": "string"
+          },
+          "geo": {
+            "default": "IN",
+            "description": "Country code (IN, US, etc.).",
+            "type": "string"
+          },
+          "language": {
+            "default": "en",
+            "description": "Language code (en or hi).",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 15,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "query": {
+            "description": "Search query or niche topic to inspect live ranking competitors.",
+            "type": "string"
+          },
+          "topic": {
+            "description": "Alias for query.",
             "type": "string"
           }
         },
         "required": [
           "query"
-        ]
-      }
+        ],
+        "type": "object"
+      },
+      "name": "yt_competitor_analysis"
     },
     {
       "description": "Live Real-Time YouTube SEO & Competitor Optimizer: runs live YouTube Suggest + live competitor analysis (optional public channel comparison), builds mobile-safe <=60 char Browse & Search viral titles + non-overlapping thumbnail hooks, 60s retention hook + last-30s CTR bridge, Knowledge Graph entities, and Key Moments JSON-LD.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "channel_handle": {
+            "description": "Optional public channel @handle or URL to compare past top videos (read-only, zero OAuth).",
+            "type": "string"
+          },
           "channel_name": {
+            "type": "string"
+          },
+          "channel_url": {
             "type": "string"
           },
           "chapters": {
@@ -742,8 +749,20 @@
             },
             "type": "array"
           },
+          "geo": {
+            "default": "IN",
+            "type": "string"
+          },
           "is_short": {
             "default": false,
+            "type": "boolean"
+          },
+          "language": {
+            "default": "en",
+            "type": "string"
+          },
+          "live_research": {
+            "default": true,
             "type": "boolean"
           },
           "niche": {
@@ -769,38 +788,19 @@
             ],
             "type": "string"
           },
-          "topic": {
-            "type": "string"
-          },
-          "video_url": {
-            "type": "string"
-          },
-          "geo": {
-            "type": "string",
-            "default": "IN"
-          },
-          "language": {
-            "type": "string",
-            "default": "en"
-          },
-          "live_research": {
-            "type": "boolean",
-            "default": true
-          },
-          "channel_handle": {
-            "type": "string",
-            "description": "Optional public channel @handle or URL to compare past top videos (read-only, zero OAuth)."
-          },
-          "channel_url": {
-            "type": "string"
-          },
-          "transcript": {
+          "thumbnail_text": {
             "type": "string"
           },
           "title": {
             "type": "string"
           },
-          "thumbnail_text": {
+          "topic": {
+            "type": "string"
+          },
+          "transcript": {
+            "type": "string"
+          },
+          "video_url": {
             "type": "string"
           }
         },
@@ -1849,6 +1849,18 @@
             ],
             "type": "string"
           },
+          "accent_color": {
+            "default": "yellow",
+            "enum": [
+              "yellow",
+              "cyan",
+              "amber",
+              "red",
+              "emerald",
+              "white"
+            ],
+            "type": "string"
+          },
           "aspect_ratio": {
             "default": "16:9",
             "enum": [
@@ -1858,7 +1870,7 @@
             "type": "string"
           },
           "auto_fallback": {
-            "default": false,
+            "default": true,
             "type": "boolean"
           },
           "color_palette": {
@@ -1874,7 +1886,8 @@
           "generation_mode": {
             "default": "standard",
             "enum": [
-              "standard"
+              "standard",
+              "agent"
             ],
             "type": "string"
           },
@@ -1885,6 +1898,16 @@
           "no_text": {
             "default": false,
             "type": "boolean"
+          },
+          "position": {
+            "default": "top_left",
+            "enum": [
+              "top_left",
+              "left",
+              "bottom_left",
+              "top_center"
+            ],
+            "type": "string"
           },
           "prompt": {
             "type": "string"
@@ -1914,6 +1937,10 @@
             "type": "string"
           },
           "topic": {
+            "type": "string"
+          },
+          "video_path": {
+            "description": "Optional source video path used for automatic high-contrast keyframe fallback if Google Flow fails.",
             "type": "string"
           },
           "visual_scene": {
@@ -2272,6 +2299,6 @@
   ],
   "skills": "skills",
   "tool_count": 45,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "worker": "worker.js"
 }

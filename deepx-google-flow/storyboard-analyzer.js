@@ -635,8 +635,8 @@ export function analyzeAndBreakdownScript(args) {
       }
       // Replace pronoun with @handle if present
       if (!promptWithMentions.includes(`@${primaryProtagonist}`)) {
-        const pronounObjRegex = /\b(his|her|their|उसका|उसकी|उनके)\b/iu;
-        const pronounSubjRegex = /\b(he|she|they|him|वह|उसने|उन्होंने)\b/iu;
+        const pronounObjRegex = /(?<![#@_\p{L}\p{N}])(his|her|their|उसका|उसकी|उनके)(?![_\p{L}\p{N}])/iu;
+        const pronounSubjRegex = /(?<![#@_\p{L}\p{N}])(he|she|they|him|वह|उसने|उन्होंने)(?![_\p{L}\p{N}])/iu;
         if (pronounObjRegex.test(promptWithMentions)) {
           promptWithMentions = promptWithMentions.replace(pronounObjRegex, `@${primaryProtagonist}'s`);
         } else if (pronounSubjRegex.test(promptWithMentions)) {

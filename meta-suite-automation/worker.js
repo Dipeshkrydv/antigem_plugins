@@ -1,5 +1,5 @@
 /**
- * AntiGem WebView MCP Service Worker for Meta Suite Page Management (v2.9.1)
+ * AntiGem WebView MCP Service Worker for Meta Suite Page Management (v2.9.6)
  * Built on the Facebook Automation precision engine + Meta Suite layer (managed Page routing,
  * queue manager, viral SEO, algorithm audit, trend radar, DeepX Google Flow media).
  *
@@ -32,11 +32,11 @@
 importScripts("deepx-bundle.js");
 importScripts("meta-bs.js");
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "meta-suite-automation", version: "2.9.5" });
+DEEPX.configureDeepX({ pluginId: "meta-suite-automation", version: "2.9.7" });
 const DEEPX_TOOLS = new Set(["deepx_generate", "deepx_job_status", "deepx_check_login", "deepx_status", "deepx_cancel_job", "deepx_get_options", "deepx_flow_agent_status", "deepx_flow_agent_toggle", "deepx_flow_agent_configure", "deepx_flow_agent_set_instructions", "deepx_flow_agent_approve_all", "deepx_flow_agent_batch_queue", "deepx_upscale_media", "deepx_download_media", "deepx_upload_asset", "flow_get_last_media", "flow_get_media", "flow_list_media"]);
 
 const PLUGIN_ID = "meta-suite-automation";
-const PLUGIN_VERSION = "2.9.5";
+const PLUGIN_VERSION = "2.9.7";
 const FB_HOME_URL = "https://www.facebook.com/";
 const FB_REELS_CREATE_URL = "https://www.facebook.com/reels/create";
 const FB_STORIES_CREATE_URL = "https://www.facebook.com/stories/create";
@@ -210,21 +210,31 @@ async function autoDiscoverLatestMedia(preferVideo = false) {
   }
 
   const searchDirs = [
-    "/sdcard/Download/AntiGem",
-    "/storage/emulated/0/Download/AntiGem",
-    "/sdcard/Download",
-    "/storage/emulated/0/Download",
-    "/sdcard/Pictures",
-    "/storage/emulated/0/Pictures",
-    "/sdcard/DCIM/Camera",
-    "/storage/emulated/0/DCIM/Camera",
-    "~/Downloads",
-    "~/Pictures",
-    "/home/cat/Music/phone/Download/AntiGem",
-    "/home/cat/Music/phone/Download",
-    "/home/cat/facebook automation/assets",
-    "/home/cat/Pictures",
-    "/home/cat/Downloads"
+    { path: "~/flow-media", recursive: false },
+    { path: "~/yt-thumbs", recursive: false },
+    { path: "~/.antigem/uploads", recursive: true },
+    { path: "/sdcard/Download/AntiGem", recursive: false },
+    { path: "/storage/emulated/0/Download/AntiGem", recursive: false },
+    { path: "/sdcard/Download", recursive: false },
+    { path: "/storage/emulated/0/Download", recursive: false },
+    { path: "/sdcard/Movies", recursive: false },
+    { path: "/storage/emulated/0/Movies", recursive: false },
+    { path: "/sdcard/DCIM/Camera", recursive: false },
+    { path: "/storage/emulated/0/DCIM/Camera", recursive: false },
+    { path: "/sdcard/DCIM/ScreenRecorder", recursive: false },
+    { path: "/storage/emulated/0/DCIM/ScreenRecorder", recursive: false },
+    { path: "/sdcard/Videos", recursive: false },
+    { path: "/storage/emulated/0/Videos", recursive: false },
+    { path: "/sdcard/Pictures", recursive: false },
+    { path: "/storage/emulated/0/Pictures", recursive: false },
+    { path: "~/Downloads", recursive: false },
+    { path: "~/Pictures", recursive: false },
+    { path: "~/Movies", recursive: false },
+    { path: "/home/cat/Music/phone/Download/AntiGem", recursive: false },
+    { path: "/home/cat/Music/phone/Download", recursive: false },
+    { path: "/home/cat/facebook automation/assets", recursive: false },
+    { path: "/home/cat/Pictures", recursive: false },
+    { path: "/home/cat/Downloads", recursive: false }
   ];
 
   const validExts = preferVideo
@@ -233,9 +243,9 @@ async function autoDiscoverLatestMedia(preferVideo = false) {
 
   let bestFile = null;
 
-  for (const dir of searchDirs) {
+  for (const item of searchDirs) {
     try {
-      const entries = await chrome.antigem.listFiles({ path: dir, recursive: false, limit: 250 });
+      const entries = await chrome.antigem.listFiles({ path: item.path, recursive: item.recursive, limit: 250 });
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
         if (!entry || !entry.isFile || entry.isDirectory) continue;
@@ -326,14 +336,25 @@ async function resolveLocalFile(rawPath, preferVideo = false) {
     candidates.push(`/sdcard/${rel}`, `/home/cat/Music/phone/${rel}`);
   } else if (!p.startsWith("/")) {
     candidates.push(
+      `~/flow-media/${p}`,
+      `~/yt-thumbs/${p}`,
+      `~/Movies/${p}`,
+      `~/Pictures/${p}`,
+      `~/Downloads/${p}`,
       `/sdcard/Download/AntiGem/${p}`,
       `/storage/emulated/0/Download/AntiGem/${p}`,
       `/sdcard/Download/${p}`,
       `/storage/emulated/0/Download/${p}`,
+      `/sdcard/Movies/${p}`,
+      `/storage/emulated/0/Movies/${p}`,
       `/sdcard/Pictures/${p}`,
       `/storage/emulated/0/Pictures/${p}`,
       `/sdcard/DCIM/Camera/${p}`,
       `/storage/emulated/0/DCIM/Camera/${p}`,
+      `/sdcard/DCIM/ScreenRecorder/${p}`,
+      `/storage/emulated/0/DCIM/ScreenRecorder/${p}`,
+      `/sdcard/Videos/${p}`,
+      `/storage/emulated/0/Videos/${p}`,
       `/home/cat/facebook automation/assets/${p}`,
       `/home/cat/facebook automation/${p}`
     );
@@ -1792,13 +1813,13 @@ async function attachMediaToFacebookComposer(tabId, rawPaths, options = {}) {
       );
     };
 
-    // Tier 1: Bind via CDP DOM.setFileInputFiles (NOTE: Do NOT manually dispatch duplicate 'change' event after DOM.setFileInputFiles!)
+    // Tier 1: Bind via CDP DOM.setFileInputFiles (verifies files[0].size > 0 so unreadable remote paths fall through immediately)
     const bindViaCdpObjectOrNode = async () => {
       if (!dbgReady) return false;
       try {
         const evalObj = await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
           expression:
-            "window.__agFbUploadInput || document.querySelector('input[type=\"file\"][data-antigem-upload-target=\"1\"]') || document.querySelector('div[role=\"dialog\"] input[type=\"file\"]') || document.querySelector('input[type=\"file\"]')",
+            "(() => { const openDlg = [...document.querySelectorAll('div[role=\"dialog\"]')].find(d => d.getAttribute('aria-hidden') !== 'true' && getComputedStyle(d).display !== 'none' && d.querySelector('input[type=\"file\"]')); return window.__agFbUploadInput || document.querySelector('input[type=\"file\"][data-antigem-upload-target=\"1\"]') || (openDlg && openDlg.querySelector('input[type=\"file\"]')) || document.querySelector('input[type=\"file\"]'); })()",
           returnByValue: false
         });
         if (evalObj && evalObj.result && evalObj.result.objectId) {
@@ -1806,6 +1827,20 @@ async function attachMediaToFacebookComposer(tabId, rawPaths, options = {}) {
             objectId: evalObj.result.objectId,
             files: filePaths
           });
+          const szChk = await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+            objectId: evalObj.result.objectId,
+            functionDeclaration: "function(){ const f = this.files && this.files[0]; return { count: this.files ? this.files.length : 0, size: f ? f.size : 0 }; }",
+            returnByValue: true
+          }).catch(() => null);
+          const v = szChk && szChk.result && szChk.result.value;
+          if (v && v.count > 0 && v.size === 0) {
+            await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+              objectId: evalObj.result.objectId,
+              functionDeclaration: "function(){ try { this.value = ''; } catch (_) {} }",
+              returnByValue: true
+            }).catch(() => {});
+            return false;
+          }
           return true;
         }
       } catch (_) {}
@@ -1949,6 +1984,23 @@ async function attachMediaToFacebookComposer(tabId, rawPaths, options = {}) {
       previewState = await checkComposerMediaPreview();
       if (previewState.previewMounted) break;
       await sleep(300);
+    }
+
+    // Tier 3 (Android phone safeguard for large files >15MB or ignored synthetic events): AntiGem native uploadFiles
+    if (!previewState.previewMounted && chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+      try {
+        const upOpts = { tabId, files: filePaths, method: "auto", timeoutMs: 18000 };
+        if (prep.photoBtnTap) upOpts.point = prep.photoBtnTap;
+        else upOpts.selector = 'input[type="file"]';
+        const up = await chrome.antigem.uploadFiles(upOpts).catch((e) => ({ error: e.message }));
+        if (up && !up.error) {
+          for (let w = 0; w < 10; w++) {
+            await sleep(350);
+            previewState = await checkComposerMediaPreview();
+            if (previewState.previewMounted) break;
+          }
+        }
+      } catch (_) {}
     }
 
     // Last-resort DragEvent("drop") ONLY if preview is STILL not mounted after polling
@@ -4856,18 +4908,23 @@ async function trendSearch(args = {}) {
 
 // ---- Google Flow media through the built-in DeepX engine
 const META_IMAGE_MODEL = v => { const s = String(v || "").toLowerCase(); return s.includes("pro") ? "Nano Banana Pro" : s.includes("lite") ? "Nano Banana 2 Lite" : "Nano Banana 2.1"; };
-const META_VIDEO_MODEL = v => { const s = String(v || "").toLowerCase(); return s.includes("quality") ? "Veo 3.1 - Quality" : s.includes("fast") ? "Veo 3.1 - Fast" : s.includes("lite") ? "Veo 3.1 - Lite" : s.includes("1.2") ? "Omni Flash 1.2" : "Omni 1.1 Flash"; };
+const META_VIDEO_MODEL = v => { const s = String(v || "").toLowerCase(); return s.includes("quality") ? "Veo 3.1 - Quality" : s.includes("fast") ? "Veo 3.1 - Fast" : s.includes("lite") ? "Veo 3.1 - Lite" : (s.includes("1.1") || s === "veo-omni") ? "Omni 1.1 Flash" : "Omni Flash 1.2"; };
 const META_IMAGE_ASPECT = v => ({ "4:5": "3:4", "2:3": "3:4", "1.91:1": "16:9", "16:9": "16:9", "9:16": "9:16", "1:1": "1:1", "3:4": "3:4", "4:3": "4:3" }[String(v || "").trim()] || "1:1");
 function deepxNext(res) {
   if (res && res.job_id && !res.action_required) res.next_step = "Poll deepx_job_status {job_id, wait_seconds:30} until done, then pass files[0].path to fb_publish media_paths / thumbnail_path or fb_publish_reel video_path.";
   return res;
 }
 async function metaGenerate(kind, args = {}) {
-  const common = { generation_mode: args.generation_mode, download: true, wait_seconds: args.wait_seconds ?? 20 };
+  const common = {
+    generation_mode: args.generation_mode || "standard",
+    auto_fallback: args.auto_fallback !== false,
+    download: true,
+    wait_seconds: args.wait_seconds ?? 20
+  };
   if (kind === "design") return deepxNext(await DEEPX.deepxGenerate({ ...common, ...(Array.isArray(args.prompts) && args.prompts.length ? { prompts: args.prompts } : { prompt: args.prompt }), download_concurrency: args.download_concurrency, media_type: "image", aspect_ratio: META_IMAGE_ASPECT(args.aspect_ratio || "4:5"), image_model: META_IMAGE_MODEL(args.model), count: 1 }));
   if (kind === "thumbnail") {
     const spec = buildAiImageModelThumbnailPrompt({ topic: args.topic || args.prompt, title_hook: args.title_hook, subtitle: args.subtitle, archetype: args.archetype, aspect_ratio: args.aspect_ratio || "16:9" });
-    const res = await DEEPX.deepxGenerate({ ...common, prompt: spec.ai_image_model_prompt || String(args.topic || args.prompt), media_type: "image", aspect_ratio: META_IMAGE_ASPECT(args.aspect_ratio || "16:9"), image_model: "Nano Banana 2.1" });
+    const res = await DEEPX.deepxGenerate({ ...common, prompt: spec.ai_image_model_prompt || String(args.topic || args.prompt), media_type: "image", aspect_ratio: META_IMAGE_ASPECT(args.aspect_ratio || "16:9"), image_model: META_IMAGE_MODEL(args.model) });
     return deepxNext({ ...res, thumbnail_prompt: spec.ai_image_model_prompt });
   }
   return deepxNext(await DEEPX.deepxGenerate({ ...common, prompt: args.prompt, media_type: "video", aspect_ratio: args.aspect_ratio === "16:9" ? "16:9" : "9:16", video_model: META_VIDEO_MODEL(args.model), duration: Number(args.duration) || 8 }));

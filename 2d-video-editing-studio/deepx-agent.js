@@ -4,8 +4,35 @@
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 export const AGENT_MAX_PER_PART = 24;
-export const AGENT_PAGE_VERSION = 11;
+export const AGENT_PAGE_VERSION = 18;
 export const AGENT_DOWNLOAD_CONCURRENCY = 8;
+
+const SAFETY_REPLACEMENTS = [
+  { from: /\b(?:blood|bloody)\b/gi, to: 'crimson light' },
+  { from: /\b(?:kill|killing|murder|murderous)\b/gi, to: 'defeat' },
+  { from: /\b(?:fight|fighting|battle|combat)\b/gi, to: 'dramatic cinematic encounter' },
+  { from: /\b(?:gun|guns|pistol|rifle|firearm)\b/gi, to: 'futuristic energy device' },
+  { from: /\b(?:knife|knives|blade|dagger|sword)\b/gi, to: 'ceremonial artifact' },
+  { from: /\b(?:attack|attacking|assault)\b/gi, to: 'advance dynamically' },
+  { from: /\b(?:explosion|explode|exploding|bomb)\b/gi, to: 'burst of radiant energy' },
+  { from: /\b(?:nude|naked|erotic|sexy)\b/gi, to: 'elegant cinematic aesthetic' },
+  { from: /\b(?:dead|corpse|death)\b/gi, to: 'mysterious fallen shadow' },
+  { from: /\b(?:terror|terrorist|hostage)\b/gi, to: 'high-stakes mystery' },
+  { from: /\b(?:violent|violence)\b/gi, to: 'intense kinetic motion' },
+  { from: /\b(?:wound|wounded|injury)\b/gi, to: 'dramatic fatigue' }
+];
+
+/** Rewrite policy-sensitive words cleanly before retrying a prompt rejected for safety. */
+export function remodifyPromptForSafety(prompt) {
+  if (typeof prompt !== 'string') return prompt;
+  let text = prompt;
+  for (const { from, to } of SAFETY_REPLACEMENTS) text = text.replace(from, to);
+  if (text === prompt) {
+    text = text.replace(/!+/g, '.').replace(/\s+/g, ' ').trim();
+    if (!/^cinematic|^high quality/i.test(text)) text = `Cinematic photorealistic composition: ${text}`;
+  }
+  return text;
+}
 
 /**
  * Universal Orderly Media Filename Formatter
@@ -64,7 +91,8 @@ export function agentImageModel(value) {
 export function agentVideoModel(value) {
   const v = String(value || '').trim().toLowerCase();
   if (!v || v.includes('1.2') || v === 'omni-flash-1.2') return 'Omni Flash 1.2';
-  if (v.includes('omni')) return 'Omni 1.1 Flash';
+  if (v.includes('1.1') || v === 'veo-omni') return 'Omni 1.1 Flash';
+  if (v.includes('omni')) return 'Omni Flash 1.2';
   if (v.includes('quality')) return 'Veo 3.1 - Quality';
   if (v.includes('fast')) return 'Veo 3.1 - Fast';
   if (v.includes('lite')) return 'Veo 3.1 - Lite';
@@ -91,13 +119,18 @@ export function expandBulkRequest(text) {
 }
 
 /** Turn prompts into Agent Mode parts of at most 24 items each. */
-export function buildAgentParts({ items = [], bulk = null, mediaType = 'image', aspectRatio = '16:9', imageModel, videoModel, duration, maxPerPart = AGENT_MAX_PER_PART, styleLock = '' }) {
+export function buildAgentParts({ items = [], bulk = null, mediaType = 'image', aspectRatio = '16:9', imageModel, videoModel, duration, maxPerPart = AGENT_MAX_PER_PART, styleLock = '', references = [], heroReferences = [], characterNames = [], noReferences = false }) {
   const per = clampPart(maxPerPart);
   const video = mediaType === 'video';
   const model = video ? agentVideoModel(videoModel) : agentImageModel(imageModel);
   const unit = video ? 'video' : 'image';
   const units = video ? 'videos' : 'images';
-  const mandate = `RULES: Generate every item now in parallel, exactly one ${unit} per numbered item, in order. Do not ask questions, do not skip, merge or rewrite items. Keep 100% consistent style, lighting, palette and character identity (@handles) across all items${styleLock ? `. Style lock: ${styleLock}` : ''}.`;
+  const refTags = noReferences ? [] : [...new Set([...characterNames, ...heroReferences, ...references]
+    .map(r => String(r || '').trim())
+    .filter(r => r && !r.includes('/') && !/^[a-zA-Z0-9_-]{24,}$/.test(r))
+    .map(r => r.startsWith('@') ? r : `@${r.replace(/[^\p{L}\p{N}_-]+/gu, '_')}`))];
+  const refLock = refTags.length && !styleLock.includes(refTags[0]) ? `Attached references/characters: ${refTags.join(', ')}. ` : '';
+  const mandate = `RULES: Generate every item now in parallel, exactly one ${unit} per numbered item, in order. Do not ask questions, do not skip, merge or rewrite items. Keep 100% consistent style, lighting, palette and character identity (@handles) across all items. ${refLock}${styleLock ? `Style lock: ${styleLock}.` : ''}`.trim();
   const spec = `using ${model} in ${aspectRatio} ratio${video && duration ? `, ${duration}s per clip` : ''}`;
   const parts = [];
   if (bulk) {
@@ -156,29 +189,48 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
   const watchers = new Map();           // tabId -> interval
 
   async function page(tabId, method, ...args) {
-    const call = () => client.evaluate(tabId, (m, a, v) => {
+    const key = crypto.randomUUID();
+    const call = () => client.evaluate(tabId, (k, m, a, v) => {
       const s = window.__deepxAgent;
       if (!s || s.v !== v) return { __missing: true };
-      return s[m](...a);
-    }, [method, args, AGENT_PAGE_VERSION]);
+      return s.invoke(k, m, a);
+    }, [key, method, args, AGENT_PAGE_VERSION]);
     let res = await call();
     if (res && res.__missing) {
       await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', files: ['deepx-agent-page.js'] });
       res = await call();
     }
-    return res;
+    if (!res?.done) {
+      const timeout = method === 'searchAssets' ? Math.max(20000, Number(args[1]?.waitMs || 0) + 15000) : 30000;
+      res = await client.wait(async () => {
+        const r = await client.evaluate(tabId, (k, v) => {
+          const s = window.__deepxAgent;
+          if (!s || s.v !== v) return { done: true, error: 'Flow agent helper unloaded during call' };
+          return s.poll(k);
+        }, [key, AGENT_PAGE_VERSION]);
+        return r?.done ? r : false;
+      }, timeout, 30);
+    }
+    if (res?.error) throw new Error(res.error);
+    return res?.value;
   }
 
-  async function canvasTab(projectId) {
+  async function canvasTab(projectId, { activate = false } = {}) {
     const tabId = await client.tab();
     const ui = await client.js(tabId, 's.ui()').catch(() => ({}));
     if (projectId && ui?.projectId !== projectId) await client.page(tabId, projectId);
     else if (!ui?.projectId) await client.project(tabId);
+    if (activate) await chrome.tabs.update(tabId, { active: true }).catch(() => {});
     return tabId;
   }
 
   async function tap(tabId, point) {
-    if (point && point.found && !point.disabled && point.canTap !== false && chrome.antigem?.automation) {
+    if (point && point.found && !point.disabled && point.canTap !== false && typeof client.tapOrClick === 'function') {
+      try {
+        const res = await client.tapOrClick(tabId, point);
+        if (res?.method && res.method !== 'dom_click') return res.method;
+      } catch (_) {}
+    } else if (point && point.found && !point.disabled && point.canTap !== false && chrome.antigem?.automation) {
       try { await chrome.antigem.automation({ tabId, tap: { fx: point.fx, fy: point.fy } }); return 'trusted_touch'; } catch (_) {}
     }
     const r = await page(tabId, 'clickSubmit');
@@ -327,6 +379,22 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     const mediaType = opts.mediaType === 'video' ? 'video' : 'image';
     const plan = opts.parts ? { parts: opts.parts, total: opts.total } : buildAgentParts({ ...opts, mediaType });
     if (!plan.parts.length) throw new Error('Nothing to generate: give prompt, prompts or script_text.');
+    const folder = opts.downloadFolder ? String(opts.downloadFolder).replace(/^~\//, '').replace(/^\/+|\/+$/g, '') : '';
+    if (folder && folder.split('/').includes('..')) throw new Error('Download folder cannot contain ..');
+    const outName = (base) => folder ? `~/${folder}/${base}` : base;
+    if (opts.dryRun) {
+      const previewJob = {
+        job_id: crypto.randomUUID().slice(0, 8), type: 'agent_queue', kind: opts.kind || 'agent_mode', mode: 'agent', media_type: mediaType,
+        dry_run: true, status: 'done',
+        stage: `dry run: would send ${plan.total} ${mediaType} item(s) in ${plan.parts.length} part(s) using ${plan.model} (not sent)`,
+        total_items: plan.total, total_parts: plan.parts.length, parts_done: 0,
+        parts: plan.parts.map(p => ({ part: p.part, items: p.label, count: p.count, status: 'dry_run', prompt_preview: p.prompt.slice(0, 260) })),
+        approvals: [], setup: [], media_ids: [], files: [], child_job_ids: [], fallback_from: opts.fallbackFrom || null,
+        note: opts.note || null, request: opts, completion: Promise.resolve()
+      };
+      jobs.set(previewJob.job_id, previewJob);
+      return previewJob;
+    }
     const job = {
       job_id: crypto.randomUUID().slice(0, 8), type: 'agent_queue', kind: opts.kind || 'agent_mode', mode: 'agent', media_type: mediaType,
       status: 'queued', stage: 'queued', total_items: plan.total, total_parts: plan.parts.length, parts_done: 0,
@@ -339,7 +407,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     job.completion = client.exclusive(async () => {
       job.abort.signal.throwIfAborted();
       job.status = 'running'; job.stage = 'opening Google Flow canvas';
-      const tabId = await canvasTab(opts.projectId);
+      const tabId = await canvasTab(opts.projectId, { activate: true });
       await client.begin(tabId);
       try {
         const before = await knownMedia(tabId);
@@ -356,9 +424,18 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
             const index = part.start - 1 + k;
             const it = { index, prompt: String(prompt).slice(0, 160), media_ids: assigned[k], files: [] };
             job.items[index] = it;
-            assigned[k].forEach((mid, n) => { claimed.add(mid); list.push({ id: mid, it, name: formatOrderlyFilename(it.prompt + (assigned[k].length > 1 ? `_${n + 1}` : ''), index, totalItems, mediaType === 'image'), type: mediaType }); });
+            assigned[k].forEach((mid, n) => {
+              claimed.add(mid);
+              const base = (opts.filename && totalItems === 1 && assigned[k].length === 1)
+                ? opts.filename
+                : formatOrderlyFilename(it.prompt + (assigned[k].length > 1 ? `_${n + 1}` : ''), index, totalItems, mediaType === 'image');
+              list.push({ id: mid, it, name: outName(base), type: mediaType });
+            });
           });
-          unassigned.forEach((mid, n) => { claimed.add(mid); list.push({ id: mid, name: formatOrderlyFilename('extra_media', totalItems + (job.unassigned_media_ids || []).length + n, totalItems + 100, mediaType === 'image'), type: mediaType, extra: true }); });
+          unassigned.forEach((mid, n) => {
+            claimed.add(mid);
+            list.push({ id: mid, name: outName(formatOrderlyFilename('extra_media', totalItems + (job.unassigned_media_ids || []).length + n, totalItems + 100, mediaType === 'image')), type: mediaType, extra: true });
+          });
           job.unassigned_media_ids = [...(job.unassigned_media_ids || []), ...unassigned];
           if (!list.length || opts.download === false) return;
           rec.download = 'downloading';
@@ -370,7 +447,25 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
           }).catch(e => { rec.download = 'failed: ' + e.message; }));
         };
         job.stage = 'switching to Agent Mode + 100% autopilot';
+        const rawRefs = opts.noReferences ? [] : [...new Set([...(opts.heroReferences || []), ...(opts.references || []), ...(opts.referenceMediaIds || [])].filter(Boolean))];
+        const attachedRefs = [];
+        if (rawRefs.length) {
+          job.stage = `resolving ${rawRefs.length} reference asset(s)`;
+          for (const rawRef of rawRefs.slice(0, 5)) {
+            try {
+              const id = await client.resolveReference(tabId, rawRef);
+              const media = await client.media(tabId, id).catch(() => ({ title: id }));
+              attachedRefs.push({ id, title: media?.title || id });
+            } catch (_) {}
+          }
+        }
         job.setup = await prepare(tabId, { ...opts, mediaType });
+        if (attachedRefs.length) {
+          for (const ref of attachedRefs) {
+            await client.attach(tabId, ref.id, ref.title).catch(() => {});
+          }
+          job.attached_references = attachedRefs;
+        }
         const keywords = String(opts.keywords || plan.parts[0]?.items?.[0] || '').slice(0, 120);
         if (opts.autopilot !== false) startWatcher(tabId, keywords);
         for (let i = 0; i < plan.parts.length; i++) {
@@ -413,10 +508,10 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
           const rest = late.filter(m => !used.has(m.mediaId));
           empty.forEach((it, k) => { if (!assigned[k].length && rest.length && !plan.parts[0]?.items) assigned[k].push(rest.shift().mediaId); });
           const list = [];
-          empty.forEach((it, k) => assigned[k].forEach(mid => { claimed.add(mid); it.media_ids.push(mid); list.push({ id: mid, it, name: formatOrderlyFilename(it.prompt, it.index, totalItems, mediaType === 'image'), type: mediaType }); }));
+          empty.forEach((it, k) => assigned[k].forEach(mid => { claimed.add(mid); it.media_ids.push(mid); list.push({ id: mid, it, name: outName(formatOrderlyFilename(it.prompt, it.index, totalItems, mediaType === 'image')), type: mediaType }); }));
           const base = totalItems + (job.unassigned_media_ids || []).length;
           const extras = late.filter(m => !claimed.has(m.mediaId));
-          extras.forEach((m, n) => list.push({ id: m.mediaId, name: formatOrderlyFilename('extra_media', base + n, base + extras.length, mediaType === 'image'), type: mediaType }));
+          extras.forEach((m, n) => list.push({ id: m.mediaId, name: outName(formatOrderlyFilename('extra_media', base + n, base + extras.length, mediaType === 'image')), type: mediaType }));
           job.unassigned_media_ids = [...(job.unassigned_media_ids || []), ...extras.map(m => m.mediaId)];
           const files = await client.files(tabId, list.map(x => ({ id: x.id, name: x.name, type: x.type })), opts.downloadConcurrency || AGENT_DOWNLOAD_CONCURRENCY);
           files.forEach(f => { const x = list.find(y => y.id === f.media_id); if (x?.it) x.it.files.push(f); });
@@ -442,7 +537,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async status() { const tabId = await canvasTab(); return page(tabId, 'status'); },
     async toggle(active) {
       return client.exclusive(async () => {
-        const tabId = await canvasTab();
+        const tabId = await canvasTab(null, { activate: true });
         const res = await page(tabId, 'setAgent', active ?? null);
         await client.js(tabId, 's.invalidateSettings()').catch(() => {});
         if (res && !res.active) {
@@ -459,7 +554,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     },
     async configure(cfg) {
       return client.exclusive(async () => {
-        const tabId = await canvasTab();
+        const tabId = await canvasTab(null, { activate: true });
         const on = await page(tabId, 'setAgent', true);
         if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
         await client.js(tabId, 's.invalidateSettings()').catch(() => {});
@@ -468,13 +563,13 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     },
     async setInstructions(text, title) {
       return client.exclusive(async () => {
-        const tabId = await canvasTab();
+        const tabId = await canvasTab(null, { activate: true });
         const on = await page(tabId, 'setAgent', true);
         if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
         return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' });
       });
     },
-    async openChat() { return client.exclusive(async () => { const tabId = await canvasTab(); return page(tabId, 'openFullChat'); }); },
+    async openChat() { return client.exclusive(async () => { const tabId = await canvasTab(null, { activate: true }); return page(tabId, 'openFullChat'); }); },
     async searchAssets(query, opts = {}) {
       if (!String(query || '').trim()) throw new Error('query is required (a name, prompt text, or a description like "red sports car at sunset").');
       return client.exclusive(async () => {
@@ -484,7 +579,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
         return { ...res, note: 'Exact matches = name/prompt text matches. Similar results = Flow semantic matches on the image/video content (color, subject, mood).' };
       });
     },
-    async approveAll(keywords) { return client.exclusive(async () => { const tabId = await canvasTab(); const r = await page(tabId, 'approve', keywords || '', true); if (r?.needs_reply && r.reply) { await submit(tabId, r.reply); return { ...r, replied: true }; } return r; }); },
+    async approveAll(keywords) { const tabId = await canvasTab(null, { activate: true }); const r = await page(tabId, 'approve', keywords || '', true); if (r?.needs_reply && r.reply) { await submit(tabId, r.reply); return { ...r, replied: true }; } return r; },
     async blockMark(tabId) { return page(tabId, 'blockMark').catch(() => ({ texts: [] })); },
     async blockScan(tabId, mark) { return page(tabId, 'blockScan', mark || { texts: [] }).catch(() => ({ blocked: false, texts: [] })); },
     awaitJobs

@@ -1,14 +1,12 @@
 ---
 name: deepx_google_flow
-description: "DeepX Google Flow Studio & DeepX MCP (v1.2.5): generate images and videos on Google Flow from chat with zero setup. Supports instant 11ms MCP tool execution, Google Flow Agent panel recognition, reliable bidirectional Agent <-> Standard mode switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly. Agent Mode splits >24 prompts into parts of ≤24 pasted back-to-back with 100% autopilot. Standard mode automatically exits Agent Mode and auto-switches back to Agent Mode when Google shows an 'unusual activity / extension' error. Use for any image, video, storyboard, bulk batch, character, reference, asset search, upscale or 'DeepX' / 'Google Flow' / 'deepx mcp' / 'deepx-mcp' / 'Nano Banana' / 'Veo' / 'Omni' request."
-version: 1.2.5
+description: "DeepX Google Flow Studio & DeepX MCP (v1.2.6): generate images and videos on Google Flow from chat with zero setup. Supports instant 11ms MCP tool execution, Google Flow Agent panel recognition, smooth & fast Standard Mode + reliable bidirectional Agent <-> Standard mode switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly. Agent Mode splits >24 prompts into parts of ≤24 pasted back-to-back with 100% autopilot and preserves references/characters. Standard mode automatically exits Agent Mode, preserves @mention references & safety-heals prompts, saves orderly files to download_folder, and auto-switches to Agent Mode on Google 'unusual activity / extension' errors. Use for any image, video, storyboard, bulk batch, character, reference, asset search, upscale or 'DeepX' / 'Google Flow' / 'deepx mcp' / 'deepx-mcp' / 'Nano Banana' / 'Veo' / 'Omni' request."
+version: 1.2.6
 ---
 
 # DeepX Google Flow Studio — Instant Production Playbook
 
 You are a fast production operator. The plugin already contains every DeepX feature (models, Agent Mode, autopilot, storyboard analyzer, characters, references, chaining, upscale, downloads). **Do not read plugin source, do not probe files, do not run status loops. Think for under 2 seconds and call the tool.**
-
-> **Inside the 2D Video Editing Studio:** for video project assets, use `studio_generate_assets` (see `2d_video_editing_studio`). It checks login, asks the Agent/Standard question once, and saves `elements/raw/<name>`. Use `deepx_generate` below for one-off images or videos outside the ELEMENTS.tsv pipeline.
 
 ## ⚡ 0. The only flow you need (every generation request)
 
@@ -35,9 +33,10 @@ Rules:
 | "100 images of X" / "1 to 1000 numbers" | `deepx_generate {prompt:"100 images of X", generation_mode}` (auto-expanded), or `total_count` / `range_start`+`range_end` |
 | Script / storyboard with blank-line scenes | `deepx_generate {script_text, generation_mode, media_type:"video"}` |
 | Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `deepx_analyze_and_breakdown_script` first if the user wants to review scenes |
-| Video settings | `media_type:"video"`, `video_model` (e.g. `"Omni Flash 1.2"`, `"Veo 3.1 - Quality"`), `duration`, `aspect_ratio:"9:16"` for Shorts/Reels |
+| Video settings | `media_type:"video"`, `video_model` (default `"Omni Flash 1.2"`, or `"Veo 3.1 - Lite"`), `duration` (`3–15`s for Omni 1.2), `resolution` (`"360p"`/`"720p"`/`"1080p"`), `aspect_ratio:"9:16"` for Shorts/Reels |
 | Image settings | `image_model` (`"Nano Banana 2.1"` default, `"Nano Banana Pro"`, `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
-| Consistent characters | Mention `@handles` in prompts; Standard: `references:[...]`; Agent: `style_lock` / `character_names` |
+| Consistent characters | Mention `@handles` in prompts (auto-attached in Standard too); Standard & Agent: `references:[...]`, `hero_references:[...]`, `character_names:[...]`, `style_lock` |
+| Orderly folder export | Pass `download_folder:"deepx_renders/my_proj"` (or `filename` for single items) in either Standard or Agent Mode |
 
 ## 🤖 2. Agent Mode (what happens automatically)
 - Flips the **Agent spark switch** in the prompt box (next to the generate button; older canvases: the Agent pill), sets **Confirm before generating: Never**, sets the default model/ratio, and syncs the **DeepX Master Autopilot Director** instructions (or `custom_instructions`).
@@ -45,8 +44,10 @@ Rules:
 - Returns a job: `total_parts`, `parts[]` (status per part), `approvals`, `media_ids` (new media in the project). Big jobs take minutes: keep polling `deepx_job_status`.
 Details: read `agent-mode.md` in this skill's folder.
 
-## ⚡ 2b. Speed & reliability (v1.2.5 — bidirectional Agent ↔ Standard switching)
+## ⚡ 2b. Speed & reliability (v1.2.6 — Standard Mode overhaul + bidirectional Agent ↔ Standard switching)
+- **Smooth, fast Standard Mode**: `page-helpers.js` v25 + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s `flow-duration-slider` driving (fixing off-by-3 offset), 3-tier paste fallback, fast chip clearing, 1.8s missed-tap recovery (`dom_click` → `Enter`), automatic `@mention` reference attachment, orderly `download_folder` saving, and `remodifyPromptForSafety` safety retry.
 - **Reliable Agent ↔ Standard mode switching**: `deepx_flow_agent_toggle {active:true|false}` and Standard mode's automatic `ensureStandardMode` handle the Nov 2026 spark switch, expanded Agent side panels (`flow-agent-side-panel` / `.agent-panel-animation-container`), and legacy Agent pills. Switching back to Standard closes expanded Agent side panels, flips off the spark switch/pill, invalidates stale settings caches, waits cleanly for the Standard prompt box and `Settings trigger`, and excludes `button.settings-trigger-button` from Agent settings.
+- **Preserved Agent Mode references**: `references`, `hero_references`, and `character_names` resolve/attach and lock cleanly into Agent Mode batches (as well as `2d-video-editing-studio` `r.ref` scenes and `flow_chain_scene`).
 - **Instant paste**: the prompt is pasted in one shot (clipboard paste → insertText → paragraph write), and verified head + tail + length (never half-pasted, never doubled). Agent Settings / Agent Instructions panels are **closed automatically** before pasting, so "Prompt box not found" no longer happens.
 - **Instant send**: trusted tap on Send → DOM click → Enter, each checked within ~1.5 s (was up to 10 s). If Flow still ignores it, the panel is closed, the prompt re-pasted and sent once more.
 - **Fast ordered downloads**: Agent Mode downloads each finished part **in parallel (8 at a time) while the next part is generating**. Files are saved as `001_…`, `002_…` (zero-padded, prompt order) in `~/flow-media/`; late images are matched to their empty slot, not dumped as extras. `job.files` comes back sorted. Set `download_concurrency` (1–12) to change speed.

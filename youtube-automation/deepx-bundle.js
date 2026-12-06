@@ -31,7 +31,7 @@ const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
-const HELPER_VERSION = 30;
+const HELPER_VERSION = 33;
 
 return { RPC, HELPER_VERSION };
 })();
@@ -296,13 +296,42 @@ class FlowClient {
         for (const candidate of candidateModels) {
           if ((await this.js(tabId, `s.menuClick(${quoted(candidate)})`))?.ok) { clickedModel = candidate; break; }
         }
-        if (!clickedModel) throw new Error('Flow model unavailable: ' + req.model);
-        await this.wait(async () => {
-          const l = (await this.js(tabId, 's.modelButton()'))?.label || '';
-          return candidateModels.some(m => matches(l, m));
-        }, 4000, 30);
+        // Dynamic fallback: if Flow renamed the requested model label, pick the best live offered option instead of hard-failing
+        if (!clickedModel) {
+          const offered = (await this.js(tabId, 's.menuItems()').catch(() => [])) || [];
+          const preferred = req.video
+            ? (offered.find(o => /omni.*1\.2/i.test(o)) || offered.find(o => /omni/i.test(o) && !/leaving/i.test(o)) || offered.find(o => /veo.*lite/i.test(o)) || offered[0])
+            : (offered.find(o => /nano banana 2\.1|nano banana/i.test(o) && !/pro/i.test(o)) || offered.find(o => /nano banana|imagen/i.test(o)) || offered[0]);
+          if (preferred && (await this.js(tabId, `s.menuClick(${quoted(preferred)})`))?.ok) {
+            clickedModel = preferred;
+            candidateModels.push(preferred);
+          } else {
+            await this.js(tabId, 's.escape()').catch(() => {});
+            if (!curModel) throw new Error('Flow model unavailable: ' + req.model);
+          }
+        }
+        if (clickedModel) {
+          await this.wait(async () => {
+            const l = (await this.js(tabId, 's.modelButton()'))?.label || '';
+            return candidateModels.some(m => matches(l, m));
+          }, 4000, 30).catch(() => {});
+        }
       }
-      await radio(req.aspect);
+      const aspectBtn = await this.js(tabId, 's.aspectButton()');
+      if (aspectBtn?.found) {
+        if (aspectBtn.ratio !== req.aspect) {
+          if (!(await this.js(tabId, 's.clickAspectButton()'))?.ok) throw new Error('Aspect ratio selector unavailable');
+          await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.menuOpen, 4000, 30);
+          if (!(await this.js(tabId, `s.clickAspectOption(${quoted(req.aspect)})`))?.ok) throw new Error('Flow has no setting: ' + req.aspect);
+          await this.wait(async () => (await this.js(tabId, 's.aspectButton()'))?.ratio === req.aspect, 4000, 30).catch(() => {});
+        }
+      } else {
+        const okAspect = await radio(req.aspect, true);
+        if (!okAspect) {
+          const alias = req.aspect === '16:9' ? 'Landscape' : req.aspect === '9:16' ? 'Portrait' : req.aspect === '1:1' ? 'Square' : null;
+          if (!alias || !(await radio(alias, true))) throw new Error('Flow has no setting: ' + req.aspect);
+        }
+      }
       if (req.video) {
         if (req.resolution) await radio(req.resolution, true);
         if (req.duration != null) await this.js(tabId, `s.setDuration(${Number(req.duration)})`);
@@ -310,7 +339,7 @@ class FlowClient {
       await radio('x' + req.count, req.count === 1);
       cost = (await this.js(tabId, 's.cost()'))?.cost ?? null;
     } finally {
-      await this.js(tabId, 's.escape()').catch(() => {});
+      await this.js(tabId, 's.closeSettings()').catch(() => {});
       await this.wait(async () => !(await this.js(tabId, 's.ui()'))?.settingsOpen, 4000, 30).catch(() => {});
     }
     await this.js(tabId, `s.rememberSettings(${quoted(key)}, ${cost == null ? 'null' : Number(cost)})`);
@@ -428,10 +457,12 @@ class FlowClient {
           let previous = null;
           target = await this.wait(async () => {
             const info = await this.js(tabId, 's.submitInfo()');
+            if (info?.insufficientCredits) return info;
             if (info?.canTap && !info.disabled && previous && Math.abs(previous.fx - info.fx) < 0.002 && Math.abs(previous.fy - info.fy) < 0.002) return info;
             previous = info;
             return false;
           }, 10000, 30).catch(() => { throw new Error('Flow Send button is not ready'); });
+          if (target?.insufficientCredits) throw new Error('Insufficient Google Flow credits for this generation (switch to a lower-credit/0-credit model or top up credits)');
         }
         await this.tapOrClick(tabId, target, 's.clickSubmit()', armed.n).catch(() => {});
       }
@@ -1308,7 +1339,7 @@ __m['deepx-agent'] = (function () {
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 const AGENT_MAX_PER_PART = 24;
-const AGENT_PAGE_VERSION = 16;
+const AGENT_PAGE_VERSION = 18;
 const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [

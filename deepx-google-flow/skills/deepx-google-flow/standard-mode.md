@@ -5,8 +5,9 @@ AntiGem's native Google Flow engine: if Agent Mode (spark switch, Agent pill, or
 
 Limits: ≤500 prompts per call; `count` 1–4 outputs per prompt.
 - Image models: Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.
-- Video models: Omni 1.1 Flash (4/6/8/10 s, 360p/720p), Veo 3.1 - Lite/Fast/Quality (8 s, 720p).
+- Video models: Omni Flash 1.2 (default, 3–15 s, 360p/720p/1080p, Omni Extend supported), Veo 3.1 - Lite (4/6/8 s, 720p/1080p); legacy retiring Dec 5, 2026: Omni 1.1 Flash (4/5/6/8/10 s), Veo 3.1 - Fast/Quality (4/6/8 s).
 - Video ratio: 16:9 or 9:16.
+- Features: `@mention` auto-reference attachment, orderly `download_folder` / `filename` saves, 3-tier paste fallback, fast missed-tap recovery (`dom_click` → `Enter`), and `remodifyPromptForSafety` safety auto-healing.
 - `dry_run:true` prepares everything and blocks the request before it is sent (no credits spent).
 
 ## Block detection → Agent Mode

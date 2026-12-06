@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "2d-video-editing-studio",
   "name": "2D Video Editing Studio",
-  "version": "3.5.6",
-  "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.6): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+  "version": "3.5.7",
+  "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.7): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -227,11 +227,11 @@
           },
           "video_model": {
             "type": "string",
-            "description": "Video model (Agent: Omni Flash 1.2/Omni 1.1 Flash/Veo 3.1 Quality/Fast/Lite; Standard: Omni 1.1 Flash/Veo 3.1 Lite/Fast/Quality)."
+            "description": "Video model (Agent & Standard: Omni Flash 1.2 [default], Veo 3.1 - Lite; legacy retiring Dec 5, 2026: Omni 1.1 Flash / Veo 3.1 Quality / Fast)."
           },
           "duration": {
             "type": "integer",
-            "description": "Video seconds (Omni 4/6/8/10, Veo 8)."
+            "description": "Video seconds (Omni Flash 1.2: 3-15s [default 10s, 3-10s free]; Veo 3.1 Lite/Quality/Fast: 4/6/8s; Omni 1.1 Flash: 4/5/6/8/10s)."
           },
           "count": {
             "type": "integer",
@@ -248,7 +248,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Standard mode: reference media IDs, @handles or local image paths."
+            "description": "Reference media IDs, @handles or local image paths (Standard & Agent Mode)."
           },
           "no_references": {
             "type": "boolean",
@@ -323,6 +323,32 @@
             "minimum": 1,
             "maximum": 12,
             "description": "Parallel downloads per part (default 8). Each part downloads while the next part generates."
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Video resolution: 360p, 720p (default), 1080p, 2k, 4k, High, Medium, or Low."
+          },
+          "download_folder": {
+            "type": "string",
+            "description": "Optional subfolder under ~ (e.g. 'deepx_renders/project') for orderly 01_, 02_ saved files."
+          },
+          "filename": {
+            "type": "string",
+            "description": "Optional output filename for single-item downloads."
+          },
+          "hero_references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Priority hero reference media IDs, @handles, or local paths kept consistent across items."
+          },
+          "character_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Character @handles to preserve and lock across Agent Mode and Standard Mode batches."
           }
         },
         "additionalProperties": false
@@ -1424,7 +1450,7 @@
     },
     {
       "name": "flow_generate_video",
-      "description": "Generate VIDEOS (not images) on Google Flow — from text, from a start (and optional end) frame, or from reference images with the user's own account. For images use flow_generate_image. For several different prompts, pass them all at once in items (each with its own prompt and optional settings): they are sent one right after another and generate in parallel — do NOT call this tool once per prompt and wait in between. max_credits is the total for the whole call. All settings are applied explicitly (defaults shown). Videos cost credits: Omni 1.1 Flash 360p = 4/5/6/7 and 7500p = 7/10/12/15 for 4/6/8/10 s; Veo 3.1 Lite 10, Fast 500, Quality 100 (fixed 7500p, 8 s); times count — set max_credits to cap it. Takes about 1-5 min: waits up to wait_seconds, then returns job_id and media_ids — call flow_get_job (or flow_video_status) to keep waiting. Results are saved once in ~/flow-media; to show one in chat write ![caption](<path>) on its own line.",
+      "description": "Generate VIDEOS (not images) on Google Flow — from text, from a start (and optional end) frame, or from reference images with the user's own account. For images use flow_generate_image. For several different prompts, pass them all at once in items: they generate in parallel. Videos cost credits (Nov 2026): Omni Flash 1.2 (default) = 3 credits/s at 720p, 1 credit/s at 360p (3-15s); Veo 3.1 Lite = 10 credits (5 on Ultra; 4/6/8s); Omni 1.1 Flash / Veo 3.1 Fast & Quality retire Dec 5, 2026. Times count — set max_credits to cap it. Results are saved once in ~/flow-media.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1435,12 +1461,13 @@
           "model": {
             "type": "string",
             "enum": [
+              "Omni Flash 1.2",
               "Omni 1.1 Flash",
               "Veo 3.1 - Lite",
               "Veo 3.1 - Fast",
               "Veo 3.1 - Quality"
             ],
-            "description": "Default Omni 1.1 Flash"
+            "description": "Default Omni Flash 1.2 (Veo 3.1 Fast/Quality & Omni 1.1 Flash retire Dec 5, 2026)"
           },
           "aspect_ratio": {
             "type": "string",
@@ -1454,9 +1481,15 @@
             "type": "string",
             "enum": [
               "360p",
-              "720p"
+              "720p",
+              "1080p",
+              "2k",
+              "4k",
+              "High",
+              "Medium",
+              "Low"
             ],
-            "description": "Omni 1.1 Flash only (default 720p)"
+            "description": "Video resolution (default 720p; Omni Flash 1.2 supports 360p/720p/1080p)"
           },
           "count": {
             "type": "integer",
@@ -1507,11 +1540,21 @@
           "duration": {
             "type": "integer",
             "enum": [
+              3,
               4,
+              5,
               6,
+              7,
               8,
-              10
-            ]
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "description": "Clip seconds (Omni Flash 1.2: 3-15s [default 10s]; Veo 3.1: 4/6/8s; Omni 1.1 Flash: 4/5/6/8/10s)"
           }
         }
       }
@@ -1835,13 +1878,13 @@
     },
     {
       "name": "flow_extend_video",
-      "description": "Continue a Veo video seamlessly with a new 8 s clip (\"what happens next\"); costs about one Veo video of that tier. Only for Veo clips — for Omni clips use flow_extract_frame (upload: true) then flow_generate_video with start_frame. Returns a job.",
+      "description": "Extend an Omni Flash 1.2 video seamlessly with a new 3-10 s clip (\"Omni Extend\", Google AI Plus/Pro/Ultra, web only). Only for Omni Flash 1.2 clips — Veo Extend was retired Nov 5, 2026 (for Veo clips use flow_extract_frame upload:true then flow_generate_video with start_frame). Returns a job.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "media_id": {
             "type": "string",
-            "description": "Veo video media id"
+            "description": "Omni Flash 1.2 video media id"
           },
           "prompt": {
             "type": "string",
@@ -1962,12 +2005,13 @@
             "type": "string"
           },
           "style_preset": {
-            "description": "Style preset based on skills: 'retro_8bit' (8-bit/16-bit arcade pixel art), 'matanyone_matting' (chroma key green screen character matting), 'gemini_multimodal' (multimodal AI director), or 'cinematic' (photorealistic 8k).",
+            "description": "Style preset based on skills: 'retro_8bit' (8-bit/16-bit arcade pixel art), 'matanyone_matting' (chroma key green screen character matting), 'gemini_multimodal' (multimodal AI director), 'hindi_2d_documentary' (2D Hindi Spy & Intelligence Documentary), or 'cinematic' (photorealistic 8k).",
             "enum": [
               "cinematic",
               "retro_8bit",
               "matanyone_matting",
-              "gemini_multimodal"
+              "gemini_multimodal",
+              "hindi_2d_documentary"
             ],
             "type": "string"
           },
@@ -2566,12 +2610,13 @@
             "type": "string"
           },
           "style_preset": {
-            "description": "Style preset based on skills: 'retro_8bit' (8-bit/16-bit arcade pixel art), 'matanyone_matting' (chroma key green screen character matting), 'gemini_multimodal' (multimodal AI director), or 'cinematic' (photorealistic 8k).",
+            "description": "Style preset based on skills: 'retro_8bit' (8-bit/16-bit arcade pixel art), 'matanyone_matting' (chroma key green screen character matting), 'gemini_multimodal' (multimodal AI director), 'hindi_2d_documentary' (2D Hindi Spy & Intelligence Documentary), or 'cinematic' (photorealistic 8k).",
             "enum": [
               "cinematic",
               "retro_8bit",
               "matanyone_matting",
-              "gemini_multimodal"
+              "gemini_multimodal",
+              "hindi_2d_documentary"
             ],
             "type": "string"
           },
@@ -2981,6 +3026,10 @@
           },
           "project_id": {
             "type": "string"
+          },
+          "auto_attach": {
+            "type": "boolean",
+            "description": "Automatically attach the uploaded character reference to the active Flow prompt box."
           }
         },
         "additionalProperties": false
@@ -4107,12 +4156,13 @@
             "type": "string"
           },
           "style_preset": {
-            "description": "Style preset based on skills: 'retro_8bit' (8-bit/16-bit arcade pixel art), 'matanyone_matting' (chroma key green screen character matting), 'gemini_multimodal' (multimodal AI director), or 'cinematic' (photorealistic 8k).",
+            "description": "Style preset based on skills: 'retro_8bit' (8-bit/16-bit arcade pixel art), 'matanyone_matting' (chroma key green screen character matting), 'gemini_multimodal' (multimodal AI director), 'hindi_2d_documentary' (2D Hindi Spy & Intelligence Documentary), or 'cinematic' (photorealistic 8k).",
             "enum": [
               "cinematic",
               "retro_8bit",
               "matanyone_matting",
-              "gemini_multimodal"
+              "gemini_multimodal",
+              "hindi_2d_documentary"
             ],
             "type": "string"
           },
@@ -4585,6 +4635,14 @@
           "max_credits": {
             "type": "number",
             "minimum": 0
+          },
+          "asset_name": {
+            "type": "string",
+            "description": "Optional alias/display name for the uploaded asset in Flow."
+          },
+          "auto_attach": {
+            "type": "boolean",
+            "description": "Automatically attach the uploaded asset to the active Flow prompt box."
           }
         },
         "required": [
@@ -4833,6 +4891,10 @@
           "max_credits": {
             "type": "number",
             "minimum": 0
+          },
+          "auto_attach": {
+            "type": "boolean",
+            "description": "Automatically attach the uploaded character reference to the active Flow prompt box."
           }
         },
         "required": [

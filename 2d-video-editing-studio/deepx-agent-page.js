@@ -13,13 +13,23 @@
 //       Video generation: default orientation, number of outputs, video model
 //   References .......... bottom of prompt box -> "Add" (or drag assets into the prompt box)
 (function () {
-  var VERSION = 11; // v11: reliable Agent <-> Standard mode detection, side-panel + pill exit, visible prompt roots
+  var VERSION = 18; // v18: dynamic model fallback if Flow renames labels, boundary-safe ratio & dropdown matching
   if (window.__deepxAgent && window.__deepxAgent.v === VERSION) return;
 
   var BLOCK_RE = /unusual (?:activity|traffic|behaviou?r|request|usage)|suspicious (?:activity|traffic|request)|automated (?:queries|requests|traffic|software|access)|(?:browser )?extensions? (?:is|are|may be|might be)? ?(?:interfering|blocking|not (?:allowed|supported))|unsupported (?:browser|extension)|disable (?:your |any )?(?:browser )?extensions?|verify (?:that )?(?:you(?:'|’)re|you are) (?:a )?human|not a robot|re-?captcha|captcha (?:failed|required|verification)|couldn(?:'|’)t verify|PUBLIC_ERROR_UNUSUAL|UNUSUAL_ACTIVITY|PERMISSION_DENIED|request (?:was )?blocked by google/i;
   var NOTICE_SEL = 'mat-snack-bar-container, simple-snack-bar, .mdc-snackbar, .mat-mdc-snack-bar-container, [role="alert"], [role="status"], flow-toast, .toast, .error-message, .error, flow-grid-tile-container, flow-tile-container, [class*="error"], [class*="failed"]';
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, maxMs, stepMs) {
+    var end = Date.now() + (maxMs || 1500), step = stepMs || 50, v;
+    do {
+      v = await fn();
+      if (v) return v;
+      if (Date.now() >= end) break;
+      await sleep(step);
+    } while (Date.now() < end);
+    return null;
+  }
   function norm(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
   function shown(el) {
     if (!el || !el.getBoundingClientRect) return false;
@@ -27,6 +37,30 @@
     if (r.width < 2 || r.height < 2) return false;
     var s = getComputedStyle(el);
     return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity) !== 0;
+  }
+  function shownEditor(el) {
+    if (shown(el)) return true;
+    if (!el || !el.getBoundingClientRect) return false;
+    var s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+    var r = el.getBoundingClientRect();
+    if (r.height >= 12) {
+      var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
+      if (host && shown(host)) return true;
+    }
+    return false;
+  }
+  function clearStuckLoader() {
+    try {
+      var lp = document.querySelector('flow-loading-page.loading-page-fade-out');
+      if (!lp) return;
+      var w = window.WIZ_global_data;
+      if (!(w && w.SNlM0e)) return;
+      if (!document.querySelector('flow-base-prompt-box, flow-prompt-box, button.settings-trigger-button, [aria-label="Settings trigger"], [aria-label="Flow agent"]')) return;
+      lp.style.pointerEvents = 'none';
+      try { lp.dispatchEvent(new Event('animationend', { bubbles: true })); } catch (e) {}
+      try { lp.dispatchEvent(new Event('transitionend', { bubbles: true })); } catch (e) {}
+    } catch (e) {}
   }
   function isDisabled(el) { return !el || !!el.disabled || el.getAttribute('aria-disabled') === 'true'; }
   function mdcClick(el) {
@@ -42,6 +76,7 @@
     return true;
   }
   function tapPoint(el) {
+    clearStuckLoader();
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
     var r = el.getBoundingClientRect();
     var v = window.visualViewport;
@@ -67,11 +102,14 @@
   function isPromptBoxHost(el) {
     return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
   }
+  function isPanelSlideOut(el) {
+    return !!(el && ((el.classList && el.classList.contains('agent-panel-slide-out')) || (el.closest && el.closest('.agent-panel-slide-out'))));
+  }
   function isAgentPanelOpen() {
     var list = document.querySelectorAll(SIDE_PANEL_SEL + ', [class*="agent-chat"]');
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
-      if (isPromptBoxHost(el) || !shown(el)) continue;
+      if (isPromptBoxHost(el) || !shown(el) || isPanelSlideOut(el)) continue;
       var r = el.getBoundingClientRect();
       if (r.width >= 120 && r.height >= 80) return true;
     }
@@ -81,7 +119,7 @@
     var list = document.querySelectorAll(SIDE_PANEL_SEL + ', [class*="agent-chat"]');
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
-      if (isPromptBoxHost(el) || !shown(el)) continue;
+      if (isPromptBoxHost(el) || !shown(el) || isPanelSlideOut(el)) continue;
       var r = el.getBoundingClientRect();
       if (r.width >= 120 && r.height >= 80) return el;
     }
@@ -106,20 +144,22 @@
     if (pb) return pb.closest('form, [class*="prompt-box"], [class*="composer"]');
     return list[0] || null;
   }
-  function promptRoot() {
-    var panel = openSidePanelEl();
-    if (panel) {
-      var inSide = firstShown(PROMPT_ROOT_SEL, panel);
-      if (inSide) return inSide;
+  function promptRoot(preferMain) {
+    if (!preferMain) {
+      var panel = openSidePanelEl();
+      if (panel) {
+        var inSide = firstShown(PROMPT_ROOT_SEL, panel);
+        if (inSide) return inSide;
+      }
     }
-    var list = document.querySelectorAll(PROMPT_ROOT_SEL);
+    var list = document.querySelectorAll(preferMain ? MAIN_PROMPT_ROOT_SEL : PROMPT_ROOT_SEL);
     for (var i = 0; i < list.length; i++) {
-      if (shown(list[i]) && !list[i].closest(SIDE_PANEL_SEL)) return list[i];
+      if (shown(list[i]) && !list[i].closest(SIDE_PANEL_SEL) && (!preferMain || !list[i].matches('.agent-panel-prompt-box, flow-agent-prompt-box'))) return list[i];
     }
     for (var j = 0; j < list.length; j++) {
-      if (shown(list[j])) return list[j];
+      if (shown(list[j]) && (!preferMain || !list[j].closest(SIDE_PANEL_SEL))) return list[j];
     }
-    var pb = promptBox();
+    var pb = promptBox(preferMain);
     if (pb) return pb.closest('form, [class*="prompt-box"], [class*="composer"]');
     return list[0] || null;
   }
@@ -172,7 +212,7 @@
   function isNoiseContainer(el) {
     return !!(el && el.closest && el.closest('flow-agent-chat-message, flow-agent-message, .agent-message-container, flow-grid-tile-container, flow-tile-container, .cdk-overlay-pane, mat-dialog-container, nav, header'));
   }
-  function sparkSwitch() {
+  function sparkSwitch(noPosFallback) {
     var roots = uniqueRoots([mainPromptRoot(), promptRoot(), document]);
     for (var r = 0; r < roots.length; r++) {
       var isDoc = roots[r] === document;
@@ -192,9 +232,9 @@
           return inner;
         }
       }
-      if (!isDoc && roots[r]) {
+      if (!noPosFallback && !isDoc && roots[r]) {
         // Positional fallback: an icon-only toggle sitting right next to the generate button
-        var sb = submitButton();
+        var sb = submitButton(false, true);
         if (sb && sb.parentElement) {
           var sibs = sb.parentElement.parentElement ? sb.parentElement.parentElement.querySelectorAll('button') : [];
           for (var k = 0; k < sibs.length; k++) {
@@ -285,6 +325,7 @@
     return !!firstShown("button.settings-trigger-button, button[aria-label='Settings trigger']");
   }
   function status() {
+    clearStuckLoader();
     var panelOpen = isAgentPanelOpen();
     var p = agentPill();
     var cr = compactReply();
@@ -322,7 +363,7 @@
       });
     if (closeBtn) {
       mdcClick(closeBtn);
-      for (var i = 0; i < 30 && isAgentPanelOpen(); i++) await sleep(50);
+      await until(function () { return !isAgentPanelOpen(); }, 1800, 50);
     }
     return !isAgentPanelOpen();
   }
@@ -353,35 +394,35 @@
         p = agentPill();
         if (p) {
           mdcClick(p);
-          for (var i = 0; i < 35 && agentActive(); i++) await sleep(50);
+          await until(function () { return !agentActive(); }, 2000, 50);
         } else {
           var exitBtn = textButton(/^(exit agent|turn off agent|standard mode|back to standard)$/i);
           if (exitBtn) {
             mdcClick(exitBtn);
-            for (var j = 0; j < 35 && agentActive(); j++) await sleep(50);
+            await until(function () { return !agentActive(); }, 2000, 50);
           }
         }
       }
       // Wait briefly for Standard Mode prompt box / settings trigger to finish mounting
       if (!agentActive()) {
-        for (var w = 0; w < 20 && !(standardTriggerShown() || promptBox()); w++) await sleep(40);
+        await until(function () { return standardTriggerShown() || promptBox(); }, 1000, 40);
       }
     } else {
       // Switching Standard Mode -> Agent Mode:
       p = agentPill();
       if (p) {
         mdcClick(p);
-        for (var k = 0; k < 35 && !agentActive(); k++) await sleep(50);
+        await until(function () { return agentActive(); }, 2000, 50);
       } else {
         var exp = expandButton();
         if (exp) {
           mdcClick(exp);
-          for (var m = 0; m < 35 && !agentActive(); m++) await sleep(50);
+          await until(function () { return agentActive(); }, 2000, 50);
         }
       }
       // Give Angular a moment to mount Agent controls (Settings / Agent Instructions / prompt box)
       if (agentActive()) {
-        for (var a = 0; a < 15 && !(settingsButton() || instructionsButton() || promptBox()); a++) await sleep(40);
+        await until(function () { return settingsButton() || instructionsButton() || promptBox(); }, 900, 40);
       }
     }
 
@@ -421,7 +462,7 @@
     if (tm.indexOf('fast') >= 0) return txt.indexOf('fast') >= 0;
     if (tm.indexOf('2.1') >= 0) return txt.indexOf('2.1') >= 0;
     if (tm.indexOf('pro') >= 0 && tm.indexOf('project') < 0) return txt.indexOf('pro') >= 0 && txt.indexOf('project') < 0;
-    if (tmCompact.indexOf('banana') >= 0 && (tm.indexOf('2') >= 0 || tm.indexOf('lite') >= 0)) return txt.indexOf('banana 2') >= 0 || txt.indexOf('lite') >= 0;
+    if (tmCompact.indexOf('banana') >= 0 && (tm.indexOf('lite') >= 0 || /\bbanana\s*2\b/.test(tm)) && tm.indexOf('2.1') < 0) return (txt.indexOf('banana 2') >= 0 || txt.indexOf('lite') >= 0) && txt.indexOf('2.1') < 0;
     if (tmCompact.indexOf('nanobanana') >= 0 || tmCompact.indexOf('banana') >= 0) return txtCompact.indexOf('banana') >= 0 && (txt.indexOf('2.1') >= 0 || txtCompact.indexOf('nanobanana') >= 0);
     if (tm.indexOf('imagen') >= 0 || tm.indexOf('narwhal') >= 0) return txt.indexOf('imagen') >= 0 || txt.indexOf('narwhal') >= 0;
     return tm.split(/\s+/).filter(function (w) { return w.length > 2; }).some(function (w) { return txt.indexOf(w) >= 0; });
@@ -457,9 +498,10 @@
     var candidates = document.querySelectorAll("flow-agent-panel, flow-agent-settings, .agent-panel-animation-container, [class*='agent-settings-panel']");
     for (var i = 0; i < candidates.length; i++) {
       var p = candidates[i];
-      if (shown(p) && /confirm before generating|image generation|video generation/i.test(p.innerText || '')) return p;
+      if (shown(p) && !isPanelSlideOut(p) && /confirm before generating|image generation|video generation|image defaults|video defaults/i.test(p.innerText || '')) return p;
     }
-    return containerWithText(/confirm before generating/i) || null;
+    var alt = containerWithText(/confirm before generating|image defaults|video defaults/i);
+    return (alt && !isPanelSlideOut(alt)) ? alt : null;
   }
   function isOn(el) {
     if (!el) return false;
@@ -467,8 +509,9 @@
     if (input && input.checked) return true;
     var a = el.getAttribute('aria-checked') || el.getAttribute('aria-pressed') || el.getAttribute('aria-selected');
     if (a === 'true') return true;
-    var host = el.closest && el.closest('mat-radio-button, mat-button-toggle, mat-chip-option, mat-option');
-    return /mat-mdc-radio-checked|mat-button-toggle-checked|mdc-evolution-chip--selected|mat-mdc-option-active|mdc-list-item--selected/.test(String((host || el).className || ''));
+    var host = el.closest && el.closest('mat-radio-button, mat-button-toggle, mat-chip-option, mat-option, label.radio-option');
+    if (/radio_button_checked/.test(iconText(host || el))) return true;
+    return /mat-mdc-radio-checked|mat-button-toggle-checked|mdc-evolution-chip--selected|mat-mdc-option-active|mdc-list-item--selected|radio-option-selected/.test(String((host || el).className || ''));
   }
   // The block under a heading such as "Image generation" / "Video generation" / "Confirm before generating".
   function sectionOf(panel, headRe, stopRe) {
@@ -483,7 +526,7 @@
     while (s.parentElement && s.parentElement !== panel && !(stopRe && stopRe.test(s.parentElement.innerText || ''))) s = s.parentElement;
     return s;
   }
-  var OPTION_SEL = "[role='option'], [role='menuitem'], [role='menuitemradio'], [role='radio'], mat-option, flow-menu-item, .mat-mdc-menu-item, mat-button-toggle button, mat-chip-option, button";
+  var OPTION_SEL = "[role='option'], [role='menuitem'], [role='menuitemradio'], [role='radio'], mat-option, flow-menu-item, .mat-mdc-menu-item, label.radio-option, mat-button-toggle button, mat-chip-option, button";
   function closeOverlay() {
     var bd = document.querySelector('.cdk-overlay-backdrop');
     if (bd) bd.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
@@ -491,7 +534,7 @@
   // Set one setting: either click an inline option (radio / toggle / chip) or open its dropdown and pick.
   async function pickSetting(scope, labelRe, test, name, applied) {
     if (!scope) return false;
-    var inline = Array.prototype.slice.call(scope.querySelectorAll("[role='radio'], mat-radio-button, mat-button-toggle, mat-button-toggle button, mat-chip-option, button[aria-pressed]")).filter(shown);
+    var inline = Array.prototype.slice.call(scope.querySelectorAll("label.radio-option, mat-button-toggle button, [role='radio'], mat-radio-button, mat-chip-option, button[aria-pressed]")).filter(shown);
     var hit = inline.find(function (b) { return test(b); });
     if (hit) {
       if (!isOn(hit)) { mdcClick(hit.querySelector("input[type='radio']") || hit); await sleep(80); applied.push(name + ' set'); }
@@ -506,25 +549,26 @@
     if (!trig) { applied.push(name + ' control not found'); return false; }
     if (test(trig)) { applied.push(name + ' ok'); return true; }
     mdcClick(trig);
-    var opt = null;
-    for (var i = 0; i < 12 && !opt; i++) {
-      await sleep(60);
+    var opt = await until(function () {
       var pane = document.querySelectorAll(".cdk-overlay-pane, [role='listbox'], [role='menu'], .mat-mdc-menu-panel, .flow-model-picker-panel");
-      for (var p = pane.length - 1; p >= 0 && !opt; p--) {
+      for (var p = pane.length - 1; p >= 0; p--) {
         if (!shown(pane[p]) || scope.contains(pane[p])) continue;
-        opt = Array.prototype.slice.call(pane[p].querySelectorAll(OPTION_SEL)).filter(shown).find(function (o) { return test(o); });
+        var hitOpt = Array.prototype.slice.call(pane[p].querySelectorAll(OPTION_SEL)).filter(shown).find(function (o) { return test(o); });
+        if (hitOpt) return hitOpt;
       }
-    }
+      return null;
+    }, 900, 60);
     if (opt) { mdcClick(opt.querySelector('button') || opt); applied.push(name + ' set'); await sleep(120); return true; }
     closeOverlay(); applied.push(name + ' not offered'); return false;
   }
   function textTest(re) { return function (el) { return re.test(visibleText(el)) || re.test(ariaOf(el)); }; }
   function ratioTest(ratio) {
     var clean = String(ratio).replace('_', ':'), icon = 'crop_' + clean.replace(':', '_');
-    var named = { '16:9': /landscape|horizontal|widescreen/i, '9:16': /portrait|vertical/i, '1:1': /square/i, '4:3': /standard/i, '3:4': /portrait 3/i };
+    var cleanRe = new RegExp('(?:^|[^0-9])' + clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^0-9])');
+    var named = { '16:9': /landscape|horizontal|widescreen/i, '9:16': /portrait|vertical|stories/i, '1:1': /square|profile/i, '4:3': /standard|\btv\b/i, '3:4': /portrait/i };
     return function (el) {
       var t = visibleText(el) + ' ' + ariaOf(el), ic = iconText(el);
-      return t.indexOf(clean) >= 0 || ic.indexOf(icon) >= 0 || (clean === '1:1' && ic.indexOf('crop_square') >= 0) || (!!named[clean] && named[clean].test(t) && !/\d+:\d+/.test(t.replace(clean, '')));
+      return cleanRe.test(t) || ic.indexOf(icon) >= 0 || (clean === '1:1' && ic.indexOf('crop_square') >= 0) || (!!named[clean] && named[clean].test(t) && !/\d+:\d+/.test(t.replace(clean, '')));
     };
   }
   function orientationTest(o) {
@@ -543,17 +587,22 @@
     if (!picker) { await pickSetting(section || panel, /model/i, modelTest(model), 'model ' + model, applied); return; }
     if (modelMatch(norm(picker.innerText), model)) { applied.push('model ok: ' + model); return; }
     mdcClick(picker);
-    var opts = [];
-    for (var i = 0; i < 20; i++) {
-      await sleep(15);
-      opts = Array.prototype.slice.call(document.querySelectorAll(".flow-model-picker-panel flow-menu-item, .mat-mdc-menu-panel flow-menu-item, flow-menu-item.model-select-option, [role='menuitem'], [role='option'], mat-option, .mat-mdc-menu-item, flow-menu-item"));
-      if (opts.length) break;
-    }
+    var opts = await until(function () {
+      var list = Array.prototype.slice.call(document.querySelectorAll(".flow-model-picker-panel flow-menu-item, .mat-mdc-menu-panel flow-menu-item, flow-menu-item.model-select-option, [role='menuitem'], [role='option'], mat-option, .mat-mdc-menu-item, flow-menu-item"));
+      return list.length ? list : null;
+    }, 600, 25) || [];
     var target = opts.find(function (m) { return modelMatch(m.innerText, model); });
+    if (!target && opts.length) {
+      var isVidWant = /omni|veo/i.test(String(model || ''));
+      target = opts.find(function (m) {
+        var t = norm(m.innerText);
+        return isVidWant ? (/omni.*1\.2|veo.*lite/i.test(t) && !/leaving/i.test(t)) : /nano banana|imagen/i.test(t);
+      }) || opts[0];
+    }
     if (target) {
       mdcClick(target.querySelector('button') || target);
-      applied.push('model set: ' + model);
-      for (var j = 0; j < 10 && !modelMatch(norm(picker.innerText), model); j++) await sleep(15);
+      applied.push('model set: ' + norm(target.innerText || model));
+      await until(function () { return modelMatch(norm(picker.innerText), model) || !document.querySelector('.flow-model-picker-panel'); }, 400, 25);
     } else {
       closeOverlay();
       applied.push('model not offered: ' + model);
@@ -562,16 +611,13 @@
   async function openSettings() {
     var panel = settingsPanel();
     if (panel) return panel;
-    var btn = settingsButton();
-    for (var w = 0; w < 25 && !btn; w++) {
-      await sleep(60);
-      panel = settingsPanel();
-      if (panel) return panel;
-      btn = settingsButton();
-    }
-    if (!btn) return null;
+    var btn = settingsButton() || await until(function () { return settingsPanel() ? '__panel__' : settingsButton(); }, 1500, 60);
+    panel = settingsPanel();
+    if (panel) return panel;
+    if (!btn || btn === '__panel__') return null;
     mdcClick(btn);
-    for (var i = 0; i < 30 && !panel; i++) { await sleep(50); panel = settingsPanel(); }
+    panel = await until(settingsPanel, 1800, 50);
+    if (panel) await sleep(180);
     return panel;
   }
   // Veo 3.1 Fast / Veo 3.1 Quality / Omni Flash 1.1 retire Dec 5 2026 -> fall back to Omni Flash 1.2.
@@ -583,6 +629,32 @@
       return 'Omni Flash 1.2';
     }
     return m;
+  }
+  async function inDefaultsSubpage(panel, rowSelector, wantRe, fn) {
+    var row = panel.querySelector(rowSelector);
+    if (!row || !shown(row)) return false;
+    var checkSub = function () {
+      var p = settingsPanel();
+      return (p && wantRe.test(p.innerText || '') && (!row.isConnected || !shown(row) || !/confirm before generating/i.test(p.innerText || ''))) ? p : null;
+    };
+    mdcClick(row);
+    var sub = await until(checkSub, 450, 40);
+    if (!sub && row.isConnected && shown(row)) {
+      try { row.click(); } catch (e) { mdcClick(row); }
+      sub = await until(checkSub, 1100, 40);
+    }
+    if (!sub) return false;
+    await sleep(80);
+    await fn(sub);
+    var back = backButtonIn(sub);
+    if (back) {
+      mdcClick(back);
+      await until(function () {
+        var mainP = settingsPanel();
+        return mainP && /confirm before generating/i.test(mainP.innerText || '');
+      }, 1500, 40);
+    }
+    return true;
   }
   async function configure(cfg) {
     cfg = Object.assign({}, cfg || {});
@@ -609,36 +681,47 @@
 
     // Confirm before generating: Always | Never (autopilot = Never)
     var confirmWant = cfg.confirmBeforeGenerating ? String(cfg.confirmBeforeGenerating).toLowerCase() : (cfg.autopilot === false ? 'always' : 'never');
-    var confirmScope = sectionOf(panel, /^confirm before generating$/i, /image generation|video generation/i) || panel;
+    var confirmScope = sectionOf(panel, /^confirm before generating$/i, /image generation|video generation|defaults/i) || panel;
     await pickSetting(confirmScope, /confirm before generating/i, textTest(confirmWant === 'always' ? /^always$/i : /^never$/i), 'confirm before generating: ' + confirmWant, applied);
 
-    var imgSec = sectionOf(panel, /^image generation$/i, /video generation|confirm before generating/i);
-    var vidSec = sectionOf(panel, /^video generation$/i, /image generation|confirm before generating/i);
+    var forImg = cfg.mediaType !== 'video' || !!(cfg.imageOutputs || cfg.agentImageModel || cfg.imageAspectRatio);
+    var imgRatio = cfg.imageAspectRatio || (forImg ? cfg.aspectRatio : null);
+    var needImg = forImg && !!(imgRatio || cfg.imageOutputs || cfg.agentImageModel);
+    var usedImgSub = needImg && await inDefaultsSubpage(panel, 'button.image-defaults-row', /image defaults/i, async function (sub) {
+      if (imgRatio) await pickSetting(sub, /aspect|ratio/i, ratioTest(imgRatio), 'image aspect ' + imgRatio, applied);
+      if (cfg.imageOutputs) await pickSetting(sub, /output|number|count/i, countTest(cfg.imageOutputs), 'image outputs x' + cfg.imageOutputs, applied);
+      if (cfg.agentImageModel) await pickModel(sub, "button.image-model-picker-button, button[aria-label='Image generation default model']", cfg.agentImageModel, applied, sub);
+    });
+    if (!usedImgSub && needImg) {
+      var imgSec = sectionOf(panel, /^image generation$/i, /video generation|confirm before generating/i);
+      if (imgRatio) await pickSetting(imgSec || panel, /aspect|ratio/i, ratioTest(imgRatio), 'image aspect ' + imgRatio, applied);
+      if (cfg.imageOutputs) await pickSetting(imgSec || panel, /output|number|count/i, countTest(cfg.imageOutputs), 'image outputs x' + cfg.imageOutputs, applied);
+      await pickModel(panel, "button.image-model-picker-button, button[aria-label='Image generation default model']", cfg.agentImageModel, applied, imgSec);
+    }
 
-    // Image generation: default aspect ratio, number of outputs, image model
-    var imgRatio = cfg.imageAspectRatio || cfg.aspectRatio;
-    if (imgRatio) await pickSetting(imgSec || panel, /aspect|ratio/i, ratioTest(imgRatio), 'image aspect ' + imgRatio, applied);
-    if (cfg.imageOutputs) await pickSetting(imgSec || panel, /output|number|count/i, countTest(cfg.imageOutputs), 'image outputs x' + cfg.imageOutputs, applied);
-    await pickModel(panel, "button.image-model-picker-button, button[aria-label='Image generation default model']", cfg.agentImageModel, applied, imgSec);
-
-    // Video generation: default orientation, number of outputs, video model
-    var orient = cfg.orientation || (cfg.aspectRatio === '9:16' ? 'portrait' : cfg.aspectRatio === '16:9' ? 'landscape' : null);
-    if (orient && vidSec) await pickSetting(vidSec, /orientation|aspect|ratio/i, orientationTest(orient), 'video orientation ' + orient, applied);
-    if (cfg.videoOutputs) await pickSetting(vidSec || panel, /output|number|count/i, countTest(cfg.videoOutputs), 'video outputs x' + cfg.videoOutputs, applied);
-    await pickModel(panel, "button.video-model-picker-button, button[aria-label='Video generation default model']", cfg.agentVideoModel, applied, vidSec);
-
-    if (cfg.quality) {
-      var q = String(cfg.quality).toLowerCase();
-      var want = /1080|2k|4k|high/.test(q) ? /^(high|1080p?|2k|4k)$/i : /720|med|standard/.test(q) ? /^(medium|720p?)$/i : /low|360/.test(q) ? /^(low|360p?)$/i : null;
-      if (want) await pickSetting(vidSec || panel, /quality|resolution/i, textTest(want), 'quality ' + cfg.quality, applied);
+    var forVid = cfg.mediaType !== 'image' || !!(cfg.videoOutputs || cfg.agentVideoModel || cfg.quality || cfg.orientation);
+    var orient = cfg.orientation || (forVid ? (cfg.aspectRatio === '9:16' ? 'portrait' : cfg.aspectRatio === '16:9' ? 'landscape' : null) : null);
+    var needVid = forVid && !!(orient || cfg.videoOutputs || cfg.agentVideoModel || cfg.quality);
+    var usedVidSub = needVid && await inDefaultsSubpage(panel, 'button.video-defaults-row', /video defaults/i, async function (sub) {
+      if (orient) await pickSetting(sub, /orientation|aspect|ratio/i, orientationTest(orient), 'video orientation ' + orient, applied);
+      if (cfg.videoOutputs) await pickSetting(sub, /output|number|count/i, countTest(cfg.videoOutputs), 'video outputs x' + cfg.videoOutputs, applied);
+      if (cfg.agentVideoModel) await pickModel(sub, "button.video-model-picker-button, button[aria-label='Video generation default model']", cfg.agentVideoModel, applied, sub);
+    });
+    if (!usedVidSub && needVid) {
+      var vidSec = sectionOf(panel, /^video generation$/i, /image generation|confirm before generating/i);
+      if (orient && vidSec) await pickSetting(vidSec, /orientation|aspect|ratio/i, orientationTest(orient), 'video orientation ' + orient, applied);
+      if (cfg.videoOutputs) await pickSetting(vidSec || panel, /output|number|count/i, countTest(cfg.videoOutputs), 'video outputs x' + cfg.videoOutputs, applied);
+      await pickModel(panel, "button.video-model-picker-button, button[aria-label='Video generation default model']", cfg.agentVideoModel, applied, vidSec);
+      if (cfg.quality) {
+        var q = String(cfg.quality).toLowerCase();
+        var want = /1080|2k|4k|high/.test(q) ? /^(high|1080p?|2k|4k)$/i : /720|med|standard/.test(q) ? /^(medium|720p?)$/i : /low|360/.test(q) ? /^(low|360p?)$/i : null;
+        if (want) await pickSetting(vidSec || panel, /quality|resolution/i, textTest(want), 'quality ' + cfg.quality, applied);
+      }
     }
 
     var save = panel.querySelector('button.settings-save-button') || Array.prototype.slice.call(panel.querySelectorAll('button')).find(function (b) { return /^save$/i.test(norm(b.innerText)); });
     if (save && !isDisabled(save)) { mdcClick(save); applied.push('saved'); await sleep(140); }
-    var back = Array.prototype.slice.call(panel.querySelectorAll('button')).find(function (b) {
-      var ic = norm((b.querySelector('mat-icon') || {}).textContent).toLowerCase(), aria = (b.getAttribute('aria-label') || '').toLowerCase();
-      return /arrow_back|chevron_left|close/.test(ic) || /back|close/.test(aria);
-    });
+    var back = backButtonIn(panel);
     if (back) mdcClick(back);
     else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
     await sleep(100);
@@ -729,27 +812,62 @@
       if (!btn) {
         if (!agentActive()) {
           await setAgent(true);
-          await sleep(200);
+          await sleep(150);
         }
-        for (var p = 0; p < 25 && !btn && !box; p++) {
-          await sleep(100);
+        var waitInstrMs = settingsButton() ? 350 : 1800;
+        await until(function () {
           box = instructionsPanel();
-          if (box) break;
+          if (box) return true;
           btn = instructionsButton();
-        }
+          return !!btn;
+        }, waitInstrMs, 80);
       }
 
       if (!box && btn) {
         mdcClick(btn);
-        for (var w = 0; w < 30 && !box; w++) {
-          await sleep(100);
-          box = instructionsPanel();
-        }
+        box = await until(instructionsPanel, 2200, 80);
       }
     }
 
-    // 3. Fallback: if panel still cannot be opened via UI in this view, store in session
+    // 3. Fallback: Nov/Dec 2026 Memory section inside Agent settings (when article_spark panel is absent)
     if (!box) {
+      var memPanel = await openSettings();
+      if (memPanel) {
+        var memAdd = memPanel.querySelector('button.add-new-button') || textButton(/^(?:\+ ?)?add new$/i, memPanel);
+        var memTitleSel = 'input[aria-label="Memory title"], input.card-title';
+        var memDescSel = 'textarea[aria-label="Memory description"], textarea.card-description';
+        var mTitles = memPanel.querySelectorAll(memTitleSel);
+        var mExisting = Array.prototype.slice.call(mTitles).some(function (inp) { return norm(inp.value) === norm(titleVal); });
+        if (!mExisting && memAdd) {
+          mdcClick(memAdd);
+          await until(function () { return memPanel.querySelectorAll(memDescSel).length > mTitles.length; }, 1200, 60);
+        }
+        mTitles = memPanel.querySelectorAll(memTitleSel);
+        var mDescs = memPanel.querySelectorAll(memDescSel);
+        var mIdx = mTitles.length - 1;
+        if (mExisting) {
+          for (var mt = 0; mt < mTitles.length; mt++) {
+            if (norm(mTitles[mt].value) === norm(titleVal)) { mIdx = mt; break; }
+          }
+        }
+        var mTitle = mTitles[mIdx], mDesc = mDescs[mIdx];
+        if (mTitle || mDesc) {
+          if (mTitle) setValue(mTitle, titleVal);
+          if (mDesc) setValue(mDesc, textVal);
+          if (mDesc) try { mDesc.blur(); } catch (e) {}
+          await sleep(150);
+          var clMem = await closePanels();
+          window.__deepxInstructions = { title: titleVal, text: textVal, syncedAt: Date.now() };
+          return {
+            success: true,
+            instructionsSynced: true,
+            memory_entry: true,
+            reused_entry: mExisting,
+            prompt_box: clMem ? clMem.prompt_box : !!promptBox()
+          };
+        }
+        await closePanels();
+      }
       window.__deepxInstructions = { title: titleVal, text: textVal, syncedAt: Date.now() };
       return {
         success: true,
@@ -771,7 +889,7 @@
                 textButton(/^(\+ ?)?add (an )?instruction$/i);
       if (add) {
         mdcClick(add);
-        for (var w1 = 0; w1 < 15 && !box.querySelector(descSel); w1++) await sleep(80);
+        await until(function () { return box.querySelector(descSel); }, 1200, 80);
         await sleep(100);
       }
     }
@@ -841,7 +959,10 @@
     if (isAgentPanelOpen()) return true;
     var list = document.querySelectorAll(CHAT_SEL);
     for (var i = 0; i < list.length; i++) {
-      if (!isPromptBoxHost(list[i]) && shown(list[i])) return true;
+      var el = list[i];
+      if (isPromptBoxHost(el) || !shown(el) || isPanelSlideOut(el)) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width >= 120 && r.height >= 80) return true;
     }
     return false;
   }
@@ -858,12 +979,20 @@
     var b = expandButton();
     if (!b) return { open: false, reason: 'Expand button not found. Location: Agent prompt box -> "Expand".' };
     mdcClick(b);
-    for (var i = 0; i < 30; i++) { await sleep(60); if (fullChatOpen()) return { open: true, via: norm(ariaOf(b) || visibleText(b)) }; }
+    if (await until(fullChatOpen, 1800, 60)) return { open: true, via: norm(ariaOf(b) || visibleText(b)) };
     return { open: false, clicked: norm(ariaOf(b) || visibleText(b)) };
   }
 
   // ---------- Sessions (expanded side panel -> Menu) ----------
-  function sidePanel() { return openSidePanelEl() || firstShown('.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"], flow-agent-panel'); }
+  function sidePanel() {
+    var open = openSidePanelEl();
+    if (open) return open;
+    var list = document.querySelectorAll('.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"], flow-agent-panel');
+    for (var i = 0; i < list.length; i++) {
+      if (shown(list[i]) && !isPanelSlideOut(list[i])) return list[i];
+    }
+    return null;
+  }
   async function openSessionMenu() {
     var o = await openFullChat();
     if (!o.open) return { ok: false, reason: o.reason || 'Expanded Agent side panel did not open.' };
@@ -872,7 +1001,7 @@
     var menu = findControl(/^(menu|sessions|session history|show sessions|open session history)$/i, /^(menu|history|view_list|forum)$/, sp || undefined);
     if (!menu) return { ok: false, reason: 'Session "Menu" not found at the top of the expanded Agent side panel.' };
     mdcClick(menu);
-    for (var i = 0; i < 20; i++) { await sleep(60); if (textButton(/^create a new session$|^new session$/i)) return { ok: true }; }
+    if (await until(function () { return textButton(/^create a new session$|^new session$/i); }, 1200, 60)) return { ok: true };
     return { ok: true, partial: true };
   }
   async function newSession() {
@@ -975,17 +1104,26 @@
     var charEl = document.querySelector("flow-character-editor, flow-character-studio, flow-character-prompt-box, [class*='character-editor'], textarea[placeholder*='character acts' i]");
     return !!(charEl && shown(charEl));
   }
-  function promptBox() {
+  function promptBox(preferMain) {
     if (isSubEditorView()) return null;
-    var side = openSidePanelEl();
-    if (side) {
-      var sideBoxes = side.querySelectorAll("div.ProseMirror[contenteditable='true'], flow-rich-text-editor div[role='textbox'], [contenteditable='true'][role='textbox'], textarea");
-      for (var s = 0; s < sideBoxes.length; s++) if (shown(sideBoxes[s]) && !inPanel(sideBoxes[s])) return sideBoxes[s];
+    if (!preferMain) {
+      var side = openSidePanelEl();
+      if (side) {
+        var sideBoxes = side.querySelectorAll("div.ProseMirror[contenteditable='true'], flow-rich-text-editor div[role='textbox'], [contenteditable='true'][role='textbox'], textarea");
+        for (var s = 0; s < sideBoxes.length; s++) if (shownEditor(sideBoxes[s]) && !inPanel(sideBoxes[s])) return sideBoxes[s];
+      }
     }
     var pm = document.querySelectorAll('div.ProseMirror[contenteditable="true"]');
-    for (var i = 0; i < pm.length; i++) if (shown(pm[i]) && !inPanel(pm[i])) return pm[i];
-    var list = document.querySelectorAll("flow-rich-text-editor div[role='textbox'], flow-prompt-box [contenteditable='true'], flow-base-prompt-box [contenteditable='true'], .agent-panel-prompt-box [contenteditable='true'], [contenteditable='true'][role='textbox'], flow-prompt-box textarea, flow-base-prompt-box textarea, .agent-panel-prompt-box textarea");
-    for (var j = 0; j < list.length; j++) if (shown(list[j]) && !inPanel(list[j])) return list[j];
+    for (var i = 0; i < pm.length; i++) {
+      if (shownEditor(pm[i]) && !inPanel(pm[i]) && (!preferMain || (!pm[i].closest(SIDE_PANEL_SEL) && !pm[i].closest('.agent-panel-prompt-box, flow-agent-prompt-box')))) return pm[i];
+    }
+    var sel = preferMain
+      ? "flow-prompt-box [contenteditable='true'], flow-base-prompt-box [contenteditable='true'], flow-rich-text-editor div[role='textbox'], [contenteditable='true'][role='textbox'], flow-prompt-box textarea, flow-base-prompt-box textarea"
+      : "flow-rich-text-editor div[role='textbox'], flow-prompt-box [contenteditable='true'], flow-base-prompt-box [contenteditable='true'], .agent-panel-prompt-box [contenteditable='true'], [contenteditable='true'][role='textbox'], flow-prompt-box textarea, flow-base-prompt-box textarea, .agent-panel-prompt-box textarea";
+    var list = document.querySelectorAll(sel);
+    for (var j = 0; j < list.length; j++) {
+      if (shownEditor(list[j]) && !inPanel(list[j]) && (!preferMain || (!list[j].closest(SIDE_PANEL_SEL) && !list[j].closest('.agent-panel-prompt-box, flow-agent-prompt-box')))) return list[j];
+    }
     return null;
   }
   // Close Agent Settings / Agent Instructions / any overlay that covers the prompt box.
@@ -1001,7 +1139,7 @@
     var closed = [];
     for (var round = 0; round < 4; round++) {
       var sp = settingsPanel(), ip = document.querySelector('.instructions-container');
-      var open = (sp && shown(sp) && /confirm before generating/i.test(sp.innerText || '')) ? sp : (ip && shown(ip) ? ip : null);
+      var open = (sp && shown(sp) && !isPanelSlideOut(sp) && /confirm before generating|image defaults|video defaults/i.test(sp.innerText || '')) ? sp : (ip && shown(ip) ? ip : null);
       var bd = document.querySelector('.cdk-overlay-backdrop');
       if (!open && !(bd && shown(bd)) && promptBox()) break;
       if (bd && shown(bd)) { bd.click(); closed.push('overlay'); }
@@ -1015,16 +1153,15 @@
       } else {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true })); closed.push('escape');
       }
-      for (var w = 0; w < 10 && !promptBox(); w++) await sleep(50);
+      await until(function () { return !!promptBox(); }, 500, 50);
     }
     return { closed: closed, prompt_box: !!promptBox() };
   }
-  async function ensurePromptBox() {
-    var el = promptBox();
+  async function ensurePromptBox(preferMain) {
+    var el = promptBox(preferMain);
     if (el) return el;
     await closePanels();
-    for (var i = 0; i < 20 && !(el = promptBox()); i++) await sleep(50);
-    return el;
+    return await until(function () { return promptBox(preferMain); }, 1000, 50);
   }
   function isNonSubmitButton(x) {
     if (!x) return true;
@@ -1038,10 +1175,11 @@
     if (txt === '×' || txt === 'x' || txt === '+') return true;
     return false;
   }
-  function submitButton() {
-    var sw = sparkSwitch();
-    var pb = promptBox();
-    var near = pb && pb.closest('.agent-panel-prompt-box, flow-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, .agent-prompt-box, form, div.prompt-box');
+  function submitButton(preferMain, skipSwitchLookup) {
+    var sw = skipSwitchLookup ? null : sparkSwitch(true);
+    var pb = promptBox(preferMain);
+    var boxSel = preferMain ? 'flow-prompt-box, flow-base-prompt-box, form, div.prompt-box' : '.agent-panel-prompt-box, flow-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, .agent-prompt-box, form, div.prompt-box';
+    var near = pb && pb.closest(boxSel);
     var roots = [];
     if (near) roots.push(near);
     // Also inspect immediate composer ancestors of pb (up to 5 levels, avoiding whole chat history)
@@ -1050,9 +1188,9 @@
       if (cur.querySelector('.agent-message-container, flow-agent-chat-message') && roots.length > 0) break;
       if (roots.indexOf(cur) < 0 && cur.querySelector('button')) roots.push(cur);
     }
-    var fallbackBox = document.querySelector('.agent-panel-prompt-box, flow-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, .agent-prompt-box');
-    if (fallbackBox && shown(fallbackBox) && roots.indexOf(fallbackBox) < 0) roots.push(fallbackBox);
-    roots.push(document);
+    var fallbackBox = document.querySelector(preferMain ? 'flow-prompt-box, flow-base-prompt-box' : '.agent-panel-prompt-box, flow-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, .agent-prompt-box');
+    if (fallbackBox && shown(fallbackBox) && (!preferMain || !fallbackBox.closest(SIDE_PANEL_SEL)) && roots.indexOf(fallbackBox) < 0) roots.push(fallbackBox);
+    if (!preferMain || roots.length === 0) roots.push(document);
 
     var firstDisabled = null;
     for (var r = 0; r < roots.length; r++) {
@@ -1131,9 +1269,10 @@
   async function fillPrompt(text, opts) {
     opts = opts || {};
     var keepChips = !!opts.keepChips;
+    var preferMain = !!opts.preferMain;
     window.__agFlowExpect = null;
     text = String(text || '');
-    var el = await ensurePromptBox();
+    var el = await ensurePromptBox(preferMain);
     if (!el) return { ok: false, error: 'Prompt box not found on the Flow canvas (a panel may be covering it).' };
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
     var method = 'none';
@@ -1148,10 +1287,13 @@
       if (!pasted(el, text, keepChips)) await sleep(15);
       if (!pasted(el, text, keepChips)) {
         clearBox(el, keepChips);
+        el.focus();
         document.execCommand('insertText', false, text);
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+        if (!pasted(el, text, keepChips)) {
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+        }
         method = 'insertText';
-        if (!pasted(el, text, keepChips)) await sleep(15);
+        if (!pasted(el, text, keepChips)) await sleep(20);
       }
       if (!pasted(el, text, keepChips)) {
         clearBox(el, keepChips);
@@ -1174,19 +1316,21 @@
     var ok = pasted(el, text, keepChips);
     return { ok: ok, length: boxValue(el).length, expected: normPasted(text).length, method: method, error: ok ? null : 'Prompt text did not stick in the Flow prompt box.' };
   }
-  async function submitPoint() {
-    var btn = null;
-    for (var i = 0; i < 120; i++) {
-      btn = submitButton();
+  async function submitPoint(opts) {
+    var preferMain = !!(opts && opts.preferMain);
+    var btn = null, nudged = false, end = Date.now() + 2400;
+    while (Date.now() < end) {
+      btn = submitButton(preferMain);
       if (btn && !isDisabled(btn)) break;
-      if (i === 2) {
-        var pb = promptBox();
+      if (!nudged) {
+        nudged = true;
+        var pb = promptBox(preferMain);
         if (pb) {
           pb.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }));
           pb.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
         }
       }
-      await sleep(20);
+      await sleep(25);
     }
     if (!btn) return { found: false, error: 'Submit button not found.' };
     if (isDisabled(btn)) return { found: true, disabled: true, error: 'Submit button stayed disabled.' };
@@ -1194,20 +1338,21 @@
     p.found = true; p.disabled = false;
     return p;
   }
-  async function clickSubmit(waitMs) {
-    var maxLoops = Math.max(1, Math.ceil((waitMs || 2500) / 20));
-    var btn = null;
-    for (var i = 0; i < maxLoops; i++) {
-      btn = submitButton();
+  async function clickSubmit(waitMs, opts) {
+    var preferMain = !!(opts && opts.preferMain);
+    var btn = null, nudged = false, end = Date.now() + (waitMs || 2500);
+    while (Date.now() < end) {
+      btn = submitButton(preferMain);
       if (btn && !isDisabled(btn)) break;
-      if (i === 2) {
-        var pb = promptBox();
+      if (!nudged) {
+        nudged = true;
+        var pb = promptBox(preferMain);
         if (pb) {
           pb.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }));
           pb.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
         }
       }
-      await sleep(20);
+      await sleep(25);
     }
     if (!btn) return { ok: false, error: 'Submit button not found.' };
     if (isDisabled(btn)) return { ok: false, disabled: true, error: 'Submit button remained disabled.' };
@@ -1215,8 +1360,9 @@
     mdcClick(btn);
     return { ok: true, label: norm(ariaOf(btn) || visibleText(btn) || iconText(btn)) };
   }
-  function pressEnter() {
-    var el = promptBox() || document.activeElement || document.body;
+  function pressEnter(opts) {
+    var preferMain = !!(opts && opts.preferMain);
+    var el = promptBox(preferMain) || document.activeElement || document.body;
     var ev = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
     try { if (el.focus) el.focus(); } catch (e) {}
     el.dispatchEvent(new KeyboardEvent('keydown', ev));
@@ -1235,11 +1381,12 @@
     }
     return { tileCount: tiles.length, genTileCount: genTileCount, hasGenTile: genTileCount > 0 };
   }
-  function busy() {
+  function busy(opts) {
+    var preferMain = !!(opts && opts.preferMain);
     var stop = document.querySelector("button.stop-icon-button, button.stop-button, button[aria-label*='stop' i]");
     var streaming = !!document.querySelector('flow-agent-message.streaming, .agent-streaming, flow-agent-chat mat-spinner, flow-agent-chat mat-progress-spinner, [class*="agent-quick"] mat-spinner, [class*="agent-quick"] mat-progress-spinner, [class*="agent-inline"] mat-progress-bar, [class*="thinking"]');
-    var sb = submitButton();
-    var box = promptBox();
+    var sb = submitButton(preferMain);
+    var box = promptBox(preferMain);
     var boxText = box ? norm(box.tagName === 'TEXTAREA' || box.tagName === 'INPUT' ? box.value : box.innerText) : '';
     var ts = tileStats();
     var cr = compactReply();
@@ -1373,8 +1520,36 @@
     return list;
   }
 
+  window.__deepxAgentRes = window.__deepxAgentRes || {};
+  function invoke(key, method, args) {
+    var api = window.__deepxAgent;
+    var fn = api && api[method];
+    if (typeof fn !== 'function') return { done: true, error: 'Unknown agent method: ' + method };
+    try {
+      var out = fn.apply(null, args || []);
+      if (out && typeof out.then === 'function') {
+        window.__deepxAgentRes[key] = { done: false };
+        out.then(function (val) {
+          window.__deepxAgentRes[key] = { done: true, value: val };
+        }, function (err) {
+          window.__deepxAgentRes[key] = { done: true, error: String((err && err.message) || err) };
+        });
+        return { done: false };
+      }
+      return { done: true, value: out };
+    } catch (e) {
+      return { done: true, error: String((e && e.message) || e) };
+    }
+  }
+  function poll(key) {
+    var r = window.__deepxAgentRes && window.__deepxAgentRes[key];
+    if (!r) return { done: true, error: 'unknown agent request' };
+    if (r.done) delete window.__deepxAgentRes[key];
+    return r;
+  }
+
   window.__deepxAgent = {
-    v: VERSION,
+    v: VERSION, invoke: invoke, poll: poll,
     status: status, setAgent: setAgent, configure: configure, syncInstructions: syncInstructions,
     approve: approve, fillPrompt: fillPrompt, submitPoint: submitPoint, clickSubmit: clickSubmit,
     pressEnter: pressEnter, busy: busy, blockMark: blockMark, blockScan: blockScan, isBlockText: isBlockText,

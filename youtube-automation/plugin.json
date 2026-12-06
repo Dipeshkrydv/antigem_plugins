@@ -1,8 +1,8 @@
 {
   "name": "youtube-automation",
   "displayName": "YouTube Automation",
-  "version": "2.0.0",
-  "description": "Production YouTube Automation & Master SEO Engine (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.6.",
+  "version": "2.0.1",
+  "description": "Production YouTube Automation & Master SEO Engine (v2.0.1): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.7.",
   "logo": "assets/logo.png",
   "author": {
     "name": "Dipesh Kr Yadav",

@@ -1,7 +1,11 @@
-# DeepX Google Flow Studio (AntiGem plugin) — v1.2.5
+# DeepX Google Flow Studio (AntiGem plugin) — v1.2.6
 
-## What's new in v1.2.5 (Bidirectional Agent ↔ Standard Mode Switching)
-- **Reliable Agent ↔ Standard switching**: `deepx-agent-page.js` v11 + `page-helpers.js` v24 + `FlowClient.ensureStandardMode` detect spark switches, legacy Agent pills, and expanded Agent side panels accurately; close side panels before turning Agent off; invalidate stale settings caches; exclude Standard `Settings trigger` from Agent settings; and serialize interactive `deepx_flow_agent_*` calls.
+## What's new in v1.2.6 (Standard Mode Overhaul & Nov 2026 Model Alignment)
+- **Standard Mode speed & reliability**: `page-helpers.js` v25 + `deepx-agent-page.js` v12 + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s duration slider control, 3-tier paste fallback, chip clearing fallback, 1.8s missed-tap recovery (`dom_click` → `Enter`), `@mention` auto-reference attachment, orderly `download_folder` file output, and `remodifyPromptForSafety` safety retry.
+- **Nov 2026 Flow alignment**: `Omni Flash 1.2` default, `Omni Extend` rule in `flow_extend_video` (`Veo Extend` retired Nov 5, 2026), reference preservation in Agent Mode & `flow_chain_scene`, `asset_name`/`auto_attach` on uploads, and `hindi_2d_documentary` `style_preset`.
+
+## What's new in v1.2.6 (Bidirectional Agent ↔ Standard Mode Switching)
+- **Reliable Agent ↔ Standard switching**: `deepx-agent-page.js` + `page-helpers.js` + `FlowClient.ensureStandardMode` detect spark switches, legacy Agent pills, and expanded Agent side panels accurately; close side panels before turning Agent off; invalidate stale settings caches; exclude Standard `Settings trigger` from Agent settings; and serialize interactive `deepx_flow_agent_*` calls.
 - **v1.2.4 engine**: Instant verified paste, ~1.5s send confirmation, and parallel order-preserving downloads (`8` concurrent).
 
 ## What's new in v1.2.0 (Google Flow Nov 2026 update)
@@ -28,7 +32,7 @@ The DeepX Google Flow Chrome extension, rebuilt as an AntiGem MCP plugin. There 
 - Agent Mode tools: status, toggle, 100% autopilot settings ("Confirm before generating: Never"), persistent custom instructions (DeepX Master Autopilot Director), approve-all, dispatch, 1–5000-item batch queue.
 - Storyboard analyzer: newest DeepX version, with Hindi 2D documentary preset and Devanagari scene markers. Also entity/@handle detection and master reference prompts.
 - Characters (generate / upload / rename / list / pipeline), references (upload / attach / batch attach), scene chaining via last frame, combine videos, GIF, upscale, edit / extend, downloads, project management.
-- All 23 original `deepx_*` tool names, plus the native `flow_*` engine tools (90 tools in total).
+- All 23 original `deepx_*` tool names, plus the native `flow_*` engine tools (94 tools in total).
 - Skills: `deepx-google-flow` (main playbook with detail files), `hindi-2d-spy-documentary`, `retro-8bit-arcade-style`, `gemini-storyboard-director`, `matanyone-video-matting`.
 
 ## Architecture

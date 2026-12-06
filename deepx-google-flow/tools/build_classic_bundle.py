@@ -8,7 +8,7 @@ deepx-agent-page.js and page-helpers.js are injected into pages and must be copi
 import os, re, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDER = ["constants", "flow-client", "storyboard-analyzer", "flow-workflows", "deepx-knowledge", "deepx-agent", "deepx-core"]
+ORDER = ["constants", "flow-client", "storyboard-analyzer", "deepx-agent", "flow-workflows", "deepx-knowledge", "deepx-core"]
 IMPORT_RE = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*['\"]\./([\w.-]+)\.js['\"];?\s*$", re.M)
 EXPORT_DECL = re.compile(r"^export\s+(async\s+function|function|const|let|class)\s+([A-Za-z_$][\w$]*)", re.M)
 EXPORT_LIST = re.compile(r"^export\s*\{([^}]*)\};?\s*$", re.M)

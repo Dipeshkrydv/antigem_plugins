@@ -1,19 +1,29 @@
 # 🎬 Deepesh Autonomous Studios & AntiGem Plugins Repository
 
 [![AntiGem Compatible](https://img.shields.io/badge/AntiGem-Plugins_Ready-brightgreen.svg)](https://github.com/Dipeshkrydv/2d-video-editing-skill)
-[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.6_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
-[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.5-blue.svg)](./facebook-automation)
-[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.5-purple.svg)](./meta-suite-automation)
-[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.5_(Bidirectional_Mode_Switch)-orange.svg)](./deepx-google-flow)
+[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.7_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
+[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.7-blue.svg)](./facebook-automation)
+[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.7-purple.svg)](./meta-suite-automation)
+[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.7_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v1.1.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
-[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.0-red.svg)](./youtube-automation)
+[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.1-red.svg)](./youtube-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.6)**, **Facebook Automation & SEO Studio (v1.8.5)**, **Meta Suite Page Management (v2.9.5)**, and **DeepX Google Flow Studio (v1.2.5)**, and **YouTube Automation (v2.0.0)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.7)**, **Facebook Automation & SEO Studio (v1.8.7)**, **Meta Suite Page Management (v2.9.7)**, **DeepX Google Flow Studio (v1.2.7)**, and **YouTube Automation (v2.0.1)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
+
+### NEW. Android Phone Upload Engine + Dec 2026 Google Flow UI Update (`youtube-automation v2.0.1`, `meta-suite-automation v2.9.7`, `facebook-automation v1.8.7`, `deepx-google-flow v1.2.7`, `2d-video-editing-studio v3.5.7`)
+- **Bulletproof Android Phone Uploads (YouTube Studio, Meta Business Suite & Facebook)**:
+  - Added Tier 1 **CDP `DOM.setFileInputFiles`** with automatic `files[0].size > 0` verification for any video/thumbnail/SRT size (zero base64 RAM crash, no Android OS file picker popup).
+  - Fixed YouTube Studio upload dialog scoping (`findUploadDialogScope()` checks open `ytcp-uploads-dialog` before open `tp-yt-paper-dialog`), removed silent fake-successes, added exact-target `composedPath()` touch verification (`ytArmTapProbe`), pill + blocker pass-through (`ytWithBlockerPass`), mobile `"Continue to Studio"` auto-dismissal, and `?d=ud` direct upload fallback.
+  - Upgraded Meta Business Suite (`meta-bs.js`) and Facebook (`worker.js`) with Tier 1 CDP `DOM.setFileInputFiles`, Android-safe `1 MiB` IPC chunks / `18 MiB` mobile base64 ceiling, Shadow-DOM point-safe `chrome.antigem.uploadFiles` (`method: "auto"`), and expanded `/sdcard/Movies`, `DCIM/ScreenRecorder`, `Videos`, and `~/.antigem/uploads` discovery.
+- **Dec 2026 Google Flow UI Fixes (`page-helpers.js v33`, `deepx-agent-page.js v18`, `flow-client.js`)**:
+  - Supports Flow's 14-item Image Aspect Ratio dropdown (`button.aspect-ratio-menu-trigger`) + semantic aliases, separates `findModelButton()` from `findAspectButton()`, adds dynamic model menu fallback, `shownEditor()` (for 0-width compact `ProseMirror`), `clearStuckLoader()`, and instant `insufficientCredits` detection.
+- **Upgraded YouTube Thumbnail Pipeline (`deepx_yt_generate_thumbnail` + `scripts/render_thumbnail.py`)**:
+  - Automatic Standard → Agent Flow fallback + zero-stall `--video` sharpest-keyframe and `--gradient` studio fallbacks; bold scalable `.ttf` uppercase typography with thick dark stroke outline, drop shadow, directional scrim, and exact `1280x720` `<2MB` JPEG output.
 
 ### NEW. YouTube Automation (`v2.0.0`): Live Competitor SEO Engine + True Android Screen Lock
 - **Real-Time YouTube Suggest + Live Competitor & Gap Analyzer (`yt_competitor_analysis`, `yt_seo_from_transcript`, `yt_seo_optimize`)**: Fetches live ranking YouTube competitors + optional public `@channel` comparisons (zero OAuth), identifies untapped Android/$0/Hindi content gaps, filters foreign regional tags, and ranks real-time Suggest queries strictly by relevance to your main topic.

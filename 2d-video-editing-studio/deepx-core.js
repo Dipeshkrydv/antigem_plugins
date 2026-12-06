@@ -8,11 +8,11 @@ import { RPC } from './constants.js';
 import { createFlowWorkflows } from './flow-workflows.js';
 import { getDeepXKnowledgeMarkdown } from './deepx-knowledge.js';
 import { analyzeAndBreakdownScript, detectProtagonistEntities, setLocalAssetIndex } from './storyboard-analyzer.js';
-import { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, DEFAULT_MASTER_AGENT_INSTRUCTIONS, AGENT_MAX_PER_PART, agentImageModel, agentVideoModel, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS } from './deepx-agent.js';
+import { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, remodifyPromptForSafety, DEFAULT_MASTER_AGENT_INSTRUCTIONS, AGENT_MAX_PER_PART, agentImageModel, agentVideoModel, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS } from './deepx-agent.js';
 
 // Shared by every plugin that embeds DeepX (deepx-google-flow, 2d-video-editing-studio, facebook-automation).
 let PLUGIN_ID = "deepx-google-flow";
-let PLUGIN_VERSION = "1.1.0";
+let PLUGIN_VERSION = "1.2.6";
 export function configureDeepX({ pluginId, version } = {}) { if (pluginId) PLUGIN_ID = pluginId; if (version) PLUGIN_VERSION = version; }
 
 const MODEL_ALIASES = {
@@ -26,10 +26,31 @@ const MODEL_ALIASES = {
   'nano-banana-lite': 'Nano Banana 2 Lite',
   'nano-banana-2-lite': 'Nano Banana 2 Lite',
   'nano banana 2 lite': 'Nano Banana 2 Lite',
+  'omni-flash-1.2': 'Omni Flash 1.2',
+  'omni-1.2-flash': 'Omni Flash 1.2',
+  'omni flash 1.2': 'Omni Flash 1.2',
+  'omni-flash': 'Omni Flash 1.2',
+  'omni flash': 'Omni Flash 1.2',
+  'omni-flash-1.1': 'Omni 1.1 Flash',
+  'omni-1.1-flash': 'Omni 1.1 Flash',
+  'omni 1.1 flash': 'Omni 1.1 Flash',
+  'veo-omni': 'Omni 1.1 Flash',
   'veo-3.1-fast': 'Veo 3.1 - Fast',
+  'veo-fast': 'Veo 3.1 - Fast',
   'veo-3.1-lite': 'Veo 3.1 - Lite',
+  'veo-lite': 'Veo 3.1 - Lite',
   'veo-3.1-quality': 'Veo 3.1 - Quality',
-  'omni-flash': 'Omni 1.1 Flash'
+  'veo-quality': 'Veo 3.1 - Quality'
+};
+
+const VALID_VIDEO_RESOLUTIONS = new Set(['360p', '720p', '1080p', '2k', '4k', 'high', 'medium', 'low']);
+const normResolution = r => {
+  if (!r) return '720p';
+  const low = String(r).trim().toLowerCase();
+  if (low === 'high') return 'High';
+  if (low === 'medium') return 'Medium';
+  if (low === 'low') return 'Low';
+  return VALID_VIDEO_RESOLUTIONS.has(low) ? low : String(r);
 };
 
 const client = new FlowClient(chrome), jobs = new Map();
@@ -54,8 +75,13 @@ function request(args, video) {
   const references = args.references || []; if(!Array.isArray(references)||references.some(x=>typeof x!=='string'||!x.trim()))throw new Error('references must contain image ids or paths');
   if(args.end_frame&&!args.start_frame)throw new Error('end_frame requires start_frame'); if(video&&references.length&&args.start_frame)throw new Error('Use ingredients or start/end frames, not both');
   if(video&&references.length&&model.includes('Quality'))throw new Error('Veo Quality does not support ingredients');
-  const duration = args.duration ?? 8, resolution = args.resolution || '720p'; if(video&&model.includes('Omni')&&(![4,6,8,10].includes(duration)||!['360p','720p'].includes(resolution)))throw new Error('Unsupported Omni duration or resolution');
-  if(video&&!model.includes('Omni')&&(duration!==8||resolution!=='720p'))throw new Error('Veo generation supports 8 seconds at 720p');
+  const defaultDur = model === 'Omni Flash 1.2' ? 10 : 8;
+  const duration = args.duration != null ? Number(args.duration) : defaultDur;
+  const resolution = normResolution(args.resolution);
+  if (video && !VALID_VIDEO_RESOLUTIONS.has(String(resolution).toLowerCase())) throw new Error('Unsupported video resolution: ' + resolution);
+  if (video && model === 'Omni Flash 1.2' && (!Number.isInteger(duration) || duration < 3 || duration > 15)) throw new Error('Omni Flash 1.2 supports 3–15 seconds');
+  if (video && model === 'Omni 1.1 Flash' && ![4, 5, 6, 8, 10].includes(duration)) throw new Error('Omni 1.1 Flash supports 4, 5, 6, 8, or 10 seconds');
+  if (video && !model.includes('Omni') && ![4, 5, 6, 8].includes(duration)) throw new Error('Veo generation supports 4, 6, or 8 seconds');
   if(args.seed!=null)throw new Error('seed cannot be selected by the current Flow website UI');
   return {...args,prompt,video,model,aspect,count,references,duration,resolution};
 }
@@ -201,7 +227,8 @@ async function collectItems(args) {
 }
 
 const STD_IMAGE = v => { const s = String(v || '').replace(/^🍌\s*/, '').toLowerCase(); if (s.includes('pro')) return 'Nano Banana Pro'; if (s.includes('lite') || s === 'nano banana 2') return 'Nano Banana 2 Lite'; return 'Nano Banana 2.1'; };
-const STD_VIDEO = v => { const s = String(v || '').toLowerCase(); if (s.includes('quality')) return 'Veo 3.1 - Quality'; if (s.includes('fast')) return 'Veo 3.1 - Fast'; if (s.includes('lite')) return 'Veo 3.1 - Lite'; return 'Omni 1.1 Flash'; };
+const STD_VIDEO = v => { const s = String(v || '').toLowerCase(); if (s.includes('quality')) return 'Veo 3.1 - Quality'; if (s.includes('fast')) return 'Veo 3.1 - Fast'; if (s.includes('lite')) return 'Veo 3.1 - Lite'; if (s.includes('1.1') || s === 'veo-omni') return 'Omni 1.1 Flash'; return 'Omni Flash 1.2'; };
+const SAFETY_ERR_RE = /safety|policy|violat|prohibited|sensitive|inappropriate|guideline|harmful|nsfw|content moderation|prompt.*(?:flag|reject)/i;
 
 function standardRequest(args, prompt, media) {
   const video = media === 'video';
@@ -210,11 +237,18 @@ function standardRequest(args, prompt, media) {
   if (video && !['16:9', '9:16'].includes(aspect)) aspect = '16:9';
   if (!video && !['16:9', '4:3', '1:1', '3:4', '9:16'].includes(aspect)) aspect = '16:9';
   let duration = 8;
-  if (video && model.includes('Omni')) { const d = Number(args.duration) || 8; duration = [4, 6, 8, 10].reduce((a, b) => Math.abs(b - d) < Math.abs(a - d) ? b : a, 8); }
-  const references = args.no_references ? [] : (args.references || args.reference_media_ids || args.hero_references || args.reference_assets || []);
+  if (video) {
+    const d = Number(args.duration);
+    if (model === 'Omni Flash 1.2') duration = Number.isFinite(d) && d > 0 ? Math.min(15, Math.max(3, Math.round(d))) : 10;
+    else if (model.includes('Omni')) { const raw = Number.isFinite(d) && d > 0 ? d : 8; duration = [4, 5, 6, 8, 10].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 8); }
+    else { const raw = Number.isFinite(d) && d > 0 ? d : 8; duration = [4, 6, 8].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 8); }
+  }
+  const baseRefs = args.no_references ? [] : (args.references || args.reference_media_ids || args.hero_references || args.reference_assets || []);
+  const mentionRefs = (args.no_references || (video && (args.start_frame || args.end_frame))) ? [] : Array.from(String(prompt || '').matchAll(/(?<![#@_\p{L}\p{N}])@([\p{L}\p{N}_-]{2,})/gu), m => m[1]);
+  const references = [...new Set([...baseRefs, ...mentionRefs].filter(Boolean))];
   return request({
     prompt, model, aspect_ratio: aspect, count: Math.max(1, Math.min(4, Number(args.count) || 1)), references,
-    duration, resolution: video ? (args.resolution === '360p' ? '360p' : '720p') : undefined,
+    duration, resolution: video ? normResolution(args.resolution) : undefined,
     start_frame: args.start_frame, end_frame: args.end_frame, project_id: args.project_id, dry_run: args.dry_run,
     max_credits: args.max_credits, no_agent_fallback: true
   }, video);
@@ -226,7 +260,15 @@ function agentOptions(args, media, extra = {}) {
     imageModel: args.image_model || (media === 'image' ? args.model : null), videoModel: args.video_model || (media === 'video' ? args.model : null),
     duration: args.duration, maxPerPart: args.max_per_part || args.max_per_batch || AGENT_MAX_PER_PART,
     customInstructions: args.custom_instructions, autopilot: args.autopilot !== false, projectId: args.project_id,
-    download: args.download !== false, styleLock: args.style_lock || args.genre_or_style || '', partTimeoutSec: args.part_timeout_sec, downloadConcurrency: args.download_concurrency, ...extra
+    download: args.download !== false, styleLock: args.style_lock || args.genre_or_style || '', partTimeoutSec: args.part_timeout_sec, downloadConcurrency: args.download_concurrency,
+    references: args.no_references ? [] : (args.references || args.reference_media_ids || args.reference_assets || []),
+    heroReferences: args.no_references ? [] : (args.hero_references || []),
+    characterNames: args.no_references ? [] : (args.character_names || []),
+    noReferences: !!args.no_references,
+    downloadFolder: args.download_folder || null,
+    filename: args.filename || null,
+    dryRun: !!args.dry_run,
+    ...extra
   };
 }
 
@@ -259,8 +301,19 @@ function flushFallback() {
   for (const j of failed) { const key = `${j.type}|${j.request?.aspect || '16:9'}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(j); }
   for (const [key, list] of groups) {
     const [type, aspect] = key.split('|');
+    const firstReq = list[0].request || {};
     try {
-      const aj = agent.runAgentJob({ ...agentOptions({ aspect_ratio: aspect, model: list[0].request?.model, duration: list[0].request?.duration }, type === 'video' ? 'video' : 'image'), items: list.map(j => j.request?.prompt).filter(Boolean), fallbackFrom: list.map(j => j.job_id), kind: 'auto_fallback', note: `Standard mode was blocked by Google Flow (${lastBlock?.text || 'unusual activity'}). Re-sent ${list.length} prompt(s) in Agent Mode.` });
+      const aj = agent.runAgentJob({
+        ...agentOptions({
+          aspect_ratio: aspect, model: firstReq.model, duration: firstReq.duration,
+          references: firstReq.references, hero_references: firstReq.hero_references,
+          download_folder: firstReq.download_folder, project_id: firstReq.project_id
+        }, type === 'video' ? 'video' : 'image'),
+        items: list.map(j => j.request?.prompt).filter(Boolean),
+        fallbackFrom: list.map(j => j.job_id),
+        kind: 'auto_fallback',
+        note: `Standard mode was blocked by Google Flow (${lastBlock?.text || 'unusual activity'}). Re-sent ${list.length} prompt(s) in Agent Mode.`
+      });
       for (const j of list) { j.fallback = { mode: 'agent', job_id: aj.job_id }; j.stage = `switched to Agent Mode: poll job ${aj.job_id}`; }
     } catch (e) { for (const j of list) j.fallback_error = e.message; }
   }
@@ -288,6 +341,29 @@ function snapshotWithChildren(job) {
 
 function runStandard(args, items, media) {
   const reqs = items.map(p => standardRequest(args, p, media)); // validates before anything is sent
+  const folder = args.download_folder ? String(args.download_folder).replace(/^~\//, '').replace(/^\/+|\/+$/g, '') : '';
+  if (folder && folder.split('/').includes('..')) throw new Error('Download folder cannot contain ..');
+  const saveOrderly = async (files, promptText, idx) => {
+    const out = [];
+    for (let n = 0; n < (files || []).length; n++) {
+      const f = files[n];
+      let orderlyName = agent.formatOrderlyFilename
+        ? agent.formatOrderlyFilename(promptText + (files.length > 1 ? `_${n + 1}` : ''), idx, items.length, media === 'image', f.filename?.split('.').pop())
+        : f.filename;
+      if (args.filename && items.length === 1 && files.length === 1) orderlyName = args.filename;
+      let path = f.path;
+      if ((folder || args.filename) && chrome.antigem?.copyFile && f.path) {
+        const destFolder = folder || 'flow-media';
+        const cleanName = String(orderlyName || f.filename || 'output').replace(/[\\/:*?"<>|]/g, '_').replace(/^\.+/, '');
+        try {
+          const saved = await chrome.antigem.copyFile({ from: f.path, to: `~/${destFolder}/${cleanName}` });
+          if (saved?.path) path = saved.path;
+        } catch (_) {}
+      }
+      out.push({ ...f, path, orderlyName, sceneIndex: idx });
+    }
+    return out;
+  };
   const parent = {
     job_id: crypto.randomUUID().slice(0, 8), type: 'workflow', kind: 'deepx_standard', mode: 'standard', media_type: media,
     status: 'running', stage: `standard mode: sending ${items.length} prompt(s)`, total: items.length, completed: 0,
@@ -309,27 +385,53 @@ function runStandard(args, items, media) {
       parent.stage = `Google Flow blocked standard mode (${blockReason.slice(0, 120)}) → switching to Agent Mode`;
       for (const c of children) if (c.status === 'queued') { c.abort.abort(); c.status = 'cancelled'; c.stage = 'cancelled: will be re-sent in Agent Mode'; }
     };
+    const attachDone = async (c, i) => {
+      parent.completed++;
+      parent.media_ids.push(...(c.media_ids || []));
+      const orderlyFiles = await saveOrderly(c.files || [], items[i], i);
+      parent.files.push(...orderlyFiles);
+      parent.scenes[i].media_ids = c.media_ids || [];
+      parent.scenes[i].files = orderlyFiles;
+    };
     try {
-      reqs.forEach((r, i) => {
-        if (parent.abort.signal.aborted) return;
-        const c = enqueue(r); children.push(c); parent.child_job_ids.push(c.job_id); parent.scenes[i].job_id = c.job_id;
-        c.completion.then(async () => {
+      const donePromises = reqs.map((r, i) => {
+        if (parent.abort.signal.aborted) return Promise.resolve();
+        const c = enqueue(r); children[i] = c; parent.child_job_ids.push(c.job_id); parent.scenes[i].job_id = c.job_id;
+        return c.completion.then(async () => {
           if (c.status === 'done') {
-            parent.completed++;
-            parent.media_ids.push(...(c.media_ids || []));
-            const orderlyFiles = (c.files || []).map(f => {
-              const orderlyName = agent.formatOrderlyFilename ? agent.formatOrderlyFilename(items[i], i, items.length, media === 'image') : f.filename;
-              return { ...f, orderlyName, sceneIndex: i };
-            });
-            parent.files.push(...orderlyFiles);
-            parent.scenes[i].media_ids = c.media_ids || [];
-            parent.scenes[i].files = orderlyFiles;
+            await attachDone(c, i);
+          } else if (c.status === 'failed') {
+            if (await looksBlocked(c.error, tabId, mark)) {
+              parent.scenes[i].error = c.error;
+              onBlock(c.error);
+              return;
+            }
+            if (SAFETY_ERR_RE.test(c.error || '') && !parent.abort.signal.aborted) {
+              const safePrompt = remodifyPromptForSafety(items[i]);
+              if (safePrompt && safePrompt !== items[i]) {
+                parent.scenes[i].stage = 'retrying with safety-healed prompt';
+                const retryReq = standardRequest(args, safePrompt, media);
+                const rc = enqueue(retryReq);
+                children[i] = rc;
+                parent.child_job_ids.push(rc.job_id);
+                parent.scenes[i].job_id = rc.job_id;
+                await rc.completion.catch(() => {});
+                if (rc.status === 'done') {
+                  parent.scenes[i].safety_retried = true;
+                  await attachDone(rc, i);
+                  return;
+                }
+                parent.scenes[i].error = rc.error || c.error;
+                if (await looksBlocked(rc.error, tabId, mark)) onBlock(rc.error);
+                return;
+              }
+            }
+            parent.scenes[i].error = c.error;
           }
-          else if (c.status === 'failed') { parent.scenes[i].error = c.error; if (await looksBlocked(c.error, tabId, mark)) onBlock(c.error); }
         }).catch(() => {});
       });
-      parent.abort.signal.addEventListener('abort', () => { for (const c of children) if (!['done', 'failed', 'cancelled'].includes(c.status)) { c.abort.abort(); c.status = 'cancelled'; c.stage = 'cancelled'; } }, { once: true });
-      await Promise.all(children.map(c => c.completion.catch(() => {})));
+      parent.abort.signal.addEventListener('abort', () => { for (const c of children) if (c && !['done', 'failed', 'cancelled'].includes(c.status)) { c.abort.abort(); c.status = 'cancelled'; c.stage = 'cancelled'; } }, { once: true });
+      await Promise.all(donePromises);
       await sleep(300);
       children.forEach((c, i) => { parent.scenes[i].status = c.status; });
       if (!blockReason && children.some(c => c.status === 'failed') && parent.auto_fallback) {
@@ -455,7 +557,8 @@ function agentQueueFromArgs(args, kind) {
     else if (args.total_count > 1 && items.length <= 1) bulk = { type: 'count', start: 1, end: Number(args.total_count), subject: raw, total: Number(args.total_count) };
     else if (items.length === 1) bulk = expandBulkRequest(items[0]);
     if (!items.length && !bulk) throw new Error('storyboard_text / prompt_or_storyboard is required');
-    const handles = (args.character_names || []).map(n => '@' + String(n).replace(/^@/, '').trim()).filter(h => h.length > 1);
+    const rawRefs = args.no_references ? [] : [...(args.character_names || []), ...(args.hero_references || []), ...(args.references || [])];
+    const handles = [...new Set(rawRefs.filter(n => !String(n).includes('/')).map(n => '@' + String(n).replace(/^@/, '').trim()).filter(h => h.length > 1))];
     const styleLock = [args.style_lock || '', handles.length ? `Use these characters/references in every item: ${handles.join(', ')}` : ''].filter(Boolean).join('. ');
     const job = agent.runAgentJob({ ...agentOptions({ ...args, style_lock: styleLock }, media), items, bulk, kind, keywords: raw.slice(0, 120) });
     return { mode_used: 'agent', ...(await awaitJobs([job], args.wait_seconds ?? 8)), poll: `deepx_job_status {"job_id":"${job.job_id}"}` };
@@ -468,6 +571,15 @@ async function deepxStatus() {
   if (!login.logged_in) return { plugin: PLUGIN_ID, version: PLUGIN_VERSION, ready: false, ...login };
   try { flow = await engineExecute('flow_status', {}); } catch (e) { flow = { error: e.message }; }
   try { agentState = await agent.status(); } catch (e) { agentState = { error: e.message }; }
+  if (flow?.logged_in && flow?.project_id && !flow?.settings && !agentState?.found) {
+    const deadline = Date.now() + 2500;
+    while (Date.now() < deadline) {
+      await sleep(250);
+      try { flow = await engineExecute('flow_status', {}); } catch (_) {}
+      try { agentState = await agent.status(); } catch (_) {}
+      if (flow?.settings || agentState?.found || agentState?.active) break;
+    }
+  }
   const ready = !!flow?.logged_in || login.logged_in;
   return {
     plugin: PLUGIN_ID, version: PLUGIN_VERSION, ready,
@@ -523,8 +635,15 @@ async function execute(tool, args = {}) {
       return agent.toggle(args.active ?? args.enable ?? (m ? m === 'agent' : null));
     }
     case 'flow_agent_configure': case 'deepx_flow_agent_configure': {
-      const media = args.media_type === 'image' ? 'image' : 'video';
-      return agent.configure({ autopilot: args.autopilot !== false, aspectRatio: args.aspect_ratio, quality: args.quality, agentVideoModel: media === 'video' || args.video_model ? agentVideoModel(args.video_model) : null, agentImageModel: media === 'image' || args.image_model ? agentImageModel(args.image_model) : null });
+      const media = args.media_type === 'image' ? 'image' : args.media_type === 'video' ? 'video' : (args.image_model && !args.video_model ? 'image' : args.video_model && !args.image_model ? 'video' : null);
+      return agent.configure({
+        mediaType: media,
+        autopilot: args.autopilot !== false,
+        aspectRatio: args.aspect_ratio,
+        quality: args.quality,
+        agentVideoModel: (media !== 'image' || args.video_model) ? (args.video_model || media === 'video' ? agentVideoModel(args.video_model) : null) : null,
+        agentImageModel: (media !== 'video' || args.image_model) ? (args.image_model || media === 'image' ? agentImageModel(args.image_model) : null) : null
+      });
     }
     case 'flow_agent_set_instructions': case 'deepx_flow_agent_set_instructions': return agent.setInstructions(args.instructions_text || args.text, args.title);
     case 'flow_agent_open_chat': case 'deepx_flow_agent_open_chat': return agent.openChat();

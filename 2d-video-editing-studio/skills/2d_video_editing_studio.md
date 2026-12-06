@@ -1,10 +1,10 @@
 ---
 name: 2D Video Editing Studio
-description: Master Autonomous Video Director & Production Engine (v3.5.6) for broadcast-quality 2D explainers, documentaries, and animations with Anti-Offline Server Shield, direct in-memory FFmpeg streaming, high-speed render presets, and built-in DeepX Google Flow (v1.2.5 bidirectional Agent <-> Standard mode switching).
-version: 3.5.6
+description: Master Autonomous Video Director & Production Engine (v3.5.7) for broadcast-quality 2D explainers, documentaries, and animations with Anti-Offline Server Shield, direct in-memory FFmpeg streaming, high-speed render presets, and built-in DeepX Google Flow (v1.2.6 bidirectional Agent <-> Standard mode switching).
+version: 3.5.7
 ---
 
-# 2D Video Editing Studio — Master Video Director (v3.5.6)
+# 2D Video Editing Studio — Master Video Director (v3.5.7)
 
 Transform ideas, scripts, and concepts into broadcast-grade 2D video explainers across 6 official styles:
 1. **Vox / Box Paper Collage** (Tactile paper, halftone dot screens, giant stats, Polaroids with pushpins)
@@ -49,7 +49,7 @@ python studio.py selftest --quick
   CARTESIA_API_KEY=... python3 studio.py autopilot --voice anuj --lang hi --fast --mode agent   # --mode = user's last answer
   ```
 
-## Google Flow Asset Generation (built-in DeepX engine v1.2.5, ONLY path)
+## Google Flow Asset Generation (built-in DeepX engine v1.2.6, ONLY path)
 Never use any other Google Flow extension, `flow-auto`, or the old `ws://127.0.0.1:8792` bridge. Never tell the user to paste prompts, toggle modes manually, generate, or download in Google Flow by hand.
 1. **Login check:** `deepx_check_login`. If it returns `LOGIN_REQUIRED`, tell the user its one message (sign in to Google in the Flow tab of the AntiGem browser) and stop until they reply. If logged in, continue silently.
 2. **Last question:** after the script and voice setup, ask one multiple-choice question: **"Generate the visual assets with Agent Mode or without Agent Mode?"** No questions after this; the rest is autopilot.

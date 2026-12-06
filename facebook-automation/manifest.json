@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "facebook-automation",
   "name": "Facebook Automation & SEO Studio",
-  "version": "1.8.5",
-  "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.5): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+  "version": "1.8.7",
+  "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.7): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -585,11 +585,11 @@
           },
           "video_model": {
             "type": "string",
-            "description": "Video model (Agent: Omni Flash 1.2/Omni 1.1 Flash/Veo 3.1 Quality/Fast/Lite; Standard: Omni 1.1 Flash/Veo 3.1 Lite/Fast/Quality)."
+            "description": "Video model (Agent & Standard: Omni Flash 1.2 [default], Veo 3.1 - Lite; legacy retiring Dec 5, 2026: Omni 1.1 Flash / Veo 3.1 Quality / Fast)."
           },
           "duration": {
             "type": "integer",
-            "description": "Video seconds (Omni 4/6/8/10, Veo 8)."
+            "description": "Video seconds (Omni Flash 1.2: 3-15s [default 10s, 3-10s free]; Veo 3.1 Lite/Quality/Fast: 4/6/8s; Omni 1.1 Flash: 4/5/6/8/10s)."
           },
           "count": {
             "type": "integer",
@@ -606,7 +606,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Standard mode: reference media IDs, @handles or local image paths."
+            "description": "Reference media IDs, @handles or local image paths (Standard & Agent Mode)."
           },
           "no_references": {
             "type": "boolean",
@@ -681,6 +681,32 @@
             "minimum": 1,
             "maximum": 12,
             "description": "Parallel downloads per part (default 8). Each part downloads while the next part generates."
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Video resolution: 360p, 720p (default), 1080p, 2k, 4k, High, Medium, or Low."
+          },
+          "download_folder": {
+            "type": "string",
+            "description": "Optional subfolder under ~ (e.g. 'deepx_renders/project') for orderly 01_, 02_ saved files."
+          },
+          "filename": {
+            "type": "string",
+            "description": "Optional output filename for single-item downloads."
+          },
+          "hero_references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Priority hero reference media IDs, @handles, or local paths kept consistent across items."
+          },
+          "character_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Character @handles to preserve and lock across Agent Mode and Standard Mode batches."
           }
         },
         "additionalProperties": false
@@ -1108,6 +1134,14 @@
           "max_credits": {
             "type": "number",
             "minimum": 0
+          },
+          "asset_name": {
+            "type": "string",
+            "description": "Optional alias/display name for the uploaded asset in Flow."
+          },
+          "auto_attach": {
+            "type": "boolean",
+            "description": "Automatically attach the uploaded asset to the active Flow prompt box."
           }
         },
         "required": [

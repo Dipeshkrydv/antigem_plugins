@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Master Autonomous Meta Suite Production Engine (v2.9.5): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+  "description": "Master Autonomous Meta Suite Production Engine (v2.9.7): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
   "entrypoint": "mcp_server/server.py",
   "host_permissions": [
     "*://*.business.facebook.com/*",
@@ -1518,7 +1518,7 @@
             "type": "boolean"
           },
           "duration": {
-            "description": "Video seconds (Omni 4/6/8/10, Veo 8).",
+            "description": "Video seconds (Omni Flash 1.2: 3-15s [default 10s, 3-10s free]; Veo 3.1 Lite/Quality/Fast: 4/6/8s; Omni 1.1 Flash: 4/5/6/8/10s).",
             "type": "integer"
           },
           "generation_mode": {
@@ -1591,7 +1591,7 @@
             "type": "integer"
           },
           "references": {
-            "description": "Standard mode: reference media IDs, @handles or local image paths.",
+            "description": "Reference media IDs, @handles or local image paths (Standard & Agent Mode).",
             "items": {
               "type": "string"
             },
@@ -1614,7 +1614,7 @@
             "type": "integer"
           },
           "video_model": {
-            "description": "Video model (Agent: Omni Flash 1.2/Omni 1.1 Flash/Veo 3.1 Quality/Fast/Lite; Standard: Omni 1.1 Flash/Veo 3.1 Lite/Fast/Quality).",
+            "description": "Video model (Agent & Standard: Omni Flash 1.2 [default], Veo 3.1 - Lite; legacy retiring Dec 5, 2026: Omni 1.1 Flash / Veo 3.1 Quality / Fast).",
             "type": "string"
           },
           "wait_seconds": {
@@ -1628,6 +1628,32 @@
             "minimum": 1,
             "maximum": 12,
             "description": "Parallel downloads per part (default 8). Each part downloads while the next part generates."
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Video resolution: 360p, 720p (default), 1080p, 2k, 4k, High, Medium, or Low."
+          },
+          "download_folder": {
+            "type": "string",
+            "description": "Optional subfolder under ~ (e.g. 'deepx_renders/project') for orderly 01_, 02_ saved files."
+          },
+          "filename": {
+            "type": "string",
+            "description": "Optional output filename for single-item downloads."
+          },
+          "hero_references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Priority hero reference media IDs, @handles, or local paths kept consistent across items."
+          },
+          "character_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Character @handles to preserve and lock across Agent Mode and Standard Mode batches."
           }
         },
         "type": "object"
@@ -2055,6 +2081,14 @@
             "maximum": 50,
             "minimum": 0,
             "type": "number"
+          },
+          "asset_name": {
+            "type": "string",
+            "description": "Optional alias/display name for the uploaded asset in Flow."
+          },
+          "auto_attach": {
+            "type": "boolean",
+            "description": "Automatically attach the uploaded asset to the active Flow prompt box."
           }
         },
         "required": [
@@ -2223,7 +2257,7 @@
     "antigemFiles"
   ],
   "skills": "skills",
-  "tool_count": 49,
-  "version": "2.9.5",
+  "tool_count": 54,
+  "version": "2.9.7",
   "worker": "worker.js"
 }

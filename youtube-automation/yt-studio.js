@@ -15,9 +15,9 @@ const YT_ORIGIN = "https://studio.youtube.com";
 const YT_WATCH_ORIGIN = "https://www.youtube.com";
 const YT_W = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const YT_CHUNK = 4 * 1024 * 1024; // 4 MiB base64 chunk transfer
-const YT_BIG_FILE = 20 * 1024 * 1024; // >20 MiB PC Chrome Extension ceiling
-const YT_BIG_FILE_MOBILE = 40 * 1024 * 1024; // Android WebView Copy-Paste ceiling without native chooser
+const YT_CHUNK = 1024 * 1024; // 1 MiB base64 chunk transfer (safe for Android WebView IPC)
+const YT_BIG_FILE = 20 * 1024 * 1024; // >20 MiB PC Chrome Extension in-page ceiling
+const YT_BIG_FILE_MOBILE = 18 * 1024 * 1024; // Android WebView in-page fallback ceiling (CDP/native chooser handle any size)
 const YT_MAX_THUMB_BYTES = 2 * 1024 * 1024; // YouTube strict 2 MiB thumbnail ceiling
 const YT_CATALOG_TTL_MS = 5 * 60 * 1000;
 let YT_FORCE_CHOOSER = false;
@@ -553,13 +553,18 @@ async function ytWithBlockerPass(tabId, fn) {
   const setPass = async (pass) => {
     await ytExec(tabId, (p) => {
       const blk = document.getElementById("ag-yt-deep-lock-blocker");
-      if (!blk) return;
-      blk.dataset.agTapPass = p ? "1" : "0";
+      const pill = document.getElementById("ag-yt-deep-lock-pill");
       const s = window.__agYtDeepLock;
-      if (p) {
-        blk.style.pointerEvents = "none";
-      } else if (s && !s.pausedByUser && !s.unlockedByUser) {
-        blk.style.pointerEvents = "auto";
+      if (blk) {
+        blk.dataset.agTapPass = p ? "1" : "0";
+        if (p) {
+          blk.style.pointerEvents = "none";
+        } else if (s && !s.pausedByUser && !s.unlockedByUser) {
+          blk.style.pointerEvents = "auto";
+        }
+      }
+      if (pill) {
+        pill.style.pointerEvents = p ? "none" : "auto";
       }
     }, [pass]).catch(() => {});
   };
@@ -971,6 +976,37 @@ async function ytEvalTool(args = {}) {
 // Channel Status & Discovery
 // ===========================================================================
 
+async function ytDismissMobileStudioInterstitial(tabId) {
+  const clicked = await ytExec(tabId, () => {
+    const bodyTxt = (document.body ? document.body.innerText : "") || "";
+    const looksLikeAppGate = /get the app|try the youtube studio app|open the youtube studio app|continue to studio|use youtube studio on the web/i.test(bodyTxt);
+    if (!looksLikeAppGate) return { dismissed: false };
+    const re = /^(continue to studio|continue to web|use youtube studio on the web|continue in browser|not now)$/i;
+    const walk = (root, out = []) => {
+      if (!root) return out;
+      try { out.push(...root.querySelectorAll('a, button, ytcp-button, tp-yt-paper-button, ytm-button-renderer, [role="button"]')); } catch (_) {}
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let n = tw.currentNode;
+      while (n) { if (n.shadowRoot) walk(n.shadowRoot, out); n = tw.nextNode(); }
+      return out;
+    };
+    for (const el of walk(document)) {
+      const b = el.getBoundingClientRect();
+      if (b.width < 10 || b.height < 10) continue;
+      const t = (el.getAttribute("aria-label") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+      if (re.test(t) || /continue to studio/i.test(t)) {
+        try { el.click(); return { dismissed: true, label: t }; } catch (_) {}
+      }
+    }
+    return { dismissed: false };
+  }).catch(() => ({ dismissed: false }));
+  if (clicked && clicked.dismissed) {
+    await YT_W(1200);
+    await waitForTabComplete(tabId, 12000).catch(() => {});
+  }
+  return clicked || { dismissed: false };
+}
+
 async function ytStatus({ openBrowser = true, confirmChannel = false } = {}) {
   const st = await getStorage(["yt_default_channel", "yt_confirmed_channel_id"]);
   const cached = st.yt_default_channel || null;
@@ -984,6 +1020,7 @@ async function ytStatus({ openBrowser = true, confirmChannel = false } = {}) {
     if (!isYouTubeStudioUrl(live) && !isGoogleLoginUrl(live)) {
       await ytNavigate(tab.id, startUrl);
     }
+    await ytDismissMobileStudioInterstitial(tab.id).catch(() => {});
   } else {
     const tabs = await chrome.tabs.query({}).catch(() => []);
     tab = tabs.find((t) => isYouTubeStudioUrl(t.url || t.pendingUrl) || isGoogleLoginUrl(t.url || t.pendingUrl)) || null;
@@ -1612,9 +1649,9 @@ async function ytDryRunPublish(rawArgs = {}) {
   const sz = Number(videoFile.size) || 0;
   const uploadMethod = String(args.upload_method || "auto").toLowerCase();
   const limit = env.platform_os === "android" ? YT_BIG_FILE_MOBILE : YT_BIG_FILE;
-  const transferMethod = (uploadMethod === "chooser" || (uploadMethod !== "copy_paste" && sz > limit))
+  const transferMethod = uploadMethod === "chooser"
     ? "antigem_chooser_point"
-    : "copy_paste_clipboard";
+    : (uploadMethod === "copy_paste" ? "direct_input_copy_paste" : (sz > limit ? "cdp_file_input_or_antigem_chooser" : "cdp_file_input_or_direct_input"));
   const fp = ytBuildUploadFingerprint(videoFile, title, ch && ch.channel_id);
   const stats = await ytGetSafetyStats();
   const dup = cfg.duplicate_guard && !args.allow_duplicate && ch
@@ -2013,17 +2050,51 @@ async function ytStageFileInPage(tabId, file) {
 
 async function ytDispatchFileToPage(tabId, targetMode = "copy_paste", acceptHint = "", containerSelector = "") {
   return await ytExec(tabId, (mode, hint, cSel) => {
-    const scope = (root = document) => root.querySelector("ytcp-uploads-dialog, ytcp-video-metadata-editor, tp-yt-paper-dialog") || root;
-    const findContainer = (sel, root = scope()) => {
+    const walkOne = (sel, root = document) => {
       if (!root || !sel) return null;
       try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let n = tw.currentNode;
       while (n) {
-        if (n.shadowRoot) { const hit = findContainer(sel, n.shadowRoot); if (hit) return hit; }
+        if (n.shadowRoot) { const hit = walkOne(sel, n.shadowRoot); if (hit) return hit; }
         n = tw.nextNode();
       }
-      return root !== document ? findContainer(sel, document) : null;
+      return null;
+    };
+    const isOpenDialog = (dlg) => {
+      if (!dlg) return false;
+      if (dlg.getAttribute("aria-hidden") === "true") return false;
+      const st = getComputedStyle(dlg);
+      if (st.display === "none" || st.visibility === "hidden") return false;
+      return true;
+    };
+    const findUploadDialogScope = (root = document) => {
+      // 1) Check ytcp-uploads-dialog FIRST
+      const uploadDlg = root.querySelector("ytcp-uploads-dialog");
+      if (uploadDlg && isOpenDialog(uploadDlg)) {
+        const uRoot = uploadDlg.shadowRoot || uploadDlg;
+        if (walkOne('#select-files-button, input[type="file"], ytcp-uploads-file-picker, ytcp-video-thumbnail-editor', uRoot) ||
+            walkOne('#select-files-button, input[type="file"], ytcp-uploads-file-picker, ytcp-video-thumbnail-editor', uploadDlg)) {
+          return uploadDlg;
+        }
+      }
+      // 2) Check visible ytcp-video-metadata-editor (Edit page thumbnail / captions)
+      const metaEd = root.querySelector("ytcp-video-metadata-editor");
+      if (metaEd && isOpenDialog(metaEd)) return metaEd;
+      // 3) Fallback to open tp-yt-paper-dialog only if aria-hidden !== "true" AND contains upload controls
+      const dialogs = [...root.querySelectorAll("tp-yt-paper-dialog")];
+      for (const dlg of dialogs) {
+        if (!isOpenDialog(dlg)) continue;
+        if (walkOne('#select-files-button, input[type="file"]', dlg)) return dlg;
+      }
+      return uploadDlg && isOpenDialog(uploadDlg) ? uploadDlg : root;
+    };
+    const scope = (root = document) => findUploadDialogScope(root);
+    const findContainer = (sel, root = scope()) => {
+      if (!root || !sel) return null;
+      const hit = walkOne(sel, root);
+      if (hit) return hit;
+      return root !== document ? walkOne(sel, document) : null;
     };
     const findDeepInput = (root) => {
       if (!root) return null;
@@ -2032,7 +2103,7 @@ async function ytDispatchFileToPage(tabId, targetMode = "copy_paste", acceptHint
       for (const el of all) {
         const acc = (el.getAttribute("accept") || "").toLowerCase();
         const nm = (el.name || el.getAttribute("name") || "").toLowerCase();
-        if (!h || acc.includes(h) || (h === "filedata" && (!acc || acc.includes("video"))) || el.id === hint || nm === h) return el;
+        if (!h || acc.includes(h) || (h === "filedata" && (!acc || acc.includes("video") || acc.includes("mp4"))) || el.id === hint || nm === h) return el;
       }
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let n = tw.currentNode;
@@ -2097,6 +2168,91 @@ async function ytPushFileToInput(tabId, file, targetMode = "captured", acceptHin
   }
 }
 
+async function ytCdpSetFileInput(tabId, filePath, { acceptHint = "", containerSelector = "", capturedOnly = false } = {}) {
+  if (!filePath) return { ok: false, error: "missing file path" };
+  const attached = await ensureDebuggerAttached(tabId);
+  if (!attached) return { ok: false, error: "debugger_unavailable" };
+  try {
+    await chrome.debugger.sendCommand({ tabId }, "DOM.enable", {}).catch(() => {});
+    const expr = `(() => {
+      const hint = ${JSON.stringify(String(acceptHint || ""))};
+      const cSel = ${JSON.stringify(String(containerSelector || ""))};
+      const capOnly = ${JSON.stringify(Boolean(capturedOnly))};
+      if (capOnly) return (window.__agYtCap && window.__agYtCap.tagName === "INPUT" && window.__agYtCap.type === "file") ? window.__agYtCap : null;
+      const walkOne = (sel, root = document) => {
+        if (!root || !sel) return null;
+        try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) { const r = walkOne(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+        return null;
+      };
+      const isOpenDialog = (dlg) => dlg && dlg.getAttribute("aria-hidden") !== "true" && getComputedStyle(dlg).display !== "none" && getComputedStyle(dlg).visibility !== "hidden";
+      const findUploadDialogScope = () => {
+        const u = document.querySelector("ytcp-uploads-dialog");
+        if (u && isOpenDialog(u)) {
+          const uRoot = u.shadowRoot || u;
+          if (walkOne('#select-files-button, input[type="file"], ytcp-uploads-file-picker, ytcp-video-thumbnail-editor', uRoot) ||
+              walkOne('#select-files-button, input[type="file"], ytcp-uploads-file-picker, ytcp-video-thumbnail-editor', u)) return u;
+        }
+        const ed = document.querySelector("ytcp-video-metadata-editor");
+        if (ed && isOpenDialog(ed)) return ed;
+        for (const dlg of document.querySelectorAll("tp-yt-paper-dialog")) {
+          if (isOpenDialog(dlg) && walkOne('#select-files-button, input[type="file"], ytcp-video-thumbnail-editor', dlg)) return dlg;
+        }
+        return u && isOpenDialog(u) ? u : document;
+      };
+      const findDeepInput = (root) => {
+        if (!root) return null;
+        const h = hint.toLowerCase();
+        for (const el of root.querySelectorAll('input[type="file"]')) {
+          const acc = (el.getAttribute("accept") || "").toLowerCase();
+          const nm = (el.name || el.getAttribute("name") || "").toLowerCase();
+          if (!h || acc.includes(h) || (h === "filedata" && (!acc || acc.includes("video") || acc.includes("mp4"))) || el.id === hint || nm === h) return el;
+        }
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let n = tw.currentNode;
+        while (n) { if (n.shadowRoot) { const hit = findDeepInput(n.shadowRoot); if (hit) return hit; } n = tw.nextNode(); }
+        return null;
+      };
+      const scope = findUploadDialogScope();
+      const container = cSel ? (walkOne(cSel, scope) || walkOne(cSel, document)) : null;
+      const cRoot = container ? (container.shadowRoot || container) : null;
+      return (cRoot && findDeepInput(cRoot)) || (container && findDeepInput(container)) || findDeepInput(scope.shadowRoot || scope) || findDeepInput(scope) || findDeepInput(document);
+    })()`;
+    const evalRes = await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
+      expression: expr,
+      returnByValue: false,
+      awaitPromise: false
+    });
+    const objectId = evalRes && evalRes.result && evalRes.result.objectId;
+    if (!objectId) return { ok: false, error: "file_input_not_found" };
+    await chrome.debugger.sendCommand({ tabId }, "DOM.setFileInputFiles", {
+      files: [filePath],
+      objectId
+    });
+    const sizeCheck = await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+      objectId,
+      functionDeclaration: "function(){ const f = this.files && this.files[0]; return { count: this.files ? this.files.length : 0, size: f ? f.size : 0, name: f ? f.name : '' }; }",
+      returnByValue: true
+    }).catch(() => null);
+    const val = sizeCheck && sizeCheck.result && sizeCheck.result.value;
+    if (val && val.count > 0 && val.size === 0) {
+      await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration: "function(){ try { this.value = ''; } catch (_) {} }",
+        returnByValue: true
+      }).catch(() => {});
+      return { ok: false, error: "cdp_file_unreadable_in_webview" };
+    }
+    return { ok: true, method: capturedOnly ? "cdp_captured_input" : "cdp_file_input" };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err || "cdp_set_file_failed") };
+  } finally {
+    await releaseDebugger(tabId);
+  }
+}
+
 async function ytGetElementCenterPoint(tabId, selectors, attrVal = "1") {
   return await ytExec(tabId, (sels, val) => {
     const walk = (sel, root = document) => {
@@ -2106,25 +2262,41 @@ async function ytGetElementCenterPoint(tabId, selectors, attrVal = "1") {
       while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
       return null;
     };
+    const isOpenDialog = (dlg) => dlg && dlg.getAttribute("aria-hidden") !== "true" && getComputedStyle(dlg).display !== "none" && getComputedStyle(dlg).visibility !== "hidden";
+    const findUploadDialogScope = () => {
+      const u = document.querySelector("ytcp-uploads-dialog");
+      if (u && isOpenDialog(u) && walk('#select-files-button, input[type="file"], ytcp-video-thumbnail-editor', u)) return u;
+      for (const dlg of document.querySelectorAll("tp-yt-paper-dialog")) {
+        if (isOpenDialog(dlg) && walk('#select-files-button, input[type="file"]', dlg)) return dlg;
+      }
+      const ed = document.querySelector("ytcp-video-metadata-editor");
+      if (ed && isOpenDialog(ed)) return ed;
+      return document;
+    };
+    const scope = findUploadDialogScope();
     let el = null;
     for (const s of sels) {
-      el = walk(s);
+      el = walk(s, scope) || (scope !== document ? walk(s, document) : null);
       if (el) break;
     }
     if (!el) return { ok: false };
     try { el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); } catch (_) {}
+    document.querySelectorAll('[data-ag-yt-upload]').forEach((x) => x.removeAttribute("data-ag-yt-upload"));
     el.setAttribute("data-ag-yt-upload", val);
+    const selStr = '[data-ag-yt-upload="' + val + '"]';
+    const inLightDom = Boolean(document.querySelector(selStr));
     const r = el.getBoundingClientRect();
     const v = window.visualViewport;
     const vw = Math.max(1, (v && v.width) || window.innerWidth || 1280);
     const vh = Math.max(1, (v && v.height) || window.innerHeight || 800);
     const ox = (v && v.offsetLeft) || 0;
     const oy = (v && v.offsetTop) || 0;
-    const fx = r.width > 0 ? Math.min(0.992, Math.max(0.008, (r.left + r.width / 2 - ox) / vw)) : undefined;
-    const fy = r.height > 0 ? Math.min(0.992, Math.max(0.008, (r.top + r.height / 2 - oy) / vh)) : undefined;
+    const fx = r.width > 1 ? Math.min(0.992, Math.max(0.008, (r.left + r.width / 2 - ox) / vw)) : undefined;
+    const fy = r.height > 1 ? Math.min(0.992, Math.max(0.008, (r.top + r.height / 2 - oy) / vh)) : undefined;
     return {
       ok: true,
-      selector: '[data-ag-yt-upload="' + val + '"]',
+      selector: inLightDom ? selStr : undefined,
+      inLightDom,
       point: (fx != null && fy != null) ? { fx, fy } : undefined
     };
   }, [selectors, attrVal]).catch(() => ({ ok: false }));
@@ -2137,129 +2309,211 @@ async function ytAttachVideoFile(tabId, rawPath, preferChooser = false) {
     sz = (await chrome.antigem.stat({ path: file.path }).catch(() => ({}))).size || 0;
   }
 
-  // Wait cleanly inside dialog scope for upload picker or #select-files-button
+  // Wait cleanly inside open upload dialog scope (poll every 300ms up to 10s for Android desktop mode)
   const ready = await ytWaitFor(tabId, () => {
-    const scope = document.querySelector("ytcp-uploads-dialog, tp-yt-paper-dialog") || document;
-    const walk = (sel, root = scope) => {
+    const walk = (sel, root = document) => {
+      if (!root) return null;
       try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let n = tw.currentNode;
       while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
       return null;
     };
-    const inp = walk('ytcp-uploads-file-picker input[type="file"], input[type="file"][name="Filedata"], input[type="file"]');
-    const btn = walk('#select-files-button, ytcp-uploads-file-picker #select-files-button');
-    return inp || btn ? { ok: true, hasInput: !!inp, hasBtn: !!btn } : null;
-  }, [], 15000, 280);
+    const isOpenDialog = (dlg) => dlg && dlg.getAttribute("aria-hidden") !== "true" && getComputedStyle(dlg).display !== "none" && getComputedStyle(dlg).visibility !== "hidden";
+    const findUploadDialogScope = () => {
+      const uploadDlg = document.querySelector("ytcp-uploads-dialog");
+      if (uploadDlg && isOpenDialog(uploadDlg)) {
+        if (walk('#select-files-button, input[type="file"]', uploadDlg)) return uploadDlg;
+      }
+      for (const dlg of document.querySelectorAll("tp-yt-paper-dialog")) {
+        if (!isOpenDialog(dlg)) continue;
+        if (walk('#select-files-button, input[type="file"]', dlg)) return dlg;
+      }
+      return null;
+    };
+    const scope = findUploadDialogScope();
+    if (!scope) return null;
+    const inp = walk('ytcp-uploads-file-picker input[type="file"], input[type="file"][name="Filedata"], input[type="file"]', scope);
+    const btn = walk('#select-files-button, ytcp-uploads-file-picker #select-files-button', scope);
+    const picker = walk('ytcp-uploads-file-picker', scope);
+    return inp || btn ? { ok: true, hasInput: !!inp, hasBtn: !!btn, hasPicker: !!picker, scopeTag: scope.tagName.toLowerCase() } : null;
+  }, [], 10000, 300);
 
   if (!ready || !ready.ok) {
     throw new Error("YouTube Studio upload dialog did not open (#select-files-button not found).");
   }
 
-  const checkUploadStarted = async () => await ytExec(tabId, () => {
-    const scope = document.querySelector("ytcp-uploads-dialog, tp-yt-paper-dialog") || document;
-    const walk = (sel, root = scope) => {
+  const checkUploadStarted = async () => await ytExec(tabId, (hadPicker, hadBtn) => {
+    const walk = (sel, root = document) => {
+      if (!root) return null;
       try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let n = tw.currentNode;
       while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
       return null;
     };
-    const titleBox = walk('ytcp-video-title #textbox, #title-textarea #textbox, [aria-label*="Add a title" i]');
-    const prog = walk('ytcp-video-upload-progress, .progress-label');
-    const picker = walk('ytcp-uploads-file-picker');
-    const pickerHidden = !picker || getComputedStyle(picker).display === "none" || picker.hasAttribute("hidden");
-    return Boolean((titleBox && titleBox.getBoundingClientRect().width > 20) || (prog && (prog.innerText || "").trim()) || pickerHidden);
-  }).catch(() => false);
+    const isVis = (el) => {
+      if (!el) return false;
+      const b = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return b.width > 12 && b.height > 8 && s.display !== "none" && s.visibility !== "hidden";
+    };
+    const isOpenDialog = (dlg) => dlg && dlg.getAttribute("aria-hidden") !== "true" && getComputedStyle(dlg).display !== "none" && getComputedStyle(dlg).visibility !== "hidden";
+    const findUploadDialogScope = () => {
+      const uploadDlg = document.querySelector("ytcp-uploads-dialog");
+      if (uploadDlg && isOpenDialog(uploadDlg)) return uploadDlg;
+      for (const dlg of document.querySelectorAll("tp-yt-paper-dialog")) {
+        if (isOpenDialog(dlg) && walk('ytcp-video-title, #title-textarea, ytcp-uploads-file-picker, input[type="file"], #select-files-button', dlg)) return dlg;
+      }
+      return document;
+    };
+    const scope = findUploadDialogScope();
+    const titleBox = walk('ytcp-video-title #textbox, #title-textarea #textbox, [aria-label*="Add a title" i]', scope);
+    const prog = walk('ytcp-video-upload-progress, .progress-label', scope);
+    const picker = walk('ytcp-uploads-file-picker', scope);
+    const selectBtn = walk('#select-files-button, ytcp-uploads-file-picker #select-files-button', scope);
+    const detailsPanel = walk('ytcp-uploads-details, ytcp-video-metadata-editor', scope);
+    const hasTitle = isVis(titleBox);
+    const hasProg = Boolean(prog && (prog.innerText || "").trim());
+    const pickerCollapsed = Boolean(
+      (hadPicker && (!picker || !isVis(picker) || picker.hasAttribute("hidden"))) ||
+      (hadBtn && !isVis(selectBtn) && (hasTitle || hasProg || Boolean(detailsPanel)))
+    );
+    return Boolean(hasTitle || hasProg || pickerCollapsed);
+  }, [Boolean(ready.hasPicker), Boolean(ready.hasBtn)]).catch(() => false);
+
+  const waitUploadStarted = async (tries = 7, intervalMs = 350) => {
+    for (let i = 0; i < tries; i++) {
+      await YT_W(intervalMs);
+      if (await checkUploadStarted()) return true;
+    }
+    return false;
+  };
 
   const isMobileEnv = (await ytIsAndroidPlatform()) || await ytExec(tabId, () => /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "") || ("ontouchstart" in window && (navigator.maxTouchPoints || 0) > 0)).catch(() => false);
   const copyPasteCeiling = isMobileEnv ? YT_BIG_FILE_MOBILE : YT_BIG_FILE;
   const forceCopyPaste = YT_UPLOAD_METHOD === "copy_paste";
-  const wantChooser = preferChooser || YT_FORCE_CHOOSER || YT_UPLOAD_METHOD === "chooser" || (!forceCopyPaste && sz > copyPasteCeiling);
+  const wantChooser = preferChooser || YT_FORCE_CHOOSER || YT_UPLOAD_METHOD === "chooser";
+  const canStageInPage = forceCopyPaste || (!wantChooser && sz <= copyPasteCeiling);
+  const errors = [];
 
-  // Method 1 (Default Mobile Desktop & <=40MB): Fast Copy-Paste / In-Memory DataTransfer / Drop WITHOUT Android native chooser
-  if (!wantChooser) {
+  // Method 1 (Primary on Android Phone & Desktop for ANY file size — zero base64 RAM crash, zero OS picker popup):
+  // CDP DOM.setFileInputFiles directly onto scoped ytcp-uploads-dialog input[type="file"]
+  if (!wantChooser && !forceCopyPaste) {
+    const cdpRes = await ytCdpSetFileInput(tabId, file.path, { acceptHint: "Filedata", containerSelector: "ytcp-uploads-file-picker" });
+    if (cdpRes && cdpRes.ok) {
+      if (await waitUploadStarted(8, 350)) {
+        return { ok: true, method: cdpRes.method, file: file.filename, bytes: sz };
+      }
+      errors.push("cdp_file_input:upload_not_started");
+    } else if (cdpRes && cdpRes.error) {
+      errors.push(`cdp_file_input:${cdpRes.error}`);
+    }
+  }
+
+  // Method 2 (In-page DataTransfer / Paste / Drop for <=18MB mobile or <=20MB PC — verified via checkUploadStarted):
+  if (canStageInPage) {
     try {
       await ytStageFileInPage(tabId, file);
 
-      // Step 1A: Synthetic ClipboardEvent("paste") onto upload dialog
-      const pasteRes = await ytDispatchFileToPage(tabId, "copy_paste", "Filedata", "ytcp-uploads-file-picker");
-      if (pasteRes && pasteRes.ok) {
-        await YT_W(300);
-        if (await checkUploadStarted()) {
-          return { ok: true, method: "copy_paste", file: file.filename, bytes: sz };
-        }
-      }
-
-      // Step 1B: Direct DataTransfer onto hidden <input type="file"> (no native picker click)
+      // Step 2A: Direct DataTransfer onto ytcp-uploads-dialog input[type="file"] (no native picker click)
       const directRes = await ytDispatchFileToPage(tabId, "direct", "Filedata", "ytcp-uploads-file-picker");
       if (directRes && directRes.ok) {
-        await YT_W(300);
-        if (await checkUploadStarted()) {
-          return { ok: true, method: "copy_paste_input", file: file.filename, bytes: sz };
+        if (await waitUploadStarted(6, 350)) {
+          return { ok: true, method: "direct_input", file: file.filename, bytes: sz };
         }
-        return { ok: true, method: "data_transfer", file: file.filename, bytes: sz };
+        errors.push("direct_input:upload_not_started");
+      } else if (directRes && directRes.error) {
+        errors.push(`direct_input:${directRes.error}`);
       }
 
-      // Step 1C: Drag-and-Drop onto drop zone
-      const dropRes = await ytDispatchFileToPage(tabId, "drop", "Filedata", "ytcp-uploads-file-picker");
-      if (dropRes && dropRes.ok) {
-        await YT_W(300);
-        if (await checkUploadStarted()) {
-          return { ok: true, method: "copy_paste_drop", file: file.filename, bytes: sz };
-        }
+      // Step 2B: Synthetic ClipboardEvent("paste") onto upload dialog
+      const pasteRes = await ytDispatchFileToPage(tabId, "copy_paste", "Filedata", "ytcp-uploads-file-picker");
+      if (pasteRes && pasteRes.ok && await waitUploadStarted(4, 350)) {
+        return { ok: true, method: "copy_paste", file: file.filename, bytes: sz };
       }
+
+      // Step 2C: Drag-and-Drop onto drop zone
+      const dropRes = await ytDispatchFileToPage(tabId, "drop", "Filedata", "ytcp-uploads-file-picker");
+      if (dropRes && dropRes.ok && await waitUploadStarted(4, 350)) {
+        return { ok: true, method: "copy_paste_drop", file: file.filename, bytes: sz };
+      }
+    } catch (stageErr) {
+      errors.push(`stage:${stageErr && stageErr.message ? stageErr.message : String(stageErr)}`);
     } finally {
       await ytExec(tabId, () => { window.__agYtPendingFile = null; window.__agYtBuf = []; }).catch(() => {});
     }
   }
 
-  // Method 2: Native AntiGem file chooser (for >40MB mobile / >20MB PC / explicit upload_method:"chooser")
+  // Method 3: Native AntiGem file chooser (handles ANY size on phone without showing OS picker UI; Shadow-DOM point safe)
   if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
     const target = await ytGetElementCenterPoint(tabId, [
       '#select-files-button button',
       '#select-files-button',
+      'ytcp-uploads-file-picker #select-files-button',
+      'ytcp-uploads-dialog input[type="file"]',
       'ytcp-uploads-file-picker input[type="file"]'
     ], "video");
-    if (target && target.ok) {
-      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles({
+    if (target && target.ok && (target.selector || target.point)) {
+      const uploadOpts = {
         tabId,
         files: [file.path],
-        selector: target.selector,
-        point: target.point,
-        method: "chooser",
+        method: isMobileEnv ? "auto" : "chooser",
         timeoutMs: 20000
-      })).catch((e) => ({ error: e.message }));
-      if (up && !up.error) return { ok: true, method: "antigem_chooser", file: file.filename, bytes: sz };
+      };
+      if (target.selector && target.inLightDom) uploadOpts.selector = target.selector;
+      if (target.point) uploadOpts.point = target.point;
+      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles(uploadOpts)).catch((e) => ({ error: e.message }));
+      if (up && !up.error && await waitUploadStarted(8, 350)) {
+        return { ok: true, method: "antigem_chooser", file: file.filename, bytes: sz };
+      }
+      errors.push(`antigem_chooser:${(up && up.error) || "upload_not_started"}`);
     }
   }
 
-  // Final captured-input fallback
+  // Method 4: Intercepted lazy input fallback (blocks native picker popup, captures dynamically created input, binds via CDP or DataTransfer)
   await ytInstallFileCapture(tabId);
   try {
     await ytExec(tabId, () => {
       const walk = (sel, root = document) => {
+        if (!root) return null;
         try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
         const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
         let n = tw.currentNode;
         while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
         return null;
       };
-      const btn = walk('#select-files-button button, #select-files-button');
+      const isOpenDialog = (dlg) => dlg && dlg.getAttribute("aria-hidden") !== "true" && getComputedStyle(dlg).display !== "none" && getComputedStyle(dlg).visibility !== "hidden";
+      const u = document.querySelector("ytcp-uploads-dialog");
+      const scope = (u && isOpenDialog(u) && walk('#select-files-button, input[type="file"]', u)) ||
+        [...document.querySelectorAll("tp-yt-paper-dialog")].find((d) => isOpenDialog(d) && walk('#select-files-button, input[type="file"]', d)) ||
+        document;
+      const btn = walk('#select-files-button button, #select-files-button', scope);
       if (btn) btn.click();
     });
     await YT_W(350);
-    const pushed = await ytPushFileToInput(tabId, file, "captured", "");
-    if (!pushed || !pushed.ok) {
-      if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
-        const up = await chrome.antigem.uploadFiles({
-          tabId, files: [file.path], method: "drop", selector: 'input[type="file"]'
-        }).catch((e) => ({ error: e.message }));
-        if (up && !up.error) return { ok: true, method: "antigem_drop", file: file.filename, bytes: sz };
-      }
-      throw new Error(`Could not attach video to YouTube Studio (${pushed && pushed.error || "input not found"}).`);
+
+    const cdpCap = await ytCdpSetFileInput(tabId, file.path, { capturedOnly: true });
+    if (cdpCap && cdpCap.ok && await waitUploadStarted(6, 350)) {
+      return { ok: true, method: cdpCap.method, file: file.filename, bytes: sz };
     }
-    return { ok: true, method: "data_transfer_captured", file: file.filename, bytes: sz };
+    if (sz <= copyPasteCeiling) {
+      const pushed = await ytPushFileToInput(tabId, file, "captured", "");
+      if (pushed && pushed.ok && await waitUploadStarted(6, 350)) {
+        return { ok: true, method: "data_transfer_captured", file: file.filename, bytes: sz };
+      }
+      if (pushed && pushed.error) errors.push(`captured:${pushed.error}`);
+    }
+    if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles({
+        tabId, files: [file.path], method: "drop", selector: 'input[type="file"]'
+      })).catch((e) => ({ error: e.message }));
+      if (up && !up.error && await waitUploadStarted(6, 350)) {
+        return { ok: true, method: "antigem_drop", file: file.filename, bytes: sz };
+      }
+      errors.push(`antigem_drop:${(up && up.error) || "upload_not_started"}`);
+    }
+    throw new Error(`Could not attach video to YouTube Studio (${errors.join(" | ") || "upload did not start"}).`);
   } finally {
     await ytRestoreFileCapture(tabId);
   }
@@ -2288,10 +2542,41 @@ async function ytClickDeep(tabId, selectors, textRegex = null, opts = {}) {
       while (n) { if (n.shadowRoot) walk(n.shadowRoot, out); n = tw.nextNode(); }
       return out;
     };
-    const activeRoot = document.querySelector("ytcp-text-menu[open], ytcp-playlist-dialog, ytcp-date-picker tp-yt-paper-dialog, ytcp-uploads-dialog, ytcp-video-metadata-editor, tp-yt-paper-dialog");
+    const isOpenScope = (el) => {
+      if (!el || el.getAttribute("aria-hidden") === "true") return false;
+      const b = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return b.width > 10 && b.height > 10 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity || 1) >= 0.01;
+    };
+    const findActiveScope = () => {
+      const prioritySels = [
+        "ytcp-text-menu[open]",
+        "ytcp-date-picker tp-yt-paper-dialog",
+        "ytcp-playlist-dialog",
+        "ytcp-captions-upload-dialog",
+        "ytcp-video-share-dialog",
+        "ytcp-uploads-dialog",
+        "ytcp-video-metadata-editor"
+      ];
+      for (const ps of prioritySels) {
+        for (const el of document.querySelectorAll(ps)) {
+          if (isOpenScope(el)) return el;
+        }
+      }
+      for (const dlg of document.querySelectorAll("tp-yt-paper-dialog")) {
+        if (isOpenScope(dlg)) return dlg;
+      }
+      return null;
+    };
+    const activeRoot = findActiveScope();
     let list = activeRoot ? walk(activeRoot) : [];
     if (!list.length) list = walk(document);
-    const inActiveScope = (el) => Boolean(el.closest && el.closest("ytcp-uploads-dialog, tp-yt-paper-dialog, ytcp-video-visibility-select, ytcp-text-menu, ytcp-playlist-dialog, ytcp-video-metadata-editor"));
+    const inActiveScope = (el) => {
+      if (!el || !el.closest) return false;
+      const closedDlg = el.closest('tp-yt-paper-dialog[aria-hidden="true"]');
+      if (closedDlg) return false;
+      return Boolean(el.closest("ytcp-uploads-dialog, ytcp-video-visibility-select, ytcp-text-menu[open], ytcp-playlist-dialog, ytcp-video-metadata-editor, tp-yt-paper-dialog:not([aria-hidden='true'])"));
+    };
 
     const candidates = list.filter((e) => {
       if (!vis(e)) return false;
@@ -2339,8 +2624,12 @@ async function ytClickDeep(tabId, selectors, textRegex = null, opts = {}) {
     const label = (target.getAttribute("aria-label") || target.innerText || target.id || "").replace(/\s+/g, " ").trim().slice(0, 60);
 
     document.querySelectorAll('[data-ag-yt-tap="1"]').forEach((x) => x.removeAttribute("data-ag-yt-tap"));
+    window.__agYtTapTarget = null;
+    window.__agYtTapHost = null;
     if (deferClick) {
       innerBtn.setAttribute("data-ag-yt-tap", "1");
+      window.__agYtTapTarget = innerBtn;
+      window.__agYtTapHost = target;
       return { found: true, deferred: true, label, tapCoords };
     }
     innerBtn.click();
@@ -2348,10 +2637,12 @@ async function ytClickDeep(tabId, selectors, textRegex = null, opts = {}) {
   }, [Array.isArray(selectors) ? selectors : [selectors], textRegex, Boolean(opts && opts.preferTrustedTap)]).catch(() => ({ clicked: false }));
 
   if (prep && prep.deferred && prep.found) {
-    let tapped = prep.tapCoords ? await ytTrustedTap(tabId, prep.tapCoords) : false;
+    let tapped = prep.tapCoords ? await ytTrustedTap(tabId, prep.tapCoords, { requireTarget: true }) : false;
     if (!tapped) {
       await ytExec(tabId, () => {
-        const el = document.querySelector('[data-ag-yt-tap="1"]');
+        const el = window.__agYtTapTarget || document.querySelector('[data-ag-yt-tap="1"]');
+        window.__agYtTapTarget = null;
+        window.__agYtTapHost = null;
         if (el) {
           el.removeAttribute("data-ag-yt-tap");
           try { el.click(); } catch (_) {}
@@ -2376,6 +2667,8 @@ async function ytClickDeep(tabId, selectors, textRegex = null, opts = {}) {
       }).catch(() => false);
     } else {
       await ytExec(tabId, () => {
+        window.__agYtTapTarget = null;
+        window.__agYtTapHost = null;
         const walkClean = (root) => {
           root.querySelectorAll('[data-ag-yt-tap="1"]').forEach((x) => x.removeAttribute("data-ag-yt-tap"));
           const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
@@ -2459,10 +2752,27 @@ function ytImgSizeFromDataUrl(url) {
 
 async function ytArmTapProbe(tabId) {
   return await ytExec(tabId, () => {
-    const p = window.__agYtTapProbe || (window.__agYtTapProbe = { seq: 0, seenSeq: 0, events: 0, armed: false });
+    const p = window.__agYtTapProbe || (window.__agYtTapProbe = { seq: 0, seenSeq: 0, targetHitSeq: 0, events: 0, armed: false });
     if (!p.armed) {
       p.armed = true;
-      const onTap = () => { p.seenSeq = p.seq; p.events++; };
+      const onTap = (ev) => {
+        p.seenSeq = p.seq;
+        p.events++;
+        const want = window.__agYtTapTarget;
+        const host = window.__agYtTapHost;
+        if (want || host) {
+          const path = (ev && typeof ev.composedPath === "function") ? ev.composedPath() : [ev && ev.target];
+          const hit = path.some((node) =>
+            node === want || node === host ||
+            (node && node.getAttribute && node.getAttribute("data-ag-yt-tap") === "1") ||
+            (want && node && want.contains && want.contains(node)) ||
+            (host && node && host.contains && host.contains(node))
+          );
+          if (hit) p.targetHitSeq = p.seq;
+        } else {
+          p.targetHitSeq = p.seq;
+        }
+      };
       for (const ev of ["pointerdown", "mousedown", "click", "touchstart", "focusin"]) {
         window.addEventListener(ev, onTap, true);
       }
@@ -2479,21 +2789,26 @@ async function ytArmTapProbe(tabId) {
   }).catch(() => null);
 }
 
-async function ytCheckTapProbe(tabId, seq) {
-  if (!seq) return true;
+async function ytCheckTapProbe(tabId, seq, requireTarget = false) {
+  if (!seq) return false;
   for (const waitMs of [25, 65]) {
     await YT_W(waitMs);
-    const seen = await ytExec(tabId, (targetSeq) => {
+    const seen = await ytExec(tabId, (targetSeq, strict) => {
       const p = window.__agYtTapProbe;
-      return Boolean(p && p.seenSeq >= targetSeq);
-    }, [seq]).catch(() => false);
+      if (!p) return false;
+      if (strict && (window.__agYtTapTarget || window.__agYtTapHost)) {
+        return p.targetHitSeq >= targetSeq;
+      }
+      return p.seenSeq >= targetSeq;
+    }, [seq, Boolean(requireTarget)]).catch(() => false);
     if (seen) return true;
   }
   return false;
 }
 
-async function ytTrustedTap(tabId, coords) {
+async function ytTrustedTap(tabId, coords, opts = {}) {
   if (!coords) return false;
+  const requireTarget = Boolean(opts && opts.requireTarget);
   const hasFrac = typeof coords.fx === "number" && Number.isFinite(coords.fx) && typeof coords.fy === "number" && Number.isFinite(coords.fy);
   const hasPx = typeof coords.x === "number" && Number.isFinite(coords.x) && typeof coords.y === "number" && Number.isFinite(coords.y);
   if (!hasFrac && !hasPx) return false;
@@ -2501,17 +2816,22 @@ async function ytTrustedTap(tabId, coords) {
   const fx = hasFrac ? Math.max(0.008, Math.min(0.992, coords.fx)) : null;
   const fy = hasFrac ? Math.max(0.008, Math.min(0.992, coords.fy)) : null;
 
-  // Temporarily yield touch-blocker ONLY for this AI programmatic tap, then immediately re-lock in finally
+  // Temporarily yield touch-blocker AND floating phone AI Lock pill ONLY for this AI programmatic tap, then restore in finally
   const setBlockerPass = async (pass) => {
     await ytExec(tabId, (p) => {
       const blk = document.getElementById("ag-yt-deep-lock-blocker");
-      if (!blk) return;
-      blk.dataset.agTapPass = p ? "1" : "0";
+      const pill = document.getElementById("ag-yt-deep-lock-pill");
       const s = window.__agYtDeepLock;
-      if (p) {
-        blk.style.pointerEvents = "none";
-      } else if (s && !s.pausedByUser && !s.unlockedByUser) {
-        blk.style.pointerEvents = "auto";
+      if (blk) {
+        blk.dataset.agTapPass = p ? "1" : "0";
+        if (p) {
+          blk.style.pointerEvents = "none";
+        } else if (s && !s.pausedByUser && !s.unlockedByUser) {
+          blk.style.pointerEvents = "auto";
+        }
+      }
+      if (pill) {
+        pill.style.pointerEvents = p ? "none" : "auto";
       }
     }, [pass]).catch(() => {});
   };
@@ -2528,11 +2848,11 @@ async function ytTrustedTap(tabId, coords) {
     if (hasFrac && chrome.antigem && typeof chrome.antigem.automation === "function") {
       try {
         await chrome.antigem.automation({ tabId, busy: true, locked: true, tap: { fx, fy } });
-        if (await ytCheckTapProbe(tabId, probe && probe.seq)) return true;
+        if (await ytCheckTapProbe(tabId, probe && probe.seq, requireTarget)) return true;
       } catch (_) {}
     }
 
-    // Fallback calibration only if fast native tap did not land
+    // Fallback calibration only if fast native tap did not land on target
     let shotDims = null;
     if (chrome.tabs && typeof chrome.tabs.captureVisibleTab === "function") {
       const tabInfo = await chrome.tabs.get(tabId).catch(() => null);
@@ -2555,7 +2875,7 @@ async function ytTrustedTap(tabId, coords) {
               buttons: type === "mousePressed" ? 1 : 0
             });
           }
-          return await ytCheckTapProbe(tabId, cdpProbe && cdpProbe.seq);
+          return await ytCheckTapProbe(tabId, cdpProbe && cdpProbe.seq, requireTarget);
         };
 
         let zoom = 1;
@@ -2578,7 +2898,7 @@ async function ytTrustedTap(tabId, coords) {
       try {
         const pxProbe = await ytArmTapProbe(tabId);
         await chrome.antigem.automation({ tabId, busy: true, locked: true, tap: { x: cssX, y: cssY, ...(hasFrac ? { fx, fy } : {}) } });
-        if (await ytCheckTapProbe(tabId, pxProbe && pxProbe.seq)) return true;
+        if (await ytCheckTapProbe(tabId, pxProbe && pxProbe.seq, requireTarget)) return true;
       } catch (_) {}
     }
 
@@ -2657,11 +2977,13 @@ async function ytWriteTextbox(tabId, selectors, text, dbg, { maxLen = 5000, labe
         const prioritized = [];
         const walkScopes = (root) => {
           if (!root) return;
-          try {
-            for (const d of root.querySelectorAll("ytcp-uploads-dialog, ytcp-video-metadata-details, ytcp-video-metadata-editor")) {
-              if (isVis(d)) prioritized.push(d);
-            }
-          } catch (_) {}
+          for (const sel of ["ytcp-uploads-dialog", "ytcp-video-metadata-details", "ytcp-video-metadata-editor"]) {
+            try {
+              for (const d of root.querySelectorAll(sel)) {
+                if (d.getAttribute("aria-hidden") !== "true" && isVis(d)) prioritized.push(d);
+              }
+            } catch (_) {}
+          }
           const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
           let n = tw.currentNode;
           while (n) { if (n.shadowRoot) walkScopes(n.shadowRoot); n = tw.nextNode(); }
@@ -3070,11 +3392,17 @@ async function ytSetThumbnail(tabId, thumbnailPath, opts = {}) {
       while (n) { if (n.shadowRoot) walkAll(sel, n.shadowRoot, acc); n = tw.nextNode(); }
       return acc;
     };
-    const ed = walkAll("ytcp-video-thumbnail-editor")[0];
+    const isOpenScope = (d) => d && d.getAttribute("aria-hidden") !== "true" && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
+    const activeScope = [...document.querySelectorAll("ytcp-uploads-dialog")].find(isOpenScope) ||
+      [...document.querySelectorAll("ytcp-video-metadata-editor")].find(isOpenScope) ||
+      [...document.querySelectorAll("tp-yt-paper-dialog")].find((d) => isOpenScope(d) && walkAll("ytcp-video-thumbnail-editor", d).length > 0) ||
+      document;
+    const eds = walkAll("ytcp-video-thumbnail-editor", activeScope);
+    const ed = eds[0] || walkAll("ytcp-video-thumbnail-editor")[0];
     const bodyTxt = ed ? (ed.innerText || "") : "";
     const blocked = /can['’]t change the thumbnail on your short|verify.*phone/i.test(bodyTxt);
     const scopedInputs = ed ? walkAll('input#file-loader[type="file"], input[type="file"]', ed.shadowRoot || ed) : [];
-    const fallbackInputs = walkAll('ytcp-video-thumbnail-editor input[type="file"], input#file-loader[type="file"]');
+    const fallbackInputs = walkAll('ytcp-video-thumbnail-editor input[type="file"], input#file-loader[type="file"]', activeScope);
     return {
       hasEditor: !!ed,
       blocked,
@@ -3090,31 +3418,7 @@ async function ytSetThumbnail(tabId, thumbnailPath, opts = {}) {
     return { ok: false, status: "thumbnail_input_not_found" };
   }
 
-  let pushed = await ytPushFileToInput(tabId, file, "direct", "image", "ytcp-video-thumbnail-editor");
-  if ((!pushed || !pushed.ok) && chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
-    const target = await ytGetElementCenterPoint(tabId, [
-      'ytcp-video-thumbnail-editor #select-button button',
-      'ytcp-video-thumbnail-editor button',
-      'ytcp-video-thumbnail-editor input#file-loader[type="file"]',
-      'ytcp-video-thumbnail-editor input[type="file"]'
-    ], "thumb");
-    if (target && target.ok) {
-      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles({
-        tabId,
-        files: [file.path],
-        selector: target.selector,
-        point: target.point,
-        method: "chooser",
-        timeoutMs: 15000
-      })).catch((e) => ({ error: e.message }));
-      if (up && !up.error) pushed = { ok: true, method: "antigem_chooser" };
-    }
-  }
-  if (!pushed || !pushed.ok) {
-    return { ok: false, status: "thumbnail_upload_failed", error: pushed && pushed.error };
-  }
-
-  const verified = await ytWaitFor(tabId, () => {
+  const waitThumbPreview = (timeoutMs = 5000) => ytWaitFor(tabId, () => {
     const walk = (sel, root = document) => {
       try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
@@ -3122,7 +3426,11 @@ async function ytSetThumbnail(tabId, thumbnailPath, opts = {}) {
       while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
       return null;
     };
-    const ed = walk("ytcp-video-thumbnail-editor");
+    const isOpenScope = (d) => d && d.getAttribute("aria-hidden") !== "true" && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
+    const activeScope = [...document.querySelectorAll("ytcp-uploads-dialog")].find(isOpenScope) ||
+      [...document.querySelectorAll("ytcp-video-metadata-editor")].find(isOpenScope) ||
+      document;
+    const ed = walk("ytcp-video-thumbnail-editor", activeScope) || walk("ytcp-video-thumbnail-editor");
     if (!ed) return { ok: true, preview_confirmed: false };
     const edRoot = ed.shadowRoot || ed;
     const txt = ed.innerText || "";
@@ -3132,14 +3440,58 @@ async function ytSetThumbnail(tabId, thumbnailPath, opts = {}) {
     const img = walk('img#img-with-fallback[src], img[src^="data:"], img[src^="blob:"], ytcp-thumbnail-uploader img[src]', edRoot);
     const hasUploadedThumb = Boolean(img && (img.naturalWidth > 0 || (img.src || "").startsWith("blob:") || (img.src || "").startsWith("data:")));
     return hasUploadedThumb ? { ok: true, preview_confirmed: true } : null;
-  }, [], 8000, 400);
+  }, [], timeoutMs, 350);
 
+  let pushed = null;
+  let verified = null;
+
+  // Tier 1 (Phone & Desktop): CDP DOM.setFileInputFiles directly onto thumbnail <input type="file"> inside Shadow DOM
+  const cdpThumb = await ytCdpSetFileInput(tabId, file.path, { acceptHint: "image", containerSelector: "ytcp-video-thumbnail-editor" });
+  if (cdpThumb && cdpThumb.ok) {
+    pushed = cdpThumb;
+    verified = await waitThumbPreview(4500);
+  }
+
+  // Tier 2: Direct DataTransfer onto thumbnail <input type="file">
+  if (!verified || (!verified.preview_confirmed && !verified.errorBanner)) {
+    const dtThumb = await ytPushFileToInput(tabId, file, "direct", "image", "ytcp-video-thumbnail-editor").catch((e) => ({ ok: false, error: e.message }));
+    if (dtThumb && dtThumb.ok) {
+      pushed = dtThumb;
+      verified = await waitThumbPreview(4500);
+    }
+  }
+
+  // Tier 3: Shadow-DOM-safe native AntiGem uploadFiles (method: "auto", point-safe without broken Light-DOM selector)
+  if ((!verified || (!verified.preview_confirmed && !verified.errorBanner)) && chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
+    const target = await ytGetElementCenterPoint(tabId, [
+      'ytcp-video-thumbnail-editor #select-button button',
+      'ytcp-video-thumbnail-editor #select-button',
+      'ytcp-video-thumbnail-editor button',
+      'ytcp-video-thumbnail-editor input#file-loader[type="file"]',
+      'ytcp-video-thumbnail-editor input[type="file"]'
+    ], "thumb");
+    if (target && target.ok && (target.selector || target.point)) {
+      const upOpts = { tabId, files: [file.path], method: "auto", timeoutMs: 15000 };
+      if (target.selector && target.inLightDom) upOpts.selector = target.selector;
+      if (target.point) upOpts.point = target.point;
+      const up = await ytWithBlockerPass(tabId, () => chrome.antigem.uploadFiles(upOpts)).catch((e) => ({ error: e.message }));
+      if (up && !up.error) {
+        pushed = { ok: true, method: "antigem_chooser" };
+        verified = await waitThumbPreview(5500);
+      }
+    }
+  }
+
+  if (!pushed || !pushed.ok) {
+    return { ok: false, status: "thumbnail_upload_failed", error: pushed && pushed.error };
+  }
   if (verified && verified.errorBanner) {
     return { ok: false, status: "thumbnail_warning", detail: verified.errorBanner };
   }
   return {
     ok: true,
     status: "uploaded",
+    method: pushed.method || "direct",
     file: file.filename,
     path: file.path,
     preview_confirmed: Boolean(verified && verified.preview_confirmed),
@@ -3914,7 +4266,10 @@ async function ytVerifyDetailsStep(tabId, expected = {}) {
       const st = getComputedStyle(el);
       return b.width > 12 && b.height > 8 && st.display !== "none" && st.visibility !== "hidden";
     };
-    const activeScope = document.querySelector("ytcp-uploads-dialog, ytcp-video-metadata-editor") || document;
+    const isOpenScope = (d) => d && d.getAttribute("aria-hidden") !== "true" && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
+    const activeScope = [...document.querySelectorAll("ytcp-uploads-dialog")].find(isOpenScope) ||
+      [...document.querySelectorAll("ytcp-video-metadata-editor")].find(isOpenScope) ||
+      document;
     const walk = (sel, root = activeScope) => {
       const all = walkAll(sel, root);
       return (all.find(isVis) || all[0]) || (root !== document ? walkAll(sel, document).find(isVis) || walkAll(sel, document)[0] : null);
@@ -4024,13 +4379,16 @@ async function ytHandleVideoElements(tabId, opts) {
       const addBtn = await ytClickDeep(tabId, ['#subtitles-button ytcp-button', '#subtitles-button', 'ytcp-video-elements-section ytcp-button'], "^Add$");
       if (addBtn.clicked) {
         await YT_W(1200);
-        const upFile = await ytClickDeep(tabId, ['ytcp-captions-upload-dialog ytcp-button', 'tp-yt-paper-dialog ytcp-button', 'div[role="button"]'], "Upload file");
+        const upFile = await ytClickDeep(tabId, ['ytcp-captions-upload-dialog ytcp-button', 'tp-yt-paper-dialog:not([aria-hidden="true"]) ytcp-button', 'div[role="button"]'], "Upload file");
         if (upFile.clicked) {
           await YT_W(600);
           await ytClickDeep(tabId, ['tp-yt-paper-radio-button', 'ytcp-button'], "With timing").catch(() => {});
           await ytClickDeep(tabId, ['#confirm-button', 'ytcp-button'], "^Continue$").catch(() => {});
           await YT_W(700);
-          const pushed = await ytPushFileToInput(tabId, srtFile, "direct", "");
+          let pushed = await ytCdpSetFileInput(tabId, srtFile.path, { containerSelector: "ytcp-captions-upload-dialog" });
+          if (!pushed || !pushed.ok) {
+            pushed = await ytPushFileToInput(tabId, srtFile, "direct", "");
+          }
           await YT_W(1200);
           await ytClickDeep(tabId, ['#save-button', 'ytcp-button'], "^Done$").catch(() => {});
           res.subtitles = pushed && pushed.ok ? { ok: true, file: srtFile.filename } : { ok: false, status: "srt_input_not_found" };
@@ -4235,7 +4593,7 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
       return null;
     };
     const dt = walk('#datepicker-trigger, ytcp-date-picker ytcp-text-dropdown-trigger');
-    const di = walk('ytcp-date-picker tp-yt-paper-dialog input, ytcp-date-picker input, tp-yt-paper-dialog input[aria-label*="date" i], tp-yt-iron-input input');
+    const di = walk('ytcp-date-picker tp-yt-paper-dialog:not([aria-hidden="true"]) input, ytcp-date-picker input, tp-yt-paper-dialog:not([aria-hidden="true"]) input[aria-label*="date" i], tp-yt-iron-input input');
     return {
       triggerText: dt ? (dt.innerText || dt.textContent || "").replace(/\s+/g, " ").trim() : "",
       inputVal: di ? (di.value || "").trim() : "",
@@ -4260,7 +4618,7 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
           while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
           return null;
         };
-        const inp = walk('ytcp-date-picker tp-yt-paper-dialog input, ytcp-date-picker input, tp-yt-paper-dialog input[aria-label*="date" i], tp-yt-iron-input input');
+        const inp = walk('ytcp-date-picker tp-yt-paper-dialog:not([aria-hidden="true"]) input, ytcp-date-picker input, tp-yt-paper-dialog:not([aria-hidden="true"]) input[aria-label*="date" i], tp-yt-iron-input input');
         if (!inp) return null;
         try { inp.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); } catch (_) {}
         const v = window.visualViewport;
@@ -4295,7 +4653,7 @@ async function ytSetSchedule(tabId, ms, dbg, premiere = false) {
               while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
               return null;
             };
-            const inp = walk('ytcp-date-picker tp-yt-paper-dialog input, ytcp-date-picker input, tp-yt-paper-dialog input[aria-label*="date" i], tp-yt-iron-input input');
+            const inp = walk('ytcp-date-picker tp-yt-paper-dialog:not([aria-hidden="true"]) input, ytcp-date-picker input, tp-yt-paper-dialog:not([aria-hidden="true"]) input[aria-label*="date" i], tp-yt-iron-input input');
             if (!inp) return;
             inp.focus({ preventScroll: true });
             const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -4633,10 +4991,11 @@ async function ytPublish(rawArgs = {}) {
       let assignedVideoUrl = null;
       let assignedVideoId = null;
 
-      // Ensure Studio is loaded, signed in, and confirmed channel matches
+      // Ensure Studio is loaded, mobile interstitial dismissed, signed in, and confirmed channel matches
       await ytDeepLockUpdateStage(tabId, "Verifying Studio Session", { uploadActive: true });
       const live = await ytExec(tabId, () => location.href).catch(() => "");
       if (!isYouTubeStudioUrl(live)) await ytNavigate(tabId, studioUrl);
+      await ytDismissMobileStudioInterstitial(tabId).catch(() => {});
       await ytDeepLockAssert(tabId, channelId);
       await ytRequireReadySession({ openBrowser: false, requireConfirmed: cfg.require_channel_confirmation });
 
@@ -4644,39 +5003,80 @@ async function ytPublish(rawArgs = {}) {
       await ytClickDeep(tabId, ['ytcp-uploads-dialog #close-button', 'ytcp-uploads-dialog [aria-label="Close"]']).catch(() => {});
       await YT_W(400);
 
-      // Open Create -> Upload videos if file picker isn't already visible
-      const pickerOpen = await ytExec(tabId, () => {
+      // Open Create -> Upload videos if an open upload dialog file picker isn't already visible
+      const isUploadPickerOpen = () => ytExec(tabId, () => {
         const walk = (sel, root = document) => {
+          if (!root) return null;
           try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
           const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
           let n = tw.currentNode;
           while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
           return null;
         };
-        return !!walk("ytcp-uploads-file-picker");
-      });
-
-      if (!pickerOpen) {
-        let directUpload = await ytClickDeep(tabId, ['#upload-icon', '#upload-button', 'ytcp-icon-button[aria-label*="Upload videos" i]'], "Upload videos", { blurFirst: true, preferTrustedTap: true });
-        if (!directUpload.clicked) {
-          const createRes = await ytClickDeep(tabId, [
-            '#create-icon', 'ytcp-button#create-icon', 'ytcp-button#create-button',
-            'ytcp-button', 'button[aria-label*="Create" i]', '[aria-label="Create"]'
-          ], "^Create$", { blurFirst: true, preferTrustedTap: true });
-          if (!createRes.clicked) throw new Error("YouTube Studio Create button not found.");
-          await ytWaitFor(tabId, () => {
-            const items = document.querySelectorAll('tp-yt-paper-item#text-item-0, [test-id="upload-beta"], ytcp-text-menu tp-yt-paper-item');
-            return items.length ? { ok: true } : null;
-          }, [], 2500, 180);
-          const uploadRes = await ytClickDeep(tabId, [
-            'tp-yt-paper-item#text-item-0', '[test-id="upload-beta"]', 'tp-yt-paper-item', 'ytcp-text-menu tp-yt-paper-item'
-          ], "Upload video", { blurFirst: true, preferTrustedTap: true });
-          if (!uploadRes.clicked) throw new Error("Upload videos menu item not found.");
+        const isOpenDialog = (d) => {
+          if (!d || d.getAttribute("aria-hidden") === "true") return false;
+          const st = getComputedStyle(d);
+          const b = d.getBoundingClientRect();
+          return st.display !== "none" && st.visibility !== "hidden" && b.width > 40 && b.height > 40;
+        };
+        const dlg = document.querySelector("ytcp-uploads-dialog");
+        if (dlg && isOpenDialog(dlg) && walk('ytcp-uploads-file-picker, #select-files-button, input[type="file"]', dlg)) return true;
+        for (const pd of document.querySelectorAll("tp-yt-paper-dialog")) {
+          if (isOpenDialog(pd) && walk('#select-files-button, input[type="file"]', pd)) return true;
         }
-        await ytWaitFor(tabId, () => {
-          const dlg = document.querySelector("ytcp-uploads-dialog");
-          return dlg && (dlg.querySelector("ytcp-uploads-file-picker") || dlg.shadowRoot?.querySelector("ytcp-uploads-file-picker")) ? { ok: true } : null;
-        }, [], 3500, 200);
+        return false;
+      }).catch(() => false);
+
+      const waitUploadModalOpen = (timeoutMs = 10000) => ytWaitFor(tabId, () => {
+        const walk = (sel, root = document) => {
+          if (!root) return null;
+          try { const d = root.querySelector(sel); if (d) return d; } catch (_) {}
+          const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+          let n = tw.currentNode;
+          while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
+          return null;
+        };
+        const isOpenDialog = (d) => d && d.getAttribute("aria-hidden") !== "true" && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
+        const dlg = document.querySelector("ytcp-uploads-dialog");
+        if (dlg && isOpenDialog(dlg) && walk('ytcp-uploads-file-picker, #select-files-button, input[type="file"]', dlg)) return { ok: true };
+        for (const pd of document.querySelectorAll("tp-yt-paper-dialog")) {
+          if (isOpenDialog(pd) && walk('#select-files-button, input[type="file"]', pd)) return { ok: true };
+        }
+        return null;
+      }, [], timeoutMs, 300);
+
+      let pickerOpen = await isUploadPickerOpen();
+      if (!pickerOpen) {
+        let directUpload = await ytClickDeep(tabId, ['#upload-icon', '#upload-button', 'ytcp-icon-button[aria-label*="Upload" i]'], null, { blurFirst: true, preferTrustedTap: true });
+        if (!directUpload.clicked) {
+          let createRes = await ytClickDeep(tabId, [
+            '#create-icon', 'ytcp-button#create-icon', 'ytcp-button#create-button',
+            'button[aria-label*="Create" i]', '[aria-label="Create"]'
+          ], null, { blurFirst: true, preferTrustedTap: true });
+          if (!createRes.clicked) {
+            createRes = await ytClickDeep(tabId, ['ytcp-button', 'button'], "\\bCreate\\b", { blurFirst: true, preferTrustedTap: true });
+          }
+          if (createRes.clicked) {
+            await ytWaitFor(tabId, () => {
+              const items = document.querySelectorAll('tp-yt-paper-item#text-item-0, [test-id="upload-beta"], ytcp-text-menu tp-yt-paper-item');
+              return items.length ? { ok: true } : null;
+            }, [], 3000, 180);
+            const uploadRes = await ytClickDeep(tabId, [
+              'tp-yt-paper-item#text-item-0', '[test-id="upload-beta"]', 'tp-yt-paper-item', 'ytcp-text-menu tp-yt-paper-item'
+            ], "Upload video", { blurFirst: true, preferTrustedTap: true });
+            if (!uploadRes.clicked) {
+              await ytClickDeep(tabId, ['tp-yt-paper-item#text-item-0', '[test-id="upload-beta"]'], null, { blurFirst: true, preferTrustedTap: false }).catch(() => {});
+            }
+          }
+        }
+        let modalOpened = await waitUploadModalOpen(6000);
+        // Phone/desktop fallback: Studio's ?d=ud URL opens the Upload dialog directly if header buttons were collapsed or localized
+        if (!modalOpened || !modalOpened.ok) {
+          const directDialogUrl = channelId ? `${YT_ORIGIN}/channel/${channelId}/videos/upload?d=ud` : `${YT_ORIGIN}/?d=ud`;
+          await ytNavigate(tabId, directDialogUrl);
+          await ytDismissMobileStudioInterstitial(tabId).catch(() => {});
+          modalOpened = await waitUploadModalOpen(10000);
+        }
       }
 
       // Step 0: Attach video file
@@ -4931,7 +5331,7 @@ async function ytPublish(rawArgs = {}) {
       // Wait for confirmation modal or dialog close (never auto-retry after clicking Publish/Save)
       try {
         await YT_W(1100);
-        await ytClickDeep(tabId, ['ytcp-video-share-dialog #close-button', 'tp-yt-paper-dialog #close-button', 'ytcp-button'], "^Close$").catch(() => {});
+        await ytClickDeep(tabId, ['ytcp-video-share-dialog #close-button', 'tp-yt-paper-dialog:not([aria-hidden="true"]) #close-button', 'ytcp-button'], "^Close$").catch(() => {});
         await YT_W(350);
       } catch (postErr) {
         const e = new Error(`Upload was submitted but confirmation failed: ${postErr.message}`);
@@ -5154,7 +5554,7 @@ async function ytUpdateVideo(rawArgs = {}) {
           result.privacy_status = vr.clicked && vr.checked ? "success" : "failed";
           if (!vr.clicked || !vr.checked) result.errors.privacy_status = `visibility option ${vName} not selected`;
         }
-        await ytClickDeep(tabId, ['ytcp-video-visibility-select #save-button', 'tp-yt-paper-dialog #save-button', '#done-button', 'ytcp-button'], "^(Done|Save)$", { blurFirst: true, preferTrustedTap: true }).catch(() => {});
+        await ytClickDeep(tabId, ['ytcp-video-visibility-select #save-button', 'tp-yt-paper-dialog:not([aria-hidden="true"]) #save-button', '#done-button', 'ytcp-button'], "^(Done|Save)$", { blurFirst: true, preferTrustedTap: true }).catch(() => {});
         await ytWaitFor(tabId, () => {
           const walk = (sel, root = document) => {
             try { const d = root.querySelector(sel); if (d && d.getBoundingClientRect().width > 10 && getComputedStyle(d).display !== "none") return d; } catch (_) {}
@@ -5163,7 +5563,7 @@ async function ytUpdateVideo(rawArgs = {}) {
             while (n) { if (n.shadowRoot) { const r = walk(sel, n.shadowRoot); if (r) return r; } n = tw.nextNode(); }
             return null;
           };
-          return !walk('ytcp-video-visibility-select #save-button, tp-yt-paper-dialog ytcp-video-visibility-select') ? { ok: true } : null;
+          return !walk('ytcp-video-visibility-select #save-button, tp-yt-paper-dialog:not([aria-hidden="true"]) ytcp-video-visibility-select') ? { ok: true } : null;
         }, [], 3500, 200);
       } else {
         result.errors.visibility = "visibility selector not found on Edit page";
@@ -5216,7 +5616,10 @@ async function ytUpdateVideo(rawArgs = {}) {
           await ytClickDeep(tabId, ['tp-yt-paper-radio-button', 'ytcp-button'], "With timing").catch(() => {});
           await ytClickDeep(tabId, ['#confirm-button', 'ytcp-button'], "^Continue$").catch(() => {});
           await YT_W(700);
-          const pushed = await ytPushFileToInput(tabId, srtFile, "direct", "");
+          let pushed = await ytCdpSetFileInput(tabId, srtFile.path, { containerSelector: "ytcp-captions-upload-dialog" });
+          if (!pushed || !pushed.ok) {
+            pushed = await ytPushFileToInput(tabId, srtFile, "direct", "");
+          }
           await YT_W(1200);
           await ytClickDeep(tabId, ['#publish-button', '#save-button', 'ytcp-button'], "^(Publish|Done|Save)$").catch(() => {});
           result.subtitles_status = pushed && pushed.ok ? "success" : "failed";

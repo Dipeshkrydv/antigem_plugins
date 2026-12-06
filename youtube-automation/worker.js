@@ -22,7 +22,7 @@ importScripts("youtube-seo-advanced.js");
 importScripts("youtube-creator-suite.js");
 
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "1.9.0" });
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "2.0.1" });
 
 const DEEPX_TOOLS = new Set([
   "deepx_generate",
@@ -40,7 +40,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "2.0.0";
+const PLUGIN_VERSION = "2.0.1";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();
@@ -236,24 +236,33 @@ function classifyYouTubeVideoFormat({
 async function autoDiscoverLatestMedia(preferVideo = false) {
   if (!chrome.antigem || typeof chrome.antigem.listFiles !== "function") return null;
   const searchDirs = [
-    "~/flow-media",
-    "~/yt-thumbs",
-    "/sdcard/Download/AntiGem",
-    "/storage/emulated/0/Download/AntiGem",
-    "/sdcard/Download",
-    "/storage/emulated/0/Download",
-    "/sdcard/Pictures",
-    "/sdcard/DCIM/Camera",
-    "~/Downloads",
-    "~/Desktop",
-    "~/Movies",
-    "~/Pictures"
+    { path: "~/flow-media", recursive: false },
+    { path: "~/yt-thumbs", recursive: false },
+    { path: "~/.antigem/uploads", recursive: true },
+    { path: "/sdcard/Download/AntiGem", recursive: false },
+    { path: "/storage/emulated/0/Download/AntiGem", recursive: false },
+    { path: "/sdcard/Download", recursive: false },
+    { path: "/storage/emulated/0/Download", recursive: false },
+    { path: "/sdcard/Movies", recursive: false },
+    { path: "/storage/emulated/0/Movies", recursive: false },
+    { path: "/sdcard/DCIM/Camera", recursive: false },
+    { path: "/storage/emulated/0/DCIM/Camera", recursive: false },
+    { path: "/sdcard/DCIM/ScreenRecorder", recursive: false },
+    { path: "/storage/emulated/0/DCIM/ScreenRecorder", recursive: false },
+    { path: "/sdcard/Videos", recursive: false },
+    { path: "/storage/emulated/0/Videos", recursive: false },
+    { path: "/sdcard/Pictures", recursive: false },
+    { path: "/storage/emulated/0/Pictures", recursive: false },
+    { path: "~/Downloads", recursive: false },
+    { path: "~/Desktop", recursive: false },
+    { path: "~/Movies", recursive: false },
+    { path: "~/Pictures", recursive: false }
   ];
   const validExts = preferVideo ? YT_SUPPORTED_VIDEO_EXTS : YT_SUPPORTED_IMAGE_EXTS;
   let best = null;
-  for (const dir of searchDirs) {
+  for (const item of searchDirs) {
     try {
-      const entries = await chrome.antigem.listFiles({ path: dir, recursive: false, limit: 200 });
+      const entries = await chrome.antigem.listFiles({ path: item.path, recursive: item.recursive, limit: 200 });
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
         if (!entry || !entry.isFile || entry.isDirectory) continue;
@@ -311,7 +320,19 @@ async function resolveLocalFile(rawPath, preferVideo = false) {
       `~/Downloads/${trimmed}`,
       `~/Desktop/${trimmed}`,
       `/sdcard/Download/AntiGem/${trimmed}`,
-      `/sdcard/Download/${trimmed}`
+      `/storage/emulated/0/Download/AntiGem/${trimmed}`,
+      `/sdcard/Download/${trimmed}`,
+      `/storage/emulated/0/Download/${trimmed}`,
+      `/sdcard/Movies/${trimmed}`,
+      `/storage/emulated/0/Movies/${trimmed}`,
+      `/sdcard/DCIM/Camera/${trimmed}`,
+      `/storage/emulated/0/DCIM/Camera/${trimmed}`,
+      `/sdcard/DCIM/ScreenRecorder/${trimmed}`,
+      `/storage/emulated/0/DCIM/ScreenRecorder/${trimmed}`,
+      `/sdcard/Videos/${trimmed}`,
+      `/storage/emulated/0/Videos/${trimmed}`,
+      `/sdcard/Pictures/${trimmed}`,
+      `/storage/emulated/0/Pictures/${trimmed}`
     );
   }
 
@@ -1850,10 +1871,12 @@ function deepxNext(res) {
 }
 
 async function ytDeepxGenerate(kind, args = {}) {
-  // Never call external MeiGen generation — MeiGen blueprints are prompt-engineering only; all rendering goes through DeepX Google Flow Standard Mode.
+  // Never call external MeiGen generation — MeiGen blueprints are prompt-engineering only; rendering goes through built-in DeepX Google Flow (Standard Mode first, optional Agent fallback, plus local keyframe/gradient compositor fallback so the pipeline never stalls).
+  const reqMode = String(args.generation_mode || "standard").toLowerCase() === "agent" ? "agent" : "standard";
+  const allowFallback = kind === "thumbnail" ? args.auto_fallback !== false : Boolean(args.auto_fallback);
   const common = {
-    generation_mode: "standard",
-    auto_fallback: false,
+    generation_mode: reqMode,
+    auto_fallback: allowFallback,
     dry_run: Boolean(args.dry_run),
     download: args.download !== undefined ? Boolean(args.download) : true,
     wait_seconds: args.wait_seconds ?? 20
@@ -1861,6 +1884,42 @@ async function ytDeepxGenerate(kind, args = {}) {
   if (kind === "thumbnail") {
     const aspect = args.aspect_ratio === "9:16" ? "9:16" : "16:9";
     const abCount = Number(args.ab_count) || 1;
+    const accent = String(args.accent_color || "yellow").toLowerCase();
+    const pos = args.position ? ` --position ${args.position}` : "";
+    const buildFallbackCmd = (hook, slug) => {
+      const safeHook = String(hook || "WATCH THIS").replace(/"/g, '\\"');
+      if (args.video_path) {
+        return `python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py --video "${args.video_path}" --text "${safeHook}" --aspect ${aspect} --accent-color ${accent}${pos} --out ~/yt-thumbs/${slug}_final.jpg`;
+      }
+      return `python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py --gradient --text "${safeHook}" --aspect ${aspect} --accent-color ${accent}${pos} --out ~/yt-thumbs/${slug}_final.jpg`;
+    };
+    const buildCompositeCmd = (imgPath, hook, slug) => {
+      const safeHook = String(hook || "WATCH THIS").replace(/"/g, '\\"');
+      return `python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py --image "${imgPath || "<flow_image_path>"}" --text "${safeHook}" --aspect ${aspect} --accent-color ${accent}${pos} --out ~/yt-thumbs/${slug}_final.jpg`;
+    };
+    const runFlowWithFallback = async (genPayload) => {
+      let res = null;
+      let firstErr = null;
+      try {
+        res = await DEEPX.deepxGenerate(genPayload);
+      } catch (e) {
+        firstErr = e.message || String(e);
+      }
+      const failedFirst = !res || res.status === "failed" || (!res.job_id && res.action_required !== "LOGIN_REQUIRED");
+      if (failedFirst && allowFallback && genPayload.generation_mode === "standard" && !genPayload.dry_run && res?.action_required !== "LOGIN_REQUIRED") {
+        try {
+          const agentRes = await DEEPX.deepxGenerate({ ...genPayload, generation_mode: "agent", auto_fallback: false });
+          if (agentRes && agentRes.status !== "failed") {
+            return { res: agentRes, usedAgentFallback: true, firstErr: firstErr || res?.error || null };
+          }
+          firstErr = [firstErr || res?.error, agentRes?.error].filter(Boolean).join(" | ");
+        } catch (e2) {
+          firstErr = [firstErr || res?.error, e2.message || String(e2)].filter(Boolean).join(" | ");
+        }
+      }
+      return { res, usedAgentFallback: false, firstErr: firstErr || res?.error || null };
+    };
+
     if (!args.prompt && abCount > 1) {
       const ab = buildYtThumbnailABPrompts({
         topic: args.topic,
@@ -1875,16 +1934,36 @@ async function ytDeepxGenerate(kind, args = {}) {
         count: abCount,
         aspect_ratio: aspect
       });
-      const res = await DEEPX.deepxGenerate({
+      const hook0 = ab.variants?.[0]?.title_hook || normalizeThumbHook(args.title_hook, args.topic);
+      const slug0 = String(args.topic || "thumb").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28) || "thumb";
+      const { res, usedAgentFallback, firstErr } = await runFlowWithFallback({
         ...common,
         prompts: ab.deepx_batch_prompts,
         media_type: "image",
         aspect_ratio: aspect,
         image_model: YT_IMAGE_MODEL(args.model)
       });
+      if (!res || res.status === "failed" || res.action_required === "LOGIN_REQUIRED") {
+        return {
+          ...(res || {}),
+          success: false,
+          flow_failed: true,
+          fallback_available: true,
+          error: firstErr || res?.message || "Google Flow thumbnail generation failed.",
+          recommended_hook: hook0,
+          fallback_compositor_command: buildFallbackCmd(hook0, slug0),
+          ab_mode: true,
+          ab_variants: ab.variants.map((v) => ({ variant_id: v.variant_id, direction: v.direction, archetype: v.archetype, style_mode: v.style_mode, compositor_command: v.compositor_command })),
+          thumbnail_prompts: ab.deepx_batch_prompts,
+          next_step: "Google Flow did not complete the thumbnail; run fallback_compositor_command immediately to extract a sharp video keyframe (or styled studio gradient) with bold YouTube typography so the upload pipeline never stalls."
+        };
+      }
       return deepxNext({
         ...res,
+        used_agent_fallback: usedAgentFallback,
         ab_mode: true,
+        recommended_hook: hook0,
+        fallback_compositor_command: buildFallbackCmd(hook0, slug0),
         ab_variants: ab.variants.map((v) => ({ variant_id: v.variant_id, direction: v.direction, archetype: v.archetype, style_mode: v.style_mode, compositor_command: v.compositor_command })),
         thumbnail_prompts: ab.deepx_batch_prompts
       });
@@ -1902,19 +1981,45 @@ async function ytDeepxGenerate(kind, args = {}) {
       color_palette: args.color_palette,
       aspect_ratio: aspect
     });
-    const res = await DEEPX.deepxGenerate({
+    const slug = String(args.topic || args.prompt || "thumb").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28) || "thumb";
+    const { res, usedAgentFallback, firstErr } = await runFlowWithFallback({
       ...common,
       prompt: args.prompt || spec.ai_image_model_prompt,
       media_type: "image",
       aspect_ratio: aspect,
       image_model: YT_IMAGE_MODEL(args.model)
     });
-    return deepxNext({
+    if (!res || res.status === "failed" || res.action_required === "LOGIN_REQUIRED") {
+      return {
+        ...(res || {}),
+        success: false,
+        flow_failed: true,
+        fallback_available: true,
+        error: firstErr || res?.message || "Google Flow thumbnail generation failed.",
+        recommended_hook: spec.title_hook,
+        thumbnail_prompt: args.prompt || spec.ai_image_model_prompt,
+        compositor_command: buildCompositeCmd("<flow_image_path>", spec.title_hook, slug),
+        fallback_compositor_command: buildFallbackCmd(spec.title_hook, slug),
+        technical_blueprint: spec.technical_blueprint,
+        next_step: "Google Flow did not complete the thumbnail; run fallback_compositor_command immediately to extract a sharp video keyframe (or styled studio gradient) with bold YouTube typography so the upload pipeline never stalls."
+      };
+    }
+    const baseImgPath = res?.files?.[0]?.path || "<flow_image_path>";
+    const compCmd = buildCompositeCmd(baseImgPath, spec.title_hook, slug);
+    const out = deepxNext({
       ...res,
+      used_agent_fallback: usedAgentFallback,
+      recommended_hook: spec.title_hook,
       thumbnail_prompt: args.prompt || spec.ai_image_model_prompt,
-      compositor_command: spec.compositor_command,
+      compositor_command: compCmd,
+      fallback_compositor_command: buildFallbackCmd(spec.title_hook, slug),
+      post_process_recommended: Boolean(args.no_text || args.text_mode === "clean_artwork"),
       technical_blueprint: spec.technical_blueprint
     });
+    if (res?.files?.[0]?.path) {
+      out.next_step = `Run compositor_command to apply crisp bold YouTube typography at exact 1280x720 (<2MB): ${compCmd}`;
+    }
+    return out;
   }
   return deepxNext(await DEEPX.deepxGenerate({
     ...common,

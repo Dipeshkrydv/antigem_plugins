@@ -143,9 +143,9 @@ async function bsEvalTool(args = {}) {
 // File binding: catch the composer's (often detached) <input type=file> when its
 // button is clicked, then hand it real File objects built in the page. No native taps.
 // ---------------------------------------------------------------------------
-const BS_CHUNK = 3 * 1024 * 1024;
-const BS_BIG_FILE = 80 * 1024 * 1024; // above this, stream via AntiGem's file chooser instead of base64
-let BS_FORCE_CHOOSER = false; // base64 chars per transfer (multiple of 4)
+const BS_CHUNK = 1024 * 1024; // 1 MiB base64 chunk (Android WebView IPC safe, multiple of 4)
+const BS_BIG_FILE = 18 * 1024 * 1024; // above 18 MiB on phone, use CDP DOM.setFileInputFiles / AntiGem native chooser instead of base64
+let BS_FORCE_CHOOSER = false;
 
 async function bsClickByText(tabId, regexSrc, { scopeSel = "", exact = false } = {}) {
   return await bsExec(tabId, (src, scope, ex) => {
@@ -181,6 +181,52 @@ async function bsRestoreFileCapture(tabId) {
   }).catch(() => {});
 }
 
+async function bsCdpSetCapturedFiles(tabId, files) {
+  const filePaths = (files || []).map((f) => f && f.path).filter(Boolean);
+  if (!filePaths.length) return { ok: false, error: "no_file_paths" };
+  const attached = await ensureDebuggerAttached(tabId);
+  if (!attached) return { ok: false, error: "debugger_unavailable" };
+  try {
+    await chrome.debugger.sendCommand({ tabId }, "DOM.enable", {}).catch(() => {});
+    const evalObj = await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", {
+      expression: "window.__agBsCap || [...document.querySelectorAll('div[role=\"dialog\"]:not([aria-hidden=\"true\"]) input[type=\"file\"], input[type=\"file\"]')].pop() || null",
+      returnByValue: false
+    });
+    const objectId = evalObj && evalObj.result && evalObj.result.objectId;
+    if (!objectId) return { ok: false, error: "no_file_input" };
+    const info = await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+      objectId,
+      functionDeclaration: "function(){ return { multiple: Boolean(this.multiple), accept: this.accept || '', detached: !document.contains(this) }; }",
+      returnByValue: true
+    }).catch(() => null);
+    const meta = (info && info.result && info.result.value) || {};
+    const bindPaths = meta.multiple ? filePaths : [filePaths[0]];
+    await chrome.debugger.sendCommand({ tabId }, "DOM.setFileInputFiles", {
+      objectId,
+      files: bindPaths
+    });
+    const check = await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+      objectId,
+      functionDeclaration: "function(){ const f = this.files && this.files[0]; return { count: this.files ? this.files.length : 0, size: f ? f.size : 0 }; }",
+      returnByValue: true
+    }).catch(() => null);
+    const val = check && check.result && check.result.value;
+    if (val && val.count > 0 && val.size === 0) {
+      await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
+        objectId,
+        functionDeclaration: "function(){ try { this.value = ''; } catch (_) {} }",
+        returnByValue: true
+      }).catch(() => {});
+      return { ok: false, error: "cdp_file_unreadable_in_webview" };
+    }
+    return { ok: true, method: "cdp_captured_input", count: (val && val.count) || bindPaths.length, accept: meta.accept || "", multiple: Boolean(meta.multiple), detached: Boolean(meta.detached) };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err || "cdp_set_file_failed") };
+  } finally {
+    await releaseDebugger(tabId);
+  }
+}
+
 /** Streams local files into the page and assigns them to the captured input. */
 async function bsPushFilesToCapturedInput(tabId, files) {
   await bsExec(tabId, () => { window.__agBsBuf = []; });
@@ -192,9 +238,13 @@ async function bsPushFilesToCapturedInput(tabId, files) {
     for (let off = 0; off < b64.length; off += BS_CHUNK) {
       const part = b64.slice(off, off + BS_CHUNK);
       await bsExec(tabId, (idx, p) => {
-        const bin = atob(p); const u = new Uint8Array(bin.length);
-        for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
-        (window.__agBsBuf[idx] = window.__agBsBuf[idx] || []).push(u);
+        if (typeof Uint8Array.fromBase64 === "function") {
+          (window.__agBsBuf[idx] = window.__agBsBuf[idx] || []).push(Uint8Array.fromBase64(p));
+        } else {
+          const bin = atob(p); const u = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+          (window.__agBsBuf[idx] = window.__agBsBuf[idx] || []).push(u);
+        }
       }, [i, part]);
     }
   }
@@ -206,8 +256,8 @@ async function bsPushFilesToCapturedInput(tabId, files) {
     window.__agBsBuf = [];
     const pick = inp.multiple ? dt.files : (() => { const d = new DataTransfer(); d.items.add(dt.files[0]); return d.files; })();
     inp.files = pick;
-    inp.dispatchEvent(new Event("input", { bubbles: true }));
-    inp.dispatchEvent(new Event("change", { bubbles: true }));
+    inp.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    inp.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     return { ok: true, count: inp.files.length, accept: inp.accept, multiple: inp.multiple, detached: !document.contains(inp) };
   }, [files.map(f => ({ filename: f.filename, mimeType: f.mimeType }))]);
 }
@@ -219,15 +269,30 @@ async function bsAttachFiles(tabId, triggerRegex, rawPaths, { preferVideo = fals
   let total = 0;
   for (const f of files) { let sz = f.size; if (!sz && chrome.antigem.stat) sz = (await chrome.antigem.stat({ path: f.path }).catch(() => ({}))).size || 0; total += sz || 0; }
   if ((total > BS_BIG_FILE || BS_FORCE_CHOOSER) && chrome.antigem && typeof chrome.antigem.uploadFiles === "function" && !triggerRegex.startsWith("css:")) {
-    // Large video: let AntiGem answer the site's own file chooser with the path (streams from disk).
+    // Large video on phone: let AntiGem answer the site's own file chooser with the path (streams from disk, point-safe).
     const marked = await bsExec(tabId, (src) => {
       const re = new RegExp(src, "i");
       document.querySelectorAll("[data-ag-upload]").forEach(e => e.removeAttribute("data-ag-upload"));
       const el = [...document.querySelectorAll('[role="button"],button,a,label')].find(e => re.test((e.getAttribute("aria-label") || e.innerText || "").trim()) && e.getBoundingClientRect().width > 2 && !e.closest('[aria-hidden="true"]') && e.getAttribute("aria-disabled") !== "true");
-      if (!el) return false; el.setAttribute("data-ag-upload", "1"); el.scrollIntoView({ block: "center" }); return true;
+      if (!el) return null;
+      el.setAttribute("data-ag-upload", "1");
+      el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      const v = window.visualViewport;
+      const vw = Math.max(1, (v && v.width) || window.innerWidth || 1280);
+      const vh = Math.max(1, (v && v.height) || window.innerHeight || 800);
+      const ox = (v && v.offsetLeft) || 0;
+      const oy = (v && v.offsetTop) || 0;
+      return {
+        inLightDom: Boolean(document.querySelector('[data-ag-upload="1"]')),
+        point: r.width > 1 && r.height > 1 ? { fx: Math.min(0.992, Math.max(0.008, (r.left + r.width / 2 - ox) / vw)), fy: Math.min(0.992, Math.max(0.008, (r.top + r.height / 2 - oy) / vh)) } : undefined
+      };
     }, [triggerRegex]);
     if (marked) {
-      const up = await chrome.antigem.uploadFiles({ tabId, files: files.map(f => f.path), selector: '[data-ag-upload="1"]', method: "chooser", timeoutMs: 15000 }).catch(e => ({ error: e.message }));
+      const upOpts = { tabId, files: files.map(f => f.path), method: "auto", timeoutMs: 20000 };
+      if (marked.inLightDom) upOpts.selector = '[data-ag-upload="1"]';
+      if (marked.point) upOpts.point = marked.point;
+      const up = await chrome.antigem.uploadFiles(upOpts).catch(e => ({ error: e.message }));
       if (up && !up.error) return { ok: true, method: "antigem_chooser", files: files.map(f => f.filename), bytes: total };
     }
   }
@@ -242,17 +307,25 @@ async function bsAttachFiles(tabId, triggerRegex, rawPaths, { preferVideo = fals
     for (let i = 0; i < 25; i++) {
       await sleep(200);
       const has = await bsExec(tabId, (n) => { if (window.__agBsCap) return true; const all = [...document.querySelectorAll('input[type="file"]')]; if (all.length > n) { window.__agBsCap = all[all.length - 1]; return true; } return false; }, [before]);
-      if (has) { res = await bsPushFilesToCapturedInput(tabId, files); break; }
+      if (has) {
+        // Tier 1 (Any file size on Android phone & Desktop, zero base64 RAM crash): CDP DOM.setFileInputFiles
+        res = await bsCdpSetCapturedFiles(tabId, files);
+        // Tier 2 (Fallback for <=18MB if CDP failed or file unreadable in WebView): 1MiB chunked DataTransfer
+        if ((!res || !res.ok) && total <= BS_BIG_FILE) {
+          res = await bsPushFilesToCapturedInput(tabId, files);
+        }
+        break;
+      }
     }
     if (!res || !res.ok) {
-      // Last resort: AntiGem's own uploader in "drop/assign" mode (builds the files in the page, no tap).
+      // Last resort: AntiGem's own uploader in "auto"/"drop" mode
       if (chrome.antigem && typeof chrome.antigem.uploadFiles === "function") {
-        const up = await chrome.antigem.uploadFiles({ tabId, files: files.map(f => f.path), method: "drop", selector: 'input[type="file"]' }).catch(e => ({ error: e.message }));
-        if (up && !up.error) return { ok: true, method: "antigem_drop", files: files.map(f => f.filename), trigger: c };
+        const up = await chrome.antigem.uploadFiles({ tabId, files: files.map(f => f.path), method: "auto", selector: 'input[type="file"]' }).catch(e => ({ error: e.message }));
+        if (up && !up.error) return { ok: true, method: "antigem_auto_fallback", files: files.map(f => f.filename), trigger: c };
       }
       throw new Error(`Business Suite did not open a file input after clicking "${(c && c.label) || triggerRegex}".`);
     }
-    return { ...res, method: "captured_input", files: files.map(f => f.filename), trigger: c };
+    return { ...res, method: res.method || "captured_input", files: files.map(f => f.filename), trigger: c };
   } finally {
     await bsRestoreFileCapture(tabId);
   }

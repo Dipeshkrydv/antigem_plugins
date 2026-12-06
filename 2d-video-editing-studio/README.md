@@ -29,9 +29,9 @@ You can install **2D Video Editing Studio** directly inside the **AntiGem** app:
 2. Go to **Settings → Custom AntiGem Plugins → Repositories**.
 3. Add this repository:
    ```
-   Dipeshkrydv/2d-video-editing-skill
+   Dipeshkrydv/antigem_plugins
    ```
-   *(or `https://github.com/Dipeshkrydv/2d-video-editing-skill`)*
+   *(or `https://github.com/Dipeshkrydv/antigem_plugins`)*
 4. Browse the repository plugins and click **Install** on **2D Video Editing Studio**.
 5. All 26 autonomous skills, styles, fonts, and engines will be installed instantly with automatic updates!
 

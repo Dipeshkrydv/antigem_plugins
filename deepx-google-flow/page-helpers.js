@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 24) {
+        if (!window.__agFlow || window.__agFlow.v !== 33) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -18,12 +18,64 @@
               var s = getComputedStyle(el);
               return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity) !== 0;
             }
+            // Single-row compact Flow ProseMirror collapses to width 0 when empty; treat as shown if its host is visible.
+            function shownEditor(el) {
+              if (shown(el)) return true;
+              if (!el || !el.getBoundingClientRect) return false;
+              var s = getComputedStyle(el);
+              if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+              var r = el.getBoundingClientRect();
+              if (r.height >= 12) {
+                var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
+                if (host && shown(host)) return true;
+              }
+              return false;
+            }
+            // Backgrounded Flow tabs can stall the fade-out splash animation with pointer-events: auto over the canvas.
+            function clearStuckLoader() {
+              try {
+                var lp = document.querySelector('flow-loading-page.loading-page-fade-out');
+                if (!lp) return;
+                var w = window.WIZ_global_data;
+                if (!(w && w.SNlM0e)) return;
+                if (!document.querySelector('flow-base-prompt-box, flow-prompt-box, button.settings-trigger-button, [aria-label="Settings trigger"], [aria-label="Flow agent"]')) return;
+                lp.style.pointerEvents = 'none';
+                try { lp.dispatchEvent(new Event('animationend', { bubbles: true })); } catch (e) {}
+                try { lp.dispatchEvent(new Event('transitionend', { bubbles: true })); } catch (e) {}
+              } catch (e) {}
+            }
             function disabled(el) { return !!el.disabled || el.getAttribute('aria-disabled') === 'true'; }
             function norm(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+            function normPrompt(t) { return String(t || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim(); }
             function label(el) {
               var aria = el.getAttribute('aria-label') || '';
               var txt = norm(el.innerText || el.textContent);
               return norm(txt && txt.indexOf(aria) >= 0 ? txt : aria + ' ' + txt).slice(0, 200);
+            }
+            function isElChecked(el) {
+              if (!el) return false;
+              var cls = String(el.className || '');
+              var host = el.closest && el.closest('mat-button-toggle, mat-chip-option, mat-radio-button');
+              var hostCls = host ? String(host.className || '') : '';
+              var checkedAttr = el.getAttribute('aria-checked') || (host && host.getAttribute('aria-checked'));
+              var pressedAttr = el.getAttribute('aria-pressed') || (host && host.getAttribute('aria-pressed'));
+              var selectedAttr = el.getAttribute('aria-selected') || (host && host.getAttribute('aria-selected'));
+              return checkedAttr === 'true' || pressedAttr === 'true' || selectedAttr === 'true' ||
+                /mat-button-toggle-checked|mat-mdc-button-toggle-checked|mdc-evolution-chip--selected/.test(cls + ' ' + hostCls);
+            }
+            function radioLabel(el) {
+              if (!el) return '';
+              var base = label(el);
+              var ics = el.querySelectorAll ? el.querySelectorAll('mat-icon') : [];
+              var ic = '';
+              for (var i = 0; i < ics.length; i++) ic += ' ' + norm(ics[i].textContent);
+              ic = ic.trim();
+              if (/crop_16_9/.test(ic) && base.indexOf('16:9') < 0) base += ' 16:9 landscape';
+              if (/crop_9_16/.test(ic) && base.indexOf('9:16') < 0) base += ' 9:16 portrait';
+              if (/crop_square/.test(ic) && base.indexOf('1:1') < 0) base += ' 1:1 square';
+              if (/videocam/.test(ic) && !/\bvideo\b/i.test(base)) base += ' Video';
+              if (/(^|\s)image(\s|$)/.test(ic) && !/\bimage\b/i.test(base)) base += ' Image';
+              return norm(base);
             }
             function point(el) {
               try { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); } catch (e) {}
@@ -31,12 +83,16 @@
               var vv = window.visualViewport;
               var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
               var vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
+              var cx = r.left + r.width / 2 - ox;
+              var cy = r.top + r.height / 2 - oy;
               return {
                 found: true,
-                fx: (r.left + r.width / 2 - ox) / vw,
-                fy: (r.top + r.height / 2 - oy) / vh,
+                x: Math.round(cx),
+                y: Math.round(cy),
+                fx: cx / vw,
+                fy: cy / vh,
                 label: label(el),
-                checked: el.getAttribute('aria-checked') === 'true',
+                checked: isElChecked(el),
                 disabled: disabled(el)
               };
             }
@@ -61,11 +117,14 @@
             function isPromptBoxHost(el) {
               return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
             }
+            function isInAgentBox(el) {
+              return !!(el && el.closest && el.closest(SIDE_PANEL_SEL + ', .agent-panel-prompt-box, flow-agent-prompt-box, .agent-prompt-box'));
+            }
             function openAgentPanelEl() {
               var list = document.querySelectorAll(SIDE_PANEL_SEL + ', [class*="agent-chat"]');
               for (var i = 0; i < list.length; i++) {
                 var el = list[i];
-                if (isPromptBoxHost(el) || !shown(el)) continue;
+                if (isPromptBoxHost(el) || !shown(el) || (el.classList && el.classList.contains('agent-panel-slide-out')) || (el.closest && el.closest('.agent-panel-slide-out'))) continue;
                 var r = el.getBoundingClientRect();
                 if (r.width >= 120 && r.height >= 80) return el;
               }
@@ -74,27 +133,35 @@
             function promptEl() {
               var pmList = document.querySelectorAll('div.ProseMirror[contenteditable="true"]');
               for (var i = 0; i < pmList.length; i++) {
-                if (shown(pmList[i]) && !pmList[i].closest(SIDE_PANEL_SEL) && !pmList[i].closest('.agent-panel-prompt-box')) return pmList[i];
+                if (shownEditor(pmList[i]) && !isInAgentBox(pmList[i])) return pmList[i];
               }
               var list = document.querySelectorAll('[contenteditable="true"], textarea');
               for (var j = 0; j < list.length; j++) {
-                if (shown(list[j]) && !list[j].closest(SIDE_PANEL_SEL) && !list[j].closest('.agent-panel-prompt-box')) return list[j];
+                if (shownEditor(list[j]) && !isInAgentBox(list[j])) return list[j];
               }
-              for (var k = 0; k < pmList.length; k++) if (shown(pmList[k])) return pmList[k];
-              for (var m = 0; m < list.length; m++) if (shown(list[m])) return list[m];
+              for (var k = 0; k < pmList.length; k++) if (shownEditor(pmList[k])) return pmList[k];
+              for (var m = 0; m < list.length; m++) if (shownEditor(list[m])) return list[m];
               return null;
             }
-            // The settings popover is the CDK overlay pane that contains radios
+            var RADIO_SEL = '[role="radio"], mat-button-toggle button, mat-button-toggle, button[aria-checked], button[aria-pressed]';
+            // The settings popover is the CDK overlay pane (or settings component) containing controls
             function pane() {
-              var panes = document.querySelectorAll('.cdk-overlay-pane');
+              var panes = document.querySelectorAll('.cdk-overlay-pane, flow-prompt-box-settings');
               for (var i = 0; i < panes.length; i++) {
-                if (shown(panes[i]) && panes[i].querySelector('[role="radio"]')) return panes[i];
+                if (!shown(panes[i])) continue;
+                if (panes[i].querySelector('[role="radio"], mat-button-toggle, [aria-checked], [aria-pressed], flow-duration-slider, [role="slider"], input[type="range"], button[aria-label="Select model family"], button.aspect-ratio-menu-trigger, button[aria-label^="Aspect ratio"]')) {
+                  return panes[i];
+                }
               }
               return null;
             }
             function menu() {
-              var list = document.querySelectorAll('[role="menu"]');
+              var list = document.querySelectorAll('[role="menu"], .flow-model-picker-panel');
               for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
+              var panes = document.querySelectorAll('.cdk-overlay-pane');
+              for (var j = 0; j < panes.length; j++) {
+                if (shown(panes[j]) && !panes[j].querySelector('flow-prompt-box-settings') && panes[j].querySelector('[role="menuitem"], flow-menu-item, .flow-model-picker-panel')) return panes[j];
+              }
               return null;
             }
             // The asset picker ("+" ingredients and Start/End frame slots) is the overlay pane with the asset list
@@ -112,7 +179,7 @@
             function promptRoot() {
               var boxes = document.querySelectorAll('flow-prompt-box, flow-base-prompt-box');
               for (var k = 0; k < boxes.length; k++) {
-                if (shown(boxes[k]) && !boxes[k].closest(SIDE_PANEL_SEL) && !boxes[k].classList.contains('agent-panel-prompt-box')) return boxes[k];
+                if (shown(boxes[k]) && !isInAgentBox(boxes[k])) return boxes[k];
               }
               var pm = promptEl();
               if (!pm) return null;
@@ -130,13 +197,23 @@
             function chips() {
               // Same custom-element query as flow_mcp: hosts may use display: contents and have no rect.
               var boxes = Array.from(document.querySelectorAll('flow-prompt-box, flow-base-prompt-box'));
-              var pBox = boxes.find(function (b) { return shown(b) && !b.closest(SIDE_PANEL_SEL) && !b.classList.contains('agent-panel-prompt-box'); })
-                || boxes.find(function (b) { return !b.closest(SIDE_PANEL_SEL) && !b.classList.contains('agent-panel-prompt-box'); })
+              var pBox = boxes.find(function (b) { return shown(b) && !isInAgentBox(b); })
+                || boxes.find(function (b) { return !isInAgentBox(b); })
                 || boxes[0] || null;
               if (!pBox) return [];
               var custom = Array.from(pBox.querySelectorAll('flow-ingredient-chip'));
               return custom.length ? custom : Array.from(pBox.querySelectorAll('[aria-label="Ingredient"], [aria-label="Image ingredient"]'));
             }
+            function clearChipsKick() {
+              var list = chips();
+              if (!list.length) return { ok: true, cleared: 0, remaining: 0 };
+              list.forEach(function (chip) {
+                var removeBtn = chip.querySelector('.hover-icon-overlay, mat-icon.hover-icon, button[aria-label*="remove" i], button[aria-label*="delete" i], button') || chip;
+                clickEl(removeBtn);
+              });
+              return { ok: chips().length === 0, remaining: chips().length };
+            }
+            function clearChips() { return clearChipsKick(); }
             function refCount() { return chips().length; }
             function mediaIdOf(el) {
               var nodes = [el].concat(Array.prototype.slice.call(el.querySelectorAll('[data-media-id], [media-id], img, video, source, a[href]')));
@@ -327,10 +404,7 @@
               return { found: !!(pill || panelEl || (da && da.found)), on: on,
                 instructions: hasInstr, panel: !!(panelEl || byAria('Start new session')) };
             }
-            async function agentOff() {
-              if (window.__deepxAgent && typeof window.__deepxAgent.setAgent === 'function') {
-                try { await window.__deepxAgent.setAgent(false); } catch (e) {}
-              }
+            function agentOff() {
               var panelEl = openAgentPanelEl();
               if (panelEl || byAria('Start new session')) {
                 var closeScope = panelEl || document.querySelector('.agent-panel-header, flow-agent-side-panel, .agent-side-panel, ' + SIDE_PANEL_SEL);
@@ -339,17 +413,18 @@
                   if (!closeBtn) {
                     var btns = closeScope.querySelectorAll('button');
                     for (var i = 0; i < btns.length; i++) {
-                      if (shown(btns[i]) && /right_panel_close|collapse_content|close/i.test(iconTxt(btns[i]))) { closeBtn = btns[i]; break; }
+                      if (shown(btns[i]) && /right_panel_close|left_panel_close|collapse_content|close/i.test(iconTxt(btns[i]))) { closeBtn = btns[i]; break; }
                     }
                   }
-                  if (closeBtn && shown(closeBtn)) {
-                    clickEl(closeBtn);
-                    for (var w = 0; w < 12 && openAgentPanelEl(); w++) await new Promise(function (r) { setTimeout(r, 40); });
-                  }
+                  if (closeBtn && shown(closeBtn)) clickEl(closeBtn);
                 }
               }
               var pill = agentPill();
               if (pill && pillChecked(pill)) clickEl(pill);
+              if (!pill || !pillChecked(pill)) {
+                var exitBtn = byText('^\\s*(exit agent|turn off agent|standard mode|back to standard)\\s*$', 'button, [role="button"]');
+                if (exitBtn && shown(exitBtn)) clickEl(exitBtn);
+              }
               invalidateSettings();
               return agentState();
             }
@@ -398,16 +473,32 @@
               b.click();
               return { ok: true };
             }
+            function matchesModelText(candLabel, wantName) {
+              var text = String(candLabel || '').toLowerCase();
+              var model = String(wantName || '').toLowerCase().trim();
+              if (!text || !model) return false;
+              var i = text.indexOf(model);
+              if (i < 0) return false;
+              var rest = text.slice(i + model.length).trimStart();
+              return !rest.startsWith('.') && !(rest.startsWith('lite') && !model.endsWith('lite'));
+            }
             function menuClick(name) {
-              var want = name.toLowerCase(), best = null, bestLen = Infinity;
-              document.querySelectorAll('[role="menu"] [role="menuitem"], .cdk-overlay-pane [role="menuitem"]').forEach(function (el) {
+              var best = null, bestLen = Infinity;
+              var els = document.querySelectorAll('[role="menu"] [role="menuitem"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane flow-menu-item, .flow-model-picker-panel button, .flow-model-picker-panel [role="option"]');
+              els.forEach(function (el) {
                 var l = label(el);
-                if (shown(el) && l.toLowerCase().indexOf(want) >= 0 && l.length < bestLen) { best = el; bestLen = l.length; }
+                if (shown(el) && matchesModelText(l, name) && l.length < bestLen) { best = el; bestLen = l.length; }
               });
+              if (!best) {
+                var want = String(name || '').toLowerCase();
+                els.forEach(function (el) {
+                  var l = label(el);
+                  if (shown(el) && l.toLowerCase().indexOf(want) >= 0 && l.length < bestLen) { best = el; bestLen = l.length; }
+                });
+              }
               if (!best) return { ok: false };
               if (disabled(best)) return { ok: false, disabled: true };
-              best.click();
-              return { ok: true, label: label(best) };
+              return clickEl(best);
             }
             function clickEl(selOrEl) {
               var el = (typeof selOrEl === 'string') ? document.querySelector(selOrEl) : selOrEl;
@@ -424,20 +515,88 @@
               }
               return { ok: true, label: label(el) };
             }
-            function clickAria(name) { var el = byAria(name); if (!el) return { ok: false }; return clickEl(el); }
+            function findRadio(pattern, root) {
+              if (!root) return null;
+              var re = new RegExp(pattern, 'i'), best = null, bestLen = Infinity;
+              root.querySelectorAll(RADIO_SEL).forEach(function (el) {
+                if (!shown(el)) return;
+                if (el.tagName === 'MAT-BUTTON-TOGGLE' && el.querySelector('[role="radio"], button')) return;
+                var l = radioLabel(el);
+                if (l && re.test(l) && l.length < bestLen) { best = el; bestLen = l.length; }
+              });
+              return best;
+            }
+            function isAspectTrigger(el) {
+              if (!el) return false;
+              var aria = el.getAttribute && (el.getAttribute('aria-label') || '');
+              return /^aspect ratio/i.test(aria) || (el.classList && el.classList.contains('aspect-ratio-menu-trigger'));
+            }
+            function findAspectButton(root) {
+              if (!root) return null;
+              var el = root.querySelector('button.aspect-ratio-menu-trigger') || root.querySelector('button[aria-label^="Aspect ratio"]');
+              return el && shown(el) ? el : null;
+            }
+            function findModelButton(root) {
+              if (!root) return null;
+              var el = root.querySelector('button[aria-label="Select model family"]') || root.querySelector('button[aria-label*="model" i]');
+              if (el && shown(el) && !isAspectTrigger(el)) return el;
+              var btns = Array.prototype.filter.call(root.querySelectorAll('button'), shown);
+              return btns.find(function (b) { return !isAspectTrigger(b) && /nano|banana|imagen|veo|omni/i.test(label(b)); }) ||
+                btns.find(function (b) { return !isAspectTrigger(b) && b.getAttribute('aria-haspopup') === 'menu'; }) || null;
+            }
+            function clickAria(name) { clearStuckLoader(); var el = byAria(name); if (!el) return { ok: false }; return clickEl(el); }
             function clickRadio(pattern) {
               var root = pane();
               if (!root) return { ok: false, error: 'pane_not_found' };
-              var el = byText(pattern, '[role="radio"]', root);
+              var el = findRadio(pattern, root);
               if (!el) return { ok: false, error: 'radio_not_found' };
-              if (el.getAttribute('aria-checked') === 'true') return { ok: true, alreadyChecked: true };
-              return clickEl(el);
+              if (isElChecked(el)) return { ok: true, alreadyChecked: true };
+              var target = el.tagName === 'MAT-BUTTON-TOGGLE' ? (el.querySelector('[role="radio"], button') || el) : el;
+              return clickEl(target);
             }
             function clickModelButton() {
               var root = pane();
-              var el = root && root.querySelector('button[aria-label="Select model family"]');
+              if (!root) return { ok: false, error: 'pane_not_found' };
+              var el = findModelButton(root);
               if (!el) return { ok: false, error: 'model_button_not_found' };
               return clickEl(el);
+            }
+            function aspectButton() {
+              var root = pane();
+              if (!root) return { found: false };
+              var el = findAspectButton(root);
+              if (!el) return { found: false };
+              var pt = point(el);
+              var m = /\b(\d+:\d+)\b/.exec(pt.label || '');
+              pt.ratio = m ? m[1] : null;
+              return pt;
+            }
+            function clickAspectButton() {
+              var root = pane();
+              if (!root) return { ok: false, error: 'pane_not_found' };
+              var el = findAspectButton(root);
+              if (!el) return { ok: false, error: 'aspect_button_not_found' };
+              return clickEl(el);
+            }
+            function clickAspectOption(ratio) {
+              var want = String(ratio || '').trim();
+              if (!want) return { ok: false, error: 'invalid_ratio' };
+              var re = new RegExp('(?:^|[^0-9])' + want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^0-9])');
+              var aliases = { '16:9': /widescreen|landscape|horizontal/i, '9:16': /stories|portrait|vertical/i, '1:1': /profile|square/i, '4:3': /\btv\b|standard/i, '3:4': /portrait/i };
+              var aliasRe = aliases[want] || null;
+              var best = null, bestLen = Infinity, fallback = null, fallbackLen = Infinity;
+              var els = document.querySelectorAll('.cdk-overlay-pane flow-menu-item, .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="option"], .cdk-overlay-pane button.mat-mdc-menu-item');
+              els.forEach(function (el) {
+                if (!shown(el) || (el.closest && el.closest('flow-prompt-box-settings'))) return;
+                var l = label(el);
+                if (re.test(l) && l.length < bestLen) { best = el; bestLen = l.length; }
+                else if (aliasRe && aliasRe.test(l) && l.length < fallbackLen) { fallback = el; fallbackLen = l.length; }
+              });
+              var pick = best || fallback;
+              if (!pick) return { ok: false, error: 'aspect_option_not_found' };
+              var target = pick.tagName === 'FLOW-MENU-ITEM' ? (pick.querySelector('button, [role="menuitem"]') || pick) : pick;
+              if (disabled(target)) return { ok: false, disabled: true };
+              return clickEl(target);
             }
             function clickPickerTab(name) {
               var p = picker();
@@ -459,8 +618,26 @@
                 return b.matches("button.generate-icon-button, button[aria-label='Start generation'], div.submit-controls button[type='submit']");
               }) || buttons.find(function (b) {
                 var icon = b.querySelector('mat-icon');
-                return icon && norm(icon.textContent) === 'arrow_forward';
+                return icon && (norm(icon.textContent) === 'arrow_forward' || norm(icon.textContent) === 'send');
               }) || null;
+            }
+            function clickSubmit() {
+              var btn = submitButton();
+              if (!btn) return { ok: false, error: 'submit_button_not_found' };
+              if (disabled(btn)) return { ok: false, error: 'submit_button_disabled' };
+              return clickEl(btn);
+            }
+            function pressEnter() {
+              var el = promptEl();
+              if (!el) return { ok: false, error: 'prompt_box_not_found' };
+              try { el.focus(); } catch (e) {}
+              ['keydown', 'keypress', 'keyup'].forEach(function (type) {
+                el.dispatchEvent(new KeyboardEvent(type, {
+                  key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+                  bubbles: true, cancelable: true, view: window
+                }));
+              });
+              return { ok: true };
             }
             function clickPickerOption(i) {
               var lb = listbox();
@@ -474,9 +651,40 @@
               if (!el) return { ok: false, error: 'button_not_found' };
               return clickEl(el);
             }
+            function tapArm() {
+              if (!window.__agFlowTapListen) {
+                window.__agFlowTapListen = true;
+                window.__agFlowTapSeq = 0;
+                window.__agFlowTapLast = null;
+                ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (evName) {
+                  window.addEventListener(evName, function (ev) {
+                    if (!ev.isTrusted) return;
+                    window.__agFlowTapSeq++;
+                    window.__agFlowTapLast = {
+                      seq: window.__agFlowTapSeq,
+                      ev: evName,
+                      x: Math.round(ev.clientX || 0),
+                      y: Math.round(ev.clientY || 0),
+                      tag: ev.target && ev.target.tagName
+                    };
+                  }, true);
+                });
+              }
+              return { seq: window.__agFlowTapSeq || 0 };
+            }
+            function tapSeen(sinceSeq) {
+              var cur = window.__agFlowTapSeq || 0;
+              return { hit: cur > (sinceSeq || 0), seq: cur, last: window.__agFlowTapLast || null };
+            }
             function submitInfo() {
+              clearStuckLoader();
               var btn = submitButton();
-              if (!btn) return { found: false, error: 'submit_button_not_found' };
+              if (!btn) {
+                var root = promptRoot() || document;
+                var warn = root.querySelector('button[aria-label*="Insufficient credits" i], button.prompt-warning-button');
+                if (warn && shown(warn)) return { found: false, insufficientCredits: true, error: 'insufficient_credits' };
+                return { found: false, error: 'submit_button_not_found' };
+              }
               if (disabled(btn)) return { found: true, disabled: true, error: 'submit_button_disabled' };
 
               try { btn.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
@@ -497,6 +705,8 @@
                 disabled: false,
                 canTap: canTap,
                 error: canTap ? null : (inViewport ? 'submit_button_covered' : 'submit_button_outside_viewport'),
+                x: Math.round(cx),
+                y: Math.round(cy),
                 fx: cx / vw,
                 fy: cy / vh
               };
@@ -533,6 +743,7 @@
 
             // ---------- UI ----------
             function ui() {
+              clearStuckLoader();
               var w = window.WIZ_global_data;
               var m = /\/project\/([^/?#]+)/.exec(location.pathname);
               var trigger = byAria('Settings trigger');
@@ -568,40 +779,89 @@
             function radio(pattern) {
               var root = pane();
               if (!root) return { found: false };
-              var el = byText(pattern, '[role="radio"]', root);
+              var el = findRadio(pattern, root);
               return el ? point(el) : { found: false };
             }
             function radios() {
               var root = pane(), out = [];
               if (!root) return out;
-              root.querySelectorAll('[role="radio"]').forEach(function (el) {
-                if (shown(el)) out.push(label(el) + (el.getAttribute('aria-checked') === 'true' ? ' [on]' : ''));
+              root.querySelectorAll(RADIO_SEL).forEach(function (el) {
+                if (!shown(el)) return;
+                if (el.tagName === 'MAT-BUTTON-TOGGLE' && el.querySelector('[role="radio"], button')) return;
+                out.push(radioLabel(el) + (isElChecked(el) ? ' [on]' : ''));
               });
               return out;
             }
             function modelButton() {
               var root = pane();
-              var el = root && root.querySelector('button[aria-label="Select model family"]');
-              return el && shown(el) ? point(el) : { found: false };
+              if (!root) return { found: false };
+              var el = findModelButton(root);
+              return el ? point(el) : { found: false };
             }
             function menuItem(name) {
               if (!menu()) return { found: false };
-              var want = name.toLowerCase(), best = null, bestLen = Infinity;
-              document.querySelectorAll('[role="menu"] [role="menuitem"]').forEach(function (el) {
+              var best = null, bestLen = Infinity;
+              var els = document.querySelectorAll('[role="menu"] [role="menuitem"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane flow-menu-item, .flow-model-picker-panel button, .flow-model-picker-panel [role="option"]');
+              els.forEach(function (el) {
                 var l = label(el);
-                if (shown(el) && l.toLowerCase().indexOf(want) >= 0 && l.length < bestLen) { best = el; bestLen = l.length; }
+                if (shown(el) && matchesModelText(l, name) && l.length < bestLen) { best = el; bestLen = l.length; }
               });
+              if (!best) {
+                var want = String(name || '').toLowerCase();
+                els.forEach(function (el) {
+                  var l = label(el);
+                  if (shown(el) && l.toLowerCase().indexOf(want) >= 0 && l.length < bestLen) { best = el; bestLen = l.length; }
+                });
+              }
               return best ? point(best) : { found: false };
             }
             function menuItems() {
               var root = menu(), out = [];
-              if (root) root.querySelectorAll('[role="menuitem"]').forEach(function (el) { if (shown(el)) out.push(label(el)); });
+              if (root) root.querySelectorAll('[role="menuitem"], flow-menu-item, button, [role="option"]').forEach(function (el) { if (shown(el)) out.push(label(el)); });
               return out;
+            }
+            function setDuration(sec) {
+              var dur = parseInt(sec, 10);
+              if (!dur || isNaN(dur)) return { ok: false, error: 'invalid_duration' };
+              var root = pane();
+              if (!root) return { ok: false, error: 'pane_not_found' };
+              var durRe = new RegExp('(^|\\s)' + dur + 's(\\s|$)', 'i');
+              var btn = findRadio('(^|\\s)' + dur + 's( info)?$', root);
+              if (btn) {
+                var res = isElChecked(btn) ? { ok: true, alreadyChecked: true } : clickEl(btn);
+                if (res.ok) return { ok: true, via: 'radio', duration: dur };
+              }
+              var sliderHost = root.querySelector('flow-duration-slider');
+              var input = (sliderHost && sliderHost.querySelector('input[type="range"], [role="slider"]')) ||
+                root.querySelector('input[type="range"], [role="slider"]');
+              if (!input) return { ok: false, error: 'duration_control_not_found' };
+              var minV = parseFloat(input.getAttribute('min') || input.min || '0');
+              var maxV = parseFloat(input.getAttribute('max') || input.max || '12');
+              if (isNaN(minV)) minV = 0;
+              if (isNaN(maxV)) maxV = 12;
+              var sliderVal = (minV >= 3 && maxV >= 10) ? dur : Math.max(0, dur - 3);
+              sliderVal = Math.max(minV, Math.min(maxV, sliderVal));
+              if (input.tagName === 'INPUT') {
+                var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+                if (desc && desc.set) desc.set.call(input, String(sliderVal));
+                else input.value = String(sliderVal);
+              } else {
+                input.setAttribute('aria-valuenow', String(dur));
+                input.value = String(sliderVal);
+              }
+              ['input', 'change'].forEach(function (evName) {
+                try { input.dispatchEvent(new Event(evName, { bubbles: true })); } catch (e) {}
+              });
+              var valText = norm((sliderHost && sliderHost.innerText) || root.innerText || '');
+              return { ok: true, via: 'slider', duration: dur, sliderVal: sliderVal, matched: durRe.test(valText) };
             }
             function cost() {
               var root = pane();
-              var m = root ? /Generating will use (\d+) credits?/i.exec(root.innerText || '') : null;
-              return { cost: m ? Number(m[1]) : null };
+              var txt = root ? (root.innerText || '') : '';
+              var m = /Generating will use (\d+) credits?/i.exec(txt) || /(\d+)\s*credits?/i.exec(txt);
+              if (m) return { cost: Number(m[1]) };
+              if (/\bfree\b/i.test(txt)) return { cost: 0 };
+              return { cost: null };
             }
             function pickerButton(pattern) {
               var p = picker();
@@ -662,8 +922,8 @@
                 document.execCommand('delete', false);
                 document.execCommand('insertText', false, value);
               }
-              var v = norm(el.tagName === 'TEXTAREA' ? el.value : el.innerText);
-              return { ok: v === norm(value), value: v.slice(0, 200) };
+              var v = normPrompt(el.tagName === 'TEXTAREA' ? el.value : (el.innerText || el.textContent));
+              return { ok: v === normPrompt(value), value: v.slice(0, 200) };
             }
             function blurAll() {
               try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
@@ -675,6 +935,17 @@
               (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', ev));
               document.body.dispatchEvent(new KeyboardEvent('keydown', ev));
               return { ok: true };
+            }
+            function closeSettings() {
+              escape();
+              if (menu() || pane()) {
+                var bds = Array.prototype.filter.call(document.querySelectorAll('.cdk-overlay-backdrop'), shown);
+                for (var i = bds.length - 1; i >= 0; i--) {
+                  clickEl(bds[i]);
+                }
+              }
+              if (pane()) escape();
+              return { ok: !pane() };
             }
             function controls() {
               var out = [];
@@ -1022,20 +1293,194 @@
             }
 
             function fastInsertPrompt(text) {
-              // Text insertion sequence from flow_mcp's fastFillAndSubmitPrompt.
-              var box = promptEl() || document.querySelector("div.ProseMirror, flow-rich-text-editor div[role='textbox'], div[contenteditable='true']");
+              // 3-tier fast text insertion: execCommand -> ClipboardEvent paste -> ProseMirror/textarea DOM fallback.
+              var box = promptEl();
+              if (!box) {
+                var boxes = document.querySelectorAll("div.ProseMirror[contenteditable='true'], flow-rich-text-editor div[role='textbox'], div[contenteditable='true'], textarea");
+                for (var bi = 0; bi < boxes.length; bi++) {
+                  if (shownEditor(boxes[bi]) && !isInAgentBox(boxes[bi])) { box = boxes[bi]; break; }
+                }
+                if (!box) box = boxes[0] || null;
+              }
               if (!box) return { success: false, reason: 'Prompt box not found' };
-              box.focus();
-              document.execCommand('selectAll', false, null);
-              document.execCommand('delete', false, null);
-              document.execCommand('insertText', false, text);
-              box.dispatchEvent(new InputEvent('beforeinput', {
-                bubbles: true, cancelable: true, inputType: 'insertText', data: text
-              }));
-              box.dispatchEvent(new Event('input', { bubbles: true }));
-              var accepted = promptValue().value === norm(text);
+              var want = normPrompt(text);
+              try { box.focus(); } catch (e) {}
+
+              if (box.tagName === 'TEXTAREA') {
+                var desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+                if (desc && desc.set) desc.set.call(box, String(text || ''));
+                else box.value = String(text || '');
+                box.dispatchEvent(new Event('input', { bubbles: true }));
+                box.dispatchEvent(new Event('change', { bubbles: true }));
+                var okTa = normPrompt(box.value) === want;
+                blurAll();
+                return { success: okTa };
+              }
+
+              // Tier 1: Selection + execCommand insertText (do NOT dispatch bogus post-execCommand beforeinput)
+              try {
+                var range = document.createRange();
+                range.selectNodeContents(box);
+                var sel = window.getSelection();
+                if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+                document.execCommand('selectAll', false, null);
+                document.execCommand('delete', false, null);
+                document.execCommand('insertText', false, String(text || ''));
+                if (normPrompt(box.innerText || box.textContent) !== want) {
+                  box.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+              } catch (e) {}
+
+              if (normPrompt(box.innerText || box.textContent) !== want && typeof DataTransfer === 'function' && typeof ClipboardEvent === 'function') {
+                // Tier 2: ClipboardEvent paste fallback (ideal for ProseMirror)
+                try {
+                  var r2 = document.createRange();
+                  r2.selectNodeContents(box);
+                  var s2 = window.getSelection();
+                  if (s2) { s2.removeAllRanges(); s2.addRange(r2); }
+                  document.execCommand('delete', false, null);
+                  var dt = new DataTransfer();
+                  dt.setData('text/plain', String(text || ''));
+                  box.dispatchEvent(new ClipboardEvent('paste', {
+                    bubbles: true, cancelable: true, clipboardData: dt
+                  }));
+                  if (normPrompt(box.innerText || box.textContent) !== want) {
+                    box.dispatchEvent(new Event('input', { bubbles: true }));
+                  }
+                } catch (e) {}
+              }
+
+              if (normPrompt(box.innerText || box.textContent) !== want) {
+                // Tier 3: Preserve ProseMirror paragraphs safely cleanly across lines + input event
+                try {
+                  while (box.firstChild) box.removeChild(box.firstChild);
+                  String(text || '').split('\n').forEach(function (line) {
+                    var p = document.createElement('p');
+                    if (line) p.textContent = line;
+                    else p.appendChild(document.createElement('br'));
+                    box.appendChild(p);
+                  });
+                  box.dispatchEvent(new InputEvent('input', {
+                    bubbles: true, cancelable: true, inputType: 'insertFromPaste', data: String(text || '')
+                  }));
+                } catch (e) {}
+              }
+
+              var accepted = normPrompt(box.innerText || box.textContent) === want;
               blurAll();
               return { success: accepted };
+            }
+
+            function fastPrep(reqJson) {
+              var req = JSON.parse(reqJson);
+              var curUi = ui();
+              if (!curUi.projectId || (req.project_id && curUi.projectId !== req.project_id) ||
+                  curUi.path !== '/project/' + curUi.projectId || curUi.agentOn ||
+                  !curUi.settingsTrigger || !curUi.prompt || chipIds().length) {
+                return { ok: false };
+              }
+              var subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : (req.references && req.references.length ? 'ingredients' : 'frames')) : 'image';
+              var key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.duration, req.count, subMode]);
+              var cached = cachedSettings(key);
+              if (!cached.matches) return { ok: false };
+              if (req.budget && cached.cost != null && !req.dry_run && req.budget.used + cached.cost > req.budget.limit) {
+                return { ok: false, error: 'Skipped: max_credits would be exceeded' };
+              }
+              if (!fastInsertPrompt(req.prompt).success) return { ok: false };
+              return { ok: true, projectId: curUi.projectId, cost: cached.cost };
+            }
+
+            function uploadPrepareStart(key, name, mime, base64) {
+              window.__agFlowRes[key] = { done: false };
+              function finish(val, err) {
+                window.__agFlowRes[key] = err ? { done: true, error: String(err) } : { done: true, value: val };
+              }
+              function findUpload() {
+                var els = document.querySelectorAll('.sidebar-upload-btn,button[aria-label*="Upload" i],.cdk-overlay-pane button[role="menuitem"]');
+                for (var i = 0; i < els.length; i++) {
+                  var el = els[i];
+                  if (!shown(el)) continue;
+                  var lblEl = el.querySelector('.label');
+                  var t = ((lblEl ? lblEl.textContent : '') || el.getAttribute('aria-label') || el.innerText || '').trim();
+                  if (el.classList.contains('sidebar-upload-btn') || /^upload(?: media| files)?$/i.test(t)) return el;
+                }
+                return null;
+              }
+              function findAddBtn() {
+                var a = document.querySelector('button[aria-label="Add media menu"]');
+                if (a && shown(a)) return a;
+                var list = document.querySelectorAll('button[aria-label*="Add ingredients" i],button.add-menu-trigger,flow-add-menu button');
+                for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
+                return null;
+              }
+              function tapRect(el) {
+                var r = el.getBoundingClientRect(), v = window.visualViewport;
+                var ox = v ? v.offsetLeft : 0, oy = v ? v.offsetTop : 0;
+                var vw = v ? v.width : window.innerWidth, vh = v ? v.height : window.innerHeight;
+                var cx = r.left + r.width / 2 - ox, cy = r.top + r.height / 2 - oy;
+                return { x: Math.round(cx), y: Math.round(cy), fx: cx / vw, fy: cy / vh };
+              }
+
+              if (!findUpload()) {
+                var add = findAddBtn();
+                if (!add) { finish(null, 'Flow Add ingredients button was not found'); return { ok: false }; }
+                clickEl(add);
+              }
+
+              var deadline1 = Date.now() + 6000;
+              function waitUpload1() {
+                var upload = findUpload();
+                if (!upload) {
+                  if (Date.now() < deadline1) return setTimeout(waitUpload1, 25);
+                  return finish(null, 'Flow upload button did not become ready');
+                }
+                var before = new Set(document.querySelectorAll('input[type=file]'));
+                var originalClick = HTMLInputElement.prototype.click;
+                var capture = function () {
+                  if (this.type === 'file') { window.__agFlowUploadInput = this; return; }
+                  return originalClick.apply(this, arguments);
+                };
+                HTMLInputElement.prototype.click = capture;
+                try { clickEl(upload); } catch (e) {}
+
+                var deadlineInput = Date.now() + 450;
+                function waitInput() {
+                  var inputs = Array.prototype.slice.call(document.querySelectorAll('input[type=file]'));
+                  var input = window.__agFlowUploadInput || inputs.find(function (el) { return !before.has(el); }) || inputs[inputs.length - 1];
+                  if (input) {
+                    if (HTMLInputElement.prototype.click === capture) HTMLInputElement.prototype.click = originalClick;
+                    window.__agFlowUploadInput = input;
+                    if (!base64) return finish({ injected: false });
+                    try {
+                      var bin = atob(base64), len = bin.length, bytes = new Uint8Array(len);
+                      for (var k = 0; k < len; k++) bytes[k] = bin.charCodeAt(k);
+                      var transfer = new DataTransfer();
+                      transfer.items.add(new File([bytes], name, { type: mime }));
+                      input.files = transfer.files;
+                      input.dispatchEvent(new Event('change', { bubbles: true }));
+                      return finish({ injected: true });
+                    } catch (err) {
+                      return finish({ injected: false, reason: err.message });
+                    }
+                  }
+                  if (Date.now() < deadlineInput) return setTimeout(waitInput, 25);
+                  if (HTMLInputElement.prototype.click === capture) HTMLInputElement.prototype.click = originalClick;
+                  escape();
+                  var add2 = findAddBtn();
+                  if (add2) clickEl(add2);
+                  var deadline2 = Date.now() + 4000;
+                  function waitUpload2() {
+                    var up2 = findUpload();
+                    if (up2) return finish({ injected: false, tap: tapRect(up2) });
+                    if (Date.now() < deadline2) return setTimeout(waitUpload2, 25);
+                    return finish(null, 'Flow upload button is not ready for trusted file selection');
+                  }
+                  setTimeout(waitUpload2, 25);
+                }
+                setTimeout(waitInput, 20);
+              }
+              setTimeout(waitUpload1, 15);
+              return { ok: true };
             }
 
             // ---------- RPC (batchexecute) ----------
@@ -1094,7 +1539,7 @@
               var image = flowUrl(meta[10]);
               return {
                 mediaId: str(at(d, [0])), projectId: str(at(d, [1])), workflowId: str(at(d, [2])),
-                type: video || at(d, [7]) || /abra|veo|omni/.test(str(at(meta, [6, 1, 0, 0])) || '') ? 'video' : 'image',
+                type: video || at(d, [7]) || /abra|veo|omni|macaron/i.test(str(at(meta, [6, 1, 0, 0])) || '') ? 'video' : 'image',
                 url: video || image || findUrl(d, 0), thumbnail: video ? image : null,
                 modelKey: str(at(meta, [6, 1, 0, 0])),
                 status: at(meta, [8, 0]) === undefined ? null : at(meta, [8, 0]),
@@ -1126,7 +1571,7 @@
                   var wf = wfs[str(at(it, [2])) || ''] || {};
                   return {
                     mediaId: at(it, [0]), workflowId: str(at(it, [2])),
-                    type: at(it, [7]) || /abra|veo|omni/.test(key) ? 'video' : 'image',
+                    type: at(it, [7]) || /abra|veo|omni|macaron/i.test(key) ? 'video' : 'image',
                     title: wf.title || str(meta[1]) || '', trashed: !!wf.archived, modelKey: key || null,
                     prompt: (str(meta[12]) || '').slice(0, 300) || undefined, created: at(meta, [0, 0]) || null,
                     pending: status === 2 || status === 6,
@@ -1138,7 +1583,13 @@
               renamed: function (d) { return { title: at(d, [0]) || '' }; },
               media: mediaRecord,
               videoStatus: function (d) {
-                return (at(d, [2]) || []).map(function (rec) { return { mediaId: str(at(rec, [0])), status: at(rec, [5, 8, 0]) }; });
+                return (at(d, [2]) || []).map(function (rec) {
+                  return {
+                    mediaId: str(at(rec, [0])),
+                    status: at(rec, [5, 8, 0]),
+                    error: str(at(rec, [5, 8, 1])) || str(at(rec, [5, 8, 2])) || str(at(rec, [5, 9])) || null
+                  };
+                });
               },
               concatStart: function (d) { return { job: str(at(d, [1, 0, 0])) }; },
               concatStatus: function (d, key) { var b = str(at(d, [4])); return { state: at(d, [0]), len: b ? stash(key, b) : 0, key: key }; },
@@ -1244,7 +1695,7 @@
                   var entry = { n: window.__agFlowCapN, rpc: id, args: args, done: false, status: 0, body: '' };
                   var exp = window.__agFlowExpect;
                   if (exp && id !== UPLOAD_RPC) {
-                    window.__agFlowExpect = null;
+                    if (!exp.dryRun) window.__agFlowExpect = null;
                     var problems = validate(id, args, exp);
                     if (exp.dryRun) problems = ['dry-run'].concat(problems);
                     entry.guarded = true;
@@ -1375,25 +1826,26 @@
             }
 
             return {
-              v: 24,
+              v: 33,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
-              modelButton: modelButton, menuItem: menuItem, menuItems: menuItems, cost: cost, findPrompt: findPrompt,
+              modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,
               capMark: capMark, capSent: capSent, capResult: capResult, uploadsAfter: uploadsAfter,
               pickerButton: pickerButton, pickerSearch: pickerSearch, pickerItem: pickerItem, pickerScroll: pickerScroll,
               pickerTab: pickerTab, pickerOptions: pickerOptions, pickerOptionAt: pickerOptionAt,
               agentState: agentState, agentOff: agentOff, gridSearch: gridSearch, tileCount: tileCount, tileMenu: tileMenu,
               menuClick: menuClick, clickAria: clickAria, mainImageId: mainImageId, openHistory: openHistory,
-              historyCount: historyCount, historyClick: historyClick, blurAll: blurAll, promptValue: promptValue, chipIds: chipIds, chipPoint: chipPoint,
+              historyCount: historyCount, historyClick: historyClick, blurAll: blurAll, promptValue: promptValue, chipIds: chipIds, chipPoint: chipPoint, clearChips: clearChips, clearChipsKick: clearChipsKick,
               expect: expect, clearExpect: clearExpect, freezeZoom: freezeZoom, tileHover: tileHover,
               tileMoreOptions: tileMoreOptions, blobChunk: blobChunk, blobDrop: blobDrop,
-              configureSettingsFast: configureSettingsFast, fastInsertPrompt: fastInsertPrompt,
+              configureSettingsFast: configureSettingsFast, fastInsertPrompt: fastInsertPrompt, fastPrep: fastPrep, uploadPrepareStart: uploadPrepareStart,
               cachedSettings: cachedSettings, rememberSettings: rememberSettings,
               invalidateSettings: invalidateSettings, clearPromptFast: clearPromptFast,
               openAddMenu: openAddMenu, isAddMenuOpen: isAddMenuOpen, switchAddMenuTab: switchAddMenuTab,
               attachStart: attachStart, clickAddToPrompt: clickAddToPrompt, closeAddMenu: closeAddMenu,
               clickEl: clickEl, clickRadio: clickRadio, clickModelButton: clickModelButton, clickPickerTab: clickPickerTab, clickChip: clickChip, byText: byText, agentPill: agentPill,
-              clickPickerOption: clickPickerOption, clickPickerButton: clickPickerButton, submitInfo: submitInfo
+              clickPickerOption: clickPickerOption, clickPickerButton: clickPickerButton, submitInfo: submitInfo,
+              clickSubmit: clickSubmit, pressEnter: pressEnter, tapArm: tapArm, tapSeen: tapSeen
             };
           })();
         }

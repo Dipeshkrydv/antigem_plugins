@@ -1,6 +1,6 @@
 import { RPC, HELPER_VERSION } from './constants.js';
 export const IMAGE_MODELS = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-export const VIDEO_MODELS = ['Omni 1.1 Flash', 'Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality'];
+export const VIDEO_MODELS = ['Omni Flash 1.2', 'Omni 1.1 Flash', 'Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality'];
 const IMAGE_KEYS = { 'Nano Banana 2.1': 'BELUGA', 'Nano Banana Pro': 'GEM_PIX_2', 'Nano Banana 2 Lite': 'HARBOR_SEAL' };
 const IMAGE_ASPECTS = { '1:1':1, '9:16':2, '16:9':3, '3:4':4, '4:3':5 };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -31,6 +31,7 @@ export class FlowClient {
     let tab = flowTabs[0];
     if (flowTabs.length > 1) { const busy = await this.foreignDebuggerTabs(); tab = flowTabs.find(t => !busy.has(t.id)) || tab; }
     if (!tab) tab = await this.chrome.tabs.create({ url:'https://flow.google.com/', active:true });
+    else if (/\/404(?:$|[?#])/.test(tab.url || '')) await this.chrome.tabs.update(tab.id, { url:'https://flow.google.com/' });
     await this.wait(async () => { try { return (await this.js(tab.id, 's.ui()')).ready; } catch { return false; } }, 30000);
     // No permanent debugger attach here: holding it blocked every other plugin ("Another extension is attached to this tab").
     // If sitting on landing page without active project, auto-open/create so prompt box is immediately available
@@ -75,15 +76,18 @@ export class FlowClient {
   }
   async rpc(tabId, id, args, post = null, timeout = 30000) {
     const key = crypto.randomUUID();
-    return this.evaluate(tabId, async (key, id, args, post, timeout) => {
-      const s = window.__agFlow;
-      if (!s) throw new Error('Flow helper is not installed');
-      s.rpcStart(key, id, JSON.stringify(args), post); const end = Date.now() + timeout;
-      while (Date.now() < end) { const result = s.result(key); if (result.done) { if (result.error) throw new Error(result.error); return result.value; } await new Promise(r => setTimeout(r, 25)); }
-      throw new Error(`Flow RPC ${id} timed out`);
-    }, [key, id, args, post, timeout]);
+    const start = await this.js(tabId, `s.rpcStart(${quoted(key)}, ${quoted(id)}, ${quoted(JSON.stringify(args))}, ${quoted(post)})`);
+    if (!start?.ok) throw new Error(`Flow helper failed to start RPC ${id}`);
+    const wrapped = await this.wait(async () => {
+      const res = await this.js(tabId, `s.result(${quoted(key)})`);
+      if (!res?.done) return false;
+      if (res.error) throw new Error(res.error);
+      return { value: res.value !== undefined ? res.value : null };
+    }, timeout, 25);
+    return wrapped.value;
   }
   async page(tabId, projectId, suffix = '') {
+    if (!projectId) throw new Error('Google Flow projectId is missing');
     const target = `/project/${projectId}${suffix}`;
     if ((await this.js(tabId, 's.ui()')).path !== target) {
       if (this.pending) await this.wait(() => this.pending === 0, 240000, 100);
@@ -106,7 +110,11 @@ export class FlowClient {
     await this.page(tabId,projectId);this.currentProjectId=projectId;return projectId;
   }
 
-  async createProject(tabId, title) { return this.rpc(tabId, RPC.CREATE_PROJECT, ['projects/*',[null,[title || new Date().toLocaleString('en-US', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false })]],[null,22]], 'created'); }
+  async createProject(tabId, title) {
+    const created = await this.rpc(tabId, RPC.CREATE_PROJECT, ['projects/*', [null, [title || new Date().toLocaleString('en-US', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false })]], [null, 22]], 'created');
+    if (!created?.projectId) throw new Error('Google Flow did not return a projectId');
+    return created;
+  }
   async contents(tabId, projectId, cached = false) { const c=this.libraryCache.get(projectId);if(cached&&c&&Date.now()-c.at<5000)return c.value;const value=await this.rpc(tabId,RPC.PROJECT_CONTENTS,[`projects/${projectId}`],'contents')||[];this.libraryCache.set(projectId,{at:Date.now(),value});return value; }
   async media(tabId, id) { return this.rpc(tabId, RPC.GET_MEDIA, [id], 'media'); }
   async statusVideos(tabId, ids) { return this.rpc(tabId, RPC.VIDEO_STATUS, [null,null,ids.map(id => [id])], 'videoStatus'); }
@@ -116,48 +124,212 @@ export class FlowClient {
     if(!this.heartbeat)this.heartbeat=setInterval(()=>{for(const tabId of this.active.keys())this.chrome.antigem.automation({tabId,busy:true}).catch(console.error);},15000);
   }
   async end(tabId) { const count = Math.max(0, (this.active.get(tabId) || 0) - 1); if (count) { this.active.set(tabId,count); return; } this.active.delete(tabId); if(!this.active.size){clearInterval(this.heartbeat);this.heartbeat=null;} await this.js(tabId, '(s.blurAll(),s.freezeZoom(false))').catch(() => {}); await this.chrome.antigem.automation({ tabId,busy:false }).catch(() => {}); }
+  async tapOrClick(tabId, target, domFallbackJs = null, capAfterSeq = null) {
+    const hasFrac = Number.isFinite(target?.fx) && Number.isFinite(target?.fy);
+    const hasPx = Number.isFinite(target?.x) && Number.isFinite(target?.y);
+    let lastErr = null, shotDims = null;
+    const armTap = () => this.js(tabId, 's.tapArm().seq').catch(() => null);
+    const checkTap = async (seq) => {
+      if (seq == null && capAfterSeq == null) return { hit: true };
+      for (const waitMs of [40, 80, 140, 220]) {
+        await sleep(waitMs);
+        const r = await this.js(tabId, `({tap:s.tapSeen(${seq ?? 0}), sent:${capAfterSeq != null ? `s.capSent(${capAfterSeq})` : 'null'}})`).catch(() => null);
+        if (r?.tap?.hit || r?.sent?.found) return { hit: true };
+      }
+      return { hit: false };
+    };
+    const imgSizeFromDataUrl = (url) => {
+      try {
+        const b64 = String(url || '').split(',')[1];
+        if (!b64) return null;
+        const bin = atob(b64.slice(0, 65536));
+        if (bin.charCodeAt(0) === 0x89 && bin.charCodeAt(1) === 0x50) {
+          return { w: (bin.charCodeAt(16) << 24 | bin.charCodeAt(17) << 16 | bin.charCodeAt(18) << 8 | bin.charCodeAt(19)) >>> 0,
+                   h: (bin.charCodeAt(20) << 24 | bin.charCodeAt(21) << 16 | bin.charCodeAt(22) << 8 | bin.charCodeAt(23)) >>> 0 };
+        }
+        let i = 2;
+        while (i + 9 < bin.length) {
+          if (bin.charCodeAt(i) !== 0xFF) { i++; continue; }
+          const m = bin.charCodeAt(i + 1);
+          if (m >= 0xC0 && m <= 0xC3) return { h: (bin.charCodeAt(i + 5) << 8) | bin.charCodeAt(i + 6), w: (bin.charCodeAt(i + 7) << 8) | bin.charCodeAt(i + 8) };
+          i += 2 + Math.max(2, (bin.charCodeAt(i + 2) << 8) | bin.charCodeAt(i + 3));
+        }
+      } catch {}
+      return null;
+    };
+    // Ensure the host WebView is active and calibrated after navigation/reload so trusted native taps land fast instead of timing out at 5s.
+    if (this.chrome.tabs?.captureVisibleTab) {
+      await this.chrome.tabs.update?.(tabId, { active: true }).catch(() => {});
+      const dataUrl = await this.chrome.tabs.captureVisibleTab(null, { format: 'jpeg', quality: 15 }).catch(() => null);
+      if (dataUrl) shotDims = imgSizeFromDataUrl(dataUrl);
+    }
+    if (hasFrac && this.chrome.antigem?.automation) {
+      try {
+        const seq = await armTap();
+        await this.chrome.antigem.automation({ tabId, tap: { fx: target.fx, fy: target.fy } });
+        if ((await checkTap(seq)).hit) return { method: 'antigem_frac' };
+      } catch (e) { lastErr = e; }
+    }
+    if ((hasPx || hasFrac) && await this.attachDebugger(tabId, 2000)) {
+      try {
+        let clickX = target.x, clickY = target.y;
+        if (!shotDims) {
+          const shot = await this.chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot', { format: 'jpeg', quality: 15 }).catch(() => null);
+          if (shot?.data) shotDims = imgSizeFromDataUrl('data:image/jpeg;base64,' + shot.data);
+        }
+        if (hasFrac && shotDims?.w > 0 && shotDims?.h > 0) {
+          clickX = Math.round(target.fx * shotDims.w);
+          clickY = Math.round(target.fy * shotDims.h);
+        } else if (hasPx) {
+          const zoom = await this.chrome.tabs.getZoom?.(tabId).catch(() => 1) || 1;
+          if (Math.abs(zoom - 1) > 0.01) { clickX = Math.round(target.x * zoom); clickY = Math.round(target.y * zoom); }
+        }
+        const seq = await armTap();
+        for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+          await this.chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
+            type, x: clickX, y: clickY, button: 'left', clickCount: 1,
+            buttons: type === 'mousePressed' ? 1 : 0
+          });
+        }
+        if ((await checkTap(seq)).hit) return { method: 'cdp_mouse' };
+      } catch (e) { lastErr = e; } finally { await this.detachDebugger(tabId); }
+    }
+    if (hasPx && this.chrome.antigem?.automation) {
+      try {
+        const seq = await armTap();
+        await this.chrome.antigem.automation({ tabId, tap: { x: target.x, y: target.y, ...(hasFrac ? { fx: target.fx, fy: target.fy } : {}) } });
+        if ((await checkTap(seq)).hit) return { method: 'antigem_px' };
+      } catch (e) { lastErr = e; }
+    }
+    if (domFallbackJs) {
+      const res = await this.js(tabId, domFallbackJs).catch(() => null);
+      if (res?.ok !== false) return { method: 'dom_click', res };
+    }
+    throw lastErr || new Error('Flow tap could not be dispatched');
+  }
   async clear(tabId) {
-    await this.evaluate(tabId, async () => { const s = window.__agFlow; if (s.clearPromptFast().ok) return; s.clickAria('Clear prompt'); const until = Date.now() + 2000; while (s.chipIds().length && Date.now() < until) await new Promise(r => setTimeout(r,30)); if (s.chipIds().length) throw new Error('Old reference chips could not be cleared'); if (!s.setPrompt('').ok) throw new Error('Prompt could not be cleared'); s.blurAll(); });
+    if ((await this.js(tabId, 's.clearPromptFast()'))?.ok) return;
+    await this.js(tabId, "s.clickAria('Clear prompt')");
+    const cleared = await this.wait(async () => (await this.js(tabId, 's.chipIds().length')) === 0, 900, 30).then(() => true, () => false);
+    if (!cleared) {
+      await this.js(tabId, 's.clearChipsKick()');
+      try { await this.wait(async () => (await this.js(tabId, 's.chipIds().length')) === 0, 1500, 30); }
+      catch { throw new Error('Old reference chips could not be cleared'); }
+    }
+    if ((await this.js(tabId, 's.promptValue().value')) && !(await this.js(tabId, "s.setPrompt('')"))?.ok) throw new Error('Prompt could not be cleared');
+    await this.js(tabId, 's.blurAll()');
   }
   async settings(tabId, req) {
-    return this.evaluate(tabId, async req => {
-      const s = window.__agFlow, pause = () => new Promise(r => setTimeout(r,30));
-      const wait = async probe => { const end = Date.now() + 4000; do { if (probe()) return; await pause(); } while (Date.now() < end); throw new Error('Flow settings did not become ready'); };
-      const key = JSON.stringify([req.video,req.model,req.aspect,req.resolution,req.duration,req.count,!!req.references.length]);
-      const cached = s.cachedSettings(key); if (cached.matches) return cached.cost;
-      s.invalidateSettings();
-      if (!s.ui().settingsOpen) { if (!s.clickAria('Settings trigger').ok) throw new Error('Flow settings button was not found'); await wait(() => s.ui().settingsOpen); }
-      const radio = async (label, optional = false) => { const pattern = '(^|\\s)' + label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '( info)?$'; const clicked = s.clickRadio(pattern); if (!clicked.ok) { if (optional) return; throw new Error('Flow has no setting: ' + label); } await wait(() => s.radio(pattern).checked); };
-      const matches = label => { const text = label.toLowerCase(), model = req.model.toLowerCase(), i = text.indexOf(model); if (i < 0) return false; const rest = text.slice(i + model.length).trimStart(); return !rest.startsWith('.') && !(rest.startsWith('lite') && !model.endsWith('lite')); };
-      let cost;
-      try {
-        await radio(req.video ? 'Video' : 'Image'); if (req.video) await radio(req.references.length ? 'Ingredients' : 'Frames');
-        if (!matches(s.modelButton().label || '')) { if (!s.clickModelButton().ok) throw new Error('Model selector unavailable'); await wait(() => s.ui().menuOpen); if (!s.menuClick(req.model).ok) throw new Error('Flow model unavailable: ' + req.model); await wait(() => matches(s.modelButton().label || '')); }
-        await radio(req.aspect);
-        if (req.video && req.model.includes('Omni')) { await radio(req.resolution,true); await radio(req.duration + 's',true); }
-        await radio('x' + req.count); cost = s.cost().cost;
-      } finally { s.escape(); await wait(() => !s.ui().settingsOpen); }
-      s.rememberSettings(key,cost); return cost;
-    }, [req]);
+    const subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : req.references?.length ? 'ingredients' : 'frames') : 'image';
+    const key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.duration, req.count, subMode]);
+    const cached = await this.js(tabId, `s.cachedSettings(${quoted(key)})`);
+    if (cached?.matches) return cached.cost;
+    await this.js(tabId, 's.invalidateSettings()');
+    if (!(await this.js(tabId, 's.ui()'))?.settingsOpen) {
+      if (!(await this.js(tabId, "s.clickAria('Settings trigger')"))?.ok) throw new Error('Flow settings button was not found');
+      await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.settingsOpen, 4000, 30);
+    }
+    const radio = async (lbl, optional = false) => {
+      const pattern = '(^|\\s)' + lbl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( info)?$';
+      const clicked = await this.js(tabId, `s.clickRadio(${quoted(pattern)})`);
+      if (!clicked?.ok) { if (optional) return false; throw new Error('Flow has no setting: ' + lbl); }
+      await this.wait(async () => !!(await this.js(tabId, `s.radio(${quoted(pattern)})`))?.checked, 4000, 30);
+      return true;
+    };
+    const matches = (lbl, wantModel) => {
+      const text = String(lbl || '').toLowerCase(), model = String(wantModel || '').toLowerCase(), i = text.indexOf(model);
+      if (i < 0) return false;
+      const rest = text.slice(i + model.length).trimStart();
+      return !rest.startsWith('.') && !(rest.startsWith('lite') && !model.endsWith('lite'));
+    };
+    let cost;
+    try {
+      await radio(req.video ? 'Video' : 'Image');
+      if (req.video) await radio(subMode === 'ingredients' ? 'Ingredients' : 'Frames', true);
+      const curModel = (await this.js(tabId, 's.modelButton()'))?.label || '';
+      const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni Flash 1.2', 'Omni 1.2 Flash', 'Omni Flash']
+        : req.model === 'Omni 1.1 Flash' ? ['Omni 1.1 Flash', 'Omni Flash']
+        : [req.model];
+      if (!candidateModels.some(m => matches(curModel, m))) {
+        if (!(await this.js(tabId, 's.clickModelButton()'))?.ok) throw new Error('Model selector unavailable');
+        await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.menuOpen, 4000, 30);
+        let clickedModel = null;
+        for (const candidate of candidateModels) {
+          if ((await this.js(tabId, `s.menuClick(${quoted(candidate)})`))?.ok) { clickedModel = candidate; break; }
+        }
+        // Dynamic fallback: if Flow renamed the requested model label, pick the best live offered option instead of hard-failing
+        if (!clickedModel) {
+          const offered = (await this.js(tabId, 's.menuItems()').catch(() => [])) || [];
+          const preferred = req.video
+            ? (offered.find(o => /omni.*1\.2/i.test(o)) || offered.find(o => /omni/i.test(o) && !/leaving/i.test(o)) || offered.find(o => /veo.*lite/i.test(o)) || offered[0])
+            : (offered.find(o => /nano banana 2\.1|nano banana/i.test(o) && !/pro/i.test(o)) || offered.find(o => /nano banana|imagen/i.test(o)) || offered[0]);
+          if (preferred && (await this.js(tabId, `s.menuClick(${quoted(preferred)})`))?.ok) {
+            clickedModel = preferred;
+            candidateModels.push(preferred);
+          } else {
+            await this.js(tabId, 's.escape()').catch(() => {});
+            if (!curModel) throw new Error('Flow model unavailable: ' + req.model);
+          }
+        }
+        if (clickedModel) {
+          await this.wait(async () => {
+            const l = (await this.js(tabId, 's.modelButton()'))?.label || '';
+            return candidateModels.some(m => matches(l, m));
+          }, 4000, 30).catch(() => {});
+        }
+      }
+      const aspectBtn = await this.js(tabId, 's.aspectButton()');
+      if (aspectBtn?.found) {
+        if (aspectBtn.ratio !== req.aspect) {
+          if (!(await this.js(tabId, 's.clickAspectButton()'))?.ok) throw new Error('Aspect ratio selector unavailable');
+          await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.menuOpen, 4000, 30);
+          if (!(await this.js(tabId, `s.clickAspectOption(${quoted(req.aspect)})`))?.ok) throw new Error('Flow has no setting: ' + req.aspect);
+          await this.wait(async () => (await this.js(tabId, 's.aspectButton()'))?.ratio === req.aspect, 4000, 30).catch(() => {});
+        }
+      } else {
+        const okAspect = await radio(req.aspect, true);
+        if (!okAspect) {
+          const alias = req.aspect === '16:9' ? 'Landscape' : req.aspect === '9:16' ? 'Portrait' : req.aspect === '1:1' ? 'Square' : null;
+          if (!alias || !(await radio(alias, true))) throw new Error('Flow has no setting: ' + req.aspect);
+        }
+      }
+      if (req.video) {
+        if (req.resolution) await radio(req.resolution, true);
+        if (req.duration != null) await this.js(tabId, `s.setDuration(${Number(req.duration)})`);
+      }
+      await radio('x' + req.count, req.count === 1);
+      cost = (await this.js(tabId, 's.cost()'))?.cost ?? null;
+    } finally {
+      await this.js(tabId, 's.closeSettings()').catch(() => {});
+      await this.wait(async () => !(await this.js(tabId, 's.ui()'))?.settingsOpen, 4000, 30).catch(() => {});
+    }
+    await this.js(tabId, `s.rememberSettings(${quoted(key)}, ${cost == null ? 'null' : Number(cost)})`);
+    return cost;
   }
   async attach(tabId, id, title, slot = null) {
-    return this.evaluate(tabId, async (id,title,slot) => {
-      const s = window.__agFlow, pause = () => new Promise(r => setTimeout(r,30)), before = s.chipIds();
-      if (!slot && before.includes(id)) return;
-      if (slot) {
-        s.closeAddMenu(); s.escape();
-        if (!s.clickEl(s.byText('^\\s*' + slot + '\\s*$')).ok) throw new Error('Frame slot unavailable: ' + slot);
-        const readyBy = Date.now() + 5000;
-        while (!s.ui().pickerOpen) { if (Date.now() >= readyBy) throw new Error('Frame picker did not open: ' + slot); await pause(); }
-      }
-      const key = crypto.randomUUID(); s.attachStart(key,title,id); let result;
-      const until = Date.now() + 12000;
-      try { while (Date.now() < until) { const r = s.result(key); if (r.done) { result = r; break; } await pause(); }
-        if (!result?.value?.success) throw new Error(result?.error || result?.value?.reason || 'Reference attachment timed out');
-        while (Date.now() < until) { const ids = s.chipIds(); if (ids.length === before.length + 1 && ids.slice(0,-1).every((v,i) => v === before[i]) && ids.at(-1) === id) return; await pause(); }
-        throw new Error('Attached reference does not match requested media id: ' + id);
-      } finally { s.closeAddMenu(); s.escape(); }
-    }, [id,title,slot]);
+    const before = await this.js(tabId, 's.chipIds()');
+    if (!slot && before.includes(id)) return;
+    if (slot) {
+      await this.js(tabId, '(s.closeAddMenu(), s.escape())');
+      const clickedSlot = await this.js(tabId, `s.clickEl(s.byText(${quoted('^\\s*' + slot + '\\s*$')}))`);
+      if (!clickedSlot?.ok) throw new Error('Frame slot unavailable: ' + slot);
+      await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.pickerOpen, 5000, 30);
+    }
+    const key = crypto.randomUUID();
+    await this.js(tabId, `s.attachStart(${quoted(key)}, ${quoted(title)}, ${quoted(id)})`);
+    try {
+      const result = await this.wait(async () => {
+        const r = await this.js(tabId, `s.result(${quoted(key)})`);
+        return r?.done ? r : false;
+      }, 12000, 30);
+      if (!result?.value?.success) throw new Error(result?.error || result?.value?.reason || 'Reference attachment timed out');
+      await this.wait(async () => {
+        const ids = await this.js(tabId, 's.chipIds()');
+        return ids.length === before.length + 1 && ids.slice(0, -1).every((v, i) => v === before[i]) && ids[ids.length - 1] === id;
+      }, 12000, 30).catch(() => { throw new Error('Attached reference does not match requested media id: ' + id); });
+    } finally {
+      await this.js(tabId, '(s.closeAddMenu(), s.escape())').catch(() => {});
+    }
   }
   async resolveReference(tabId, value) {
     if(this.referenceResolver)value=await this.referenceResolver(value);
@@ -188,39 +360,14 @@ export class FlowClient {
     this.chrome.debugger?.onEvent?.addListener(onChooser);
     try {
       if(dbg)await enableChooser();
-      const prepared=await this.evaluate(tabId,async({name,mime,base64})=>{
-        const pause=()=>new Promise(r=>setTimeout(r,20));
-        const visible=el=>el&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0;
-        let upload;
-        const findUpload=()=>[...document.querySelectorAll('.sidebar-upload-btn,button[aria-label*="Upload" i],.cdk-overlay-pane button[role="menuitem"]')].find(el=>visible(el)&&(el.classList.contains('sidebar-upload-btn')||/^upload(?: media| files)?$/i.test((el.querySelector('.label')?.textContent||el.getAttribute('aria-label')||el.innerText).trim())));
-        upload=findUpload();
-        if(!upload){const add=document.querySelector('button[aria-label="Add media menu"]')||[...document.querySelectorAll('button[aria-label*="Add ingredients" i],button.add-menu-trigger,flow-add-menu button')].find(visible);if(!add)throw new Error('Flow Add ingredients button was not found');add.click();}
-        const deadline=Date.now()+6000;
-        while(!(upload=findUpload())&&Date.now()<deadline)await pause();
-        if(!upload)throw new Error('Flow upload button did not become ready');
-        const before=new Set(document.querySelectorAll('input[type=file]'));let input;
-        // Port catchUploadFile.js too: Flow may click a detached input, invisible to DOM queries.
-        const originalClick=HTMLInputElement.prototype.click;
-        const capture=function(...args){if(this.type==='file'){window.__agFlowUploadInput=this;return;}return originalClick.apply(this,args);};
-        HTMLInputElement.prototype.click=capture;
-        try{
-          upload.click();
-          const inputDeadline=Date.now()+400;while(Date.now()<inputDeadline){const inputs=[...document.querySelectorAll('input[type=file]')];input=window.__agFlowUploadInput||inputs.find(i=>!before.has(i))||inputs.at(-1);if(input)break;await pause();}
-        }finally{if(HTMLInputElement.prototype.click===capture)HTMLInputElement.prototype.click=originalClick;}
-        if(!input){
-          // Current XAP upload controls require a trusted click and keep their input detached.
-          window.__agFlow?.escape();const add=document.querySelector('button[aria-label="Add media menu"]')||document.querySelector('button.add-menu-trigger');
-          if(add)add.click();const until=Date.now()+4000;while(!(upload=findUpload())&&Date.now()<until)await pause();
-          if(!upload)throw new Error('Flow upload button is not ready for trusted file selection');
-          const r=upload.getBoundingClientRect(),v=visualViewport;
-          return {injected:false,tap:{fx:(r.left+r.width/2-(v?.offsetLeft||0))/(v?.width||innerWidth),fy:(r.top+r.height/2-(v?.offsetTop||0))/(v?.height||innerHeight)}};
-        }
-        window.__agFlowUploadInput=input;
-        if(!base64)return {injected:false};
-        let transfer;
-        try{const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));transfer=new DataTransfer();transfer.items.add(new File([bytes],name,{type:mime}));input.files=transfer.files;}catch(error){return {injected:false,reason:error.message};}
-        input.dispatchEvent(new Event('change',{bubbles:true}));return {injected:true};
-      },[{name,mime,base64}]);
+      const prepKey = crypto.randomUUID();
+      await this.js(tabId, `s.uploadPrepareStart(${quoted(prepKey)}, ${quoted(name)}, ${quoted(mime)}, ${quoted(base64)})`);
+      const prepRes = await this.wait(async () => {
+        const r = await this.js(tabId, `s.result(${quoted(prepKey)})`);
+        return r?.done ? r : false;
+      }, 12000, 25);
+      if (prepRes.error) throw new Error(prepRes.error);
+      const prepared = prepRes.value || { injected: false };
       let native=false;
       if(!prepared.injected){
         try{await needDebugger();}
@@ -231,7 +378,7 @@ export class FlowClient {
         }
       }
       if(native){/* uploaded natively */}else if(!prepared.injected&&prepared.tap){
-        if(!chooser?.backendNodeId)await this.chrome.antigem.automation({tabId,tap:prepared.tap});
+        if(!chooser?.backendNodeId)await this.tapOrClick(tabId,prepared.tap);
         await this.wait(()=>chooser?.backendNodeId,6000,20);
         await this.chrome.debugger.sendCommand({tabId},'DOM.setFileInputFiles',{files:[file.path],backendNodeId:chooser.backendNodeId});
       }else if(!prepared.injected){
@@ -254,24 +401,50 @@ export class FlowClient {
     const kind = start && end ? 'VIDEO_START_END' : start ? 'VIDEO_START' : refs.length ? 'VIDEO_REFERENCES' : 'VIDEO_TEXT';
     const must = start && end ? ['first_last|_fl$|interpolation'] : start ? ['i2v'] : refs.length ? ['r2v'] : ['t2v'];
     const mustNot = start && !end ? ['first_last|_fl$|interpolation'] : [];
-    if (req.model.includes('Omni')) { must.push('^(abra|omni)_','_' + req.duration + 's'); if(req.resolution==='360p')must.push('_360p$');else mustNot.push('_360p'); }
-    else if(req.model.includes('Lite'))must.push('^veo_3_1_.*lite');
-    else{must.push(req.model.includes('Fast')?'^veo_3_1_.*fast':'^veo_3_1_');if(!req.model.includes('Fast'))mustNot.push('lite|fast');if(req.aspect==='9:16')must.push('portrait');else mustNot.push('portrait');}
+    if (req.model.includes('1.2')) { must.push('(abra|omni|macaron)'); if (req.resolution === '360p') must.push('_360p'); else mustNot.push('_360p'); }
+    else if (req.model.includes('Omni')) { must.push('^(abra|omni)_', '_' + req.duration + 's'); if (req.resolution === '360p') must.push('_360p$'); else mustNot.push('_360p'); }
+    else if (req.model.includes('Lite')) must.push('^veo_3_1_.*lite');
+    else { must.push(req.model.includes('Fast') ? '^veo_3_1_.*fast' : '^veo_3_1_'); if (!req.model.includes('Fast')) mustNot.push('lite|fast'); if (req.aspect === '9:16') must.push('portrait'); else mustNot.push('portrait'); }
     return { ...exp,rpcs:[RPC[kind]],aspect:req.aspect === '9:16' ? 1 : 2,keyMust:must,keyMustNot:mustNot,refs:refs.length ? refs : undefined,start,end };
   }
   async send(tabId, expectation, trigger, prepared) {
-    const armed = prepared || await this.js(tabId, `(s.expect(${quoted(quoted(expectation))}),s.capMark())`);
+    const armed = prepared || await this.js(tabId, `(s.expect(${quoted(JSON.stringify(expectation))}),s.capMark())`);
     try {
-      if (trigger) await trigger();
-      else {
-        const target = prepared?.target || await this.evaluate(tabId, async () => { const s = window.__agFlow; const end = Date.now() + 10000; let previous;
-          while (Date.now() < end) { const info = s.submitInfo(); if (info.canTap && !info.disabled && previous && Math.abs(previous.fx-info.fx)<0.002 && Math.abs(previous.fy-info.fy)<0.002) return info; previous=info; await new Promise(r => requestAnimationFrame(r)); } throw new Error('Flow Send button is not ready'); });
-        // Preserve Android's trusted touch path and CSS-to-viewport conversion.
-        await this.chrome.antigem.automation({ tabId, tap:{ fx:target.fx,fy:target.fy } });
+      if (trigger) {
+        await trigger();
+      } else {
+        let target = prepared?.target;
+        if (!target) {
+          let previous = null;
+          target = await this.wait(async () => {
+            const info = await this.js(tabId, 's.submitInfo()');
+            if (info?.insufficientCredits) return info;
+            if (info?.canTap && !info.disabled && previous && Math.abs(previous.fx - info.fx) < 0.002 && Math.abs(previous.fy - info.fy) < 0.002) return info;
+            previous = info;
+            return false;
+          }, 10000, 30).catch(() => { throw new Error('Flow Send button is not ready'); });
+          if (target?.insufficientCredits) throw new Error('Insufficient Google Flow credits for this generation (switch to a lower-credit/0-credit model or top up credits)');
+        }
+        await this.tapOrClick(tabId, target, 's.clickSubmit()', armed.n).catch(() => {});
       }
-      const outcome = await this.evaluate(tabId,async n=>{const end=Date.now()+30000;while(Date.now()<end){const r=window.__agFlow.capSent(n);if(r.found)return r;await new Promise(r=>setTimeout(r,15));}throw new Error('Flow did not issue a generation request');},[armed.n]);
+      const sentAt = Date.now();
+      let domRetried = false, enterRetried = false;
+      const outcome = await this.wait(async () => {
+        const r = await this.js(tabId, `s.capSent(${armed.n})`);
+        if (r?.found) return r;
+        if (!trigger && !domRetried && Date.now() - sentAt >= 1800) {
+          domRetried = true;
+          const retryTarget = await this.js(tabId, 's.submitInfo()').catch(() => null);
+          if (retryTarget?.canTap && !retryTarget.disabled) await this.tapOrClick(tabId, retryTarget, 's.clickSubmit()', armed.n).catch(() => null);
+          else await this.js(tabId, 's.clickSubmit()').catch(() => null);
+        } else if (!trigger && !enterRetried && Date.now() - sentAt >= 4000) {
+          enterRetried = true;
+          await this.js(tabId, 's.pressEnter()').catch(() => null);
+        }
+        return false;
+      }, 28000, 25).catch(() => { throw new Error('Flow did not issue a generation request'); });
       if (outcome.blocked && outcome.problems?.[0] !== 'dry-run') { await this.js(tabId,'s.invalidateSettings()'); throw new Error('Request blocked before sending: ' + outcome.problems.join('; ')); }
-      if (outcome.problems?.[0] === 'dry-run') return { ...outcome,dryRun:true,sent:{ ...outcome.sent,guard_ok:outcome.problems.length === 1,guard_problems:outcome.problems.slice(1) } };
+      if (outcome.problems?.[0] === 'dry-run') { await sleep(350); return { ...outcome,dryRun:true,sent:{ ...outcome.sent,guard_ok:outcome.problems.length === 1,guard_problems:outcome.problems.slice(1) } }; }
       this.pending++; return outcome;
     } finally { await this.js(tabId,'s.clearExpect()'); }
   }
@@ -298,22 +471,21 @@ export class FlowClient {
   async submit(job) {
     const req = job.request, tabId = await this.tab(); job.tabId = tabId; await this.begin(tabId);
     try {
-      // Warm batches need one page evaluation to fill, validate cached settings and locate Send.
+      // Warm batches use synchronous page prep + worker polling to validate cached settings and locate Send.
       if(!req.new_project&&!req.references.length&&!req.start_frame&&!req.end_frame){
         const expectation=this.expectation(req,[],null,null);
-        const fast=await this.evaluate(tabId,async(req,expectation)=>{
-          const s=window.__agFlow;if(!s)return null;
-          const ui=s.ui();if(!ui.projectId||req.project_id&&ui.projectId!==req.project_id||ui.path!=='/project/'+ui.projectId||ui.agentOn||!ui.settingsTrigger||!ui.prompt||s.chipIds().length)return null;
-          const key=JSON.stringify([req.video,req.model,req.aspect,req.resolution,req.duration,req.count,false]);
-          const cached=s.cachedSettings(key);if(!cached.matches)return null;
-          if(req.budget&&cached.cost!=null&&!req.dry_run&&req.budget.used+cached.cost>req.budget.limit)throw new Error('Skipped: max_credits would be exceeded');
-          if(!s.fastInsertPrompt(req.prompt).success)return null;
-          let target,previous;const end=Date.now()+3000;
-          while(Date.now()<end){target=s.submitInfo();if(target.canTap&&!target.disabled&&previous&&Math.abs(previous.fx-target.fx)<.002&&Math.abs(previous.fy-target.fy)<.002)break;previous=target;await new Promise(r=>requestAnimationFrame(r));}
-          if(!target?.canTap||target.disabled)return null;
-          s.expect(JSON.stringify(expectation));return {...s.capMark(),target,projectId:ui.projectId,cost:cached.cost};
-        },[req,expectation]);
-        if(fast){job.abort.signal.throwIfAborted();this.currentProjectId=fast.projectId;job.fast_path=true;job.project_id=fast.projectId;job.credits_used=req.dry_run?0:fast.cost;if(req.budget&&fast.cost!=null&&!req.dry_run){req.budget.used+=fast.cost;job.reserved=fast.cost;}job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,expectation,null,fast);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;}
+        const fastReq={project_id:req.project_id,video:req.video,model:req.model,aspect:req.aspect,resolution:req.resolution,duration:req.duration,count:req.count,budget:req.budget,dry_run:req.dry_run,prompt:req.prompt};
+        const prep=await this.js(tabId,`s.fastPrep(${quoted(JSON.stringify(fastReq))})`).catch(()=>null);
+        if(prep?.error)throw new Error(prep.error);
+        if(prep?.ok){
+          let previous=null;
+          const target=await this.wait(async()=>{const info=await this.js(tabId,'s.submitInfo()');if(info?.canTap&&!info.disabled&&previous&&Math.abs(previous.fx-info.fx)<0.002&&Math.abs(previous.fy-info.fy)<0.002)return info;previous=info;return false;},3000,30).catch(()=>null);
+          if(target){
+            const armed=await this.js(tabId,`(s.expect(${quoted(JSON.stringify(expectation))}),s.capMark())`);
+            const fast={...armed,target,projectId:prep.projectId,cost:prep.cost};
+            job.abort.signal.throwIfAborted();this.currentProjectId=fast.projectId;job.fast_path=true;job.project_id=fast.projectId;job.credits_used=req.dry_run?0:fast.cost;if(req.budget&&fast.cost!=null&&!req.dry_run){req.budget.used+=fast.cost;job.reserved=fast.cost;}job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,expectation,null,fast);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
+          }
+        }
       }
       job.fast_path=false;
       job.stage = 'opening project'; const projectId = await this.project(tabId,req.project_id,req.new_project); job.project_id=projectId;this.currentProjectId=projectId;
@@ -342,7 +514,7 @@ export class FlowClient {
       if(reply.images){job.media_ids=reply.images.map(x=>x.mediaId);job.files=[];job.files=await this.files(tabId,reply.images.map(image=>({id:image.mediaId,url:image.url})));}
       else if(reply.mediaId && !job.request.video){job.media_ids=[reply.mediaId];job.files=[await this.file(tabId,reply.mediaId)];}
       else {let ids=reply.mediaIds || [];if(!ids.length&&job.request.action==='upscale_video')ids=await this.wait(async()=>{const items=await this.contents(tabId,job.project_id);const fresh=items.filter(m=>m.type==='video'&&!job.knownMedia.includes(m.mediaId)).map(m=>m.mediaId);return fresh.length&&fresh;},120000,1000,job.abort.signal);if(!ids.length)throw new Error('Flow response contained no media ids');job.media_ids=ids;job.files=[];
-        await this.wait(async()=>{const statuses=await this.statusVideos(tabId,ids);const ready=[];for(const id of ids){if(job.files.some(f=>f.media_id===id))continue;const status=statuses.find(s=>s.mediaId===id)?.status;if(status===3)ready.push(id);else if(status!=null&&![1,2,6].includes(status))throw new Error(`Flow video ${id} failed (status ${status})`);}if(ready.length)job.files.push(...await this.files(tabId,ready.map(id=>({id}))));job.stage=`generating video (${job.files.length}/${ids.length})`;return job.files.length===ids.length;},1200000,2000,job.abort.signal);
+        await this.wait(async()=>{const statuses=await this.statusVideos(tabId,ids);const ready=[];for(const id of ids){if(job.files.some(f=>f.media_id===id))continue;const rec=statuses.find(s=>s.mediaId===id);const status=rec?.status;if(status===3)ready.push(id);else if(status!=null&&![1,2,6].includes(status)){const reason=rec?.error?`: ${rec.error}`:'';throw new Error(`Flow video ${id} failed to generate (status ${status}${reason}). Google Flow refunds failed generations automatically.`);}}if(ready.length)job.files.push(...await this.files(tabId,ready.map(id=>({id}))));job.stage=`generating video (${job.files.length}/${ids.length})`;return job.files.length===ids.length;},1200000,2000,job.abort.signal);
       }
       this.history.push(...job.files);this.history=this.history.slice(-200);job.status='done';job.stage='done';
     } finally { await this.end(tabId); }
@@ -370,7 +542,7 @@ export class FlowClient {
       const media=await this.media(tabId,req.media_id);job.project_id=media.projectId;
       const up=req.action.startsWith('upscale');
       if(up){await this.page(tabId,media.projectId);job.knownMedia=(await this.contents(tabId,media.projectId)).map(m=>m.mediaId);return await this.send(tabId,{rpcs:[req.video?RPC.UPSCALE_VIDEO:RPC.UPSCALE_IMAGE],mediaId:req.media_id,dryRun:req.dry_run},()=>this.tileAction(tabId,media.title || req.media_id,['Download',req.video?req.resolution:req.resolution+' Upscaled']));}
-      if(req.action==='extend'&&!media.modelKey?.startsWith('veo'))throw new Error('Extend requires a Veo clip; use extract_frame and start_frame for Omni');
+      if(req.action==='extend'&&!/(?:omni|abra|macaron)/i.test(media.modelKey||''))throw new Error('Extend requires an Omni Flash 1.2 clip (Veo Extend retired Nov 5, 2026); use flow_extract_frame and flow_generate_video with start_frame instead');
       await this.page(tabId,media.projectId,`/edit/${media.workflowId}`);await this.ensureStandardMode(tabId,{requireSettingsTrigger:false});
       if(req.action==='extend'){await this.wait(async()=> (await this.js(tabId,"s.clickAria('Add clip')")).ok,8000);await this.wait(async()=> (await this.js(tabId,"s.menuClick('Extend')")).ok,4000);}
       if(!req.video){const versions=(await this.contents(tabId,media.projectId)).filter(m=>m.workflowId===media.workflowId);if(versions.at(-1)?.mediaId!==req.media_id){await this.js(tabId,'s.openHistory()');const count=(await this.js(tabId,'s.historyCount()')).count;let found=false;for(let i=count-1;i>=0;i--){await this.js(tabId,`s.historyClick(${i})`);try{await this.wait(async()=> (await this.js(tabId,'s.mainImageId()')).id===req.media_id,1500);found=true;break;}catch{}}if(!found)throw new Error('Requested image version was not found');}}

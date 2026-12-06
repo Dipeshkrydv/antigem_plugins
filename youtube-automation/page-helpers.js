@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 30) {
+        if (!window.__agFlow || window.__agFlow.v !== 33) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -17,6 +17,32 @@
               if (r.width < 2 || r.height < 2) return false;
               var s = getComputedStyle(el);
               return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity) !== 0;
+            }
+            // Single-row compact Flow ProseMirror collapses to width 0 when empty; treat as shown if its host is visible.
+            function shownEditor(el) {
+              if (shown(el)) return true;
+              if (!el || !el.getBoundingClientRect) return false;
+              var s = getComputedStyle(el);
+              if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+              var r = el.getBoundingClientRect();
+              if (r.height >= 12) {
+                var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
+                if (host && shown(host)) return true;
+              }
+              return false;
+            }
+            // Backgrounded Flow tabs can stall the fade-out splash animation with pointer-events: auto over the canvas.
+            function clearStuckLoader() {
+              try {
+                var lp = document.querySelector('flow-loading-page.loading-page-fade-out');
+                if (!lp) return;
+                var w = window.WIZ_global_data;
+                if (!(w && w.SNlM0e)) return;
+                if (!document.querySelector('flow-base-prompt-box, flow-prompt-box, button.settings-trigger-button, [aria-label="Settings trigger"], [aria-label="Flow agent"]')) return;
+                lp.style.pointerEvents = 'none';
+                try { lp.dispatchEvent(new Event('animationend', { bubbles: true })); } catch (e) {}
+                try { lp.dispatchEvent(new Event('transitionend', { bubbles: true })); } catch (e) {}
+              } catch (e) {}
             }
             function disabled(el) { return !!el.disabled || el.getAttribute('aria-disabled') === 'true'; }
             function norm(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
@@ -107,14 +133,14 @@
             function promptEl() {
               var pmList = document.querySelectorAll('div.ProseMirror[contenteditable="true"]');
               for (var i = 0; i < pmList.length; i++) {
-                if (shown(pmList[i]) && !isInAgentBox(pmList[i])) return pmList[i];
+                if (shownEditor(pmList[i]) && !isInAgentBox(pmList[i])) return pmList[i];
               }
               var list = document.querySelectorAll('[contenteditable="true"], textarea');
               for (var j = 0; j < list.length; j++) {
-                if (shown(list[j]) && !isInAgentBox(list[j])) return list[j];
+                if (shownEditor(list[j]) && !isInAgentBox(list[j])) return list[j];
               }
-              for (var k = 0; k < pmList.length; k++) if (shown(pmList[k])) return pmList[k];
-              for (var m = 0; m < list.length; m++) if (shown(list[m])) return list[m];
+              for (var k = 0; k < pmList.length; k++) if (shownEditor(pmList[k])) return pmList[k];
+              for (var m = 0; m < list.length; m++) if (shownEditor(list[m])) return list[m];
               return null;
             }
             var RADIO_SEL = '[role="radio"], mat-button-toggle button, mat-button-toggle, button[aria-checked], button[aria-pressed]';
@@ -123,7 +149,7 @@
               var panes = document.querySelectorAll('.cdk-overlay-pane, flow-prompt-box-settings');
               for (var i = 0; i < panes.length; i++) {
                 if (!shown(panes[i])) continue;
-                if (panes[i].querySelector('[role="radio"], mat-button-toggle, [aria-checked], [aria-pressed], flow-duration-slider, [role="slider"], input[type="range"], button[aria-label="Select model family"]')) {
+                if (panes[i].querySelector('[role="radio"], mat-button-toggle, [aria-checked], [aria-pressed], flow-duration-slider, [role="slider"], input[type="range"], button[aria-label="Select model family"], button.aspect-ratio-menu-trigger, button[aria-label^="Aspect ratio"]')) {
                   return panes[i];
                 }
               }
@@ -134,7 +160,7 @@
               for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
               var panes = document.querySelectorAll('.cdk-overlay-pane');
               for (var j = 0; j < panes.length; j++) {
-                if (shown(panes[j]) && panes[j].querySelector('[role="menuitem"], flow-menu-item, .flow-model-picker-panel')) return panes[j];
+                if (shown(panes[j]) && !panes[j].querySelector('flow-prompt-box-settings') && panes[j].querySelector('[role="menuitem"], flow-menu-item, .flow-model-picker-panel')) return panes[j];
               }
               return null;
             }
@@ -500,7 +526,25 @@
               });
               return best;
             }
-            function clickAria(name) { var el = byAria(name); if (!el) return { ok: false }; return clickEl(el); }
+            function isAspectTrigger(el) {
+              if (!el) return false;
+              var aria = el.getAttribute && (el.getAttribute('aria-label') || '');
+              return /^aspect ratio/i.test(aria) || (el.classList && el.classList.contains('aspect-ratio-menu-trigger'));
+            }
+            function findAspectButton(root) {
+              if (!root) return null;
+              var el = root.querySelector('button.aspect-ratio-menu-trigger') || root.querySelector('button[aria-label^="Aspect ratio"]');
+              return el && shown(el) ? el : null;
+            }
+            function findModelButton(root) {
+              if (!root) return null;
+              var el = root.querySelector('button[aria-label="Select model family"]') || root.querySelector('button[aria-label*="model" i]');
+              if (el && shown(el) && !isAspectTrigger(el)) return el;
+              var btns = Array.prototype.filter.call(root.querySelectorAll('button'), shown);
+              return btns.find(function (b) { return !isAspectTrigger(b) && /nano|banana|imagen|veo|omni/i.test(label(b)); }) ||
+                btns.find(function (b) { return !isAspectTrigger(b) && b.getAttribute('aria-haspopup') === 'menu'; }) || null;
+            }
+            function clickAria(name) { clearStuckLoader(); var el = byAria(name); if (!el) return { ok: false }; return clickEl(el); }
             function clickRadio(pattern) {
               var root = pane();
               if (!root) return { ok: false, error: 'pane_not_found' };
@@ -513,13 +557,46 @@
             function clickModelButton() {
               var root = pane();
               if (!root) return { ok: false, error: 'pane_not_found' };
-              var el = root.querySelector('button[aria-label="Select model family"], button[aria-label*="model" i], button[aria-haspopup="menu"]');
-              if (!el) {
-                var btns = Array.prototype.filter.call(root.querySelectorAll('button'), shown);
-                el = btns.find(function (b) { return /nano|banana|imagen|veo|omni/i.test(label(b)); }) || null;
-              }
+              var el = findModelButton(root);
               if (!el) return { ok: false, error: 'model_button_not_found' };
               return clickEl(el);
+            }
+            function aspectButton() {
+              var root = pane();
+              if (!root) return { found: false };
+              var el = findAspectButton(root);
+              if (!el) return { found: false };
+              var pt = point(el);
+              var m = /\b(\d+:\d+)\b/.exec(pt.label || '');
+              pt.ratio = m ? m[1] : null;
+              return pt;
+            }
+            function clickAspectButton() {
+              var root = pane();
+              if (!root) return { ok: false, error: 'pane_not_found' };
+              var el = findAspectButton(root);
+              if (!el) return { ok: false, error: 'aspect_button_not_found' };
+              return clickEl(el);
+            }
+            function clickAspectOption(ratio) {
+              var want = String(ratio || '').trim();
+              if (!want) return { ok: false, error: 'invalid_ratio' };
+              var re = new RegExp('(?:^|[^0-9])' + want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^0-9])');
+              var aliases = { '16:9': /widescreen|landscape|horizontal/i, '9:16': /stories|portrait|vertical/i, '1:1': /profile|square/i, '4:3': /\btv\b|standard/i, '3:4': /portrait/i };
+              var aliasRe = aliases[want] || null;
+              var best = null, bestLen = Infinity, fallback = null, fallbackLen = Infinity;
+              var els = document.querySelectorAll('.cdk-overlay-pane flow-menu-item, .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="option"], .cdk-overlay-pane button.mat-mdc-menu-item');
+              els.forEach(function (el) {
+                if (!shown(el) || (el.closest && el.closest('flow-prompt-box-settings'))) return;
+                var l = label(el);
+                if (re.test(l) && l.length < bestLen) { best = el; bestLen = l.length; }
+                else if (aliasRe && aliasRe.test(l) && l.length < fallbackLen) { fallback = el; fallbackLen = l.length; }
+              });
+              var pick = best || fallback;
+              if (!pick) return { ok: false, error: 'aspect_option_not_found' };
+              var target = pick.tagName === 'FLOW-MENU-ITEM' ? (pick.querySelector('button, [role="menuitem"]') || pick) : pick;
+              if (disabled(target)) return { ok: false, disabled: true };
+              return clickEl(target);
             }
             function clickPickerTab(name) {
               var p = picker();
@@ -600,8 +677,14 @@
               return { hit: cur > (sinceSeq || 0), seq: cur, last: window.__agFlowTapLast || null };
             }
             function submitInfo() {
+              clearStuckLoader();
               var btn = submitButton();
-              if (!btn) return { found: false, error: 'submit_button_not_found' };
+              if (!btn) {
+                var root = promptRoot() || document;
+                var warn = root.querySelector('button[aria-label*="Insufficient credits" i], button.prompt-warning-button');
+                if (warn && shown(warn)) return { found: false, insufficientCredits: true, error: 'insufficient_credits' };
+                return { found: false, error: 'submit_button_not_found' };
+              }
               if (disabled(btn)) return { found: true, disabled: true, error: 'submit_button_disabled' };
 
               try { btn.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
@@ -660,6 +743,7 @@
 
             // ---------- UI ----------
             function ui() {
+              clearStuckLoader();
               var w = window.WIZ_global_data;
               var m = /\/project\/([^/?#]+)/.exec(location.pathname);
               var trigger = byAria('Settings trigger');
@@ -711,12 +795,8 @@
             function modelButton() {
               var root = pane();
               if (!root) return { found: false };
-              var el = root.querySelector('button[aria-label="Select model family"], button[aria-label*="model" i], button[aria-haspopup="menu"]');
-              if (!el) {
-                var btns = Array.prototype.filter.call(root.querySelectorAll('button'), shown);
-                el = btns.find(function (b) { return /nano|banana|imagen|veo|omni/i.test(label(b)); }) || null;
-              }
-              return el && shown(el) ? point(el) : { found: false };
+              var el = findModelButton(root);
+              return el ? point(el) : { found: false };
             }
             function menuItem(name) {
               if (!menu()) return { found: false };
@@ -855,6 +935,17 @@
               (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', ev));
               document.body.dispatchEvent(new KeyboardEvent('keydown', ev));
               return { ok: true };
+            }
+            function closeSettings() {
+              escape();
+              if (menu() || pane()) {
+                var bds = Array.prototype.filter.call(document.querySelectorAll('.cdk-overlay-backdrop'), shown);
+                for (var i = bds.length - 1; i >= 0; i--) {
+                  clickEl(bds[i]);
+                }
+              }
+              if (pane()) escape();
+              return { ok: !pane() };
             }
             function controls() {
               var out = [];
@@ -1207,7 +1298,7 @@
               if (!box) {
                 var boxes = document.querySelectorAll("div.ProseMirror[contenteditable='true'], flow-rich-text-editor div[role='textbox'], div[contenteditable='true'], textarea");
                 for (var bi = 0; bi < boxes.length; bi++) {
-                  if (shown(boxes[bi]) && !isInAgentBox(boxes[bi])) { box = boxes[bi]; break; }
+                  if (shownEditor(boxes[bi]) && !isInAgentBox(boxes[bi])) { box = boxes[bi]; break; }
                 }
                 if (!box) box = boxes[0] || null;
               }
@@ -1735,9 +1826,9 @@
             }
 
             return {
-              v: 30,
+              v: 33,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
-              modelButton: modelButton, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
+              modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,
               capMark: capMark, capSent: capSent, capResult: capResult, uploadsAfter: uploadsAfter,
               pickerButton: pickerButton, pickerSearch: pickerSearch, pickerItem: pickerItem, pickerScroll: pickerScroll,

@@ -1,10 +1,10 @@
-// 2D Video Editing Studio — AntiGem worker (v3.5.6).
-// Google Flow asset generation uses the built-in DeepX engine (deepx-core.js v1.2.5): login check,
+// 2D Video Editing Studio — AntiGem worker (v3.5.7).
+// Google Flow asset generation uses the built-in DeepX engine (deepx-core.js v1.2.6): login check,
 // Agent Mode / Standard mode choice, bidirectional Agent <-> Standard switching, ≤24-per-part Agent queue and automatic Agent fallback.
 import { configureDeepX, deepxExecute, deepxGenerate, loginCheck, jobs, snapshot, sleep, mcpListener } from './deepx-core.js';
 
 const PLUGIN_ID = "2d-video-editing-studio";
-const PLUGIN_VERSION = "3.5.6";
+const PLUGIN_VERSION = "3.5.7";
 configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
 
 const STYLES = {
@@ -142,12 +142,12 @@ async function studioGenerateAssets(args) {
     };
     // Phase 1: assets whose reference is ready (or none); phase 2: assets that reference a phase-1 asset
     const phase1 = [], phase2 = [];
-    for (const r of pending) (!r.ref || mode === 'agent' || await donePath(dir, r.ref) || !pending.some(p => p.name === r.ref) ? phase1 : phase2).push(r);
+    for (const r of pending) (!r.ref || await donePath(dir, r.ref) || !pending.some(p => p.name === r.ref) ? phase1 : phase2).push(r);
     for (const phase of [phase1, phase2]) {
       if (!phase.length) continue;
       const groups = new Map();
       for (const r of phase) {
-        const refPath = mode === 'standard' && r.ref ? await donePath(dir, r.ref) : null;
+        const refPath = r.ref ? await donePath(dir, r.ref) : null;
         const key = `${r.aspect}|${refPath || ''}`;
         if (!groups.has(key)) groups.set(key, { aspect: r.aspect, refPath, rows: [] });
         groups.get(key).rows.push(r);
