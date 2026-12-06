@@ -6,16 +6,16 @@
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.7-purple.svg)](./meta-suite-automation)
 [![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.7_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v1.1.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
-[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.1-red.svg)](./youtube-automation)
+[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.2-red.svg)](./youtube-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.7)**, **Facebook Automation & SEO Studio (v1.8.7)**, **Meta Suite Page Management (v2.9.7)**, **DeepX Google Flow Studio (v1.2.7)**, and **YouTube Automation (v2.0.1)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.7)**, **Facebook Automation & SEO Studio (v1.8.7)**, **Meta Suite Page Management (v2.9.7)**, **DeepX Google Flow Studio (v1.2.7)**, and **YouTube Automation (v2.0.2)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. Android Phone Upload Engine + Dec 2026 Google Flow UI Update (`youtube-automation v2.0.1`, `meta-suite-automation v2.9.7`, `facebook-automation v1.8.7`, `deepx-google-flow v1.2.7`, `2d-video-editing-studio v3.5.7`)
+### NEW. Android Phone Upload Engine + Dec 2026 Google Flow UI Update (`youtube-automation v2.0.2`, `meta-suite-automation v2.9.7`, `facebook-automation v1.8.7`, `deepx-google-flow v1.2.7`, `2d-video-editing-studio v3.5.7`)
 - **Bulletproof Android Phone Uploads (YouTube Studio, Meta Business Suite & Facebook)**:
   - Added Tier 1 **CDP `DOM.setFileInputFiles`** with automatic `files[0].size > 0` verification for any video/thumbnail/SRT size (zero base64 RAM crash, no Android OS file picker popup).
   - Fixed YouTube Studio upload dialog scoping (`findUploadDialogScope()` checks open `ytcp-uploads-dialog` before open `tp-yt-paper-dialog`), removed silent fake-successes, added exact-target `composedPath()` touch verification (`ytArmTapProbe`), pill + blocker pass-through (`ytWithBlockerPass`), mobile `"Continue to Studio"` auto-dismissal, and `?d=ud` direct upload fallback.
