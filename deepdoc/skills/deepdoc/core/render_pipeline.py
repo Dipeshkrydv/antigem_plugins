@@ -18,6 +18,7 @@ import html
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -624,9 +625,50 @@ def run_12_gate_qa(
         "detail": f"style_anchor={has_style_anchor}, referenced_beats={len(prompts) - len(unreferenced_beats)}/{len(prompts)}",
     })
 
+    # G17: Creative Prompting Agent Quality, VO-to-Visual Alignment & 4-Section Director Blueprint
+    bp_md = str(prompt_pack.get("director_blueprint_md") or "")
+    has_4_sections = all(
+        sec in bp_md
+        for sec in ("SHOT-BY-SHOT EFFECTS", "MASTER EFFECTS INVENTORY", "EFFECTS DENSITY MAP", "ENERGY ARC")
+    )
+    missing_vo_bridge = [p["beat_index"] for p in prompts if not str(p.get("vo_visual_bridge") or "").strip()]
+    missing_director_fields = [
+        p["beat_index"]
+        for p in prompts
+        if not (p.get("camera_behavior") and p.get("effect_stack") and p.get("transition_exit"))
+    ]
+    leaked_devanagari = [
+        p["beat_index"]
+        for p in prompts
+        if re.search(r"[\u0900-\u097f]", str(p.get("final_prompt") or ""))
+    ]
+    dens_dist = prompt_pack.get("density_distribution") or {}
+    dens_levels_used = sum(1 for k in ("HIGH", "MEDIUM", "LOW") if int(dens_dist.get(k, 0)) > 0)
+    density_contrast_ok = (dens_levels_used >= 2) if len(prompts) >= 6 else True
+    sig_shots = prompt_pack.get("signature_shots") or []
+    sig_ok = (len(sig_shots) >= 1) if len(prompts) >= 4 else True
+    g17 = (
+        has_4_sections
+        and len(missing_vo_bridge) == 0
+        and len(missing_director_fields) == 0
+        and len(leaked_devanagari) == 0
+        and density_contrast_ok
+        and sig_ok
+    )
+    gates.append({
+        "id": "G17",
+        "name": "Creative Prompting Agent (4-Section Blueprint, VO-to-Visual Logic & Density Contrast)",
+        "passed": g17,
+        "detail": (
+            f"4_section_blueprint={has_4_sections}, vo_bridges={len(prompts) - len(missing_vo_bridge)}/{len(prompts)}, "
+            f"director_fields={len(prompts) - len(missing_director_fields)}/{len(prompts)}, "
+            f"leaked_devanagari={len(leaked_devanagari)}, density_levels={dens_levels_used}/3, sig_shots={len(sig_shots)}"
+        ),
+    })
+
     passed = sum(1 for g in gates if g["passed"])
     return {
-        "schema": "video-project-qa-report/v3.1",
+        "schema": "video-project-qa-report/v3.2",
         "project_id": timeline["project_id"],
         "niche": timeline["niche"],
         "mode": mode,
@@ -639,6 +681,7 @@ def run_12_gate_qa(
 
 run_15_gate_qa = run_12_gate_qa
 run_16_gate_qa = run_12_gate_qa
+run_17_gate_qa = run_12_gate_qa
 
 
 def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path] = None) -> Optional[str]:

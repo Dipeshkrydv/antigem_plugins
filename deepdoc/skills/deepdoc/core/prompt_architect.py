@@ -1,17 +1,21 @@
 """
-Backend Subsystem 3: PRIMARY FOCUS — Cinema-Grade Video & Image Prompt Architect + Anti-Dummy-Error Sanitizer.
+Backend Subsystem 3: Creative Director Prompt Engine v3.2 + Anti-Dummy-Error Sanitizer.
 
-Converts every beat from script_agent into bespoke, director-level Video & Image prompts for
-DeepX Google Flow (Omni 1.1 Flash, Veo 3.1 - Fast/Quality, Nano Banana 2.1/Pro):
-  - Translates each beat's actual concrete story nouns/actions into specific visual choreography
-    (never repeats boilerplate templates across consecutive beats)
-  - Crafts living atmospheric video motion (drifting dust, shifting shadows, rain streaks, fluttering
-    papers, flickering screens, subtle breathing/eye focus) so video clips feel organic & hypnotic
-  - Encodes explicit cinema lens (24mm/35mm/50mm/85mm/100mm), 3-layer Foreground/Midground/Background
-    staging, shot-to-shot continuity motivation, niche lighting & color grade, and 1 clean camera move
-  - Runs an automated Anti-Dummy-Error Sanitizer BEFORE generation to eliminate gibberish AI text,
-    camera contradictions, lip-sync errors, and real-person name policy blocks
-  - Generates 4 high-CTR 16:9 Thumbnail prompts tailored to the detected niche
+Modeled on the 4-Section Video Prompt Builder framework (Shot-by-Shot Effects Timeline,
+Master Effects Inventory, Effects Density Map, and Three-Act Energy Arc) engineered
+specifically for Google Flow (Omni Flash 1.2, Veo 3.1, Nano Banana 2.1/Pro):
+
+  1. 100% Voiceover-to-Visual Logical Alignment (`vo_visual_bridge` + concrete visual
+     storytelling front-loaded in the first 350 chars where video/image models attend most)
+  2. Technical Specificity over Vague Fluff: exact lenses (24mm/35mm/50mm/85mm/100mm),
+     exact camera angles/roll degrees, exact speed percentages (~20-25% slow-motion,
+     accelerating/decelerating speed ramps), and explicit Exit->Entry transition logic
+  3. Contrast-Driven Effects Density: alternates HIGH / MEDIUM / LOW density across
+     a calibrated Three-Act Energy Arc with explicit SIGNATURE VISUAL EFFECT hero beats
+  4. Full-Body Character Animation + Uniform Crisp Black-Ink 2D Cel-Shaded Consistency
+     (`@STYLE_REF_01`, `@CHAR_XX`, `@LOC_XX`, 100% Keyframe-First Start-Frame Video Lock)
+  5. Exports `plans/director_prompt_blueprint.md` (all 4 mandatory sections) alongside
+     `plans/prompt_pack.json` and 4 High-CTR 16:9 Thumbnail prompts
 """
 
 from __future__ import annotations
@@ -19,122 +23,385 @@ from __future__ import annotations
 import gc
 import re
 import time
+from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from .niches import get_niche_bible, get_visual_style
 
+# ---------------------------------------------------------------------------
+# Technical Camera & Staging Vocabulary (Zero Vague Adjectives)
+# ---------------------------------------------------------------------------
+
 LENS_AND_STAGING: Dict[str, Dict[str, str]] = {
     "aerial_establishing": {
-        "lens": "24mm wide cinema lens, deep depth of field, sweeping high-altitude vantage",
-        "layers": "Foreground: drifting clouds or rooftop silhouettes; Midground: sprawling period cityscape and arterial streets; Background: atmospheric horizon mist under dramatic sky",
-        "camera_video": "slow continuous aerial glide pushing gently forward",
-        "camera_image": "composed wide vista framed for smooth horizontal parallax glide",
+        "lens": "24mm wide cinema lens, deep depth of field, high-altitude 35-degree downward vantage",
+        "layers": "foreground drifting mist or rooftop edge, midground arterial period streets, background distant skyline",
+        "camera_video": "slow continuous aerial glide pushing steadily forward across the horizon",
+        "camera_image": "wide layered vista composed with clean negative space for lateral parallax glide",
+        "speed_video": "100% steady real-time aerial glide",
+        "transition_exit": "descends cleanly toward street level to bridge into the next interior or subject beat",
     },
     "medium_action": {
-        "lens": "35mm documentary lens, natural eye-level perspective, crisp subject separation",
-        "layers": "Foreground: softly blurred doorway edge or desk corner; Midground: subject engaged in purposeful physical movement; Background: authentic period interior with ambient depth",
-        "camera_video": "steady eye-level tracking shot following subject movement",
-        "camera_image": "balanced rule-of-thirds composition ready for smooth slow V-Zoom push-in",
+        "lens": "35mm documentary lens, eye-level perspective, crisp foreground-to-subject depth separation",
+        "layers": "foreground architectural frame edge, midground full-body subject in purposeful physical motion, background period room depth",
+        "camera_video": "steady eye-level lateral tracking shot moving in sync with the subject's stride",
+        "camera_image": "rule-of-thirds medium framing with 12% margin for slow Steadicam push-in",
+        "speed_video": "100% natural real-time motion",
+        "transition_exit": "tracks past a dark foreground pillar to hand off smoothly to the next shot",
     },
     "object_insert": {
-        "lens": "100mm macro insert lens, razor-thin shallow depth of field, tactile paper and metallic texture",
-        "layers": "Foreground: crisp key artifact or paper corner catching directional rim light; Midground: focal physical evidence object (abstract geometric shapes/marks only, ZERO readable words); Background: richly blurred wooden desk and warm banker lamp bokeh",
-        "camera_video": "ultra-slow macro push-in across tactile textures with subtle dust motes",
-        "camera_image": "high-detail macro composition framed for gentle tilt-down reveal",
+        "lens": "100mm macro insert lens, razor-thin shallow depth of field, oblique side light on paper and metal texture",
+        "layers": "foreground crisp edge of focal artifact, midground tactile physical proof (abstract marks only, zero readable letters), background warm blurred desk bokeh",
+        "camera_video": "in-camera rack focus pulling from blurred foreground edge onto the focal artifact with ultra-slow 5% push-in",
+        "camera_image": "macro close-up framed slightly off-center for gentle optical tilt-down reveal",
+        "speed_video": "slow deliberate macro push (~60% tempo) emphasizing tactile weight",
+        "transition_exit": "racks focus out cleanly to match-cut into the subject reacting",
     },
     "ots_interaction": {
-        "lens": "50mm cinema lens, over-the-shoulder two-person tension framing, natural bokeh",
-        "layers": "Foreground: dark soft-focus shoulder and temple of foreground listener; Midground: facing character delivering tense reaction or dialogue; Background: office glass partition or corridor light rays",
-        "camera_video": "subtle breathing handheld documentary hold with micro push-in",
-        "camera_image": "cinematic over-the-shoulder composition framed for subtle slow V-Zoom",
+        "lens": "50mm cinema lens, over-the-shoulder two-shot framing, shallow background falloff",
+        "layers": "foreground dark soft-focus shoulder of listener, midground facing character reacting with tense brow, background glass partition or corridor light",
+        "camera_video": "subtle handheld breathing hold with 4% creeping dolly push toward the facing character's eyes",
+        "camera_image": "over-the-shoulder two-shot framed on rule of thirds for calm breathing zoom",
+        "speed_video": "100% real-time subtle micro-expression hold",
+        "transition_exit": "holds eye-line tension for a sharp hard cut on the narrator's key word",
     },
     "illustrated_map": {
         "lens": "40mm overhead editorial camera, crisp architectural cartography lighting",
-        "layers": "Foreground: subtle brass compass edge or dark desk vignette; Midground: detailed hand-illustrated 2.5D topographic/city route artwork with clean luminous route lines (NO text labels); Background: weathered parchment or dark tactical table grain",
-        "camera_video": "smooth overhead glide tracing illuminated route across illustrated terrain",
-        "camera_image": "richly layered illustrated map artwork designed for smooth lateral pan",
+        "layers": "foreground dark desk edge, midground hand-illustrated 2.5D topographic route map with luminous amber connecting arcs (zero text labels), background textured parchment",
+        "camera_video": "smooth overhead tracking glide tracing an illuminated route line from origin to target district",
+        "camera_image": "layered 2.5D illustrated cartography composed for horizontal parallax pan",
+        "speed_video": "measured continuous glide (100% steady pace)",
+        "transition_exit": "zooms inward toward the destination pin to transition directly into that location",
     },
     "facial_closeup": {
-        "lens": "85mm portrait cinema lens, expressive eye focus, soft background falloff",
-        "layers": "Foreground: faint dust motes catching key light; Midground: intimate close-up on character face showing subtle guarded tension and micro-expressions; Background: moody blurred architectural interior with warm/cool contrast",
-        "camera_video": "measured ultra-slow dolly push-in capturing natural blinking and subtle eye movement",
-        "camera_image": "authoritative 85mm close-up portrait composed on rule of thirds for smooth V-Zoom",
+        "lens": "85mm portrait cinema lens, tight eye-level framing, crisp catchlights in eyes, soft background falloff",
+        "layers": "foreground faint drifting dust motes, midground intimate close-up of character absorbing the beat's emotional turn, background moody contrasting shadows",
+        "camera_video": "measured slow dolly push-in capturing natural eye shift, subtle brow tension, and steady breathing",
+        "camera_image": "authoritative 85mm close-up portrait anchored on upper-third eye line for gentle V-Zoom",
+        "speed_video": "controlled ~75% heightened dramatic tempo",
+        "transition_exit": "ends on a locked eye-line hold cutting cleanly to the consequence",
     },
     "wide_environment": {
-        "lens": "28mm architectural wide lens, grounded human scale, atmospheric perspective",
-        "layers": "Foreground: period structural columns, railings, or parked period vehicles; Midground: authentic institutional building or bustling corridor; Background: layered skyline and moody weather light",
-        "camera_video": "smooth slow lateral dolly across the architectural space",
-        "camera_image": "expansive layered architectural frame designed for slow V-Zoom out reveal",
+        "lens": "28mm architectural wide lens, grounded human scale, strong atmospheric perspective",
+        "layers": "foreground period columns or street railings, midground institutional facade or bustling hall, background moody weather sky",
+        "camera_video": "smooth slow lateral dolly gliding across the architectural depth planes",
+        "camera_image": "expansive multi-plane architectural illustration composed for gentle zoom-out reveal",
+        "speed_video": "100% calm atmospheric pace",
+        "transition_exit": "glides laterally across the building edge to motivate the next interior cut",
     },
     "top_down_desk": {
-        "lens": "50mm bird's-eye overhead lens, crisp dramatic downward pool of lamp light",
-        "layers": "Foreground: hands resting near desk edge or wooden pen; Midground: spread of folders, currency bundles, blueprints, or abstract chart graphics (NO legible words or gibberish text); Background: dark grained mahogany tabletop",
-        "camera_video": "slow descending overhead crane push toward focal desk item",
-        "camera_image": "clean flat-lay investigative desk composition ready for slow tilt-down",
+        "lens": "50mm bird's-eye 90-degree overhead lens, focused downward pool of warm banker-lamp light",
+        "layers": "foreground hands entering frame edge, midground geometric layout of ledgers, currency stacks, or blueprints (zero readable words), background dark mahogany wood",
+        "camera_video": "slow vertical descending crane push closing in on the focal evidence on the desk",
+        "camera_image": "symmetric overhead flat-lay composition framed for slow vertical descent",
+        "speed_video": "100% deliberate investigative pace",
+        "transition_exit": "pushes cleanly into the central document to dissolve into the next era",
     },
     "layered_crowd": {
-        "lens": "35mm documentary lens, dynamic depth across multiple human planes",
-        "layers": "Foreground: silhouetted shoulders and raised arms moving across frame edge; Midground: dense crowd of authentic period figures in intense commotion; Background: towering civic/market hall with dramatic shafts of light",
-        "camera_video": "smooth sweeping crane move gliding across moving crowd energy",
+        "lens": "35mm documentary lens, deep multi-plane staging across foreground, midground, and background figures",
+        "layers": "foreground silhouetted shoulders moving across edge, midground surging period crowd gesturing urgently, background civic hall pierced by angled shafts of light",
+        "camera_video": "sweeping crane glide moving sideways through the surging crowd energy with subtle parallax separation",
         "camera_image": "deep multi-plane crowd illustration composed for smooth horizontal parallax pan",
+        "speed_video": "speed ramp from 100% energetic motion decelerating to ~35% on the central focal figure",
+        "transition_exit": "whip-glides across a passing silhouette into a tight reaction shot",
     },
     "portrait_office": {
-        "lens": "85mm Portrait-Office cinema lens, dignified executive lighting, shallow depth",
-        "layers": "Foreground: subtle polished desk edge or glass reflection; Midground: character framed chest-up in tailored period wardrobe with soft rim light; Background: muted walnut shelving, frosted glass, and warm tungsten desk lamp",
-        "camera_video": "calm steady portrait-office micro push-in with natural subtle posture shift",
-        "camera_image": "refined Portrait-Office 2D character composition ready for silky V-Zoom push-in",
+        "lens": "85mm executive portrait lens, sculpted side key light and crisp rim separation",
+        "layers": "foreground polished desk edge, midground chest-up subject in tailored period wardrobe, background frosted glass and warm tungsten lamp",
+        "camera_video": "calm locked-off micro push-in as subject shifts posture and turns gaze decisively",
+        "camera_image": "refined chest-up 2D character composition framed for subtle V-Zoom push-in",
+        "speed_video": "100% composed real-time hold",
+        "transition_exit": "clean deliberate cut into the documentary evidence",
     },
     "dutch_tension": {
-        "lens": "28mm wide dramatic lens tilted 11 degrees on Dutch axis, tense claustrophobic depth",
-        "layers": "Foreground: angled architectural pillar or shadowed doorway framing; Midground: character or crisis centerpiece off-balance in stark key light; Background: towering distorted interior ceiling or storm horizon",
-        "camera_video": "slow uneasy creeping dolly push along tilted horizon",
-        "camera_image": "angled Dutch-tilt editorial illustration ready for tight slow V-Zoom",
+        "lens": "28mm wide dramatic lens tilted 14 degrees on a clockwise Dutch axis, stark high-contrast key light",
+        "layers": "foreground skewed architectural column, midground subject or crisis focal point off-balance in harsh shadow, background towering distorted ceiling or storm sky",
+        "camera_video": "slow uneasy creeping dolly push while the horizon rolls an additional 5 degrees clockwise",
+        "camera_image": "tilted 14-degree Dutch-angle illustration composed for tight slow V-Zoom",
+        "speed_video": "tense ~40% decelerated slow-motion underscoring psychological pressure",
+        "transition_exit": "exits with an abrupt directional light flash into a clean wide release",
     },
     "silhouette_metaphor": {
-        "lens": "50mm cinema lens, dramatic backlit chiaroscuro and symbolic light-cone projection",
-        "layers": "Foreground: crisp ink silhouette edge or projector dust beam; Midground: sweeping conical ray of warm light illuminating symbolic focal object; Background: deep textured slate or halftone paper backdrop with generous negative space",
-        "camera_video": "ethereal slow zoom-in through luminous dust beam",
-        "camera_image": "high-contrast symbolic silhouette composition framed for calm V-Zoom push-in",
+        "lens": "50mm cinema lens, stark backlit chiaroscuro and volumetric cone of warm projector light",
+        "layers": "foreground dark ink silhouette frame, midground sweeping light beam illuminating a visual metaphor prop, background deep textured slate with generous negative space",
+        "camera_video": "slow hypnotic push-in gliding through drifting dust inside the luminous cone of light",
+        "camera_image": "high-contrast symbolic silhouette composition framed for calm centered push-in",
+        "speed_video": "slow contemplative ~30% drift tempo",
+        "transition_exit": "dissolves smoothly through the light beam into the real-world counterpart",
     },
     "whip_transition": {
-        "lens": "24mm dynamic cinema lens, directional peripheral speed lines and clean center anchor",
-        "layers": "Foreground: streaking architectural edge or passing vehicle silhouette; Midground: sharp focal subject emerging smoothly from lateral motion sweep; Background: sweeping period streetscape or corridor",
-        "camera_video": "energetic lateral whip-glide settling smoothly onto focal subject",
-        "camera_image": "kinetic horizontal composition ready for brisk parallax pan",
+        "lens": "24mm kinetic cinema lens, crisp center anchor with directional peripheral motion lines",
+        "layers": "foreground streaking architectural pillar or passing vehicle, midground focal subject snapping sharp out of lateral momentum, background sweeping streetscape",
+        "camera_video": "enters mid-whip-pan with directional motion blur, decelerates sharply onto the subject, then carries forward",
+        "camera_image": "kinetic horizontal composition framed for brisk lateral parallax glide",
+        "speed_video": "speed ramp (fast whip entry decelerating rapidly to 100% sharp lock)",
+        "transition_exit": "whip-pans right-to-left with clean directional motion smear connecting seamlessly into Shot N+1",
     },
     "match_cut_detail": {
-        "lens": "35mm precision lens, centered symmetric geometric match-cut alignment",
-        "layers": "Foreground: clean geometric frame border or circular dial/lens rim; Midground: centered symbolic mechanism (clock gear, vault wheel, coin, compass, or lens) aligned on exact frame center; Background: softly layered tonal field",
-        "camera_video": "centered rhythmic push-in locking focus on central circular symmetry",
-        "camera_image": "dead-center geometric composition framed for smooth symmetrical V-Zoom",
+        "lens": "35mm precision lens, dead-center symmetric framing for geometric match-cut alignment",
+        "layers": "foreground subtle circular frame edge, midground centered physical symbol (clock gear, vault dial, coin, scale, or pupil), background clean atmospheric depth",
+        "camera_video": "centered rhythmic push-in locking focus on exact frame-center geometry",
+        "camera_image": "dead-center symmetric geometric composition framed for smooth symmetrical push-in",
+        "speed_video": "crisp accelerating push-in into the match-cut seam",
+        "transition_exit": "geometric match-cut on the centered circular object directly into the next shot's matching shape",
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Named Optical / Motion Effects Palette (Seedance / Video Prompt Builder Style)
+# ---------------------------------------------------------------------------
+
+EFFECT_PALETTE: Dict[str, Dict[str, str]] = {
+    "speed_ramp_decel": {
+        "name": "Speed ramp (deceleration) + directional motion blur",
+        "role": "Throws the viewer directly into the hook or turning point, decelerating from kinetic blur into sharp focus",
+        "visual_cue": "enters with brisk directional motion blur and rapidly decelerates into razor-sharp 2D ink clarity",
+        "density": "HIGH",
+    },
+    "whip_pan_exit": {
+        "name": "Whip pan exit transition (right-to-left)",
+        "role": "Connects escalating narrative beats without a dead cut using directional lateral motion smear",
+        "visual_cue": "tracks subject cleanly then whips briskly right-to-left with directional motion blur at the beat's end",
+        "density": "HIGH",
+    },
+    "rack_focus": {
+        "name": "Focus pull (in-camera rack focus)",
+        "role": "Guides the viewer's eye from foreground context to the exact physical evidence mentioned in the voiceover",
+        "visual_cue": "optical depth-of-field rack focus shifting cleanly from soft foreground silhouette onto crisp focal detail",
+        "density": "MEDIUM",
+    },
+    "deep_slow_mo": {
+        "name": "Deep slow-motion (~25% speed)",
+        "role": "Suspends peak physical action or emotional realization so every micro-movement lands with weight",
+        "visual_cue": "rendered at approximately 25% slow-motion speed highlighting fabric momentum, falling particles, and facial tension",
+        "density": "MEDIUM",
+    },
+    "dutch_roll": {
+        "name": "Dynamic Dutch roll (~15-degree clockwise tilt)",
+        "role": "Visualizes systemic imbalance, hidden deception, or rising psychological dread during an exposé",
+        "visual_cue": "frame rotates smoothly clockwise by approximately 15 degrees during the dolly push to amplify unease",
+        "density": "HIGH",
+    },
+    "light_bloom_entry": {
+        "name": "Optical light bloom flash (entry) + scale push-in",
+        "role": "Marks a dramatic revelation or major chapter pivot with an overexposed warm highlight flare settling clean",
+        "visual_cue": "emerges through a brief warm highlight bloom into a crisp, assertive push-in on the focal subject",
+        "density": "HIGH",
+    },
+    "time_slice_clone": {
+        "name": "Multi-exposure time-slice motion trail (SIGNATURE VISUAL EFFECT)",
+        "role": "Signature hero visual showing rapid escalation, compounding repetition, or multi-stage movement in one frame",
+        "visual_cue": "overlapping semi-transparent 2D ink motion echoes (35% to 100% opacity) trace the subject's trajectory across the scene",
+        "density": "HIGH",
+    },
+    "match_cut_symmetry": {
+        "name": "Geometric match-cut push-in",
+        "role": "Links cause and effect across time or location by locking two distinct objects onto exact frame center",
+        "visual_cue": "dead-center symmetric push-in aligning the focal object cleanly for a geometric match-cut handoff",
+        "density": "MEDIUM",
+    },
+    "clean_breathing_hold": {
+        "name": "Clean optical breathing hold (low-density contrast)",
+        "role": "Provides deliberate visual calm after high-density sequences so key voiceover lines land with authority",
+        "visual_cue": "zero digital gimmicks — calm optical 4% breathing drift with crisp atmospheric light and subtle dust motes",
+        "density": "LOW",
+    },
+    "parallax_glide": {
+        "name": "Multi-plane 2.5D Steadicam parallax glide",
+        "role": "Gives illustrated stills living cinematic depth so image beats blend seamlessly between hero video clips",
+        "visual_cue": "smooth multi-plane Steadicam parallax arc separating foreground silhouettes from deep architectural midground",
+        "density": "LOW",
     },
 }
 
 EMOTION_CUES = [
-    (("panic", "chaos", "crash", "collapse", "shock", "alarm", "raid", "crisis", "gayab", "hila"), "urgent dread and high-stakes alarm, tense brows, shadowed contrast"),
-    (("secret", "hidden", "raaz", "mystery", "whisper", "midnight", "classified", "spy"), "quiet suspicion and covert tension, guarded glance, nocturnal shadows"),
-    (("rise", "empire", "success", "victory", "crore", "billion", "power", "crown", "king"), "controlled ambition and ascending confidence, warm rim illumination"),
-    (("betray", "scam", "fraud", "guilty", "arrest", "court", "prison", "fall", "tragedy"), "heavy realization and impending downfall, cool desaturated shadows"),
-    (("struggle", "humble", "childhood", "dream", "origin", "began", "started", "first"), "quiet resilience and grounded determination, warm nostalgic atmosphere"),
+    (("panic", "chaos", "crash", "collapse", "shock", "alarm", "raid", "crisis", "gayab", "hila", "बर्बाद", "तबाह"), "urgent dread and high-stakes alarm, tense brows, stark shadowed contrast"),
+    (("secret", "hidden", "raaz", "mystery", "whisper", "midnight", "classified", "spy", "छिपा", "राज", "गुपचुप"), "quiet suspicion and covert tension, guarded glance, nocturnal shadows"),
+    (("rise", "empire", "success", "victory", "crore", "billion", "power", "crown", "king", "जीत", "करोड़", "साम्राज्य"), "controlled ambition and ascending momentum, warm golden rim illumination"),
+    (("betray", "scam", "fraud", "guilty", "arrest", "court", "prison", "fall", "tragedy", "धोखा", "घोटाला", "गिरफ्तार"), "heavy realization and impending downfall, cool desaturated slate shadows"),
+    (("struggle", "humble", "childhood", "dream", "origin", "began", "started", "first", "बचपन", "शुरुआत", "गरीब"), "quiet resilience and grounded determination, warm nostalgic slant light"),
 ]
 
-MASTER_2D_STYLE_LOCK = (
-    "consistent 2D graphic-novel documentary illustration with uniform crisp black ink outlines (1.5-2.5px), "
-    "clean two-tone cel shading with flat matte color fills and soft atmospheric lighting gradients, "
-    "realistic grounded human proportions and authentic regional facial anatomy"
-)
-
-STRICT_NEGATIVE_GUARDS = (
-    "STRICTLY NO text, NO letters, NO numbers, NO watermarks, NO logos, NO subtitles, "
-    "STRICTLY uniform 2D cel-shaded graphic-novel ink illustration — NEVER photorealistic live-action film, "
-    "NEVER real camera photo, NEVER stock photo, NEVER soft oil-painting smudges, NEVER flat corporate vector, "
-    "NEVER plastic 3D CGI, NEVER children's cartoon, NEVER split screen, NEVER deformed hands or extra fingers"
+# Banned hype / non-visual marketing adjectives (per claude video prompt builder/SKILL.md)
+BANNED_HYPE_RE = re.compile(
+    r"\b(stunning|breathtaking|jaw[- ]dropping|mind[- ]blowing|cinematic masterpiece|masterpiece|ultra[- ]epic|epic|awesome|amazing|incredible|beautifully rendered)\b",
+    re.IGNORECASE,
 )
 
 RECYCLED_FILLER_RE = re.compile(
-    r"alternate angle\s*#?\d*|shifted lighting\s*&\s*framing|variation\s*#?\d+",
+    r"alternate angle\s*#?\d*|shifted lighting\s*&\s*framing|variation\s*#?\d+|\[DESCRIBE EXACT",
     re.IGNORECASE,
 )
+
+STRICT_NEGATIVE_GUARDS = (
+    "STRICTLY NO text, NO letters, NO numbers, NO watermarks, NO logos, NO subtitles; "
+    "NEVER photorealistic live-action film, NEVER real camera photo, NEVER 3D CGI, "
+    "NEVER soft oil-painting smudge, NEVER split screen, NEVER deformed hands"
+)
+
+CONFLICTING_CAMERA_PAIRS = [
+    ("zoom in", "zoom out"),
+    ("push-in", "pull-back"),
+    ("static camera", "tracking shot"),
+    ("static camera", "dolly"),
+]
+
+# Rich Visual Storytelling & Metaphor Dictionary (English + Hindi/Hinglish)
+# Translates concrete AND abstract voiceover concepts into explained visual scenes
+VISUAL_STORYTELLING_LIBRARY: List[Tuple[Tuple[str, ...], str, str]] = [
+    # (keywords, visual_scene_description, vo_visual_bridge)
+    (("vault", "empty", "safe", "locker", "gold", "तिजोरी", "खाली", "सोना"),
+     "heavy riveted steel bank vault door standing wide open revealing cavernous dark empty shelves while cold corridor light spills across bare concrete",
+     "Shows the hollow vault directly visualizing missing reserves described in the narration"),
+    (("auditor", "audit", "balance", "missing", "ledger", "account", "ऑडिट", "हिसाब", "खाता", "गड़बड़ी"),
+     "thick leather-bound accounting ledgers opened beneath a green glass banker lamp as gloved hands slide a ruler across mismatched crimson ink column marks",
+     "Depicts the physical ledger audit uncovering the financial discrepancy spoken in the voiceover"),
+    (("cheque", "receipt", "bank receipt", "transfer", "routing", "bank", "चेक", "रसीद", "पर्ची", "बैंक"),
+     "crisp numbered paper bank receipts sliding quietly across a dark polished mahogany counter between two shadowed silhouettes in hushed tungsten lamplight",
+     "Visualizes the exact paper receipt routing mechanism explained by the narrator"),
+    (("stock", "exchange", "trading", "sensex", "market", "floor", "traders", "surge", "rally", "शेयर", "बाजार", "सेंसेक्स"),
+     "crowded period stock exchange trading ring buzzing with urgent brokers raising hands beneath tall slate ticker boards and drifting sunlit chalk dust",
+     "Captures the frenzied market surge and crowd euphoria described in the narration"),
+    (("compounding", "compound", "exponential", "snowball", "interest", "return", "कंपाउंडिंग", "ब्याज", "चक्रवृद्धि"),
+     "single brass coin tipping a small line of dominoes that cascades into towering stacked columns of gleaming golden bars across a dark drafting table",
+     "Uses a concrete physical chain-reaction metaphor to visually explain exponential compounding"),
+    (("newspaper", "front-page", "journalist", "published", "press", "report", "media", "अखबार", "पत्रकार", "खबर"),
+     "heavy iron printing-press rollers churning out fresh morning broadsheets while an investigative reporter leans intently over a lamp-lit proof desk",
+     "Directly depicts the breaking press exposé narrated in this beat"),
+    (("arrest", "cbi", "police", "court", "raid", "prison", "officers", "judge", "गिरफ्तार", "पुलिस", "छापा", "अदालत", "जेल"),
+     "rain-slicked granite courthouse steps illuminated by sweeping blue-amber patrol beacons as uniformed officers stride briskly carrying strapped file boxes",
+     "Translates the legal raid/arrest beat into grounded investigative action"),
+    (("vanish", "savings", "panic", "crash", "crashed", "investors", "collapse", "बचत", "डूब", "बर्बाद", "गिरावट"),
+     "stunned ordinary depositors standing motionless outside shuttered glass bank doors in cold twilight rain as torn paper slips drift across wet pavement",
+     "Shows the human cost of vanishing savings and market collapse directly matching the voiceover"),
+    (("reform", "sebi", "law", "parliament", "reshaped", "forever", "policy", "कानून", "सुधार", "नियम", "संसद"),
+     "grand sunlit stone institutional pillars and a calm ordered governance chamber where heavy brass doors lock firmly into place",
+     "Symbolizes lasting institutional reform and regulatory transformation"),
+    (("apartment", "mansion", "house", "villa", "luxury", "palace", "बंगला", "महल", "घर", "आलीशान"),
+     "towering glass-walled luxury mansion glowing with warm golden chandeliers at twilight, framed against dark manicured palm gardens and iron gates",
+     "Establishes the scale of private wealth and architecture referenced in the narration"),
+    (("poor", "humble", "janitor", "modest", "torn", "safety pin", "coat", "गरीब", "साधारण", "फटा", "मजदूर"),
+     "modest sunlit wooden porch where an elderly man in a neatly patched wool flannel jacket carefully fastens a brass pin while walking to work",
+     "Grounds the character's humble lifestyle and physical habits mentioned in the narration"),
+    (("brain", "dopamine", "mind", "psychology", "ego", "greed", "fear", "दिमाग", "मनोविज्ञान", "लालच", "डर", "इमोशन"),
+     "tight profile silhouette of a human head overlaid with luminous warm amber neural filaments firing toward a glowing temptation icon inside dark slate negative space",
+     "Visualizes the internal psychological trigger described by the narrator without literal text"),
+    (("trap", "illusion", "mirage", "facade", "shadow", "जाल", "भ्रम", "दिखावा", "मायाजाल"),
+     "tall fractured glass mirror standing in a dim corridor, reflecting glittering golden chandeliers on one side and bare cracked concrete on the other",
+     "Uses a stark architectural contrast metaphor to illustrate illusion versus reality"),
+    (("phone", "smartphone", "screen", "trial", "app", "notification", "फोन", "स्क्रीन", "ऐप", "मोबाइल"),
+     "glowing smartphone resting on a dark bedside desk casting cool blue light across an anxious face while endless glowing circular alert dots rise around the screen",
+     "Depicts the exact digital distraction or subscription loop explained in the voiceover"),
+    (("wallet", "pocket", "coin", "rupee", "money", "salary", "debt", "जेब", "सिक्का", "रुपये", "पैसा", "पैसे", "कर्ज", "सैलरी"),
+     "worn leather wallet lying open on a shadowed tabletop as silver coins roll steadily off the wooden edge into a dark abyss",
+     "Physically visualizes silent financial drain or cash flow described in the narration"),
+    (("border", "glacier", "army", "soldiers", "helicopter", "mountain", "war", "सीमा", "सेना", "सैनिक", "युद्ध", "पहाड़"),
+     "jagged snow-swept alpine ridge at freezing blue dawn as uniformed mountain soldiers advance single-file through whipping wind and mist",
+     "Grounds the military operation in authentic high-altitude geography and physical effort"),
+    (("spy", "intelligence", "raw", "cia", "isi", "agent", "classified", "mission", "जासूस", "खुफिया", "मिशन", "एजेंट"),
+     "cluttered nocturnal intelligence briefing table lit by a single overhead cone lamp, covered with grainy surveillance photographs linked by taut crimson string",
+     "Visualizes covert intelligence tracking and hidden connections narrated in the beat"),
+    (("village", "courtyard", "haveli", "rural", "road", "jeep", "गांव", "हवेली", "जीप", "सड़क"),
+     "sun-baked terracotta village courtyard framed by mud-brick roofs and banyan trees as a dusty olive utility jeep rolls slowly along the narrow lane",
+     "Establishes authentic regional village geography matching the story setting"),
+    (("election", "votes", "rally", "crowd", "speech", "leader", "चुनाव", "वोट", "रैली", "भीड़", "नेता"),
+     "dense sea of period supporters waving cloth banners down a narrow town bazaar as a lead vehicle edges forward through showered marigold petals",
+     "Captures political momentum and public spectacle directly referenced in the voiceover"),
+    (("clock", "time", "decade", "years", "countdown", "midnight", "deadline", "समय", "साल", "दशक", "घड़ी"),
+     "macro brass pocket watch resting in slanted golden light as its slender shadow sweeps rapidly across weathered wooden floorboards",
+     "Visualizes the relentless passage of time or looming deadline spoken by the narrator"),
+    (("chess", "strategy", "move", "rival", "checkmate", "power", "शतरंज", "चाल", "रणनीति", "मुकाबला"),
+     "carved dark-wood chessboard under stark side-lighting as a steady hand slides a solitary king across towering cast shadows",
+     "Translates strategic maneuvering and rivalry into a sharp visual metaphor"),
+    (("train", "railway", "station", "journey", "departure", "ट्रेन", "रेलवे", "स्टेशन", "सफर"),
+     "wet vintage railway platform shrouded in billowing white locomotive steam and warm amber lantern halos as silhouettes board departing carriages",
+     "Visualizes departure, transition, or historical journey described in the narration"),
+    (("startup", "founder", "company", "business", "factory", "ceo", "कंपनी", "बिजनेस", "फैक्ट्री", "स्टार्टअप"),
+     "late-night workshop desk cluttered with rolled industrial blueprints, glowing monitor light, and a determined founder sketching structural arcs",
+     "Depicts early entrepreneurial grit and enterprise building matching the beat"),
+    (("secret", "conspiracy", "handshake", "deal", "meeting", "सौदा", "बैठक", "साजिश", "हाथ मिलाया"),
+     "dim lantern-lit back room where two men lock eyes across a narrow wooden crate and seal a quiet handshake while armed silhouettes watch from the corners",
+     "Visualizes the covert pact or behind-the-scenes alliance narrated in this beat"),
+    (("debt", "loan", "emi", "credit", "interest", "mortgage", "कर्ज", "लोन", "किस्त", "ईएमआई"),
+     "lone wooden chair weighed down by heavy coiled iron chains stretching across a dark floorboards floor toward a towering stack of stamped ledger bills",
+     "Uses a physical weight-and-chain metaphor to explain mounting debt pressure from the voiceover"),
+    (("office", "job", "boss", "salary", "corporate", "desk", "cubicle", "नौकरी", "ऑफिस", "बॉस", "दफ्तर"),
+     "long geometric rows of pale fluorescent office cubicles receding into deep slate shadow while one figure sits hunched beside a glowing monitor",
+     "Depicts the corporate workplace pressure and routine directly referenced in the narration"),
+    (("hospital", "doctor", "patient", "medicine", "surgery", "ambulance", "अस्पताल", "डॉक्टर", "मरीज", "दवा"),
+     "sterile cool-blue hospital corridor lit by overhead glass panels as a silhouette hurries past swinging ward doors toward an illuminated room",
+     "Grounds the medical emergency or health turning point in authentic visual atmosphere"),
+    (("school", "college", "student", "exam", "teacher", "study", "book", "स्कूल", "कॉलेज", "छात्र", "परीक्षा", "किताब", "पढ़ाई"),
+     "quiet wooden library table lit by slanted afternoon window dust where open textbooks and handwritten notebook pages lie beside a focused student",
+     "Depicts academic dedication and early learning directly matching the spoken beat"),
+    (("car", "highway", "drive", "traffic", "accident", "road", "convoy", "कार", "गाड़ी", "हाईवे", "सड़क", "ट्रैफिक", "हादसा"),
+     "wet nocturnal asphalt highway streaked with warm amber taillights and sweeping twin headlights cutting through drifting mist",
+     "Translates the vehicle movement or roadside turning point into kinetic visual staging"),
+    (("family", "father", "mother", "home", "dinner", "child", "parents", "परिवार", "पिता", "मां", "घर", "बच्चा"),
+     "warm lamp-lit domestic courtyard table where simple brass plates sit untouched as family silhouettes exchange worried glances in soft evening light",
+     "Grounds the personal family stakes and emotional anchor spoken in the voiceover"),
+    (("fire", "explosion", "burn", "ash", "smoke", "disaster", "आग", "धमाका", "धुआं", "राख", "तबाही"),
+     "towering billows of dark charcoal smoke and rising glowing orange embers drifting across a dramatic dusk skyline above silhouetted rooftops",
+     "Visualizes catastrophic fallout and disruption matching the narration's stakes"),
+    (("tech", "ai", "computer", "chip", "server", "code", "algorithm", "data", "टेक", "कंप्यूटर", "डेटा", "एआई", "सर्वर"),
+     "vast dark symmetrical aisle of humming matte-black server racks lined with tiny rhythmic cyan indicator lights and snaking insulated power cables",
+     "Visualizes hidden technological infrastructure and algorithmic scale without readable UI text"),
+    (("prison", "jail", "cell", "interrogation", "bars", "handcuffs", "जेल", "कैद", "पूछताछ", "हथकड़ी"),
+     "stark interrogation room lit by a single hanging bare bulb casting crisp diagonal bar shadows across a scratched steel table and waiting chair",
+     "Depicts confinement, interrogation, or legal reckoning described by the narrator"),
+    (("betrayal", "argue", "fight", "conflict", "enemy", "split", "धोखा", "झगड़ा", "दुश्मन", "टकराव", "बगावत"),
+     "two tense silhouettes standing on opposite sides of a heavy rain-streaked glass window, separated by a sharp vertical dark mullion shadow",
+     "Uses visual framing division to depict betrayal and fractured trust from the voiceover"),
+    (("celebration", "festival", "fireworks", "wedding", "party", "victory", "जश्न", "पटाखे", "शादी", "त्योहार", "पार्टी"),
+     "night courtyard illuminated by warm string lanterns and distant golden fireworks blooming across an indigo sky while dressed figures gather below",
+     "Captures public celebration and triumph directly aligned with the narration"),
+    (("grief", "death", "funeral", "silence", "loss", "empty chair", "मौत", "मातम", "खामोशी", "शोक"),
+     "still rain-misted veranda at pale dawn featuring a single empty weathered wooden chair and a flickering brass oil lamp fading in cool mist",
+     "Conveys quiet grief and absence with dignified cinematic restraint"),
+    (("airport", "flight", "plane", "escape", "abroad", "foreign", "border", "एयरपोर्ट", "फ्लाइट", "विदेश", "हवाई"),
+     "wide glass airport departure hall at blue pre-dawn as a solitary silhouette carrying a leather briefcase walks toward distant runway lights",
+     "Visualizes departure, international flight, or escape described in this beat"),
+    (("inflation", "price", "expensive", "cost", "groceries", "economy", "महंगाई", "कीमत", "अर्थव्यवस्था", "खर्च"),
+     "classic brass balance scale on a dark counter tilting sharply downward under heavy stacked paper bills while a tiny pile of grain sits high on the opposite pan",
+     "Uses a crisp physical balance-scale metaphor to visually explain inflation and rising costs"),
+    (("habit", "loop", "routine", "repeat", "addiction", "आदत", "लूप", "रोज़", "लत"),
+     "overhead spiral staircase descending in concentric geometric rings as a lone figure walks in an endless circular shadow path",
+     "Visualizes repetitive behavioral loops and habit traps described in the narration"),
+    (("fame", "stage", "spotlight", "applause", "camera", "star", "मंच", "शोहरत", "स्टार", "ताली", "कैमरा"),
+     "lone dark silhouette stepping onto a polished wooden stage bathed in a blazing overhead cone of white spotlight while blurred camera flashes spark in the dark hall",
+     "Captures public fame, scrutiny, and sudden spotlight matching the voiceover"),
+    (("factory", "worker", "industry", "steel", "machine", "production", "फैक्ट्री", "मजदूर", "मशीन", "उद्योग"),
+     "vast industrial foundry interior filled with towering steel gantries, sparks cascading from molten ladles, and rhythmic silhouettes along the assembly floor",
+     "Grounds industrial scale and labor effort directly referenced in the beat"),
+    (("secret", "whisper", "rumor", "leak", "phone call", "अफवाह", "लीक", "कॉल", "फुसफुसाहट"),
+     "shadowed hallway corner where a hand grips a vintage rotary telephone receiver tightly beneath a thin shaft of warm corridor light",
+     "Visualizes whispered leaks, covert calls, and spreading rumors from the narration"),
+]
+
+AMBIENT_VIDEO_MOTION = [
+    "Full-body movement: purposeful walking stride across frame with natural arm swing, coat/kurta fabric momentum, and head turning to scan surroundings",
+    "Full-body movement: subject leaning forward over the table, sliding key artifacts with decisive hand gestures, and shifting shoulder weight",
+    "Full-body movement: standing smoothly from seated position and stepping toward window light as wind rustles garments and loose papers",
+    "Full-body movement: figures striding through rain-slicked surfaces with umbrella/garment sway while angled rain streaks catch directional rim light",
+    "Full-body movement: multi-plane crowd surging and gesturing organically while dust motes and warm light shafts drift across depth layers",
+    "Full-body movement: crisp torso rotation and expressive hand interaction with foreground prop while background shadows shift gently",
+]
+
+TIME_WEATHER_CUES = [
+    (("subah", "morning", "dawn", "sunrise", "surya", "सुबह"), "early morning golden-slate slant light, crisp long shadows, faint cool mist"),
+    (("midnight", "raat", "night", "dark", "late-night", "रात", "अंधेरा"), "deep nocturnal indigo darkness pierced by isolated warm tungsten lamp pools"),
+    (("rain", "barish", "monsoon", "wet", "storm", "बारिश", "तूफान"), "glistening monsoon wet surfaces, angled rain streaks catching rim light, stormy sky"),
+    (("dusk", "evening", "shaam", "twilight", "शाम"), "amber-cobalt twilight glow reflecting off period glass and stone facades"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _fmt_ts(sec: float) -> str:
+    s = max(0, int(round(sec)))
+    return f"{s // 60:02d}:{s % 60:02d}"
 
 
 def _scene_action_tokens(text: str) -> set:
@@ -143,23 +410,206 @@ def _scene_action_tokens(text: str) -> set:
         "the", "and", "with", "into", "from", "over", "under", "near", "that", "this", "while",
         "shot", "frame", "scene", "camera", "lens", "light", "lighting", "smooth", "subtle",
         "cinematic", "documentary", "illustrated", "mouth", "closed", "movement", "blinking",
+        "full", "body", "natural", "period", "warm", "dark", "crisp", "clean", "subject",
     }
     return {w for w in cleaned.split() if len(w) > 3 and w not in stop}
 
 
+def _short_shot_title(narration: str, shot_type: str, idx: int) -> str:
+    words = [re.sub(r"[^a-zA-Z0-9\u0900-\u097f\-₹%]", "", w) for w in narration.split()]
+    meaningful = [w for w in words if len(w) >= 3][:4]
+    if meaningful:
+        return " ".join(meaningful).title()[:38]
+    return shot_type.replace("_", " ").title() + f" #{idx + 1}"
+
+
+def _choose_density_and_effect(
+    idx: int,
+    total_beats: int,
+    act_num: int,
+    shot_type: str,
+    is_video: bool,
+    narration: str,
+    prev_effect_key: str,
+) -> Tuple[str, str, bool]:
+    """
+    Assign a contrast-driven (effect_key, density_level, is_signature_shot) triple.
+    Alternates HIGH / MEDIUM / LOW density so every video breathes and peaks deliberately.
+    """
+    low = narration.lower()
+    frac = idx / max(1.0, float(total_beats - 1))
+
+    # Signature visual hero beats: ~55-68% peak turning point (and ~20% hook shock on longer videos)
+    sig_primary = max(1, int(round((total_beats - 1) * 0.62)))
+    sig_secondary = max(2, int(round((total_beats - 1) * 0.25))) if total_beats >= 12 else -1
+    is_sig = (idx == sig_primary) or (idx == sig_secondary)
+
+    if not is_video:
+        return "parallax_glide", "LOW", False
+
+    # Opening impact (Beat 0)
+    if idx == 0:
+        return "speed_ramp_decel", "HIGH", False
+
+    # Closing resolution (final beat or last 12%)
+    if idx >= total_beats - 1 or frac >= 0.88:
+        return "clean_breathing_hold", "LOW", False
+
+    if is_sig:
+        if any(k in low for k in ("compounding", "cycle", "multipl", "8 ", "surge", "crowd", "surge", "रैली", "चक्र")):
+            return "time_slice_clone", "HIGH", True
+        return "light_bloom_entry", "HIGH", True
+
+    if shot_type == "whip_transition":
+        return "whip_pan_exit", "HIGH", False
+    if shot_type == "dutch_tension":
+        return "dutch_roll", "HIGH", False
+    if shot_type == "match_cut_detail":
+        return "match_cut_symmetry", "MEDIUM", False
+    if shot_type in ("object_insert", "top_down_desk"):
+        return "rack_focus", "MEDIUM", False
+    if shot_type in ("facial_closeup", "portrait_office", "ots_interaction"):
+        # Alternate slow-mo tension vs clean breathing hold
+        if prev_effect_key in ("speed_ramp_decel", "whip_pan_exit", "dutch_roll", "light_bloom_entry"):
+            return "clean_breathing_hold", "LOW", False
+        return "deep_slow_mo", "MEDIUM", False
+
+    # Contrast rhythm: follow HIGH with LOW or MEDIUM; never chain 3 HIGH shots in a row
+    if prev_effect_key in ("speed_ramp_decel", "whip_pan_exit", "dutch_roll", "light_bloom_entry", "time_slice_clone"):
+        return "clean_breathing_hold" if idx % 2 == 0 else "rack_focus", ("LOW" if idx % 2 == 0 else "MEDIUM"), False
+
+    cycle = ["rack_focus", "deep_slow_mo", "whip_pan_exit", "clean_breathing_hold", "match_cut_symmetry"]
+    chosen = cycle[idx % len(cycle)]
+    if chosen == prev_effect_key:
+        chosen = cycle[(idx + 1) % len(cycle)]
+    return chosen, EFFECT_PALETTE[chosen]["density"], False
+
+
+def _infer_vo_matched_scene(
+    narration: str,
+    shot_type: str,
+    niche_bible: Dict[str, Any],
+    lip_sync: bool,
+    beat_idx: int,
+    recently_used_scenes: List[str],
+    char_handle: Optional[str] = None,
+) -> Tuple[str, str, str, str, bool]:
+    """
+    Translate a beat's narration into a concrete, logically explained visual scene
+    (scene_action, vo_visual_bridge, mood, atmo_cue, used_generic_fallback) without
+    ever leaking raw narration strings or Devanagari into Google Flow prompts.
+    """
+    low = narration.lower()
+    mood = "focused investigative poise, grounded documentary tension"
+    for keywords, cue in EMOTION_CUES:
+        if any(k in low for k in keywords):
+            mood = cue
+            break
+
+    atmo_cue = "directional period atmospheric depth with crisp shadow separation"
+    for keys, desc in TIME_WEATHER_CUES:
+        if any(k in low for k in keys):
+            atmo_cue = desc
+            break
+
+    matched: List[Tuple[str, str]] = []
+    for keys, visual_desc, bridge in VISUAL_STORYTELLING_LIBRARY:
+        if any(k in low for k in keys):
+            matched.append((visual_desc, bridge))
+
+    # Prefer fresh matched scenes not used in last 3 beats
+    recent_set = set(recently_used_scenes)
+    fresh = [m for m in matched if m[0] not in recent_set]
+    pick = fresh[0] if fresh else (matched[0] if matched else None)
+
+    subj_prefix = f"{char_handle} " if char_handle else ""
+    used_fallback = False
+    if pick:
+        base_scene, bridge = pick
+        if char_handle and shot_type in ("medium_action", "facial_closeup", "portrait_office", "ots_interaction", "dutch_tension"):
+            scene = f"{subj_prefix}centered in active physical storytelling beside {base_scene}"
+        else:
+            scene = base_scene
+    else:
+        used_fallback = True
+        niche_props = [p.strip() for p in niche_bible.get("environment_props", "").split(",") if p.strip()]
+        anchor = niche_props[beat_idx % len(niche_props)] if niche_props else "period architectural surroundings"
+        # Pure English visual staging (NEVER dump raw narration or Devanagari into Flow!)
+        if any(k in low for k in ("walk", "step", "enter", "arrived", "left", "चल", "निकला", "पहुंच", "आया")):
+            action_verb = "striding purposefully across the frame with natural arm swing and coat sway"
+        elif any(k in low for k in ("look", "watch", "saw", "notice", "realize", "देख", "नज़र", "समझ")):
+            action_verb = "pausing beside the threshold with a sharp observant glance toward the focal clue"
+        elif any(k in low for k in ("sign", "write", "read", "check", "open", "लिख", "पढ़", "खोल", "साइन")):
+            action_verb = "leaning closely over the lamp-lit table examining crisp physical documents with deliberate hand gestures"
+        else:
+            action_verb = "standing grounded in mid-motion with expressive posture and clear visual tension"
+        if char_handle:
+            scene = f"{char_handle} {action_verb} amid {anchor}, concrete foreground-to-background storytelling depth"
+        else:
+            scene = f"layered documentary establishing frame anchored on {anchor}, crisp foreground silhouettes and atmospheric light pools"
+        bridge = f"Grounds the beat in concrete physical staging around {anchor} (author bespoke visual_storyboard.json for custom metaphor)"
+
+    if shot_type in ("facial_closeup", "portrait_office", "ots_interaction"):
+        if lip_sync:
+            scene += "; facing subject speaks the pivotal line with natural synchronized lip-sync and realistic blinking"
+        else:
+            scene += "; subject absorbs the moment with guarded eyes and steady breathing, mouth closed, NO lip movement"
+
+    return scene, bridge, mood, atmo_cue, used_fallback
+
+
+# ---------------------------------------------------------------------------
+# Storyboard Template Generator (v3.2 — Creative Director Fields)
+# ---------------------------------------------------------------------------
+
 def build_visual_storyboard_template(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
-    """Generate a ready-to-author beat-by-beat visual_storyboard.json skeleton synced 1-to-1 with voiceover."""
+    """Generate a ready-to-author beat-by-beat visual_storyboard.json v3.2 synced 1-to-1 with voiceover."""
+    beats_out: List[Dict[str, Any]] = []
+    prev_eff = ""
+    total_beats = len(script_pkg.get("beats", []))
+    for idx, b in enumerate(script_pkg.get("beats", [])):
+        is_vid = b["media_role"] == "hero_video"
+        eff_key, density, is_sig = _choose_density_and_effect(
+            idx, total_beats, int(b.get("act_number", 1)), b["shot_type"], is_vid, b["narration"], prev_eff
+        )
+        prev_eff = eff_key
+        staging = LENS_AND_STAGING.get(b["shot_type"], LENS_AND_STAGING["medium_action"])
+        eff_meta = EFFECT_PALETTE[eff_key]
+        beats_out.append({
+            "beat_index": b["beat_index"],
+            "time_window": f"{_fmt_ts(b['start_sec'])}-{_fmt_ts(b['end_sec'])} ({b['start_sec']:.2f}s-{b['end_sec']:.2f}s)",
+            "narration": b["narration"],
+            "media_role": b["media_role"],
+            "shot_title": _short_shot_title(b["narration"], b["shot_type"], idx),
+            "camera_shot": b["shot_type"],
+            "character_refs": b.get("character_refs", []),
+            "location_id": b.get("location_id", "LOC_01"),
+            "vo_visual_bridge": f"[EXPLAIN IN 1 LINE WHY THIS VISUAL MATCHES: {b['narration'][:80]}]",
+            "visual_action": b.get("visual_direction") or f"[WRITE CONCRETE, EXPLAINED 2D INK SCENE DEPICTING: {b['narration'][:95]}]",
+            "effect_stack": eff_meta["name"],
+            "density": density,
+            "is_signature_shot": is_sig,
+            "camera_behavior": f"{staging['lens']}; {staging['camera_video'] if is_vid else staging['camera_image']}",
+            "timing_arc": staging["speed_video"] if is_vid else "clean keyframe hold with smooth 2.5D Steadicam parallax drift",
+            "transition_exit": staging["transition_exit"],
+            "lighting_mood": b.get("lighting_mood_override") or "",
+            "frame_fx": b.get("frame_fx", ""),
+            "transition_hint": b.get("transition_hint", ""),
+            "motion_graphic": b.get("evidence_cutout"),
+        })
+
     return {
-        "schema": "video-project-visual-storyboard/v2.1",
+        "schema": "video-project-visual-storyboard/v3.2",
         "topic": script_pkg.get("topic", "Untitled Documentary"),
         "editorial_mode": script_pkg.get("editorial_mode", "anidoc_cinema"),
+        "prompt_engine_protocol": "PROMPT_ENGINE_AGENT.md (4-Section Director Blueprint: Shot Timeline + Master Effects Inventory + Density Map + Energy Arc)",
         "instructions": (
-            "Fill in each beat's concrete `visual_action` so it DIRECTLY depicts that exact voiceover line. "
-            "Never repeat prompts or write 'alternate angle'. Reference recurring people via `@CHAR_XX` and places via `@LOC_XX`. "
-            "For age/outfit variants use `parent_ref: 'CHAR_01'` and fill `identity_anchors` (face, mustache/beard, hair, tilak/glasses, garment). "
-            "For day/night/rain location states use `parent_ref: 'LOC_01'`. "
-            "Use `motion_graphic` (`anidoc_era_title`, `anidoc_corner_tag`, `anidoc_floating_name`, `camcorder_hud`, `stat_callout`, `comparison_card`, `growth_chart`, `quote_highlight`) "
-            "and optional `frame_fx` (`iris_spotlight`) or `transition_hint` (`dissolve_ghost`)."
+            "Act as a Senior Creative Director & Prompting Agent (read PROMPT_ENGINE_AGENT.md). "
+            "For EVERY beat: (1) Write `vo_visual_bridge` explaining the exact logical link between the spoken narration and the picture. "
+            "(2) Write a highly explained, concrete `visual_action` depicting THAT exact spoken phrase (use sharp visual metaphors for abstract ideas; zero generic filler, zero hype words like 'stunning' or 'epic'). "
+            "(3) Specify `effect_stack`, `density` (alternate HIGH/MEDIUM/LOW for contrast), `camera_behavior`, `timing_arc` (with speed %), and `transition_exit` (how Shot N exits into Shot N+1). "
+            "(4) Mark 1-3 peak moments with `is_signature_shot: true`. "
+            "(5) Keep `motion_graphic` as `null` on regular narrative beats — use Apple UI graphics ONLY when genuinely needed."
         ),
         "characters": [
             {
@@ -184,210 +634,13 @@ def build_visual_storyboard_template(script_pkg: Dict[str, Any]) -> Dict[str, An
             }
             for l in script_pkg.get("environment_library", [])
         ],
-        "beats": [
-            {
-                "beat_index": b["beat_index"],
-                "time_window": f"{b['start_sec']:.2f}s - {b['end_sec']:.2f}s",
-                "narration": b["narration"],
-                "media_role": b["media_role"],
-                "camera_shot": b["shot_type"],
-                "character_refs": b.get("character_refs", []),
-                "location_id": b.get("location_id", "LOC_01"),
-                "visual_action": b.get("visual_direction") or f"[DESCRIBE EXACT 2D INK SCENE DEPICTING: {b['narration'][:90]}]",
-                "lighting_mood": b.get("lighting_mood_override") or "",
-                "frame_fx": b.get("frame_fx", ""),
-                "transition_hint": b.get("transition_hint", ""),
-                "motion_graphic": b.get("evidence_cutout"),
-            }
-            for b in script_pkg.get("beats", [])
-        ],
+        "beats": beats_out,
     }
 
-CONFLICTING_CAMERA_PAIRS = [
-    ("zoom in", "zoom out"),
-    ("push-in", "pull-back"),
-    ("static camera", "tracking shot"),
-    ("static camera", "dolly"),
-]
 
-
-VISUAL_MOTIF_LIBRARY = [
-    (("vault", "empty", "safe", "locker", "gold"), "heavy steel vault door standing ajar revealing cavernous dimly lit empty shelves and cold blue air"),
-    (("auditor", "audit", "balance", "missing", "ledger", "account"), "stack of leather-bound accounting ledgers opened under a green glass banker lamp as hands trace red-ink anomalies"),
-    (("cheque", "receipt", "bank receipt", "transfer", "routing", "bank"), "crisp archival paper certificates passing quietly across a polished mahogany bank counter in hushed lamplight"),
-    (("stock", "exchange", "trading", "sensex", "market", "floor", "traders", "climb", "points"), "electric energy inside a crowded period trading ring with traders gesturing beneath glowing chalk-and-ticker boards"),
-    (("newspaper", "front-page", "journalist", "published", "press", "report", "media"), "printing press rollers spinning out stacked morning broadsheets and a reporter leaning intently over an illuminated desk"),
-    (("arrest", "cbi", "police", "court", "raid", "prison", "officers", "judge"), "flashing escort beacons outside a granite civic building as official officers stride briskly through rain-slick stone corridors"),
-    (("vanish", "savings", "panic", "crash", "crashed", "investors", "collapse"), "stunned ordinary citizens and clerks frozen before downward-plunging abstract red market lines in heavy dusk shadows"),
-    (("reform", "sebi", "law", "parliament", "reshaped", "forever", "policy"), "grand sunlit institutional pillars and calm disciplined governance chambers symbolizing enduring systemic change"),
-    (("apartment", "glass doors", "window", "silence", "watched", "office"), "solitary silhouette standing beside tall venetian-blind office glass overlooking a glittering dusk metropolis"),
-    (("border", "glacier", "army", "soldiers", "helicopter", "mountain", "war"), "jagged snow-swept ridge at dawn with disciplined silhouettes advancing through swirling wind and alpine mist"),
-    (("lab", "rocket", "engine", "chip", "server", "factory", "machine", "code"), "precision engineering workspace bathed in cool cyan schematic light with subtle sparks and optical lens reflection"),
-    (("childhood", "humble", "village", "school", "family", "began", "dream"), "warm golden-hour memory frame of modest period streets, worn notebooks, and quiet determination in soft light"),
-    (("spy", "intelligence", "raw", "cia", "isi", "agent", "classified", "mission"), "dimly lit intelligence briefing table scattered with black-and-white surveillance photographs and glowing red route pins"),
-    (("submarine", "navy", "ocean", "ship", "sea", "port", "fleet"), "storm-swept dark ocean horizon with naval silhouettes cutting through towering mist and sonar beam reflections"),
-    (("radar", "missile", "airforce", "jet", "satellite", "telemetry"), "tactical nocturnal radar bay glowing with emerald-cyan sweep arcs and silhouettes tracking silent airborne vectors"),
-    (("murder", "victim", "forensic", "blood", "weapon", "crime", "suspect"), "rain-soaked midnight alley illuminated by single harsh sodium streetlamp revealing chalked perimeter markers"),
-    (("heist", "robbery", "tunnel", "alarm", "escape", "diamond", "museum"), "vaulted museum gallery sliced by faint red security beams and dusty shafts of skylight"),
-    (("witness", "interrogation", "confession", "tape", "recorder", "alibi"), "stark bare interrogation desk with spinning magnetic reel-to-reel tape recorder under a swinging overhead lamp"),
-    (("startup", "founder", "investor", "pitch", "valuation", "unicorn", "funding"), "late-night garage studio lit by glowing CRT/laptop screens, coffee cups, and hand-sketched whiteboard growth curves"),
-    (("monopoly", "merger", "empire", "boardroom", "shareholder", "ceo", "buyout"), "towering glass skyscraper boardroom at twilight with silhouettes gathered around a long reflective dark oak table"),
-    (("factory", "assembly", "steel", "coal", "rail", "oil", "industrial"), "cavernous industrial foundry glowing with molten amber furnace light and rhythmic steel silhouettes"),
-    (("data", "algorithm", "network", "ai", "cyber", "hack", "encrypted"), "endless dark corridor of humming server monoliths with pulsing amber-cyan fiber threads in deep perspective"),
-    (("treaty", "colonial", "kingdom", "king", "dynasty", "emperor", "throne"), "grand stone council hall with crimson wax-sealed parchment scrolls unfurled beneath flickering wall torches"),
-    (("revolution", "protest", "freedom", "independence", "march", "flag"), "vast civic square filled with raised silhouettes backlit by blazing dawn sky and billowing dust"),
-    (("train", "railway", "station", "journey", "departure", "midnight"), "steam and amber lantern haze swirling across a wet vintage railway platform as a locomotive glides past"),
-    (("clock", "countdown", "hour", "midnight", "deadline", "seconds", "timer"), "macro brass pocket watch and pendulum gears ticking inside dramatic side-lit shadows"),
-    (("chess", "strategy", "trap", "move", "rival", "checkmate", "counter"), "carved wooden chessboard caught in sharp chiaroscuro light as a shadowed hand advances the decisive piece"),
-    (("mirror", "reflection", "shattered", "double", "illusion", "facade"), "fractured glass pane reflecting dual contrasting worlds of public glory and private ruin"),
-    (("spotlight", "stage", "crowd", "speech", "microphone", "camera"), "single vintage brass microphone bathed in blinding stage spotlight before an ocean of shadowed faces"),
-    (("bridge", "island", "canal", "tunnel", "highway", "infrastructure"), "sweeping engineering suspension cables stretching across misty river canyon at golden sunrise"),
-    (("letter", "diary", "handwritten", "envelope", "stamp", "archive", "चिट्ठी", "डायरी"), "weathered archival envelope unsealed beside fountain pen and faded ink handwriting under warm desk lamp"),
-    (("grave", "legacy", "aftermath", "memorial", "silence", "years later"), "quiet autumn boulevard bathed in long evening shadows as golden leaves drift softly across stone steps"),
-    (("phone", "smartphone", "screen", "trial", "app", "फोन", "स्क्रीन", "ट्रायल", "ऐप"), "glowing smartphone screen casting cool cyan-amber light across a dimly lit desk beside an open wallet"),
-    (("brain", "dopamine", "mind", "psychology", "दिमाग", "मनोविज्ञान", "डोपामिन"), "luminous neural pathways glowing across a stylized deep-indigo brain silhouette in warm ambient depth"),
-    (("receipt", "subscription", "auto-pay", "micro", "पर्चियां", "रसीद", "ऑटो", "चार्ज", "जाल"), "cascading stack of fluttering thermal billing receipts beside thin glowing crimson threads on a wooden desk"),
-    (("alarm", "reminder", "cancel", "button", "अलार्म", "रिमाइंडर", "कैंसल", "बटन"), "gleaming brass desk alarm clock and glowing calendar bell resting beside a dark smartphone in crisp morning light"),
-    (("wallet", "pocket", "coin", "rupee", "money", "जेब", "सिक्का", "रुपये", "पैसा", "पैसे", "खर्च"), "open leather wallet resting under warm side-light as subtle silver coins slide silently toward deep shadow"),
-    (("habit", "trap", "maze", "door", "hidden", "आदत", "चुपचाप", "महीने", "साल"), "receding geometric corridor of semi-transparent frosted glass doors casting crisp layered shadows"),
-]
-
-AMBIENT_VIDEO_MOTION = [
-    "Full-body living animation: natural walking stride and weight shift, torso turning decisively, flowing coat/kurta fabric momentum, drifting sunbeam dust motes, natural atmospheric depth",
-    "Full-body living animation: subject leaning forward across desk and sliding documents with expressive hand gesture, shifting shoulder posture, soft swinging overhead lamp shadow",
-    "Full-body living animation: brisk purposeful walking through corridor/street with swinging arms, head turning to inspect surroundings, wind rustling garments and loose papers",
-    "Full-body living animation: dynamic seated-to-standing posture shift, decisive hand gesture pointing at evidence or horizon, drifting atmospheric haze and warm flickering lamp glow",
-    "Full-body living animation: figures moving across rain-slicked street with umbrella/coat sway, angled rain streaks sliding down glass, headlight beams sweeping across wet surfaces",
-    "Full-body living animation: crowds surging and gesturing organically across multiple depth planes, waving flags/banners, rising steam or dust haze in layered 2.5D parallax",
-    "Full-body living animation: natural head turn and shoulder lean with expressive hand movement handling key prop, swaying light bars, grounded eye focus",
-    "Full-body living animation: character stepping into frame and pausing at threshold with full-body weight settle, subtle jacket/hair wind movement, drifting foreground embers or leaves",
-]
-
-
-TIME_WEATHER_CUES = [
-    (("subah", "morning", "dawn", "sunrise", "surya"), "early morning golden-slate slant light, crisp long shadows, faint cool mist"),
-    (("midnight", "raat", "night", "dark", "late-night"), "deep nocturnal indigo darkness pierced by isolated warm tungsten lamp pools"),
-    (("rain", "barish", "monsoon", "wet", "storm"), "glistening monsoon wet surfaces, angled rain streaks catching rim light, stormy sky"),
-    (("dusk", "evening", "shaam", "twilight"), "amber-cobalt twilight glow reflecting off period glass and stone facades"),
-]
-
-PHYSICAL_ANCHOR_PROPS = [
-    (("whiteboard", "chalk", "board", "target"), "hand-marked strategy chalkboards and scrawled tally charts (no readable text)"),
-    (("ledger", "reconciliation", "balance", "audit"), "thick leather-bound accounting ledgers opened beside crimson ink audit marks"),
-    (("receipt", "cheque", "fake", "seize", "stamp"), "crisp numbered archival bank receipt slips bearing stamped wax/ink seals"),
-    (("flat", "apartment", "house", "room"), "high-ceilinged period residential study overlooking city rooftops"),
-    (("times of india", "newspaper", "broadsheet", "front-page"), "fresh morning broadsheet printing sheets stacked beneath a warm reporter lamp"),
-    (("sensex", "ticker", "exchange", "trading"), "pulsing vintage ticker boards and crowded wooden trading-floor balustrades"),
-    (("cbi", "raid", "seized", "officers"), "official steel briefcases, brass corridor lamps, and stacks of confiscated paper files"),
-]
-
-
-def extract_beat_specificity(narration: str, recently_used: Optional[List[str]] = None) -> Tuple[str, str, List[str]]:
-    """Extract weather/time cues, concrete physical props, and up to 2 non-repeating motifs from narration."""
-    low = narration.lower()
-    atmo = "dramatic directional atmospheric depth matching the scene mood"
-    for keys, desc in TIME_WEATHER_CUES:
-        if any(k in low for k in keys):
-            atmo = desc
-            break
-
-    props_hit: List[str] = []
-    for keys, prop_desc in PHYSICAL_ANCHOR_PROPS:
-        if any(k in low for k in keys):
-            props_hit.append(prop_desc)
-        if len(props_hit) >= 2:
-            break
-
-    recent = set(recently_used or [])
-    matched: List[str] = []
-    for keys, motif in VISUAL_MOTIF_LIBRARY:
-        if any(k in low for k in keys):
-            matched.append(motif)
-
-    # Prefer fresh motifs not used in the previous 2 beats so consecutive scenes stay visually exciting
-    fresh = [m for m in matched if m not in recent]
-    motifs = (fresh + [m for m in matched if m not in fresh])[:2]
-    return atmo, "; ".join(props_hit), motifs
-
-
-def infer_visual_action(
-    narration: str,
-    shot_type: str,
-    niche_bible: Dict[str, Any],
-    lip_sync: bool,
-    is_video: bool,
-    beat_idx: int,
-    recently_used_motifs: Optional[List[str]] = None,
-) -> Tuple[str, str, str, str, List[str]]:
-    """Translate each beat's exact narration into bespoke, richly detailed VIDEO or IMAGE choreography."""
-    low = narration.lower()
-    mood = "focused investigative poise, documentary realism, dramatic tonal balance"
-    for keywords, cue in EMOTION_CUES:
-        if any(k in low for k in keywords):
-            mood = cue
-            break
-
-    atmo_cue, concrete_props, matched_motifs = extract_beat_specificity(narration, recently_used=recently_used_motifs)
-    primary_motif = matched_motifs[0] if matched_motifs else None
-    secondary_detail = f" complemented by {matched_motifs[1]}" if len(matched_motifs) > 1 else ""
-    prop_list = [p.strip() for p in niche_bible["environment_props"].split(",") if p.strip()]
-    rotating_prop = prop_list[beat_idx % len(prop_list)] if prop_list else "archival desk artifacts"
-    prop_clause = concrete_props or rotating_prop
-
-    if shot_type == "aerial_establishing":
-        landmarks = niche_bible.get("aerial_landmarks", "sweeping period skylines and atmospheric city streets")
-        core = f"Sweeping atmospheric aerial vista over {landmarks}" + (f", descending toward {primary_motif}{secondary_detail}" if primary_motif else f" with {prop_clause}")
-    elif shot_type == "object_insert":
-        core = f"Tactile macro insert focusing tightly on {primary_motif or prop_clause}{secondary_detail}, oblique rim light skimming paper fiber and brushed metallic edges (ZERO readable words)"
-    elif shot_type == "top_down_desk":
-        core = f"Overhead investigative framing over {primary_motif or prop_clause}{secondary_detail}, crisp geometric arrangement of documents and instruments with zero legible letters"
-    elif shot_type == "illustrated_map":
-        core = f"Hand-painted 2.5D cartographic terrain with luminous golden-amber vector arcs connecting key districts beside {prop_clause}, pure visual cartography without text labels"
-    elif shot_type == "layered_crowd":
-        core = f"Deep multi-plane crowd choreography: {primary_motif or 'authentic period figures surging in urgent commotion'} surrounded by {prop_clause}"
-    elif shot_type == "ots_interaction":
-        if lip_sync:
-            core = f"Over-the-shoulder two-shot anchored by {primary_motif or prop_clause}; facing subject speaks with natural synchronized lip-sync and tense brow focus while foreground shoulder reacts"
-        else:
-            core = f"Over-the-shoulder silent dramatic beat beside {primary_motif or prop_clause}; facing subject listens intently with subtle eye shift and steady breathing, mouth closed, NO lip movement"
-    elif shot_type == "dutch_tension":
-        core = f"Angled 11-degree Dutch-tilt dramatic composition capturing {primary_motif or prop_clause}{secondary_detail}, skewed architectural verticals amplifying psychological pressure"
-    elif shot_type == "silhouette_metaphor":
-        core = f"Symbolic backlit chiaroscuro metaphor: crisp ink silhouette framed inside a sweeping projector cone of warm light illuminating {primary_motif or prop_clause}"
-    elif shot_type == "whip_transition":
-        core = f"Kinetic lateral sweep gliding briskly across foreground pillars into {primary_motif or prop_clause}{secondary_detail} with clean directional momentum"
-    elif shot_type == "match_cut_detail":
-        core = f"Precision dead-center geometric match-cut composition framing {primary_motif or prop_clause} on exact frame symmetry as a visual bridge across eras"
-    elif shot_type in ("facial_closeup", "portrait_office"):
-        if lip_sync:
-            core = f"Intimate 85mm expressive portrait framed against {primary_motif or prop_clause}; subject delivers pivotal line with natural synchronized lip-sync and realistic blinking"
-        else:
-            core = f"Psychological close-up framed against {primary_motif or prop_clause}; subject absorbs the revelation with guarded intensity, natural slow blinking, mouth closed, NO lip movement"
-    else:
-        core = f"Grounded cinematic storytelling beat depicting {primary_motif or ('subject moving purposefully past ' + prop_clause)}{secondary_detail}, authentic period wardrobe and fabric weight, mouth closed, NO lip movement"
-
-    if is_video:
-        temporal_arc = (
-            f"Full-body animated choreography (0s->mid->end): establish {prop_clause} in foreground as subject initiates natural full-body movement -> "
-            f"fluid mid-beat physical action (walking stride, hand interaction, or torso turn with realistic cloth physics) -> controlled expressive beat-end pose. "
-            f"{AMBIENT_VIDEO_MOTION[beat_idx % len(AMBIENT_VIDEO_MOTION)]}"
-        )
-        craft_spec = (
-            f"2D studio animation craft: crisp uniform black ink linework held rock-solid through full-body motion, clean two-tone cel shading, "
-            f"smooth 24fps filmic animation cadence, shallow depth separation, color grade: {niche_bible['color_grade']}"
-        )
-    else:
-        temporal_arc = (
-            "Keyframe composition: Rule-of-Thirds focal anchor with clean uncluttered lower third for animated captions "
-            "and generous top-right breathing margin for editorial cutouts, plus 12% peripheral frame margin for silky V-Zoom"
-        )
-        craft_spec = (
-            f"Illustration craft & lighting ratio: uniform crisp black ink outlines, clean two-tone cel shading, matte tonal fills; "
-            f"3-point key/rim/fill lighting ratio ({atmo_cue}); color grade: {niche_bible['color_grade']}"
-        )
-
-    return core, mood, temporal_arc, craft_spec, matched_motifs
-
+# ---------------------------------------------------------------------------
+# Anti-Dummy-Error & Anti-Fluff Prompt Sanitizer
+# ---------------------------------------------------------------------------
 
 def sanitize_prompt_anti_dummy_error(
     prompt: str,
@@ -395,20 +648,36 @@ def sanitize_prompt_anti_dummy_error(
     has_character: bool,
 ) -> Tuple[str, List[str]]:
     """
-    Anti-Dummy-Error Guardrail: fixes common AI prompt mistakes BEFORE hitting Google Flow.
-    Never cuts off mid-word — trims only on complete sentence boundaries.
+    Sanitize Flow prompts BEFORE generation:
+      - Strips quoted strings that cause gibberish AI text
+      - Strips vague hype words ('stunning', 'breathtaking', 'epic', 'masterpiece')
+      - Resolves contradictory camera directions
+      - Preserves front-loaded visual action + camera/lighting/effect clarity within 1950 chars
+      - Enforces lip-sync or mouth-closed guards and strict negative guards
     """
     fixes: List[str] = []
     cleaned = prompt
+
+    if re.search(r"[\u0900-\u097f]+", cleaned):
+        cleaned = re.sub(r"\([^)]*[\u0900-\u097f]+[^)]*\)", "", cleaned)
+        cleaned = re.sub(r"[\u0900-\u097f]+", "", cleaned)
+        fixes.append("stripped_devanagari_text_from_visual_prompt")
 
     if re.search(r'["“][^"”]+["”]', cleaned):
         cleaned = re.sub(r'["“][^"”]+["”]', "", cleaned)
         fixes.append("stripped_quoted_text_to_prevent_gibberish_rendering")
 
+    if BANNED_HYPE_RE.search(cleaned):
+        cleaned = BANNED_HYPE_RE.sub("", cleaned)
+        fixes.append("stripped_vague_hype_adjectives")
+
     if re.search(r"(\*\*|__|```|\s{2,})", cleaned):
         cleaned = re.sub(r"(\*\*|__|```)", "", cleaned)
         cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
         fixes.append("cleaned_markdown_and_whitespace")
+
+    cleaned = re.sub(r"\s+([.,;:])", r"\1", cleaned)
+    cleaned = re.sub(r"\.{2,}", ".", cleaned)
 
     low = cleaned.lower()
     for move_a, move_b in CONFLICTING_CAMERA_PAIRS:
@@ -416,25 +685,23 @@ def sanitize_prompt_anti_dummy_error(
             cleaned = re.sub(re.escape(move_b), "", cleaned, flags=re.IGNORECASE)
             fixes.append(f"resolved_camera_conflict_{move_a}_vs_{move_b}")
 
-    # Split off negative guards before inserting lip-sync clause so guards always remain at the end
     head, sep, tail = cleaned.partition(" — STRICTLY NO text")
     suffix = (sep + tail) if sep else f" — {STRICT_NEGATIVE_GUARDS}"
     if not sep:
         fixes.append("appended_strict_negative_guards")
 
-    # Section-priority budget trim (<= 2200 chars total) preserving Lens/Camera/Lighting/Choreography/Craft
     lip_clause = ""
     if has_character:
         if lip_sync and "lip-sync" not in head.lower():
             lip_clause = ". Natural synchronized lip-sync speaking dialogue."
             fixes.append("enforced_dialogue_lipsync")
         elif not lip_sync and "no lip movement" not in head.lower():
-            lip_clause = ". Natural blinking and subtle breathing, mouth closed, NO lip movement."
+            lip_clause = ". Natural blinking and steady breathing, mouth closed, NO lip movement."
             fixes.append("enforced_vo_mouth_closed")
 
-    budget = max(900, 2200 - len(suffix) - len(lip_clause))
+    budget = max(950, 2100 - len(suffix) - len(lip_clause))
     if len(head) > budget:
-        for opt_sec in (r"\.\s*Continuity:\s*[^.]*", r"\.\s*Staging:\s*.*?(?=\.\s*(?:Continuity:|NO lip|$))", r"\.\s*Mood:\s*[^.]*"):
+        for opt_sec in (r"\.\s*Transition:\s*[^.]*", r"\.\s*Atmosphere:\s*[^.]*"):
             if len(head) <= budget:
                 break
             reduced = re.sub(opt_sec, "", head, count=1).strip()
@@ -454,23 +721,100 @@ def sanitize_prompt_anti_dummy_error(
     return cleaned.strip(), fixes
 
 
+# ---------------------------------------------------------------------------
+# 4-Section Director Prompt Blueprint Markdown Renderer
+# ---------------------------------------------------------------------------
+
+def render_director_prompt_blueprint_md(prompt_pack: Dict[str, Any]) -> str:
+    """
+    Render the complete 4-Section Creative Director Prompt Blueprint (`director_prompt_blueprint.md`)
+    modeled directly on `claude video prompt builder/SKILL.md`:
+      1. SHOT-BY-SHOT EFFECTS & VISUAL TIMELINE
+      2. MASTER EFFECTS INVENTORY
+      3. EFFECTS DENSITY MAP
+      4. THREE-ACT ENERGY ARC
+    """
+    lines: List[str] = [
+        f"# DIRECTOR PROMPT BLUEPRINT — {prompt_pack.get('topic', 'Untitled Documentary')}",
+        f"Style: `{prompt_pack.get('visual_style', 'cinematic_2d')}` · Niche: `{prompt_pack.get('niche', 'finance')}` · Mode: `{prompt_pack.get('mode', '4s')}` · Total Shots: `{prompt_pack.get('total_prompts', 0)}`",
+        "",
+        "## 1. SHOT-BY-SHOT EFFECTS & VISUAL TIMELINE",
+        "",
+    ]
+
+    for p in prompt_pack.get("prompts", []):
+        role_badge = "VIDEO" if p.get("media_role") == "hero_video" else "2.5D IMAGE"
+        sig_tag = "  ★ SIGNATURE VISUAL EFFECT" if p.get("is_signature_shot") else ""
+        lines.append(
+            f"SHOT {p['beat_index']} ({p.get('time_range', '00:00-00:04')}) — {p.get('shot_title', 'Scene')} [{role_badge} | {p.get('density', 'MEDIUM')} DENSITY]{sig_tag}"
+        )
+        lines.append(f"• VOICEOVER: \"{p.get('narration', '')}\"")
+        lines.append(f"• VO-TO-VISUAL LOGIC: {p.get('vo_visual_bridge', '')}")
+        lines.append(f"• EFFECT: {p.get('effect_stack', '')}")
+        lines.append(f"• VISUAL ACTION: {p.get('visual_action', '')}")
+        lines.append(f"• CAMERA & LENS: {p.get('camera_behavior', '')}")
+        lines.append(f"• TIMING & SPEED: {p.get('timing_arc', '')}")
+        lines.append(f"• TRANSITION LOGIC: {p.get('transition_exit', '')}")
+        if p.get("scene_refs"):
+            lines.append(f"• LOCKED REFS: {', '.join('@' + r for r in p['scene_refs'])}")
+        lines.append("")
+
+    lines.append("## 2. MASTER EFFECTS INVENTORY")
+    lines.append("")
+    for idx, inv in enumerate(prompt_pack.get("effects_inventory", []), start=1):
+        shot_csv = ", ".join(str(s) for s in inv.get("shots", []))
+        lines.append(f"{idx}. {inv['name'].upper()} (used {inv['count']}x)")
+        lines.append(f"   — Shots {shot_csv}")
+        lines.append(f"   — {inv['role']}")
+    lines.append("")
+
+    lines.append("## 3. EFFECTS DENSITY MAP")
+    lines.append("")
+    for seg in prompt_pack.get("density_map", []):
+        lines.append(
+            f"{seg['range']} = {seg['density']} DENSITY ({seg['summary']} — {seg['shot_count']} shots in {seg['duration_sec']:.1f}s)"
+        )
+    lines.append("")
+
+    lines.append("## 4. ENERGY ARC")
+    lines.append("")
+    for act_line in prompt_pack.get("energy_arc", []):
+        lines.append(f"- {act_line}")
+    lines.append("")
+    lines.append("================================================================")
+    lines.append("END OF DIRECTOR PROMPT BLUEPRINT")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# Main Creative Prompt Engine Builder
+# ---------------------------------------------------------------------------
+
 def build_prompt_pack(
     script_pkg: Dict[str, Any],
     visual_storyboard: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Creative Video & Image Prompt Creation Agent (v2.0):
-      - Honors bespoke LLM-authored `visual_storyboard.json` (or `beat["visual_direction"]`) 100% faithfully
-        so every beat directly depicts its exact voiceover narration (ZERO generic template drift)
-      - Enforces strict 2D/2.5D illustrated documentary style lock + anti-photorealism negative guards
-      - Injects `@CHAR_XX` and `@LOC_XX` handles + concise identity lock on every recurring beat
-      - Detects recycled filler prompts (`alternate angle`) & duplicate scene actions for QA Gate G13/G14
+    Creative Director Prompt Engine v3.2:
+      - Front-loads concrete, logically explained VO-matched scene visuals so Google Flow
+        (Omni Flash 1.2 / Veo 3.1 / Nano Banana 2.1) faithfully depicts every voiceover beat
+      - Enforces Seedance / Video-Prompt-Builder structure: named optical effects, exact lenses,
+        speed percentages, Exit->Entry transition logic, density contrast (HIGH/MEDIUM/LOW),
+        and Signature Visual Effect hero beats
+      - Builds all 4 blueprint sections (`effects_inventory`, `density_map`, `energy_arc`,
+        `director_blueprint_md`) alongside clean `final_prompt` + `keyframe_prompt`
     """
     niche = script_pkg["niche"]
     niche_bible = get_niche_bible(niche)
     style_key = script_pkg.get("visual_style", "cinematic_2d")
     style_profile = get_visual_style(style_key)
     style_lock = style_profile["style_lock"]
+    # Compact style clause for per-beat prompts (anti-photorealism guard stays once in STRICT_NEGATIVE_GUARDS)
+    style_lock_compact = style_lock.split("—")[0].split("(")[0].strip().rstrip(".,;")
+    if style_key == "cinematic_2d":
+        style_lock_compact = "Uniform 2D cel-shaded graphic-novel illustration, crisp 1.5-2.5px black ink outlines, clean two-tone matte cel shading and soft atmospheric washes"
+    elif len(style_lock_compact) > 190:
+        style_lock_compact = style_lock_compact[:190].rsplit(" ", 1)[0]
     char_by_id = {c["id"]: c for c in script_pkg.get("character_bible", [])}
     loc_by_id = {l["id"]: l for l in script_pkg.get("environment_library", [])}
     mode = script_pkg["mode"]
@@ -483,20 +827,38 @@ def build_prompt_pack(
 
     prompts: List[Dict[str, Any]] = []
     total_auto_fixes = 0
-    recent_motifs: List[str] = []
+    recent_scenes: List[str] = []
     storyboard_directed_beats = 0
+    vo_bridge_authored_beats = 0
+    vo_fallback_beats = 0
     recycled_filler_count = 0
+    hype_adjectives_stripped = 0
     action_token_sets: List[Tuple[int, set]] = []
+    prev_effect_key = ""
+    total_beats = len(script_pkg["beats"])
+
+    effects_usage: Dict[str, Dict[str, Any]] = {}
+    density_counts: Counter = Counter()
 
     for idx, beat in enumerate(script_pkg["beats"]):
         sb_b = sb_by_beat.get(int(beat["beat_index"]), {})
         shot_type = sb_b.get("camera_shot") or beat["shot_type"]
         staging = LENS_AND_STAGING.get(shot_type, LENS_AND_STAGING["medium_action"])
         loc_id = str(sb_b.get("location_id") or beat["location_id"]).upper()
-        loc = loc_by_id.get(loc_id, {"id": loc_id, "region_era": f"{script_pkg['region_lock']}, {script_pkg['era_lock']}", "lighting": niche_bible["lighting_signature"]})
+        loc = loc_by_id.get(
+            loc_id,
+            {
+                "id": loc_id,
+                "region_era": f"{script_pkg['region_lock']}, {script_pkg['era_lock']}",
+                "lighting": niche_bible["lighting_signature"],
+            },
+        )
         is_video = beat["media_role"] == "hero_video"
         lip_sync = bool(beat["lip_sync"])
-        char_refs = [str(c).upper() for c in (sb_b.get("character_refs") if isinstance(sb_b.get("character_refs"), list) else beat.get("character_refs", []))]
+        char_refs = [
+            str(c).upper()
+            for c in (sb_b.get("character_refs") if isinstance(sb_b.get("character_refs"), list) else beat.get("character_refs", []))
+        ]
         scene_refs = list(char_refs)
         if loc_id not in scene_refs and shot_type != "illustrated_map":
             scene_refs.append(loc_id)
@@ -505,6 +867,7 @@ def build_prompt_pack(
         no_refs = len(scene_refs) == 0
         has_char = len(char_refs) > 0
 
+        # Concise Character Lock (exact facial/wardrobe anchors without bloating prompt)
         char_clause = ""
         safe_char_clause = ""
         if has_char:
@@ -522,19 +885,28 @@ def build_prompt_pack(
                     char_parts.append(f"@{ch['id']} ({ch['safe_physical_descriptor']}{a_txt})")
                     safe_parts.append(f"{ch['safe_physical_descriptor']}{a_txt}")
             if char_parts:
-                char_clause = f"Subject Reference ({', '.join(char_parts)}): maintain 100% identical face geometry, nose, brow, hair, facial hair, age, and exact wardrobe from reference sheet. "
+                char_clause = f"Keep 100% identical face, hair, age, and wardrobe of {', '.join(char_parts)}. "
                 safe_char_clause = f"Subject: {'; '.join(safe_parts)}. "
 
-        style_ref_tag = " Matching @STYLE_REF_01 ink weight and cel-shading." if "STYLE_REF_01" in scene_refs else ""
-        loc_ref_tag = f" (@{loc.get('id', loc_id)})" if (not no_refs and loc_id in scene_refs) else ""
+        # Resolve bespoke storyboard fields vs intelligent VO-matched director defaults
         bespoke_action = str(sb_b.get("visual_action") or sb_b.get("visual_direction") or beat.get("visual_direction") or "").strip()
-        if bespoke_action.startswith("[DESCRIBE EXACT"):
+        if bespoke_action.startswith("[WRITE CONCRETE") or bespoke_action.startswith("[DESCRIBE EXACT"):
             bespoke_action = ""
 
-        inferred_action, mood, temporal_or_layout, craft_spec, used_motifs = infer_visual_action(
-            beat["narration"], shot_type, niche_bible, lip_sync, is_video=is_video, beat_idx=idx,
-            recently_used_motifs=recent_motifs[-4:],
+        bespoke_bridge = str(sb_b.get("vo_visual_bridge") or "").strip()
+        if bespoke_bridge.startswith("[EXPLAIN IN 1 LINE"):
+            bespoke_bridge = ""
+
+        inferred_action, inferred_bridge, mood, atmo_cue, used_fallback = _infer_vo_matched_scene(
+            beat["narration"],
+            shot_type,
+            niche_bible,
+            lip_sync,
+            beat_idx=idx,
+            recently_used_scenes=recent_scenes[-3:],
+            char_handle=f"@{char_refs[0]}" if has_char else None,
         )
+
         if bespoke_action:
             action = bespoke_action
             storyboard_directed_beats += 1
@@ -542,103 +914,199 @@ def build_prompt_pack(
                 action = f"@{char_refs[0]} — {action}"
         else:
             action = inferred_action
+            if used_fallback:
+                vo_fallback_beats += 1
+        recent_scenes.append(action)
+
+        vo_visual_bridge = bespoke_bridge or inferred_bridge
+        if bespoke_bridge:
+            vo_bridge_authored_beats += 1
+
         if sb_b.get("lighting_mood") or beat.get("lighting_mood_override"):
             mood = str(sb_b.get("lighting_mood") or beat.get("lighting_mood_override")).strip()
 
-        if used_motifs:
-            recent_motifs.extend(used_motifs)
+        eff_key, auto_density, auto_sig = _choose_density_and_effect(
+            idx, total_beats, int(beat.get("act_number", 1)), shot_type, is_video, beat["narration"], prev_effect_key
+        )
+        prev_effect_key = eff_key
+        eff_meta = EFFECT_PALETTE[eff_key]
+
+        effect_stack = str(sb_b.get("effect_stack") or eff_meta["name"]).strip()
+        density = str(sb_b.get("density") or auto_density).upper().strip()
+        if density not in ("HIGH", "MEDIUM", "LOW"):
+            density = auto_density
+        is_signature = bool(sb_b.get("is_signature_shot")) if ("is_signature_shot" in sb_b) else auto_sig
+        shot_title = str(sb_b.get("shot_title") or _short_shot_title(beat["narration"], shot_type, idx)).strip()
+        camera_behavior = str(sb_b.get("camera_behavior") or f"{staging['lens']}; {staging['camera_video'] if is_video else staging['camera_image']}").strip()
+        timing_arc = str(
+            sb_b.get("timing_arc")
+            or (
+                f"{staging['speed_video']}. {AMBIENT_VIDEO_MOTION[idx % len(AMBIENT_VIDEO_MOTION)]}"
+                if is_video
+                else "Clean still keyframe with uncluttered lower third and 12% margin for smooth 2.5D Steadicam parallax"
+            )
+        ).strip()
+        transition_exit = str(sb_b.get("transition_exit") or staging["transition_exit"]).strip()
+
+        # Track inventory & density stats
+        inv_key = effect_stack.split("+")[0].strip()
+        if inv_key not in effects_usage:
+            effects_usage[inv_key] = {"name": inv_key, "count": 0, "shots": [], "role": eff_meta["role"]}
+        effects_usage[inv_key]["count"] += 1
+        effects_usage[inv_key]["shots"].append(int(beat["beat_index"]))
+        density_counts[density] += 1
+
         if RECYCLED_FILLER_RE.search(action):
             recycled_filler_count += 1
         action_token_sets.append((int(beat["beat_index"]), _scene_action_tokens(action)))
 
-        cam_move = staging["camera_video"] if is_video else staging["camera_image"]
-        sub_clause = " Multi-beat flow: establish -> subtle push-in -> expressive beat." if (mode in ("10s", "15s") and is_video) else ""
-        continuity_note = beat.get("visual_continuity_bridge", "")
+        style_ref_tag = " matching @STYLE_REF_01 ink weight and cel-shading" if "STYLE_REF_01" in scene_refs else ""
+        loc_ref_tag = f"@{loc.get('id', loc_id)} " if (not no_refs and loc_id in scene_refs) else ""
         same_scene_cont = bool(beat.get("same_scene_continuity", False))
         same_scene_beat = beat.get("same_scene_as_beat")
         scene_anchor_clause = (
-            f" Matching exact black ink line weight, two-tone cel shading, lighting temperature, and room architecture of Beat {same_scene_beat:03d}."
+            f" Match exact ink thickness, cel shading, and room geometry of Beat {same_scene_beat:03d}."
             if same_scene_cont and same_scene_beat
             else ""
         )
-
         short_region = loc["region_era"].split("(")[0].strip()
-        raw_prompt = (
-            f"{beat['prompt_tag']} [{('VIDEO' if is_video else 'IMAGE')}|{mode}|{shot_type.upper()}|{style_key.upper()}] "
-            f"{style_lock}.{style_ref_tag} "
-            f"{char_clause}"
-            f"Setting{loc_ref_tag}: {short_region}, {script_pkg['era_lock']}. "
-            f"Scene: {action}.{sub_clause} "
-            f"Lens: {staging['lens']}. "
-            f"Camera: {cam_move}. "
-            f"Lighting: {loc['lighting']}. "
-            f"Choreography: {temporal_or_layout}. "
-            f"Craft: {craft_spec}. "
-            f"Mood: {mood}. "
-            f"Staging: {staging['layers']} ({style_profile['composition_cue']}). "
-            f"Continuity: {continuity_note}.{scene_anchor_clause} "
-            f"— {STRICT_NEGATIVE_GUARDS}"
-        )
+        sig_clause = " SIGNATURE HERO SHOT: maximize visual clarity and composition contrast." if is_signature else ""
+        effect_visual_clause = eff_meta["visual_cue"] if not sb_b.get("effect_stack") else effect_stack
 
+        # FRONT-LOADED DIRECT-TO-FLOW PROMPT:
+        # Separate Pass-3 Living Video choreography vs Pass-2.5D Still Keyframe composition
+        if is_video:
+            raw_prompt = (
+                f"{beat['prompt_tag']} [VIDEO|{mode}|{shot_type.upper()}|{style_key.upper()}] "
+                f"{action}.{sig_clause} "
+                f"{style_lock_compact}{style_ref_tag}. "
+                f"{char_clause}"
+                f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
+                f"Living 0s->mid->end choreography: {timing_arc}. "
+                f"Camera & Lens: {camera_behavior}. "
+                f"Optical Effect: {effect_visual_clause}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}; grade {niche_bible['color_grade']}. "
+                f"Atmosphere: {mood}.{scene_anchor_clause} "
+                f"Transition: {transition_exit} "
+                f"— {STRICT_NEGATIVE_GUARDS}"
+            )
+        else:
+            raw_prompt = (
+                f"{beat['prompt_tag']} [IMAGE|{mode}|{shot_type.upper()}|{style_key.upper()}] "
+                f"{action}.{sig_clause} "
+                f"{style_lock_compact}{style_ref_tag}. "
+                f"{char_clause}"
+                f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
+                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                f"Depth Layers: {staging['layers']} ({style_profile['composition_cue']}). "
+                f"Lighting: {loc['lighting']}; {atmo_cue}; grade {niche_bible['color_grade']}. "
+                f"Atmosphere: {mood}.{scene_anchor_clause} "
+                f"— {STRICT_NEGATIVE_GUARDS}"
+            )
         raw_fallback = raw_prompt.replace(char_clause, safe_char_clause) if char_clause else raw_prompt
 
         final_prompt, fixes = sanitize_prompt_anti_dummy_error(raw_prompt, lip_sync=lip_sync, has_character=has_char)
         safe_fallback, _ = sanitize_prompt_anti_dummy_error(raw_fallback, lip_sync=lip_sync, has_character=has_char)
         total_auto_fixes += len(fixes)
+        if "stripped_vague_hype_adjectives" in fixes:
+            hype_adjectives_stripped += 1
 
+        # Keyframe prompt (for 100% Keyframe-First Start-Frame Video Lock)
         expected_keyframe = None
         keyframe_prompt = None
         if is_video:
             expected_keyframe = f"{beat['beat_index']:03d}_scene_{beat['beat_index']:03d}_kf.png"
             raw_kf = (
                 f"#{beat['beat_index']:03d}_keyframe_{beat['beat_index']:03d} [KEYFRAME|{shot_type.upper()}|{style_key.upper()}] "
-                f"{style_lock}.{style_ref_tag} "
+                f"Opening frame: {action}.{sig_clause} "
+                f"{style_lock_compact}{style_ref_tag}. "
                 f"{char_clause}"
-                f"Setting{loc_ref_tag}: {short_region}, {script_pkg['era_lock']}. "
-                f"Opening frame: {action}. "
-                f"Lens: {staging['lens']}. "
-                f"Camera: {staging['camera_image']}. "
-                f"Lighting: {loc['lighting']}. "
-                f"Staging: {staging['layers']} ({style_profile['composition_cue']}). "
-                f"Continuity: {continuity_note}.{scene_anchor_clause} "
+                f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
+                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}; grade {niche_bible['color_grade']}. "
+                f"Depth Layers: {staging['layers']} ({style_profile['composition_cue']}).{scene_anchor_clause} "
                 f"— {STRICT_NEGATIVE_GUARDS}"
             )
             keyframe_prompt, _ = sanitize_prompt_anti_dummy_error(raw_kf, lip_sync=False, has_character=has_char)
 
-        prompts.append(
-            {
-                "beat_index": beat["beat_index"],
-                "prompt_tag": beat["prompt_tag"],
-                "narration": beat["narration"],
-                "expected_filename": beat["expected_filename"],
-                "expected_keyframe": expected_keyframe,
-                "media_role": beat["media_role"],
-                "deepx_media_type": beat["deepx_media_type"],
-                "deepx_model": beat["deepx_model"],
-                "shot_type": shot_type,
-                "visual_style": style_key,
-                "motion_profile": beat["motion_profile"],
-                "lip_sync": lip_sync,
-                "character_refs": char_refs,
-                "scene_refs": scene_refs,
-                "no_references": no_refs,
-                "location_id": loc_id,
-                "same_scene_continuity": same_scene_cont,
-                "same_scene_as_beat": same_scene_beat,
-                "storyboard_directed": bool(bespoke_action),
-                "lens": staging["lens"],
-                "mood": mood,
-                "final_prompt": final_prompt,
-                "keyframe_prompt": keyframe_prompt,
-                "safe_fallback_prompt": safe_fallback,
-                "sanitizer_fixes_applied": fixes,
-                "prompt_char_length": len(final_prompt),
-            }
-        )
+        prompts.append({
+            "beat_index": beat["beat_index"],
+            "time_range": f"{_fmt_ts(beat['start_sec'])}-{_fmt_ts(beat['end_sec'])}",
+            "start_sec": beat["start_sec"],
+            "end_sec": beat["end_sec"],
+            "prompt_tag": beat["prompt_tag"],
+            "shot_title": shot_title,
+            "narration": beat["narration"],
+            "vo_visual_bridge": vo_visual_bridge,
+            "visual_action": action,
+            "effect_stack": effect_stack,
+            "density": density,
+            "is_signature_shot": is_signature,
+            "camera_behavior": camera_behavior,
+            "timing_arc": timing_arc,
+            "transition_exit": transition_exit,
+            "expected_filename": beat["expected_filename"],
+            "expected_keyframe": expected_keyframe,
+            "media_role": beat["media_role"],
+            "deepx_media_type": beat["deepx_media_type"],
+            "deepx_model": beat["deepx_model"],
+            "shot_type": shot_type,
+            "visual_style": style_key,
+            "motion_profile": beat["motion_profile"],
+            "lip_sync": lip_sync,
+            "character_refs": char_refs,
+            "scene_refs": scene_refs,
+            "no_references": no_refs,
+            "location_id": loc_id,
+            "same_scene_continuity": same_scene_cont,
+            "same_scene_as_beat": same_scene_beat,
+            "storyboard_directed": bool(bespoke_action),
+            "lens": staging["lens"],
+            "mood": mood,
+            "final_prompt": final_prompt,
+            "keyframe_prompt": keyframe_prompt,
+            "safe_fallback_prompt": safe_fallback,
+            "sanitizer_fixes_applied": fixes,
+            "prompt_char_length": len(final_prompt),
+        })
         if (idx + 1) % 10 == 0:
             time.sleep(0.001)
 
     gc.collect()
+
+    # Build Section 2: Master Effects Inventory
+    effects_inventory = sorted(effects_usage.values(), key=lambda x: (-x["count"], x["shots"][0]))
+
+    # Build Section 3: Effects Density Map (chunked into 3-4 beat windows)
+    density_map: List[Dict[str, Any]] = []
+    chunk_sz = 3 if total_beats <= 15 else 4
+    for start_i in range(0, len(prompts), chunk_sz):
+        chunk = prompts[start_i : start_i + chunk_sz]
+        if not chunk:
+            continue
+        c_dens = Counter(p["density"] for p in chunk)
+        dom = "HIGH" if c_dens["HIGH"] >= 2 else ("LOW" if c_dens["LOW"] > c_dens["MEDIUM"] and c_dens["HIGH"] == 0 else "MEDIUM")
+        eff_names = list(dict.fromkeys(p["effect_stack"].split("+")[0].strip().lower() for p in chunk))
+        dur_c = max(1.0, float(chunk[-1]["end_sec"]) - float(chunk[0]["start_sec"]))
+        density_map.append({
+            "range": f"{_fmt_ts(chunk[0]['start_sec'])}-{_fmt_ts(chunk[-1]['end_sec'])}",
+            "density": dom,
+            "summary": ", ".join(eff_names[:4]),
+            "shot_count": len(chunk),
+            "duration_sec": round(dur_c, 1),
+        })
+
+    # Build Section 4: Three-Act Energy Arc
+    sig_shots = [p["beat_index"] for p in prompts if p["is_signature_shot"]]
+    total_dur = float(prompts[-1]["end_sec"]) if prompts else 0.0
+    a1_end = _fmt_ts(total_dur * 0.25)
+    a2_end = _fmt_ts(total_dur * 0.80)
+    a3_end = _fmt_ts(total_dur)
+    energy_arc = [
+        f"Act 1 (00:00-{a1_end}) — OPENING HOOK: High-velocity deceleration entry and crisp geographic/character grounding that throws the viewer straight into the voiceover's core stakes.",
+        f"Act 2 ({a1_end}-{a2_end}) — CONTROLLED ESCALATION & SIGNATURE MOMENTS: Alternates high-density kinetic reveals with clean low-density optical holds; anchors unforgettable Signature Visual Effect(s) at Shot(s) {', '.join(str(s) for s in sig_shots) if sig_shots else 'mid-arc'}.",
+        f"Act 3 ({a2_end}-{a3_end}) — RESOLUTION & LANDING: Kinetic effects intentionally withdraw into calm optical breathing holds so the final narrative revelation lands with documentary gravity.",
+    ]
 
     # Detect near-duplicate consecutive or recycled scene prompts
     duplicate_pairs: List[List[int]] = []
@@ -658,21 +1126,21 @@ def build_prompt_pack(
     at_ref_ok = sum(1 for p in ref_beats if any(f"@{r}" in p["final_prompt"] for r in p["scene_refs"]))
     at_ref_coverage = round(at_ref_ok / max(1, len(ref_beats)), 3) if ref_beats else 1.0
 
-    # Build 4 High-CTR 16:9 Thumbnail Concepts using distinct psychological formulas matched to Niche + Style
+    # High-CTR 16:9 Thumbnail Concepts
     lead_char = script_pkg["character_bible"][0] if script_pkg.get("character_bible") else None
     lead_desc = lead_char["safe_physical_descriptor"] if lead_char else "intense documentary protagonist in period attire"
     lead_id = lead_char["id"] if lead_char else "CHAR_01"
     hero_prop = niche_bible["environment_props"].split(",")[0].strip()
 
     thumb_templates = [
-        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock}. Rule of Thirds thumbnail composition: dramatic chest-up close-up of @{lead_id} ({lead_desc}) on right third staring forward with fierce guarded intensity; left third shows high-contrast symbolic focal scene of {hero_prop} illuminated by stark crimson-amber rim light; clean negative space for post-production headline. Palette: {niche_bible['color_grade']}. 3-layer depth, crisp mobile readability — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock}. Macro-foreground + deep-shadow split thumbnail: razor-sharp foreground close-up of {hero_prop} caught in glowing amber desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']}. Max 3 focal elements — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock}. High-mystery projector-cone thumbnail: silhouetted profile of @{lead_id} ({lead_desc}) standing inside a sweeping warm spotlight beam slicing across dark slate backdrop toward glowing distant crisis skyline. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock}. Dual-lighting dramatic reveal thumbnail: intense 85mm close-up of @{lead_id} ({lead_desc}) lit half in warm tungsten amber and half in cold midnight blue, atmospheric rain or dust drifting across foreground, razor-sharp eyes, clean uncluttered opposite third — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock}. Rule of Thirds thumbnail: tight 85mm chest-up of @{lead_id} ({lead_desc}) on right third staring forward with guarded tension; left third frames {hero_prop} cut by stark crimson-amber rim light; uncluttered negative space for post-production title. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock}. Foreground macro + background reveal: crisp close-up of {hero_prop} in warm desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock}. Projector-cone silhouette thumbnail: sharp profile of @{lead_id} ({lead_desc}) framed inside a warm spotlight beam cutting across dark slate toward distant crisis skyline. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock}. Split-lit dramatic close-up: 85mm portrait of @{lead_id} ({lead_desc}) lit half in warm tungsten amber and half in cold midnight indigo, faint rain streaks across foreground, clean opposite third — {STRICT_NEGATIVE_GUARDS}",
     ]
 
-    return {
-        "schema": "video-project-prompt-pack/v2",
+    pack: Dict[str, Any] = {
+        "schema": "video-project-prompt-pack/v3.2",
         "topic": script_pkg["topic"],
         "niche": niche,
         "visual_style": style_key,
@@ -680,18 +1148,28 @@ def build_prompt_pack(
         "mode": mode,
         "total_prompts": len(prompts),
         "storyboard_directed_beats": storyboard_directed_beats,
+        "vo_bridge_authored_beats": vo_bridge_authored_beats,
+        "vo_unmatched_fallback_beats": vo_fallback_beats,
         "recycled_filler_count": recycled_filler_count,
+        "hype_adjectives_stripped": hype_adjectives_stripped,
         "duplicate_scene_pairs": duplicate_pairs,
         "at_reference_coverage": at_ref_coverage,
         "sanitizer_total_auto_fixes": total_auto_fixes,
+        "signature_shots": sig_shots,
+        "density_distribution": dict(density_counts),
+        "effects_inventory": effects_inventory,
+        "density_map": density_map,
+        "energy_arc": energy_arc,
         "zero_dummy_errors_verified": all(
             ("STRICTLY NO text" in p["final_prompt"])
-            and ("Lens:" in p["final_prompt"])
-            and ("Camera:" in p["final_prompt"])
+            and ("Camera & Lens:" in p["final_prompt"])
             and ("Lighting:" in p["final_prompt"])
+            and (not BANNED_HYPE_RE.search(p["final_prompt"]))
             and (200 <= p["prompt_char_length"] <= 2200)
             for p in prompts
         ),
         "prompts": prompts,
         "thumbnail_prompts": thumb_templates,
     }
+    pack["director_blueprint_md"] = render_director_prompt_blueprint_md(pack)
+    return pack

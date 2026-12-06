@@ -1,6 +1,6 @@
 {
   "author": "Dipesh Kr Yadav",
-  "description": "Standalone AntiGem skill & Python production engine (v2.0.0 — Apple UI & AniDoc Consistency Edition) for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with STYLE_REF_01 + CHAR_XX/LOC_XX reference locking (parent_ref variants), full-body animation + 3:1 Video/Natural-Image cadence, Need-Based 30fps RGBA Apple UI / visionOS Frosted Glass Motion Graphics with live FFmpeg backdrop blur & snapSettle/softLand easing, Apple optical blur-focus captions, 16-Gate QA & Brand Commercial Ads (9:16 + 16:9 dual masters).",
+  "description": "Standalone AntiGem skill & Python production engine (v2.1.0 — Creative Prompting Agent + Apple UI Edition) for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with 4-Section Creative Director Prompt Engine (PROMPT_ENGINE_AGENT.md, VO-to-Visual logic, 42+ EN/HI visual metaphors, Master Effects Inventory, Density Map, 3-Act Energy Arc), STYLE_REF_01 + CHAR_XX/LOC_XX reference locking, full-body animation + 3:1 Video/Natural-Image cadence, Need-Based 30fps RGBA Apple UI Frosted Glass Motion Graphics with live FFmpeg backdrop blur, Apple optical blur-focus captions, 17-Gate QA & Brand Commercial Ads.",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
   "id": "deepdoc",
@@ -24,5 +24,5 @@
   "manifest_version": 3,
   "name": "DeepDoc · Documentary \u0026 Ad Video Studio",
   "skills": "skills",
-  "version": "2.0.0"
+  "version": "2.1.0"
 }

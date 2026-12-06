@@ -167,11 +167,18 @@ def cmd_prompts(args: argparse.Namespace) -> int:
     pack = build_prompt_pack(pkg, visual_storyboard=storyboard)
     out = proj / "plans" / "prompt_pack.json"
     save_json(out, pack)
+    bp_path = proj / "plans" / "director_prompt_blueprint.md"
+    if pack.get("director_blueprint_md"):
+        bp_path.parent.mkdir(parents=True, exist_ok=True)
+        bp_path.write_text(str(pack["director_blueprint_md"]), encoding="utf-8")
     print(
         f"[prompts] OK: niche={pack['niche']} style={pack.get('visual_style', 'cinematic_2d')} "
         f"prompts={pack['total_prompts']} storyboard_directed={pack.get('storyboard_directed_beats', 0)}/{pack['total_prompts']} "
+        f"vo_bridges={pack.get('vo_bridge_authored_beats', 0)}/{pack['total_prompts']} "
+        f"sig_shots={pack.get('signature_shots', [])} density={pack.get('density_distribution', {})} "
         f"at_ref_cov={pack.get('at_reference_coverage', 1.0):.0%} recycled={pack.get('recycled_filler_count', 0)} "
-        f"auto_fixes={pack['sanitizer_total_auto_fixes']} zero_dummy_errors={pack['zero_dummy_errors_verified']}"
+        f"auto_fixes={pack['sanitizer_total_auto_fixes']} blueprint={bp_path.name} "
+        f"zero_dummy_errors={pack['zero_dummy_errors_verified']}"
     )
     return 0 if pack["zero_dummy_errors_verified"] else 2
 

@@ -2,18 +2,18 @@
 name: deepdoc
 description: >-
   DeepDoc — Multi-Niche 2D/2.5D Documentary Autopilot & Brand Commercial Video
-  Skill (v2.0.0 — Apple UI & AniDoc Consistency Edition). Main focus on 45s-30m
-  animated documentaries (Finance, Biography, History, Geopolitics, True Crime,
-  Tech/Science, Business) with Pass-1A STYLE_REF_01 Master Ink Anchor +
-  Pass-1B CHAR_XX & LOC_XX chaining (parent_ref age/outfit & day/night/rain),
-  full-body animated character choreography + exact 3:1 Mixed Video / Natural
-  2.5D Animated Image cadence (V-V-V-I repeat), 100% Keyframe-First Start-Frame
-  Video Lock + Consistency Contact Sheet Audit, Need-Based 30fps RGBA Apple UI /
-  visionOS Frosted Glass Motion Graphics with live FFmpeg backdrop blur &
-  snapSettle/softLand easing (used ONLY when script needs data/calc/contrast/milestone),
-  Apple/Linear optical blur-focus kinetic typography & subtitles, 16-Gate Strict
-  QA — plus 9:16 & 16:9 Brand Commercials & Product/Service Ads (COMMERCIAL_ADS.md).
-version: 2.0.0
+  Skill (v2.1.0 — Creative Prompting Agent + Apple UI Edition). Features a
+  dedicated Creative Director Prompting Agent (`PROMPT_ENGINE_AGENT.md`)
+  modeled on the 4-Section Shot-by-Shot Video Prompt Builder (Shot Timeline
+  with VO-to-Visual Logic + Master Effects Inventory + Effects Density Map +
+  Three-Act Energy Arc), 42+ EN/HI visual storytelling metaphors, separate
+  Pass-2 Keyframe Still vs Pass-3 Full-Body 0s->mid->end Video choreography,
+  Pass-1A STYLE_REF_01 + Pass-1B CHAR_XX & LOC_XX chaining, exact 3:1 Mixed
+  Video / Natural 2.5D Animated Image cadence, Need-Based 30fps RGBA Apple UI /
+  visionOS Frosted Glass Motion Graphics with live FFmpeg backdrop blur,
+  Apple/Linear optical blur-focus captions, 17-Gate Strict QA — plus 9:16 & 16:9
+  Brand Commercials & Product/Service Ads (COMMERCIAL_ADS.md).
+version: 2.1.0
 plugin_id: deepdoc
 allowed-tools:
   - deepx_generate
@@ -31,12 +31,12 @@ allowed-tools:
   - flow_extend_video
 ---
 
-# DeepDoc — Documentary & Brand Ad Production Skill (v2.0.0)
+# DeepDoc — Documentary & Brand Ad Production Skill (v2.1.0)
 
 Standalone autonomous documentary and commercial video backend covering **7 universal documentary niches** *(primary focus)* (`finance`, `biography`, `history`, `geopolitics`, `crime`, `tech_science`, `business`), **5 documentary style presets** (`cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`), **2 editorial modes** (`anidoc_cinema` vs `editorial_25d`), **20 upright caption & text animations** (`apple_blur_focus`, `cinema_clean`, `vox_highlight`, `doc_glass_pill`, `karaoke_glow`, `typewriter_dossier`, `kinetic_punch`, `viral_reel_pop`, `fade`, `type`, `smooth_popup`, `blur_in`, `bounce_left`, `bounce_right`, `wipe_right`, `wipe_left`, `slide_up`, `flicker`, `mixed`, `none`), plus **Commercial & Service Ad production (`COMMERCIAL_ADS.md`)** in `9:16` and `16:9`.
 
-### UNBREAKABLE v2.0.0 QUALITY LAWS (NEVER VIOLATE)
-- **Law 1 — 100% Voiceover-Matched Bespoke Storyboard (`plans/visual_storyboard.json`)**: NEVER generate media from auto-guessed regex fallbacks or recycled `"alternate angle #2"` filler. Author `plans/visual_storyboard.json` with REAL `CHAR_01..N` (`identity_anchors` + `parent_ref` age/outfit variants), REAL `LOC_01..N` (`parent_ref` day/night/rain states), exact voiceover-matched `visual_action` per beat, and selective `motion_graphic` cards ONLY where genuinely needed (`{"design": "none"}` on regular narrative beats). QA Gate **G13** fails on recycled filler!
+### UNBREAKABLE v2.1.0 QUALITY LAWS (NEVER VIOLATE)
+- **Law 1 — Creative Prompting Agent & 100% Voiceover-Matched Visual Blueprint (`PROMPT_ENGINE_AGENT.md`)**: NEVER generate media from generic guesses or recycled `"alternate angle #2"` filler. Read `PROMPT_ENGINE_AGENT.md` before authoring `plans/visual_storyboard.json` with REAL `CHAR_01..N` (`identity_anchors` + `parent_ref`), REAL `LOC_01..N` (`parent_ref`), explicit `vo_visual_bridge` (WHY the visual matches the voiceover), concrete `visual_action` (literal scene or sharp physical metaphor — zero hype words, zero Devanagari leaked into Flow prompts), `effect_stack`, alternating `HIGH`/`MEDIUM`/`LOW` `density`, exact `camera_behavior` (lens mm + angle/roll), `timing_arc` (speed % + 0s->mid->end choreography), `transition_exit`, and `is_signature_shot: true` hero beats. `engine.py prompts` exports **`plans/director_prompt_blueprint.md`** (4 mandatory sections) + `plans/prompt_pack.json`, enforced by QA Gates **G13** & **G17**!
 - **Law 2 — STYLE_REF_01 Reference Lock, 3:1 Video/Image Cadence & Full-Body Animation**:
   - **Pass 1A (`STYLE_REF_01`) & Pass 1B (`CHAR_XX`, `LOC_XX`)**: Lock `STYLE_REF_01` in `Nano Banana Pro`, then generate all characters, locations, and `parent_ref` variants chained to `STYLE_REF_01`. NEVER proceed to Pass 2 if any required `media_id` is missing!
   - **Exact `3:1` Mixed Cadence (`V, V, V, I -> repeat`)**: Never render all-video or all-image documentaries (`--video-ratio 0.75`, Gate **G05**). Hero video beats choreograph real full-body character movement; image beats render with compound Steadicam dolly arc + optical focus settle + living 30fps cinema grain.
@@ -45,7 +45,7 @@ Standalone autonomous documentary and commercial video backend covering **7 univ
   - **Restrained Need-Based Rule (NEVER Overuse)**: Trigger Apple UI motion graphics **ONLY when the narration genuinely calls for one** (real numbers, percentages, calculations, growth curves, explicit contrasts, dates/milestones, breaking alerts, or core takeaways — spaced `>= 3–4 beats` / `>= 9s+` apart). Never spam cards on ordinary narrative beats.
   - **True 30fps RGBA Apple UI Frosted Glass (`core/studio_motion_graphics.py` + FFmpeg live backdrop blur)**: Composites translucent squircle panels (`1px` top-lit specular glass rim, zero HUD stripes or corner L-brackets, measured `snapSettle` / `softLand` curves, cool alpha-composited shadows) with live FFmpeg `crop + gblur + alphamerge` background refraction across 8 templates (`number_counter`, `calculation_visual`, `particle_highlight`, `animated_growth_chart`, `animated_comparison`, `animated_timeline`, `apple_notification`, `apple_kpi_ring`).
   - **Optical Blur-Focus Subtitles (`cinema_clean` / `apple_blur_focus`) & Kinetic Overlays (`output/kinetic_overlays.ass`)**: 30/60fps `libass` optical Gaussian blur-in (`11–16px -> sharp`), word-by-word active accent flash settling to crisp white, subtle scale drift, and optical blur-out exits.
-  - Enforces **16-Gate Strict QA** (`qa --strict`: G01–G16).
+  - Enforces **17-Gate Strict QA** (`qa --strict`: G01–G17, including G17 Creative Prompting Agent & VO-to-Visual Alignment).
 
 ---
 
