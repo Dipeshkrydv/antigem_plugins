@@ -193,17 +193,63 @@ def build_deepx_batch_plan(
 
     all_ref_handles = (["STYLE_REF_01"] if style_anchor_payload else []) + [c["id"] for c in character_bible] + [l["id"] for l in envs]
     style_lock = prompt_pack.get("style_lock", "")
+    palette_bible = prompt_pack.get("color_palette_bible") or script_pkg.get("color_palette_bible") or {}
+    palette_lock_txt = palette_bible.get("palette_lock_prompt", "")
+    has_style_anchor = bool(style_anchor_payload)
 
-    # Pass 2: Smooth V-Zoom Keyframes (Nano Banana 2.1) — micro-batches <=6 in Agent Mode to prevent scrambling
-    image_parts = chunk_list(vzoom_images, 6 if mode == "agent" else 24)
+    def _resolve_strict_refs(item: Dict[str, Any]) -> List[str]:
+        ordered: List[str] = []
+        if has_style_anchor:
+            ordered.append("STYLE_REF_01")
+        raw = list(item.get("scene_refs") or [])
+        if not raw:
+            raw = list(item.get("character_refs") or [])
+            loc_id = item.get("location_id")
+            if loc_id and item.get("shot_type") != "illustrated_map":
+                raw.append(loc_id)
+        for r in raw:
+            clean = str(r or "").lstrip("@#").strip().upper()
+            if clean and clean not in ordered:
+                ordered.append(clean)
+        return ordered[:4]
+
+    def _group_contiguous_by_refs(items: List[Dict[str, Any]], max_per_part: int = 6) -> List[Dict[str, Any]]:
+        runs: List[Dict[str, Any]] = []
+        for it in items:
+            refs = _resolve_strict_refs(it)
+            key = "+".join(refs) or "__NO_REF__"
+            if runs and runs[-1]["key"] == key and len(runs[-1]["items"]) < max_per_part:
+                runs[-1]["items"].append(it)
+            else:
+                runs.append({"key": key, "refs": refs, "items": [it]})
+        return runs
+
+    agent_continuity_instructions = "\n\n".join(
+        p for p in [
+            "ANIDOC STRICT CHARACTER, SCENE & UNIFIED COLOR PALETTE LOCK:",
+            f"Visual Style: {style_lock}." if style_lock else "",
+            f"UNIFIED COLOR PALETTE BIBLE ({palette_bible.get('palette_id', 'LOCKED')}): {palette_lock_txt}" if palette_lock_txt else "",
+            "Characters (keep 100% identical face, hair, age, ink weight, and wardrobe across EVERY beat):\n"
+            + "\n".join(f"- @{c['id']} ({c.get('name', c['id'])}): {c.get('safe_physical_descriptor', '')}" for c in character_bible)
+            if character_bible else "",
+            "Environments (keep 100% identical architecture, lighting temperature, and props):\n"
+            + "\n".join(f"- @{l['id']} ({l.get('name', l['id'])}): {l.get('region_era', '')}. Lighting: {l.get('lighting', '')}" for l in envs)
+            if envs else "",
+            "MANDATORY LAW: Honor ALL attached reference chips (@STYLE_REF_01, @CHAR_XX, @LOC_XX). NEVER drop character identity or shift color palette between beats.",
+        ] if p
+    )
+
+    # Pass 2: Smooth V-Zoom Keyframes (Nano Banana 2.1) — contiguous ref-locked micro-batches <=6 in Agent Mode
     image_jobs: List[Dict[str, Any]] = []
-    for part_idx, part in enumerate(image_parts, start=1):
-        if mode == "agent":
-            part_refs = sorted({r for p in part if not p.get("no_references") for r in (p.get("scene_refs") or p.get("character_refs") or [])})
+    if mode == "agent":
+        for part_idx, run in enumerate(_group_contiguous_by_refs(vzoom_images, max_per_part=6), start=1):
+            part = run["items"]
+            part_refs = run["refs"]
             image_jobs.append(
                 {
                     "part": part_idx,
                     "count": len(part),
+                    "required_references": part_refs,
                     "tool": "deepx_generate",
                     "args": {
                         "generation_mode": "agent",
@@ -211,9 +257,11 @@ def build_deepx_batch_plan(
                         "image_model": DEEPX_VERIFIED_MODELS["image_default"],
                         "aspect_ratio": aspect_ratio,
                         "style_lock": style_lock,
+                        "custom_instructions": agent_continuity_instructions,
                         "character_names": part_refs or all_ref_handles,
                         "references": part_refs,
                         "no_references": len(part_refs) == 0,
+                        "strict_reference_lock": len(part_refs) > 0,
                         "max_per_part": 6,
                         "autopilot": True,
                         "auto_fallback": True,
@@ -225,44 +273,47 @@ def build_deepx_batch_plan(
                     },
                 }
             )
-        else:
-            for item in part:
-                no_refs = bool(item.get("no_references", False))
-                refs = [] if no_refs else (item.get("scene_refs") or item.get("character_refs", []))
-                image_jobs.append(
-                    {
-                        "beat_index": item["beat_index"],
-                        "prompt_tag": item["prompt_tag"],
-                        "tool": "deepx_generate",
-                        "args": {
-                            "generation_mode": "standard",
-                            "media_type": "image",
-                            "image_model": item.get("deepx_model", DEEPX_VERIFIED_MODELS["image_default"]),
-                            "aspect_ratio": aspect_ratio,
-                            "count": 1,
-                            "references": refs,
-                            "no_references": len(refs) == 0,
-                            "auto_fallback": True,
-                            "download": True,
-                            "project_id": flow_project_id or project_id,
-                            "prompt": item["final_prompt"],
-                            "fallback_prompt_no_real_names": item["safe_fallback_prompt"],
-                            "wait_seconds": 30,
-                        },
-                    }
-                )
+    else:
+        for item in vzoom_images:
+            refs = _resolve_strict_refs(item)
+            image_jobs.append(
+                {
+                    "beat_index": item["beat_index"],
+                    "prompt_tag": item["prompt_tag"],
+                    "required_references": refs,
+                    "tool": "deepx_generate",
+                    "args": {
+                        "generation_mode": "standard",
+                        "media_type": "image",
+                        "image_model": item.get("deepx_model", DEEPX_VERIFIED_MODELS["image_default"]),
+                        "aspect_ratio": aspect_ratio,
+                        "count": 1,
+                        "references": refs,
+                        "character_names": refs,
+                        "no_references": len(refs) == 0,
+                        "strict_reference_lock": len(refs) > 0,
+                        "auto_fallback": True,
+                        "download": True,
+                        "project_id": flow_project_id or project_id,
+                        "prompt": item["final_prompt"],
+                        "fallback_prompt_no_real_names": item["safe_fallback_prompt"],
+                        "wait_seconds": 30,
+                    },
+                }
+            )
 
-    # Pass 3: Hero Video Clips (Omni Flash 1.2 native 3-15s or Veo 3.1 - Fast) — micro-batches <=6 in Agent Mode
-    video_parts = chunk_list(hero_videos, 6 if mode == "agent" else 24)
+    # Pass 3: Hero Video Clips (Omni Flash 1.2 native 3-15s or Veo 3.1 - Fast) — contiguous ref-locked micro-batches <=6 in Agent Mode
     video_jobs: List[Dict[str, Any]] = []
     flow_dur_sec = 3 if clip_mode == "3s" else (4 if clip_mode == "4s" else (10 if clip_mode == "10s" else 15))
-    for part_idx, part in enumerate(video_parts, start=1):
-        if mode == "agent":
-            part_refs = sorted({r for p in part if not p.get("no_references") for r in (p.get("scene_refs") or p.get("character_refs") or [])})
+    if mode == "agent":
+        for part_idx, run in enumerate(_group_contiguous_by_refs(hero_videos, max_per_part=6), start=1):
+            part = run["items"]
+            part_refs = run["refs"]
             video_jobs.append(
                 {
                     "part": part_idx,
                     "count": len(part),
+                    "required_references": part_refs,
                     "requires_extension_chain": False,
                     "tool": "deepx_generate",
                     "args": {
@@ -272,9 +323,11 @@ def build_deepx_batch_plan(
                         "aspect_ratio": aspect_ratio,
                         "duration": flow_dur_sec,
                         "style_lock": style_lock,
+                        "custom_instructions": agent_continuity_instructions,
                         "character_names": part_refs or all_ref_handles,
                         "references": part_refs,
                         "no_references": len(part_refs) == 0,
+                        "strict_reference_lock": len(part_refs) > 0,
                         "max_per_part": 6,
                         "autopilot": True,
                         "auto_fallback": True,
@@ -286,51 +339,53 @@ def build_deepx_batch_plan(
                     },
                 }
             )
-        else:
-            for item in part:
-                no_refs = bool(item.get("no_references", False))
-                refs = [] if no_refs else (item.get("scene_refs") or item.get("character_refs", []))
-                item_model = item.get("deepx_model", DEEPX_VERIFIED_MODELS["video_primary"])
-                item_dur = flow_dur_sec if "Omni Flash 1.2" in item_model else (10 if clip_mode == "10s" else (8 if clip_mode == "15s" else 4))
-                video_jobs.append(
-                    {
-                        "beat_index": item["beat_index"],
-                        "prompt_tag": item["prompt_tag"],
-                        "expected_keyframe": item.get("expected_keyframe"),
-                        "requires_extension_chain": clip_mode == "15s" and "Omni Flash 1.2" not in item_model,
-                        "tool": "deepx_generate",
-                        "args": {
-                            "generation_mode": "standard",
-                            "media_type": "video",
-                            "video_model": item_model,
-                            "aspect_ratio": aspect_ratio,
-                            "duration": item_dur,
-                            "start_frame": item.get("expected_keyframe"),
-                            "references": refs,
-                            "mode": "startFrameToVideo" if item.get("expected_keyframe") else ("referenceImagesToVideo" if refs else "textToVideo"),
-                            "no_references": len(refs) == 0,
-                            "auto_fallback": True,
-                            "download": True,
-                            "project_id": flow_project_id or project_id,
-                            "prompt": item["final_prompt"],
-                            "fallback_prompt_no_real_names": item["safe_fallback_prompt"],
-                            "wait_seconds": 30,
-                        },
-                    }
-                )
+    else:
+        for item in hero_videos:
+            refs = _resolve_strict_refs(item)
+            item_model = item.get("deepx_model", DEEPX_VERIFIED_MODELS["video_primary"])
+            item_dur = flow_dur_sec if "Omni Flash 1.2" in item_model else (10 if clip_mode == "10s" else (8 if clip_mode == "15s" else 4))
+            video_jobs.append(
+                {
+                    "beat_index": item["beat_index"],
+                    "prompt_tag": item["prompt_tag"],
+                    "expected_keyframe": item.get("expected_keyframe"),
+                    "required_references": refs,
+                    "requires_extension_chain": clip_mode == "15s" and "Omni Flash 1.2" not in item_model,
+                    "tool": "deepx_generate",
+                    "args": {
+                        "generation_mode": "standard",
+                        "media_type": "video",
+                        "video_model": item_model,
+                        "aspect_ratio": aspect_ratio,
+                        "duration": item_dur,
+                        "start_frame": item.get("expected_keyframe"),
+                        "references": refs,
+                        "character_names": refs,
+                        "mode": "startFrameToVideo" if item.get("expected_keyframe") else ("referenceImagesToVideo" if refs else "textToVideo"),
+                        "no_references": len(refs) == 0,
+                        "strict_reference_lock": len(refs) > 0,
+                        "auto_fallback": True,
+                        "download": True,
+                        "project_id": flow_project_id or project_id,
+                        "prompt": item["final_prompt"],
+                        "fallback_prompt_no_real_names": item["safe_fallback_prompt"],
+                        "wait_seconds": 30,
+                    },
+                }
+            )
 
     keyframe_jobs: List[Dict[str, Any]] = []
     if mode == "standard":
         for item in hero_videos:
             if not item.get("expected_keyframe") or not item.get("keyframe_prompt"):
                 continue
-            no_refs = bool(item.get("no_references", False))
-            refs = [] if no_refs else (item.get("scene_refs") or item.get("character_refs", []))
+            refs = _resolve_strict_refs(item)
             keyframe_jobs.append(
                 {
                     "beat_index": item["beat_index"],
                     "prompt_tag": item["prompt_tag"],
                     "expected_keyframe": item["expected_keyframe"],
+                    "required_references": refs,
                     "same_scene_continuity": bool(item.get("same_scene_continuity")),
                     "same_scene_as_beat": item.get("same_scene_as_beat"),
                     "tool": "deepx_generate",
@@ -341,7 +396,9 @@ def build_deepx_batch_plan(
                         "aspect_ratio": aspect_ratio,
                         "count": 1,
                         "references": refs,
+                        "character_names": refs,
                         "no_references": len(refs) == 0,
+                        "strict_reference_lock": len(refs) > 0,
                         "auto_fallback": True,
                         "download": True,
                         "project_id": flow_project_id or project_id,
@@ -354,7 +411,9 @@ def build_deepx_batch_plan(
 
     # Pass 4: High-CTR 16:9 Thumbnails (1 output per formula = 4 distinct thumbnails)
     thumb_prompts = prompt_pack.get("thumbnail_prompts", [])
-    thumb_refs = [character_bible[0]["id"]] if character_bible else []
+    thumb_refs: List[str] = ["STYLE_REF_01"] if has_style_anchor else []
+    if character_bible:
+        thumb_refs.append(character_bible[0]["id"])
     if envs:
         thumb_refs.append(envs[0]["id"])
     thumb_payload = {
@@ -366,6 +425,8 @@ def build_deepx_batch_plan(
             "aspect_ratio": "16:9",
             "count": 1,
             "references": thumb_refs,
+            "character_names": thumb_refs,
+            "strict_reference_lock": len(thumb_refs) > 0,
             "auto_fallback": True,
             "download": True,
             "project_id": flow_project_id or project_id,
@@ -375,9 +436,11 @@ def build_deepx_batch_plan(
     }
 
     return {
-        "schema": "video-project-deepx-batch-plan/v2.1",
+        "schema": "video-project-deepx-batch-plan/v3.3",
         "project_id": project_id,
         "generation_mode": mode,
+        "strict_reference_lock": True,
+        "color_palette_id": palette_bible.get("palette_id"),
         "aspect_ratio": aspect_ratio,
         "clip_mode": clip_mode,
         "summary": {

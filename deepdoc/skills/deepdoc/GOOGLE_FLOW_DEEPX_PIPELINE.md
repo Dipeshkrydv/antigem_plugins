@@ -96,7 +96,8 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
   "image_model": "Nano Banana 2.1",
   "aspect_ratio": "16:9",
   "count": 1,
-  "references": ["CHAR_01", "LOC_01"],
+  "references": ["STYLE_REF_01", "CHAR_01", "LOC_01"],
+  "strict_reference_lock": true,
   "auto_fallback": true,
   "download": true,
   "project_id": "<flow_project_id>",
@@ -104,7 +105,7 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
   "wait_seconds": 30
 }
 ```
-- For non-character shots (maps, cheques, landscapes), pass `"no_references": true` to prevent face bleed.
+- **ZERO FORGOTTEN REFERENCES LAW (v2.2.0)**: NEVER emit `"no_references": true` on story beats. EVERY beat MUST attach `["STYLE_REF_01", ...CHAR_XX, LOC_XX]` with `"strict_reference_lock": true` (non-character maps/inserts still lock `["STYLE_REF_01"]` or `["STYLE_REF_01", "LOC_XX"]` so the color palette & ink weight NEVER drift). Always group Agent Mode batches into `<=6` items sharing the EXACT SAME `(STYLE_REF_01, CHAR_XX, LOC_XX)` reference signature — never mix disparate characters/locations into one Agent prompt batch.
 - `auto_fallback: true` guarantees automatic switch to Agent Mode for 15 minutes if Google triggers `unusual activity`, `captcha`, `PUBLIC_ERROR_UNUSUAL`, `PERMISSION_DENIED`, or HTTP `403`.
 
 ### Step D — Seamless 10s / 15s Continuous Scene Chaining & Extension

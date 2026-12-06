@@ -914,21 +914,26 @@ def build_style_grade_filter(
     niche: str = "finance",
     pacing_energy: str = "steady_build",
 ) -> str:
-    """Style-matched filmic color grade, split-tone balance, crispness & subtle lens vignette."""
+    """
+    Unified Color-Palette Harmonization Grade:
+    Applies ONE locked, identical tonal & split-tone color balance per (visual_style, niche)
+    across EVERY video and 2.5D image clip in the project so adjacent scenes NEVER shift color worlds.
+    """
+    from .niches import get_niche_bible
+
     prof = STYLE_GRADE_PROFILES.get(visual_style, STYLE_GRADE_PROFILES["cinematic_2d"])
     dc, ds = NICHE_GRADE_DELTAS.get(niche, (0.0, 0.0))
-    if pacing_energy in ("high_hook", "climax_surge"):
-        dc += 0.02
-    elif pacing_energy == "breathing_hold":
-        ds -= 0.03
+    niche_balance = get_niche_bible(niche).get("color_palette_bible", {}).get("ffmpeg_balance")
+    balance = niche_balance or prof["balance"]
 
-    contrast = round(max(0.92, min(1.24, prof["contrast"] + dc)), 3)
-    saturation = round(max(0.70, min(1.22, prof["saturation"] + ds)), 3)
+    # Zero per-beat contrast/saturation drift (ignore pacing_energy color swings to keep 100% uniform palette)
+    contrast = round(max(0.94, min(1.20, prof["contrast"] + dc)), 3)
+    saturation = round(max(0.76, min(1.16, prof["saturation"] + ds)), 3)
     brightness = round(prof["brightness"], 3)
     gamma = round(prof["gamma"], 3)
     return (
         f"eq=contrast={contrast}:saturation={saturation}:brightness={brightness}:gamma={gamma},"
-        f"colorbalance={prof['balance']},"
+        f"colorbalance={balance},"
         f"unsharp={prof['unsharp']},"
         f"vignette=angle={prof['vignette']:.2f}:mode=forward:eval=init"
     )

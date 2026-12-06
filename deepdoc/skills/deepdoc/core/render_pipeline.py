@@ -666,9 +666,66 @@ def run_12_gate_qa(
         ),
     })
 
+    # G18: Unified Color Palette Lock, Zero Forgotten References & Strict Script-to-Visual Alignment
+    palette_bible = prompt_pack.get("color_palette_bible") or script_pkg.get("color_palette_bible") or {}
+    palette_id = str(palette_bible.get("palette_id") or prompt_pack.get("color_palette_id") or "").strip()
+    has_palette_bible = bool(palette_id and palette_bible.get("palette_lock_prompt"))
+    missing_palette_beats = [
+        p["beat_index"]
+        for p in prompts
+        if not palette_id or palette_id not in str(p.get("final_prompt") or "")
+    ]
+    missing_style_ref_beats = [
+        p["beat_index"]
+        for p in prompts
+        if "STYLE_REF_01" not in (p.get("scene_refs") or [])
+        or "@STYLE_REF_01" not in str(p.get("final_prompt") or "")
+    ]
+    forgotten_char_beats: List[int] = []
+    forgotten_loc_beats: List[int] = []
+    forgotten_kf_ref_beats: List[int] = []
+    for p in prompts:
+        srefs = [str(r).upper() for r in (p.get("scene_refs") or [])]
+        fp = str(p.get("final_prompt") or "")
+        kfp = str(p.get("keyframe_prompt") or "")
+        for cid in (p.get("character_refs") or [])[:2]:
+            cu = str(cid).upper()
+            if cu not in srefs or f"@{cu}" not in fp:
+                forgotten_char_beats.append(p["beat_index"])
+                break
+            if p.get("media_role") == "hero_video" and kfp and f"@{cu}" not in kfp:
+                forgotten_kf_ref_beats.append(p["beat_index"])
+                break
+        loc_id = str(p.get("location_id") or "").upper()
+        if loc_id and p.get("shot_type") != "illustrated_map":
+            if loc_id not in srefs or f"@{loc_id}" not in fp:
+                forgotten_loc_beats.append(p["beat_index"])
+            elif p.get("media_role") == "hero_video" and kfp and (f"@{loc_id}" not in kfp or "@STYLE_REF_01" not in kfp):
+                forgotten_kf_ref_beats.append(p["beat_index"])
+
+    g18 = (
+        has_palette_bible
+        and len(missing_palette_beats) == 0
+        and len(missing_style_ref_beats) == 0
+        and len(forgotten_char_beats) == 0
+        and len(forgotten_loc_beats) == 0
+        and len(forgotten_kf_ref_beats) == 0
+    )
+    gates.append({
+        "id": "G18",
+        "name": "Unified Color Palette Lock, Zero Forgotten Character/Scene References & Keyframe Lock",
+        "passed": g18,
+        "detail": (
+            f"palette_id={palette_id or 'MISSING'}, palette_locked={len(prompts) - len(missing_palette_beats)}/{len(prompts)}, "
+            f"style_ref_locked={len(prompts) - len(missing_style_ref_beats)}/{len(prompts)}, "
+            f"forgotten_chars={len(forgotten_char_beats)}, forgotten_locs={len(forgotten_loc_beats)}, "
+            f"forgotten_kf_refs={len(forgotten_kf_ref_beats)}"
+        ),
+    })
+
     passed = sum(1 for g in gates if g["passed"])
     return {
-        "schema": "video-project-qa-report/v3.2",
+        "schema": "video-project-qa-report/v3.3",
         "project_id": timeline["project_id"],
         "niche": timeline["niche"],
         "mode": mode,
@@ -682,6 +739,7 @@ def run_12_gate_qa(
 run_15_gate_qa = run_12_gate_qa
 run_16_gate_qa = run_12_gate_qa
 run_17_gate_qa = run_12_gate_qa
+run_18_gate_qa = run_12_gate_qa
 
 
 def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path] = None) -> Optional[str]:

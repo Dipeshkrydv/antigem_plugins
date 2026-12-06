@@ -699,7 +699,7 @@ def sanitize_prompt_anti_dummy_error(
             lip_clause = ". Natural blinking and steady breathing, mouth closed, NO lip movement."
             fixes.append("enforced_vo_mouth_closed")
 
-    budget = max(950, 2100 - len(suffix) - len(lip_clause))
+    budget = max(1050, 2200 - len(suffix) - len(lip_clause))
     if len(head) > budget:
         for opt_sec in (r"\.\s*Transition:\s*[^.]*", r"\.\s*Atmosphere:\s*[^.]*"):
             if len(head) <= budget:
@@ -734,9 +734,19 @@ def render_director_prompt_blueprint_md(prompt_pack: Dict[str, Any]) -> str:
       3. EFFECTS DENSITY MAP
       4. THREE-ACT ENERGY ARC
     """
+    pal = prompt_pack.get("color_palette_bible") or {}
+    pal_line = (
+        f"Unified Color Palette Lock: `{pal.get('palette_id', 'LOCKED')}` — "
+        f"Shadow `{pal.get('shadow_hex', '')}` · Midtone `{pal.get('midtone_hex', '')}` · "
+        f"Surface `{pal.get('surface_hex', '')}` · Key `{pal.get('key_highlight_hex', '')}` · "
+        f"Accent `{pal.get('single_accent_hex', '')}` ({pal.get('temperature_lock', '')})"
+        if pal
+        else ""
+    )
     lines: List[str] = [
         f"# DIRECTOR PROMPT BLUEPRINT — {prompt_pack.get('topic', 'Untitled Documentary')}",
         f"Style: `{prompt_pack.get('visual_style', 'cinematic_2d')}` · Niche: `{prompt_pack.get('niche', 'finance')}` · Mode: `{prompt_pack.get('mode', '4s')}` · Total Shots: `{prompt_pack.get('total_prompts', 0)}`",
+        *([pal_line] if pal_line else []),
         "",
         "## 1. SHOT-BY-SHOT EFFECTS & VISUAL TIMELINE",
         "",
@@ -806,6 +816,9 @@ def build_prompt_pack(
     """
     niche = script_pkg["niche"]
     niche_bible = get_niche_bible(niche)
+    color_palette_bible = script_pkg.get("color_palette_bible") or niche_bible.get("color_palette_bible", {})
+    palette_lock_prompt = color_palette_bible.get("palette_lock_prompt") or f"Unified Palette: {niche_bible['color_grade']}"
+    palette_id = color_palette_bible.get("palette_id") or f"PALETTE_{niche.upper()}"
     style_key = script_pkg.get("visual_style", "cinematic_2d")
     style_profile = get_visual_style(style_key)
     style_lock = style_profile["style_lock"]
@@ -859,12 +872,15 @@ def build_prompt_pack(
             str(c).upper()
             for c in (sb_b.get("character_refs") if isinstance(sb_b.get("character_refs"), list) else beat.get("character_refs", []))
         ]
-        scene_refs = list(char_refs)
+        # ALWAYS lock STYLE_REF_01 FIRST alongside CHAR_XX and LOC_XX (up to 4 refs) — NEVER drop STYLE_REF_01 on character+location beats!
+        scene_refs = ["STYLE_REF_01"]
+        for cid in char_refs:
+            if cid not in scene_refs:
+                scene_refs.append(cid)
         if loc_id not in scene_refs and shot_type != "illustrated_map":
             scene_refs.append(loc_id)
-        if "STYLE_REF_01" not in scene_refs and len(scene_refs) < 2:
-            scene_refs.append("STYLE_REF_01")
-        no_refs = len(scene_refs) == 0
+        scene_refs = scene_refs[:4]
+        no_refs = False
         has_char = len(char_refs) > 0
 
         # Concise Character Lock (exact facial/wardrobe anchors without bloating prompt)
@@ -960,12 +976,12 @@ def build_prompt_pack(
             recycled_filler_count += 1
         action_token_sets.append((int(beat["beat_index"]), _scene_action_tokens(action)))
 
-        style_ref_tag = " matching @STYLE_REF_01 ink weight and cel-shading" if "STYLE_REF_01" in scene_refs else ""
-        loc_ref_tag = f"@{loc.get('id', loc_id)} " if (not no_refs and loc_id in scene_refs) else ""
+        style_ref_tag = " matching @STYLE_REF_01 ink weight, cel-shading, and unified color palette"
+        loc_ref_tag = f"@{loc.get('id', loc_id)} " if loc_id in scene_refs else ""
         same_scene_cont = bool(beat.get("same_scene_continuity", False))
         same_scene_beat = beat.get("same_scene_as_beat")
         scene_anchor_clause = (
-            f" Match exact ink thickness, cel shading, and room geometry of Beat {same_scene_beat:03d}."
+            f" Match exact ink thickness, cel shading, color palette, and room geometry of Beat {same_scene_beat:03d}."
             if same_scene_cont and same_scene_beat
             else ""
         )
@@ -985,7 +1001,8 @@ def build_prompt_pack(
                 f"Living 0s->mid->end choreography: {timing_arc}. "
                 f"Camera & Lens: {camera_behavior}. "
                 f"Optical Effect: {effect_visual_clause}. "
-                f"Lighting: {loc['lighting']}; {atmo_cue}; grade {niche_bible['color_grade']}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}. "
+                f"{palette_lock_prompt}. "
                 f"Atmosphere: {mood}.{scene_anchor_clause} "
                 f"Transition: {transition_exit} "
                 f"— {STRICT_NEGATIVE_GUARDS}"
@@ -999,7 +1016,8 @@ def build_prompt_pack(
                 f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
                 f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
                 f"Depth Layers: {staging['layers']} ({style_profile['composition_cue']}). "
-                f"Lighting: {loc['lighting']}; {atmo_cue}; grade {niche_bible['color_grade']}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}. "
+                f"{palette_lock_prompt}. "
                 f"Atmosphere: {mood}.{scene_anchor_clause} "
                 f"— {STRICT_NEGATIVE_GUARDS}"
             )
@@ -1023,7 +1041,8 @@ def build_prompt_pack(
                 f"{char_clause}"
                 f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
                 f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
-                f"Lighting: {loc['lighting']}; {atmo_cue}; grade {niche_bible['color_grade']}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}. "
+                f"{palette_lock_prompt}. "
                 f"Depth Layers: {staging['layers']} ({style_profile['composition_cue']}).{scene_anchor_clause} "
                 f"— {STRICT_NEGATIVE_GUARDS}"
             )
@@ -1133,18 +1152,21 @@ def build_prompt_pack(
     hero_prop = niche_bible["environment_props"].split(",")[0].strip()
 
     thumb_templates = [
-        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock}. Rule of Thirds thumbnail: tight 85mm chest-up of @{lead_id} ({lead_desc}) on right third staring forward with guarded tension; left third frames {hero_prop} cut by stark crimson-amber rim light; uncluttered negative space for post-production title. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock}. Foreground macro + background reveal: crisp close-up of {hero_prop} in warm desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock}. Projector-cone silhouette thumbnail: sharp profile of @{lead_id} ({lead_desc}) framed inside a warm spotlight beam cutting across dark slate toward distant crisis skyline. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock}. Split-lit dramatic close-up: 85mm portrait of @{lead_id} ({lead_desc}) lit half in warm tungsten amber and half in cold midnight indigo, faint rain streaks across foreground, clean opposite third — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Rule of Thirds thumbnail: tight 85mm chest-up of @{lead_id} ({lead_desc}) on right third staring forward with guarded tension; left third frames {hero_prop} cut by stark rim light; uncluttered negative space for post-production title. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Foreground macro + background reveal: crisp close-up of {hero_prop} in warm desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']}. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Projector-cone silhouette thumbnail: sharp profile of @{lead_id} ({lead_desc}) framed inside a warm spotlight beam cutting across dark slate toward distant crisis skyline. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Split-lit dramatic close-up: 85mm portrait of @{lead_id} ({lead_desc}) lit half in warm key light and half in cool slate shadow, faint rain streaks across foreground, clean opposite third. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
     ]
 
     pack: Dict[str, Any] = {
-        "schema": "video-project-prompt-pack/v3.2",
+        "schema": "video-project-prompt-pack/v3.3",
         "topic": script_pkg["topic"],
         "niche": niche,
         "visual_style": style_key,
         "style_lock": style_lock,
+        "color_palette_bible": color_palette_bible,
+        "color_palette_id": palette_id,
+        "palette_lock_coverage": round(sum(1 for p in prompts if palette_id in p["final_prompt"]) / max(1, len(prompts)), 3),
         "mode": mode,
         "total_prompts": len(prompts),
         "storyboard_directed_beats": storyboard_directed_beats,

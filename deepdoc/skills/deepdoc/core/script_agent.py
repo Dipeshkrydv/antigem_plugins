@@ -221,8 +221,10 @@ def build_style_anchor(
     era: str,
     style_profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Build Pass-1 Master Style Anchor (STYLE_REF_01) locking identical pen linework & cel shading across 100% of beats."""
+    """Build Pass-1 Master Style Anchor (STYLE_REF_01) locking identical pen linework & unified Color Palette Bible across 100% of beats."""
     bible = get_niche_bible(niche)
+    palette_bible = bible.get("color_palette_bible", {})
+    palette_lock = palette_bible.get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     sp = style_profile or {}
     style_lock = sp.get("style_lock", "")
     anchor_cue = sp.get(
@@ -230,19 +232,21 @@ def build_style_anchor(
         "Master 2D Graphic-Novel Ink & Cel-Shading Style Anchor: uniform crisp 2px black ink contours, clean two-tone matte cel shading",
     )
     prompt = (
-        f"STYLE_REF_01 master art-direction reference sheet — {anchor_cue}. "
+        f"STYLE_REF_01 master art-direction & unified color-palette reference sheet — {anchor_cue}. "
         f"Style Lock: {style_lock}. "
+        f"{palette_lock}. Lighting temperature: {palette_bible.get('temperature_lock', bible['lighting_signature'])}. "
         f"Setting mood showcase: {region.split('(')[0].strip()}, {era}, featuring atmospheric architecture, "
         f"period props ({bible['environment_props'].split(',')[0].strip()}), and natural lighting contrast "
-        f"({bible['lighting_signature']}). Color grade: {bible['color_grade']}. "
-        f"No main protagonist close-up — pure master ink-weight, cel-shading, and color-palette calibration frame — "
+        f"({bible['lighting_signature']}). "
+        f"No main protagonist close-up — pure master ink-weight, cel-shading, and locked color-palette calibration frame — "
         f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY uniform 2D cel-shaded graphic-novel ink illustration, "
         f"NEVER photorealistic photo, NEVER soft oil painting, NEVER 3D CGI"
     )
     return {
         "id": "STYLE_REF_01",
         "handle": "STYLE_REF_01",
-        "name": "Master Ink & Cel-Shading Style Anchor",
+        "name": "Master Ink, Cel-Shading & Unified Color Palette Anchor",
+        "palette_id": palette_bible.get("palette_id", "LOCKED_PALETTE"),
         "prompt": prompt,
     }
 
@@ -257,6 +261,7 @@ def build_character_bible(
 ) -> List[Dict[str, Any]]:
     """Build locked Character Bible (CHAR_01..N + age/outfit variants) with identity anchors & strict 2D turnaround prompts."""
     bible = get_niche_bible(niche)
+    palette_lock = bible.get("color_palette_bible", {}).get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     style_turnaround = (style_profile or {}).get(
         "turnaround_style",
         "consistent 2D graphic-novel character turnaround sheet with uniform crisp black ink outlines (1.5-2.5px) and clean two-tone cel shading (strictly 2D illustration, NEVER photorealistic photo)",
@@ -277,8 +282,8 @@ def build_character_bible(
             turnaround = c.get("turnaround_prompt") or (
                 f"Character turnaround reference sheet (Front View, Three-Quarter View, Side Profile, Close-Up Portrait) "
                 f"in {style_turnaround} matching @STYLE_REF_01: {desc}.{anchor_clause}{parent_note} "
-                f"Lighting: {bible['lighting_signature']}. Color grade: {bible['color_grade']}. "
-                f"Clean neutral slate studio backdrop, 100% consistent facial structure, hair, ink line weight, and exact wardrobe across all 4 angles — "
+                f"Lighting: {bible['lighting_signature']}. {palette_lock}. "
+                f"Clean neutral slate studio backdrop, 100% consistent facial structure, hair, ink line weight, unified color palette, and exact wardrobe across all 4 angles — "
                 f"STRICTLY NO text, NO labels, NO letters, STRICTLY 2D cel-shaded graphic-novel ink illustration, NEVER photorealistic photo, NEVER live-action, NEVER plastic 3D"
             )
             enriched.append({
@@ -329,9 +334,9 @@ def build_character_bible(
         safe_descriptor = f"{ethnicity} {role_title.lower()}, {phys}, era {era}"
         turnaround = (
             f"Character turnaround reference sheet (Front View, Three-Quarter View, Side Profile, Close-Up Portrait) "
-            f"in {style_turnaround}: {safe_descriptor}. "
-            f"Lighting: {bible['lighting_signature']}. Color grade: {bible['color_grade']}. "
-            f"Clean neutral slate studio backdrop, consistent facial structure and exact wardrobe across all 4 angles — "
+            f"in {style_turnaround} matching @STYLE_REF_01: {safe_descriptor}. "
+            f"Lighting: {bible['lighting_signature']}. {palette_lock}. "
+            f"Clean neutral slate studio backdrop, consistent facial structure, ink line weight, unified color palette, and exact wardrobe across all 4 angles — "
             f"STRICTLY NO text, NO labels, NO letters, STRICTLY 2D illustrated documentary art, NOT photorealistic photo, NOT live-action, NOT plastic 3D, NOT flat vector"
         )
         characters.append(
@@ -360,6 +365,7 @@ def build_environment_library(
     custom_locations: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     bible = get_niche_bible(niche)
+    palette_lock = bible.get("color_palette_bible", {}).get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     style_env = (style_profile or {}).get(
         "environment_style",
         "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer 2.5D depth (strictly 2D illustration, NOT live-action)",
@@ -373,11 +379,11 @@ def build_environment_library(
             reg_era = loc.get("region_era") or f"{name}, {era}"
             lighting = loc.get("lighting") or bible["lighting_signature"]
             props = loc.get("props") or bible["environment_props"]
-            palette = loc.get("palette") or bible["color_grade"]
+            palette = loc.get("palette") or palette_lock
             parent_note = f" Time/weather variant of @{parent_ref} — preserve 100% identical architecture, courtyard layout, rooflines, and landmarks while changing lighting/weather." if parent_ref else ""
             est = loc.get("establishing_prompt") or (
                 f"{lid} master establishing location plate in {style_env} matching @STYLE_REF_01: "
-                f"{reg_era}.{parent_note} Lighting: {lighting}. Color grade: {palette}. "
+                f"{reg_era}.{parent_note} Lighting: {lighting}. {palette_lock}. "
                 f"Key props: {props}. Empty architectural/environmental scene with NO people — "
                 f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY 2D cel-shaded graphic-novel ink illustration, NEVER photorealistic photo, NEVER live-action"
             )
@@ -458,8 +464,8 @@ def build_environment_library(
     for env in envs:
         short_region = env["region_era"].split("(")[0].strip()
         env["establishing_prompt"] = (
-            f"{env['id']} master establishing location plate in {style_env}: "
-            f"{short_region}, {era}. Lighting: {env['lighting']}. Color grade: {env['palette']}. "
+            f"{env['id']} master establishing location plate in {style_env} matching @STYLE_REF_01: "
+            f"{short_region}, {era}. Lighting: {env['lighting']}. {palette_lock}. "
             f"Key props: {env['props']}. Empty architectural/environmental scene with NO people — "
             f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, NOT photorealistic photo, NOT flat vector"
         )
@@ -1105,12 +1111,14 @@ def run_script_agent(
             loc = loc_by_id[sb_loc_id]
         else:
             loc = locations[0] if len(locations) == 1 else locations[min(len(locations) - 1, act_num // 2 if len(locations) >= 3 else act_num % len(locations))]
-        scene_refs = list(char_refs)
+        # ALWAYS anchor STYLE_REF_01 FIRST, followed by CHAR_XX and LOC_XX (up to 4 refs) so 100% of beats share one unified color palette, ink lineweight, and character/scene identity!
+        scene_refs = ["STYLE_REF_01"]
+        for cid in char_refs:
+            if cid not in scene_refs:
+                scene_refs.append(cid)
         if loc["id"] not in scene_refs and shot_type != "illustrated_map":
             scene_refs.append(loc["id"])
-        # Always anchor to STYLE_REF_01 when no character/location ref is attached (or < 3 refs) so 100% of beats share identical ink line weight!
-        if "STYLE_REF_01" not in scene_refs and len(scene_refs) < 2:
-            scene_refs.append("STYLE_REF_01")
+        scene_refs = scene_refs[:4]
         if sb_beat.get("transition_hint"):
             transition_hint = str(sb_beat["transition_hint"]).strip().lower()
         frame_fx = str(sb_beat.get("frame_fx") or "").strip().lower()
@@ -1177,12 +1185,13 @@ def run_script_agent(
     zero_loss = reconstructed == raw_words
 
     return {
-        "schema": "video-project-script-package/v2.1",
+        "schema": "video-project-script-package/v3.3",
         "topic": topic,
         "niche": resolved_niche,
         "niche_display_name": niche_bible["display_name"],
         "visual_style": style_key,
         "visual_style_profile": style_profile,
+        "color_palette_bible": niche_bible.get("color_palette_bible", {}),
         "editorial_mode": resolved_editorial,
         "style_anchor": style_anchor,
         "region_lock": region,

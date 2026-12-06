@@ -87,11 +87,23 @@ Three-Act energy calibration:
 
 ---
 
-## Strict QA Enforcement (`G17 — Creative Prompt Director & VO Alignment Gate`)
-Before rendering, `engine.py qa` runs **17 strict gates**, including **G17**:
+## Strict QA Enforcement (`G17` + `G18` — Creative Director, Unified Color Palette & Zero Forgotten References)
+Before rendering, `engine.py qa` runs **18 strict gates**, including **G17** and **G18**:
+
+### G17 — Creative Prompt Director & VO Alignment Gate
 1. Zero placeholder brackets (`[WRITE CONCRETE...]`, `[EXPLAIN IN 1 LINE...]`) or generic fallback filler.
 2. Zero banned marketing hype adjectives (`stunning`, `breathtaking`, `epic`, `masterpiece`).
 3. Zero raw Devanagari / non-visual narration text leaked inside Flow prompts.
 4. Every beat has explicit `vo_visual_bridge`, `camera_behavior`, `effect_stack`, and `transition_exit`.
 5. Contrast-driven density variety (`>= 2` of `HIGH`/`MEDIUM`/`LOW` on 6+ beat videos) + `>= 1` Signature Visual Effect shot.
 6. `plans/director_prompt_blueprint.md` present with all 4 mandatory sections.
+
+### G18 — Unified Color Palette Lock & Zero Forgotten References Gate
+1. **ONE Locked 5-Hex Color Palette Bible (`color_palette_bible`)**: Every project locks a single niche palette (`shadow_hex`, `midtone_hex`, `surface_hex`, `key_highlight_hex`, `single_accent_hex`, `temperature_lock`) injected verbatim into Pass-1A `STYLE_REF_01`, Pass-1B `CHAR_XX` & `LOC_XX`, Pass-2 Keyframes, Pass-3 Videos, Pass-4 Thumbnails, and uniform FFmpeg color harmonization (`build_style_grade_filter`). Two shots NEVER look like different color worlds.
+2. **`@STYLE_REF_01` ALWAYS Locked (100% of Beats)**: `STYLE_REF_01` is ALWAYS index 0 in `scene_refs` alongside `CHAR_XX` and `LOC_XX` (up to 4 chips) — NEVER dropped on character+location beats.
+3. **Zero Forgotten Character or Scene References**: Every beat's `character_refs` (`@CHAR_XX`) and non-map `location_id` (`@LOC_XX`) MUST appear in `scene_refs`, `final_prompt`, AND `keyframe_prompt`.
+4. **Hard Reference Enforcement in Google Flow (`strict_reference_lock: true`)**:
+   - Pass-1A/1B references are automatically renamed and registered in Flow's library (`flow_register_reference`).
+   - Standard Mode NEVER scrapes duplicate raw `@CHAR_XX` handles on top of already-resolved Flow `media_id`s.
+   - Agent Mode clears stale chips from prior scenes, verifies **ALL** required chips attached (3 retries), and ABORTS loudly (`REFERENCE_RESOLVE_FAILED` / `REFERENCES_NOT_ATTACHED`) instead of silently generating unreferenced beats.
+   - Standard-to-Agent `auto_fallback` groups redo beats by identical reference signature and preserves `references` + `strict_reference_lock: true`.

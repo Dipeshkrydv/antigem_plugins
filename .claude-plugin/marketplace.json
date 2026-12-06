@@ -11,7 +11,7 @@
       "name": "2d-video-editing-studio",
       "source": "./2d-video-editing-studio",
       "displayName": "2D Video Editing Studio",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.7): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.7): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check \u2192 one Agent/Standard question, reliable Agent <-> Standard switching \u2192 autopilot; Agent Mode \u226424 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
       "version": "3.5.7",
       "author": {
         "name": "Dipesh Kr Yadav"
@@ -32,7 +32,7 @@
       "name": "facebook-automation",
       "source": "./facebook-automation",
       "displayName": "Facebook Automation & SEO Studio",
-      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.7): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.7): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check \u2192 Agent/Standard question, reliable Agent <-> Standard switching \u2192 autopilot, automatic Agent fallback on unusual-activity blocks).",
       "version": "1.8.7",
       "author": {
         "name": "Dipesh Kr Yadav"
@@ -80,7 +80,7 @@
       "name": "deepx-google-flow",
       "source": "./deepx-google-flow",
       "displayName": "DeepX Google Flow Studio",
-      "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.7): the complete DeepX Flow extension as an AntiGem MCP plugin — no side panel. Instant 11ms fast-path execution, full Google Flow Agent panel recognition, checks Google login, asks Agent Mode vs Standard mode before every generation, smooth & fast Standard Mode + reliable Agent <-> Standard switching; Agent Mode auto-splits big batches into ≤24-item parts pasted back-to-back with 100% autopilot approvals; Standard mode runs on AntiGem's native Flow engine and auto-switches to Agent Mode when Google shows an unusual-activity / extension block. Includes storyboard analyzer, characters, references, scene chaining, upscale, downloads and all deepx_* / flow_* tools. Google Flow Nov 2026 update — Agent panel detection, prompt box spark switch, quick answers with auto side panel, and semantic project asset search (exact + similar results).",
+      "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.7): the complete DeepX Flow extension as an AntiGem MCP plugin \u2014 no side panel. Instant 11ms fast-path execution, full Google Flow Agent panel recognition, checks Google login, asks Agent Mode vs Standard mode before every generation, smooth & fast Standard Mode + reliable Agent <-> Standard switching; Agent Mode auto-splits big batches into \u226424-item parts pasted back-to-back with 100% autopilot approvals; Standard mode runs on AntiGem's native Flow engine and auto-switches to Agent Mode when Google shows an unusual-activity / extension block. Includes storyboard analyzer, characters, references, scene chaining, upscale, downloads and all deepx_* / flow_* tools. Google Flow Nov 2026 update \u2014 Agent panel detection, prompt box spark switch, quick answers with auto side panel, and semantic project asset search (exact + similar results).",
       "version": "1.2.7",
       "logo": "assets/logo.png",
       "icon": "icon.png",
@@ -104,9 +104,9 @@
     {
       "name": "deepdoc",
       "source": "./deepdoc",
-      "displayName": "DeepDoc · Documentary & Ad Video Studio",
-      "description": "Standalone AntiGem skill & Python production engine (v2.1.0 — Creative Prompting Agent + Apple UI Edition) for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with 4-Section Creative Director Prompt Engine (PROMPT_ENGINE_AGENT.md, VO-to-Visual logic, 42+ EN/HI visual metaphors, Master Effects Inventory, Density Map, 3-Act Energy Arc), STYLE_REF_01 + CHAR_XX/LOC_XX reference locking, full-body animation + 3:1 Video/Natural-Image cadence, Need-Based 30fps RGBA Apple UI Frosted Glass Motion Graphics with live FFmpeg backdrop blur, Apple optical blur-focus captions, Nepali support, 17-Gate QA & Brand Commercial Ads.",
-      "version": "2.1.0",
+      "displayName": "DeepDoc \u00b7 Documentary & Ad Video Studio",
+      "description": "Standalone AntiGem skill & Python production engine (v2.2.0 \u2014 Zero-Forgotten-References + Unified Color Palette Lock + Creative Prompting Agent): Hard-enforced [STYLE_REF_01, CHAR_XX, LOC_XX] Flow chip lock across Standard/Agent/Auto-Fallback, 5-hex Unified Color Palette Bible + uniform FFmpeg harmonization, 4-Section Creative Director Prompt Engine (PROMPT_ENGINE_AGENT.md), 3:1 Video/Natural-Image cadence, Need-Based Apple UI Frosted Glass Motion Graphics with live backdrop blur, Commercial Ads, and 18-Gate Strict QA.",
+      "version": "2.2.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"

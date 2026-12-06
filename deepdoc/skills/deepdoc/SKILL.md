@@ -2,7 +2,7 @@
 name: deepdoc
 description: >-
   DeepDoc — Multi-Niche 2D/2.5D Documentary Autopilot & Brand Commercial Video
-  Skill (v2.1.0 — Creative Prompting Agent + Apple UI Edition). Features a
+  Skill (v2.2.0 — Zero-Forgotten-References + Unified Color Palette Lock + Creative Prompting Agent). Features a
   dedicated Creative Director Prompting Agent (`PROMPT_ENGINE_AGENT.md`)
   modeled on the 4-Section Shot-by-Shot Video Prompt Builder (Shot Timeline
   with VO-to-Visual Logic + Master Effects Inventory + Effects Density Map +
@@ -11,9 +11,9 @@ description: >-
   Pass-1A STYLE_REF_01 + Pass-1B CHAR_XX & LOC_XX chaining, exact 3:1 Mixed
   Video / Natural 2.5D Animated Image cadence, Need-Based 30fps RGBA Apple UI /
   visionOS Frosted Glass Motion Graphics with live FFmpeg backdrop blur,
-  Apple/Linear optical blur-focus captions, 17-Gate Strict QA — plus 9:16 & 16:9
+  Apple/Linear optical blur-focus captions, 18-Gate Strict QA (G18 Unified Color Palette + Zero Forgotten References) — plus 9:16 & 16:9
   Brand Commercials & Product/Service Ads (COMMERCIAL_ADS.md).
-version: 2.1.0
+version: 2.2.0
 plugin_id: deepdoc
 allowed-tools:
   - deepx_generate
@@ -45,7 +45,7 @@ Standalone autonomous documentary and commercial video backend covering **7 univ
   - **Restrained Need-Based Rule (NEVER Overuse)**: Trigger Apple UI motion graphics **ONLY when the narration genuinely calls for one** (real numbers, percentages, calculations, growth curves, explicit contrasts, dates/milestones, breaking alerts, or core takeaways — spaced `>= 3–4 beats` / `>= 9s+` apart). Never spam cards on ordinary narrative beats.
   - **True 30fps RGBA Apple UI Frosted Glass (`core/studio_motion_graphics.py` + FFmpeg live backdrop blur)**: Composites translucent squircle panels (`1px` top-lit specular glass rim, zero HUD stripes or corner L-brackets, measured `snapSettle` / `softLand` curves, cool alpha-composited shadows) with live FFmpeg `crop + gblur + alphamerge` background refraction across 8 templates (`number_counter`, `calculation_visual`, `particle_highlight`, `animated_growth_chart`, `animated_comparison`, `animated_timeline`, `apple_notification`, `apple_kpi_ring`).
   - **Optical Blur-Focus Subtitles (`cinema_clean` / `apple_blur_focus`) & Kinetic Overlays (`output/kinetic_overlays.ass`)**: 30/60fps `libass` optical Gaussian blur-in (`11–16px -> sharp`), word-by-word active accent flash settling to crisp white, subtle scale drift, and optical blur-out exits.
-  - Enforces **17-Gate Strict QA** (`qa --strict`: G01–G17, including G17 Creative Prompting Agent & VO-to-Visual Alignment).
+  - Enforces **18-Gate Strict QA (G18 Unified Color Palette + Zero Forgotten References)** (`qa --strict`: G01–G17, including G17 Creative Prompting Agent & VO-to-Visual Alignment).
 
 ---
 
