@@ -27,7 +27,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .niches import VISUAL_STYLES, get_visual_style
-from .captions import generate_documentary_captions
+from .captions import KINETIC_ASS_DESIGNS, generate_documentary_captions, generate_kinetic_title_overlays_ass
+from .studio_motion_graphics import ANIMATED_STUDIO_MG_DESIGNS, build_animated_studio_mg_spec
 
 from .audio_director import (
     ALLOWED_SPARSE_SFX_CUES,
@@ -39,6 +40,7 @@ from .audio_director import (
     collect_valid_manifest_files,
 )
 from .motion_graphics import (
+    build_anidoc_frame_fx_filter,
     build_clean_white_typography_filter,
     build_cutout_overlay_spec,
     build_smooth_video_filter,
@@ -76,6 +78,7 @@ XFADE_TRANSITION_MAP: Dict[str, Tuple[Optional[str], float]] = {
     "zoom_in": ("zoomin", 0.32),
     "match_cut": ("circleopen", 0.30),
     "dissolve": ("dissolve", 0.36),
+    "dissolve_ghost": ("dissolve", 0.62),
     "crossfade": ("fade", 0.36),
     "fade": ("fade", 0.36),
 }
@@ -178,7 +181,7 @@ def build_master_timeline(
     preset: str = "1080p",
     vo_audio_path: str = "media/audio/voiceover.mp3",
     assets_root: Optional[Path] = None,
-    caption_style: str = "vox_highlight",
+    caption_style: str = "cinema_clean",
     vo_words: Optional[List[Dict[str, Any]]] = None,
     text_anim: str = "auto",
     cutout_anim: str = "auto",
@@ -221,6 +224,7 @@ def build_master_timeline(
     video_track: List[Dict[str, Any]] = []
     typography_track: List[Dict[str, Any]] = []
     cutout_track: List[Dict[str, Any]] = []
+    kinetic_overlay_items: List[Dict[str, Any]] = []
     chapters: List[Dict[str, Any]] = []
 
     seen_acts = set()
@@ -251,19 +255,47 @@ def build_master_timeline(
 
         cutout_spec = None
         if beat.get("evidence_cutout"):
-            cutout_input = {**beat["evidence_cutout"], "captions_enabled": captions_enabled}
-            cutout_spec = build_cutout_overlay_spec(
-                cutout=cutout_input,
-                beat_index=beat["beat_index"],
-                width=w,
-                height=h,
-                clip_duration=min(render_dur, (pad_in_frames[idx] + nom_frames[idx]) / fps),
-                cutout_dir=cutout_dir,
-                font_bold=font_bold,
-                font_regular=font_bold,
-                cutout_anim=cutout_anim,
-            )
-            cutout_track.append(cutout_spec)
+            ev_cut = beat["evidence_cutout"]
+            ev_design = str(ev_cut.get("design") or "")
+            if ev_design in KINETIC_ASS_DESIGNS:
+                kinetic_overlay_items.append({
+                    "beat_index": beat["beat_index"],
+                    "design": ev_design,
+                    "label": ev_cut.get("label", ""),
+                    "headline": ev_cut.get("headline", ""),
+                    "excerpt": ev_cut.get("excerpt", ""),
+                    "position": ev_cut.get("position", ""),
+                    "start_sec": beat["start_sec"],
+                    "end_sec": beat["end_sec"],
+                })
+            elif ev_design in ANIMATED_STUDIO_MG_DESIGNS:
+                cutout_input = {**ev_cut, "captions_enabled": captions_enabled}
+                cutout_spec = build_animated_studio_mg_spec(
+                    cutout=cutout_input,
+                    beat_index=beat["beat_index"],
+                    width=w,
+                    height=h,
+                    fps=fps,
+                    clip_duration=min(render_dur, (pad_in_frames[idx] + nom_frames[idx]) / fps),
+                    cutout_dir=cutout_dir,
+                    font_bold=font_bold,
+                    font_regular=font_bold,
+                )
+                cutout_track.append(cutout_spec)
+            else:
+                cutout_input = {**ev_cut, "captions_enabled": captions_enabled}
+                cutout_spec = build_cutout_overlay_spec(
+                    cutout=cutout_input,
+                    beat_index=beat["beat_index"],
+                    width=w,
+                    height=h,
+                    clip_duration=min(render_dur, (pad_in_frames[idx] + nom_frames[idx]) / fps),
+                    cutout_dir=cutout_dir,
+                    font_bold=font_bold,
+                    font_regular=font_bold,
+                    cutout_anim=cutout_anim,
+                )
+                cutout_track.append(cutout_spec)
 
         ov = beat.get("overlay", {"placement": "none", "text": ""})
         ov_entry = None
@@ -314,6 +346,7 @@ def build_master_timeline(
                 "visual_style": style_key,
                 "pacing_energy": beat.get("pacing_energy", "steady_build"),
                 "transition_hint": t_hint,
+                "frame_fx": beat.get("frame_fx", ""),
                 "motion_profile": beat["motion_profile"],
                 "lip_sync": beat["lip_sync"],
                 "transition_in": t_in,
@@ -335,6 +368,14 @@ def build_master_timeline(
             time.sleep(0.001)
 
     gc.collect()
+
+    kinetic_overlays_data = generate_kinetic_title_overlays_ass(
+        overlay_items=kinetic_overlay_items,
+        width=w,
+        height=h,
+        output_dir=project_dir / "output",
+        captions_enabled=captions_enabled,
+    )
 
     clip_polish_mcp = {
         "schema": "clip-polish-mcp/v1",
@@ -368,12 +409,14 @@ def build_master_timeline(
     }
 
     return {
-        "schema": "deepdoc-master-timeline/v3",
+        "schema": "video-project-master-timeline/v3",
         "project_id": project_id,
         "topic": script_pkg["topic"],
         "niche": script_pkg["niche"],
         "visual_style": script_pkg.get("visual_style", "cinematic_2d"),
         "caption_style": caption_data["style"],
+        "kinetic_overlays": kinetic_overlays_data,
+        "kinetic_overlay_items": kinetic_overlay_items,
         "transition_mode": transition_mode,
         "cutout_anim": cutout_anim,
         "mode": script_pkg["mode"],
@@ -414,10 +457,10 @@ def run_12_gate_qa(
     g01 = bool(beats) and not any(b in first_txt for b in BANNED_OPENERS)
     gates.append({"id": "G01", "name": "Timestamped Cold Open", "passed": g01, "detail": "Clean documentary opening" if g01 else "Generic filler detected"})
 
-    # G02: Multi-Duration Bounds & Sub-Beats
-    bad_d = [b["beat_index"] for b in beats if not (target_sec * 0.70 <= float(b["duration_sec"]) <= target_sec * 1.35)]
+    # G02: Multi-Duration Bounds & Sub-Beats (supports complete-clause slicing)
+    bad_d = [b["beat_index"] for b in beats if not (target_sec * 0.62 <= float(b["duration_sec"]) <= target_sec * 1.48)]
     bad_s = [b["beat_index"] for b in beats if mode in ("10s", "15s") and len(b.get("sub_beats", [])) < 3]
-    gates.append({"id": "G02", "name": f"Multi-Duration Pacing ({mode})", "passed": not bad_d and not bad_s, "detail": f"beats={len(beats)}, bad_dur={len(bad_d)}, bad_sub={len(bad_s)}"})
+    gates.append({"id": "G02", "name": f"Multi-Duration Clause Pacing ({mode})", "passed": not bad_d and not bad_s, "detail": f"beats={len(beats)}, bad_dur={len(bad_d)}, bad_sub={len(bad_s)}"})
 
     # G03: Zero Narration Loss
     g03 = bool(script_pkg.get("zero_narration_loss_verified"))
@@ -433,20 +476,27 @@ def run_12_gate_qa(
             cur_p = 0
     gates.append({"id": "G04", "name": "Shot Variety & Max 2 Portraits", "passed": max_p <= 2, "detail": f"max_portrait_streak={max_p}"})
 
-    # G05: Hybrid Video + Smooth V-Zoom Anti-Fatigue
-    max_i = cur_i = dup_v = 0
+    # G05: Hybrid 3:1 Video + Natural Animated Image Cadence (Never All-Video!)
+    max_i = cur_i = dup_v = img_cnt = vid_cnt = 0
     prev_v = None
     for b in beats:
         if b["media_role"] == "vzoom_image":
+            img_cnt += 1
             cur_i += 1
             max_i = max(max_i, cur_i)
             if b["motion_profile"] == prev_v:
                 dup_v += 1
             prev_v = b["motion_profile"]
         else:
+            vid_cnt += 1
             cur_i = 0
-            prev_v = None
-    gates.append({"id": "G05", "name": "Hybrid Video + Smooth V-Zoom Balance", "passed": max_i <= 3 and dup_v == 0, "detail": f"video_ratio={script_pkg.get('actual_video_ratio')}, max_img_run={max_i}, dup_vzoom={dup_v}"})
+    mixed_ok = (vid_cnt > 0 and img_cnt > 0) if len(beats) >= 4 else True
+    gates.append({
+        "id": "G05",
+        "name": "Hybrid 3:1 Video + Natural Animated Image Cadence",
+        "passed": mixed_ok and max_i <= 3 and dup_v == 0,
+        "detail": f"video={vid_cnt}, natural_anim_img={img_cnt} (video_ratio={script_pkg.get('actual_video_ratio')}), max_img_run={max_i}, dup_vzoom={dup_v}",
+    })
 
     # G06: Visual Style Lock & NO-Text Guards
     prompts = prompt_pack.get("prompts", [])
@@ -487,33 +537,96 @@ def run_12_gate_qa(
     g11 = bool(prompt_pack.get("zero_dummy_errors_verified")) and all(bool(p.get("safe_fallback_prompt")) for p in prompts)
     gates.append({"id": "G11", "name": "Anti-Dummy-Error Prompt Quality", "passed": g11, "detail": f"auto_fixes={prompt_pack.get('sanitizer_total_auto_fixes')}, all_safe_fallbacks_ready={g11}"})
 
-    # G12: Sparse Low-Sound SFX Discipline & Ultra-Minimal Cutout Restraint
+    # G12: Rich 2.5D Motion Graphics Variety & Sparse Low-Sound SFX Discipline
     sfx_list = audio_plan["sfx_track"]
     loud_sfx = [s for s in sfx_list if float(s["gain_db"]) > MAX_LOW_SFX_GAIN_DB]
     invalid_cues = [s["cue"] for s in sfx_list if s.get("cue") not in ALLOWED_SPARSE_SFX_CUES]
     cooldown_bad = 0
     for i in range(1, len(sfx_list)):
         req_gap = CUTOUT_SFX_MIN_GAP_SEC if sfx_list[i].get("cue") == "cutout_highlight_soft" else MIN_SFX_COOLDOWN_SEC
-        if (float(sfx_list[i]["at_sec"]) - float(sfx_list[i - 1]["at_sec"])) < (req_gap - 0.35):
+        if (float(sfx_list[i]["at_sec"]) - float(sfx_list[i - 1]["at_sec"])) < (req_gap - 0.40):
             cooldown_bad += 1
     cutout_list = timeline.get("cutout_track", [])
-    max_allowed_cutouts = max(1, math.ceil(len(beats) * 0.12)) if len(beats) >= 8 else 0
-    cutouts_ok = all(Path(c["png_path"]).exists() for c in cutout_list) and (len(cutout_list) <= max_allowed_cutouts)
+    kin_items = timeline.get("kinetic_overlay_items", [])
+    kin_meta = timeline.get("kinetic_overlays") or {}
+    total_mg_count = len(cutout_list) + len(kin_items)
+    mg_designs = sorted({c.get("design", "card") for c in cutout_list} | {k.get("design", "anidoc_era_title") for k in kin_items})
+    min_mg = 0
+    max_mg = max(4, int(math.ceil(len(beats) * 0.55))) if len(beats) >= 4 else len(beats)
+    mg_variety_ok = (len(mg_designs) >= 2) if (len(beats) >= 8 and total_mg_count >= 3) else True
+    kin_file_ok = (not kin_items) or (bool(kin_meta.get("ass_path")) and Path(str(kin_meta["ass_path"])).exists())
+    cutouts_ok = (
+        all(Path(c["png_path"]).exists() for c in cutout_list)
+        and kin_file_ok
+        and (min_mg <= total_mg_count <= max_mg)
+        and mg_variety_ok
+    )
     g12 = (len(loud_sfx) == 0) and (len(invalid_cues) == 0) and (cooldown_bad == 0) and cutouts_ok
     gates.append({
         "id": "G12",
-        "name": "Sparse Low-Sound SFX & Minimal Cutout Restraint (<=12% beats)",
+        "name": "Need-Based Apple UI Motion Graphics & Optical Typography + Low-Sound SFX",
         "passed": g12,
         "detail": (
-            f"sfx={len(sfx_list)}/{len(beats)} beats, loud_violations={len(loud_sfx)}, "
-            f"invalid_cues={len(invalid_cues)}, cooldown_violations={cooldown_bad}, "
-            f"cutouts={len(cutout_list)}/{max_allowed_cutouts} max"
+            f"motion_graphics={total_mg_count}/{len(beats)} (png={len(cutout_list)}, kinetic_ass={len(kin_items)}; {len(mg_designs)} types: {','.join(mg_designs[:5])}), "
+            f"sfx={len(sfx_list)}, loud_violations={len(loud_sfx)}, cooldown_violations={cooldown_bad}"
         ),
+    })
+
+    # G13: Zero Recycled Filler & Duplicate Prompt Guard
+    recycled_cnt = int(prompt_pack.get("recycled_filler_count", 0))
+    dup_pairs = prompt_pack.get("duplicate_scene_pairs", [])
+    max_dups = max(1, int(len(prompts) * 0.10))
+    g13 = (recycled_cnt == 0) and (len(dup_pairs) <= max_dups)
+    gates.append({
+        "id": "G13",
+        "name": "Zero Recycled Prompts & Unique Scene Direction",
+        "passed": g13,
+        "detail": f"recycled_filler={recycled_cnt}, near_duplicate_pairs={len(dup_pairs)}/{max_dups} max, storyboard_beats={prompt_pack.get('storyboard_directed_beats', 0)}/{len(prompts)}",
+    })
+
+    # G14: Strict @CHAR_XX / @LOC_XX Reference Lock & Keyframe-First Readiness
+    at_cov = float(prompt_pack.get("at_reference_coverage", 1.0))
+    vid_prompts = [p for p in prompts if p.get("media_role") == "hero_video"]
+    kf_ready = all(bool(p.get("expected_keyframe") and p.get("keyframe_prompt")) for p in vid_prompts)
+    g14 = (at_cov >= 0.95) and kf_ready
+    gates.append({
+        "id": "G14",
+        "name": "Strict @CHAR_XX/@LOC_XX Ref Lock & Keyframe-First Video Ready",
+        "passed": g14,
+        "detail": f"at_ref_coverage={at_cov:.1%}, hero_video_keyframes_ready={kf_ready} ({len(vid_prompts)} videos)",
+    })
+
+    # G15: Anti-Photorealism 2D/2.5D Documentary Style Consistency Guard
+    missing_anti_photo = [
+        p["beat_index"]
+        for p in prompts
+        if not any(
+            m in p["final_prompt"]
+            for m in ("NOT photorealistic", "NEVER photorealistic", "NOT live-action", "NEVER live-action")
+        )
+    ]
+    g15 = len(missing_anti_photo) == 0
+    gates.append({
+        "id": "G15",
+        "name": "Anti-Photorealism 2D/2.5D Documentary Style Lock",
+        "passed": g15,
+        "detail": f"verified {len(prompts) - len(missing_anti_photo)}/{len(prompts)} prompts guard against photorealism drift",
+    })
+
+    # G16: Master Style Anchor (STYLE_REF_01) & 100% Zero-Unreferenced-Beat Consistency Lock
+    has_style_anchor = bool((script_pkg.get("style_anchor") or {}).get("id") == "STYLE_REF_01")
+    unreferenced_beats = [p["beat_index"] for p in prompts if not (p.get("scene_refs") or p.get("character_refs"))]
+    g16 = has_style_anchor and len(unreferenced_beats) == 0
+    gates.append({
+        "id": "G16",
+        "name": "Master Style Anchor (STYLE_REF_01) & 100% Beat Reference Lock",
+        "passed": g16,
+        "detail": f"style_anchor={has_style_anchor}, referenced_beats={len(prompts) - len(unreferenced_beats)}/{len(prompts)}",
     })
 
     passed = sum(1 for g in gates if g["passed"])
     return {
-        "schema": "deepdoc-qa-report/v2",
+        "schema": "video-project-qa-report/v3.1",
         "project_id": timeline["project_id"],
         "niche": timeline["niche"],
         "mode": mode,
@@ -524,37 +637,70 @@ def run_12_gate_qa(
     }
 
 
-def _resolve_fonts_dir(assets_root: Optional[Path] = None) -> Optional[Path]:
-    """Locate a valid fonts directory across explicit assets_root or standard AntiGem plugin roots."""
-    candidates: List[Path] = []
-    if assets_root:
-        candidates.append(assets_root / "fonts")
-    home = Path.home()
-    candidates.extend([
-        Path(__file__).resolve().parent.parent / "fonts",
-        home / "extensions" / "2d-video-editing-studio" / "fonts",
-        home / ".gemini" / "config" / "skills" / "2d-video-editing-studio" / "fonts",
-        home / ".antigem" / "extensions" / "2d-video-editing-studio" / "fonts",
-    ])
-    for d in candidates:
-        if d.exists() and d.is_dir():
-            return d
-    return None
+run_15_gate_qa = run_12_gate_qa
+run_16_gate_qa = run_12_gate_qa
 
 
 def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path] = None) -> Optional[str]:
+    filters: List[str] = []
+    fonts_dir = (assets_root / "fonts") if (assets_root and (assets_root / "fonts").exists()) else None
+    fonts_suffix = f":fontsdir='{_escape_ffmpeg_filter_path(fonts_dir)}'" if fonts_dir else ""
+
+    kin = timeline.get("kinetic_overlays") or {}
+    if kin.get("enabled") and kin.get("ass_path") and Path(str(kin["ass_path"])).exists():
+        filters.append(f"ass=filename='{_escape_ffmpeg_filter_path(Path(str(kin['ass_path'])))}'{fonts_suffix}")
+
     cap = timeline.get("captions") or {}
     ass_raw = cap.get("ass_path")
-    if not cap.get("enabled") or not ass_raw:
-        return None
-    ass_path = Path(ass_raw)
-    if not ass_path.exists():
-        return None
-    f_filter = f"ass=filename='{_escape_ffmpeg_filter_path(ass_path)}'"
-    fonts_dir = _resolve_fonts_dir(assets_root)
-    if fonts_dir:
-        f_filter += f":fontsdir='{_escape_ffmpeg_filter_path(fonts_dir)}'"
-    return f_filter
+    if cap.get("enabled") and ass_raw and Path(str(ass_raw)).exists():
+        filters.append(f"ass=filename='{_escape_ffmpeg_filter_path(Path(str(ass_raw)))}'{fonts_suffix}")
+
+    return ",".join(filters) if filters else None
+
+
+def _build_cutout_composite_filter(
+    cutout: Dict[str, Any],
+    base_vf: str,
+    w: int,
+    h: int,
+    fps: int,
+    dur: float,
+    out_label: str = "[outv]",
+) -> Tuple[List[str], str]:
+    """
+    Build FFmpeg extra input flags + filter_complex wiring for a motion-graphic overlay.
+    When `blur_mask_path` is present (Apple UI frosted glass), crops & blurs the live
+    background video behind the card squircle via `crop + gblur + alphamerge` before
+    compositing the translucent glass `.mov`.
+    """
+    cutout_png = Path(cutout["png_path"])
+    mg_in = ["-i", str(cutout_png)] if cutout.get("is_animated_video") else ["-loop", "1", "-framerate", str(fps), "-t", f"{dur + 0.2:.3f}", "-i", str(cutout_png)]
+    mask_path = Path(str(cutout.get("blur_mask_path") or "")) if cutout.get("blur_mask_path") else None
+    dims = cutout.get("dimensions") or []
+    if mask_path and mask_path.exists() and len(dims) == 2 and w >= int(dims[0]) and h >= int(dims[1]):
+        tw, th = int(dims[0]), int(dims[1])
+        enter_st = float(cutout.get("enter_sec", 0.14))
+        exit_end = float(cutout.get("exit_sec", max(enter_st + 0.8, dur - 0.12)))
+        exit_fade_st = max(enter_st + 0.25, exit_end - 0.26)
+        x_expr = str(cutout.get("x_expr") or (cutout.get("target_xy") or [0, 0])[0])
+        y_expr = str(cutout.get("y_expr") or (cutout.get("target_xy") or [0, 0])[1])
+        max_cx = max(0, w - tw)
+        max_cy = max(0, h - th)
+        mask_in = ["-loop", "1", "-framerate", str(fps), "-t", f"{dur + 0.2:.3f}", "-i", str(mask_path)]
+        fc = (
+            f"[0:v]{base_vf},split=2[bg][src];"
+            f"[src]crop=w={tw}:h={th}:x='min(max({x_expr},0),{max_cx})':y='min(max({y_expr},0),{max_cy})':exact=1,"
+            f"gblur=sigma=20,eq=brightness=-0.04:saturation=1.22,format=rgba[blr];"
+            f"[2:v]format=gray,fade=t=in:st={enter_st:.3f}:d=0.24:color=black,fade=t=out:st={exit_fade_st:.3f}:d=0.26:color=black[msk];"
+            f"[blr][msk]alphamerge[glass];"
+            f"[bg][glass]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{enter_st:.3f},{exit_end:.3f})':eof_action=pass[bg_g];"
+            f"[1:v]{cutout['card_filter']}[card];"
+            f"[bg_g][card]{cutout['overlay_filter']}{out_label}"
+        )
+        return [*mg_in, *mask_in], fc
+
+    fc = f"[0:v]{base_vf}[base];[1:v]{cutout['card_filter']}[card];[base][card]{cutout['overlay_filter']}{out_label}"
+    return mg_in, fc
 
 
 def run_ffmpeg_cutout_and_vzoom_smoke_test(
@@ -611,7 +757,7 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
         fp = (assets_root / ov_test["font_asset"]) if (assets_root and ov_test.get("font_asset")) else None
         vzoom_vf += "," + build_clean_white_typography_filter(ov_test, smoke_w, smoke_h, 1.2, font_path=fp)
 
-    with tempfile.TemporaryDirectory(prefix="deepdoc_smoke_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="video_project_smoke_") as tmp:
         bg = Path(tmp) / "bg.png"
         bg2 = Path(tmp) / "bg2.png"
         out = Path(tmp) / "smoke.mp4"
@@ -629,12 +775,23 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
         xf_vf = f"scale={smoke_w}:{smoke_h},trim=0:0.8,setpts=PTS-STARTPTS,setsar=1,settb=1/90000,fps={fps},format=yuv420p"
         if sample_cutout and Path(sample_cutout["png_path"]).exists():
             ov_tag = "[compv]" if ass_filter else "[outv]"
+            extra_ins, fc = _build_cutout_composite_filter(
+                sample_cutout,
+                base_vf="null",
+                w=smoke_w,
+                h=smoke_h,
+                fps=fps,
+                dur=1.76,
+                out_label=ov_tag,
+            )
+            fc = fc.replace("[0:v]null", "[base_xf]null", 1)
+            # Shift input indices [1:v] -> [2:v] and [2:v] -> [3:v] because bg2 is input 1
+            fc = fc.replace("[2:v]", "[__M3__]").replace("[1:v]", "[2:v]").replace("[__M3__]", "[3:v]")
             fc = (
                 f"[0:v]{vzoom_vf}[v0];"
                 f"[1:v]{xf_vf}[v1];"
-                f"[v0][v1]xfade=transition=smoothleft:duration=0.24:offset=0.96[base];"
-                f"[2:v]{sample_cutout['card_filter']}[card];"
-                f"[base][card]{sample_cutout['overlay_filter']}{ov_tag}"
+                f"[v0][v1]xfade=transition=smoothleft:duration=0.24:offset=0.96[base_xf];"
+                + fc
             )
             if ass_filter:
                 fc += f";[compv]{ass_filter}[outv]"
@@ -642,7 +799,7 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
                 ffmpeg_bin, "-y",
                 "-loop", "1", "-t", "1.2", "-i", str(bg),
                 "-loop", "1", "-t", "0.8", "-i", str(bg2),
-                "-loop", "1", "-t", "1.76", "-i", sample_cutout["png_path"],
+                *extra_ins,
                 "-filter_complex", fc,
                 "-map", "[outv]",
                 "-t", "1.76",
@@ -760,6 +917,10 @@ def _render_single_segment(
     if ramp_vf:
         base_vf += "," + ramp_vf
 
+    fx_vf = build_anidoc_frame_fx_filter(clip.get("frame_fx"))
+    if fx_vf:
+        base_vf += "," + fx_vf
+
     if clip.get("overlay"):
         ov = clip["overlay"]
         fp = (assets_root / ov["font_asset"]) if assets_root else None
@@ -767,9 +928,17 @@ def _render_single_segment(
 
     in_flags = ["-loop", "1", "-t", f"{dur + 0.2:.3f}", "-i", str(src)] if clip["source_type"] == "image" else ["-i", str(src)]
     if cutout and cutout_png and cutout_png.exists():
-        fc = f"[0:v]{base_vf}[base];[1:v]{cutout['card_filter']}[card];[base][card]{cutout['overlay_filter']}[outv]"
+        extra_ins, fc = _build_cutout_composite_filter(
+            cutout,
+            base_vf=base_vf,
+            w=w,
+            h=h,
+            fps=fps,
+            dur=dur,
+            out_label="[outv]",
+        )
         cmd = [
-            ffmpeg_bin, "-y", *in_flags, "-loop", "1", "-t", f"{dur + 0.2:.3f}", "-i", str(cutout_png),
+            ffmpeg_bin, "-y", *in_flags, *extra_ins,
             "-filter_complex", fc, "-map", "[outv]", "-frames:v", str(render_frames), "-r", str(fps),
             "-c:v", "libx264", "-preset", x264_preset, "-crf", str(crf),
             "-pix_fmt", "yuv420p", "-video_track_timescale", "90000", "-an", str(seg_out),

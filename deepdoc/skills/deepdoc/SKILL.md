@@ -2,15 +2,18 @@
 name: deepdoc
 description: >-
   DeepDoc — Multi-Niche 2D/2.5D Documentary Autopilot & Brand Commercial Video
-  Skill (v1.0.0). Main focus on 45s-30m animated documentaries (Finance,
-  Biography, History, Geopolitics, True Crime, Tech/Science, Business) with
-  Reference-Locked Character & Environment Continuity (CHAR_XX + LOC_XX +
-  Scene-Chained Nano Banana Keyframes & Start-Frame Video Lock), 30fps Optical
-  Frame-Blended Motion & Mixed xfade Scene Transitions, 18 Professional Upright
-  Typography & Caption Animations, Pillow Die-Cut 2.5D Cutouts with Slow
-  Slide-Up/Fade-In, Rotating Curated SFX Pools & 48kHz Sidechain BGM — plus
-  9:16 & 16:9 Brand Commercials & Product/Service Ads (COMMERCIAL_ADS.md).
-version: 1.1.0
+  Skill (v2.0.0 — Apple UI & AniDoc Consistency Edition). Main focus on 45s-30m
+  animated documentaries (Finance, Biography, History, Geopolitics, True Crime,
+  Tech/Science, Business) with Pass-1A STYLE_REF_01 Master Ink Anchor +
+  Pass-1B CHAR_XX & LOC_XX chaining (parent_ref age/outfit & day/night/rain),
+  full-body animated character choreography + exact 3:1 Mixed Video / Natural
+  2.5D Animated Image cadence (V-V-V-I repeat), 100% Keyframe-First Start-Frame
+  Video Lock + Consistency Contact Sheet Audit, Need-Based 30fps RGBA Apple UI /
+  visionOS Frosted Glass Motion Graphics with live FFmpeg backdrop blur &
+  snapSettle/softLand easing (used ONLY when script needs data/calc/contrast/milestone),
+  Apple/Linear optical blur-focus kinetic typography & subtitles, 16-Gate Strict
+  QA — plus 9:16 & 16:9 Brand Commercials & Product/Service Ads (COMMERCIAL_ADS.md).
+version: 2.0.0
 plugin_id: deepdoc
 allowed-tools:
   - deepx_generate
@@ -28,22 +31,21 @@ allowed-tools:
   - flow_extend_video
 ---
 
-# DeepDoc — Documentary & Brand Ad Production Skill (v1.0.0)
+# DeepDoc — Documentary & Brand Ad Production Skill (v2.0.0)
 
-Standalone autonomous documentary and commercial video backend covering **7 universal documentary niches** *(primary focus)* (`finance`, `biography`, `history`, `geopolitics`, `crime`, `tech_science`, `business`), **4 documentary style presets** (`cinematic_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`), **18 upright caption & text animations** (`mixed`, `vox_highlight`, `doc_glass_pill`, `karaoke_glow`, `typewriter_dossier`, `kinetic_punch`, `viral_reel_pop`, `fade`, `type`, `smooth_popup`, `blur_in`, `bounce_left`, `bounce_right`, `wipe_right`, `wipe_left`, `slide_up`, `flicker`, `none`), plus **Commercial & Service Ad production (`COMMERCIAL_ADS.md`)** in `9:16` and `16:9`.
+Standalone autonomous documentary and commercial video backend covering **7 universal documentary niches** *(primary focus)* (`finance`, `biography`, `history`, `geopolitics`, `crime`, `tech_science`, `business`), **5 documentary style presets** (`cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`), **2 editorial modes** (`anidoc_cinema` vs `editorial_25d`), **20 upright caption & text animations** (`apple_blur_focus`, `cinema_clean`, `vox_highlight`, `doc_glass_pill`, `karaoke_glow`, `typewriter_dossier`, `kinetic_punch`, `viral_reel_pop`, `fade`, `type`, `smooth_popup`, `blur_in`, `bounce_left`, `bounce_right`, `wipe_right`, `wipe_left`, `slide_up`, `flicker`, `mixed`, `none`), plus **Commercial & Service Ad production (`COMMERCIAL_ADS.md`)** in `9:16` and `16:9`.
 
-### Reference-Locked Consistency Law (CHAR_XX + LOC_XX + Keyframe-First — Killer Feature)
-- **Never generate recurring character or environment beats without visual reference sheets attached**:
-  - **Pass 1** generates & uploads BOTH `CHAR_01..N` turnaround sheets (`media/characters/CHAR_XX.png`) AND `LOC_01..N` master establishing environment plates (`media/environments/LOC_XX.png`) using `Nano Banana Pro`, registers reusable `@CHAR_XX` and `@LOC_XX` handles, and persists `plans/flow_references.json` (scoped cleanly per `project_id`).
-  - **Pass 2 (Standard Mode — Two-Stage Scene-Anchor Chaining)**: generates Scene-Opening Anchors FIRST using `[CHAR_XX, LOC_XX]`, then generates follow-up same-scene beats attaching `[CHAR_XX, LOC_XX, sceneAnchorMediaId]` — rendering both `vzoom` stills (`media/clips/`) AND `hero_video` opening keyframes (`media/keyframes/`). Keeps `no_references: true` on abstract maps.
-  - **Pass 3 (Standard Mode — Start-Frame Video Lock)**: by default (`keyframe_first: true`), animates every Hero Video directly from its locked `Nano Banana` keyframe (`start_frame`, `VIDEO_START`) so stills and videos share identical face geometry, wardrobe, and 2D linework.
-  - **Pass 2 & 3 (Agent Mode)**: splits beats into **contiguous chronological runs** by `[CHAR_XX, LOC_XX]` signature, re-attaches reference chips before EVERY part, and embeds full Character/Environment Bibles in `custom_instructions`.
-
-### Silky 30fps Optical Motion, Mixed Scene Transitions & Professional Typography
-- **30fps Optical Smoothness & Frame-Exact Mixed `xfade` Transitions**: Uses `framerate=fps=30` optical linear frame-blending on 24fps->30fps video conversions + `1.85x` supersampled `zoompan=d=1` pushes (eliminating 2px crop steps and frozen tail frames), `2.8x` quintic smootherstep Smooth V-Zoom on stills, and chunked `xfade` transitions (`smoothleft`, `smoothright`, `fade`, `dissolve`, `wiperight`, `wipeleft`, `smoothup`, `hblur`, `fadeblack`, `zoomin`, `circleopen`, plus rhythmic `clean_cut` hits) quantized to integer frames so runtime stays locked to `0.00s` drift.
-- **Professional Typography Only**: Upright editorial fonts (`Kohinoor Devanagari` / `Noto Sans Devanagari` + `Manrope` / `Montserrat`), accurate Devanagari grapheme/PIL pill sizing, zero tacky tilts or `//` slashes, and 11 title/overlay animations (`mixed`, `fade`, `type`, `smooth_popup`, `blur_in`, `bounce_left`, `bounce_right`, `wipe_right`, `wipe_left`, `slide_up`, `flicker`).
-- **Die-Cut Cutout Cards & Evidence Asset Overlays**: Complete Pillow rendering (`polaroid_pin`, `redacted_dossier`, `metric_badge`, `newspaper_strip`, `evidence_asset`) with white die-cut contours, padded two-tier soft shadows, and **smooth slow slide-up / fade-in** (`slide_fade_up`, `slide_up_slow`, `fade_in`).
-- **Rotating Curated SFX Pools + Cohesive BGM**: Uses contextual rotating SFX pools (`camera_shutter` on polaroids, UI pop on metric badges, paper sweeps on dossiers, soft air whooshes on transitions) + unified `48kHz` stereo `sidechaincompress` ducking (`-14 LUFS`).
+### UNBREAKABLE v2.0.0 QUALITY LAWS (NEVER VIOLATE)
+- **Law 1 — 100% Voiceover-Matched Bespoke Storyboard (`plans/visual_storyboard.json`)**: NEVER generate media from auto-guessed regex fallbacks or recycled `"alternate angle #2"` filler. Author `plans/visual_storyboard.json` with REAL `CHAR_01..N` (`identity_anchors` + `parent_ref` age/outfit variants), REAL `LOC_01..N` (`parent_ref` day/night/rain states), exact voiceover-matched `visual_action` per beat, and selective `motion_graphic` cards ONLY where genuinely needed (`{"design": "none"}` on regular narrative beats). QA Gate **G13** fails on recycled filler!
+- **Law 2 — STYLE_REF_01 Reference Lock, 3:1 Video/Image Cadence & Full-Body Animation**:
+  - **Pass 1A (`STYLE_REF_01`) & Pass 1B (`CHAR_XX`, `LOC_XX`)**: Lock `STYLE_REF_01` in `Nano Banana Pro`, then generate all characters, locations, and `parent_ref` variants chained to `STYLE_REF_01`. NEVER proceed to Pass 2 if any required `media_id` is missing!
+  - **Exact `3:1` Mixed Cadence (`V, V, V, I -> repeat`)**: Never render all-video or all-image documentaries (`--video-ratio 0.75`, Gate **G05**). Hero video beats choreograph real full-body character movement; image beats render with compound Steadicam dolly arc + optical focus settle + living 30fps cinema grain.
+  - **Pass 2 (Keyframe-First) -> Pass 2.5 (`verify-media` Contact Sheet) -> Pass 3 (Start-Frame Locked Video)**: Generate 2D keyframes first with `[CHAR_XX, LOC_XX]` or `[STYLE_REF_01]`, inspect `plans/consistency_contact_sheet.jpg`, then animate Hero Videos strictly from their locked `start_frame` (ZERO unreferenced text-to-video, Gate **G16**!).
+- **Law 3 — Need-Based Apple UI / visionOS Motion Graphics & Optical Blur-Focus Typography**:
+  - **Restrained Need-Based Rule (NEVER Overuse)**: Trigger Apple UI motion graphics **ONLY when the narration genuinely calls for one** (real numbers, percentages, calculations, growth curves, explicit contrasts, dates/milestones, breaking alerts, or core takeaways — spaced `>= 3–4 beats` / `>= 9s+` apart). Never spam cards on ordinary narrative beats.
+  - **True 30fps RGBA Apple UI Frosted Glass (`core/studio_motion_graphics.py` + FFmpeg live backdrop blur)**: Composites translucent squircle panels (`1px` top-lit specular glass rim, zero HUD stripes or corner L-brackets, measured `snapSettle` / `softLand` curves, cool alpha-composited shadows) with live FFmpeg `crop + gblur + alphamerge` background refraction across 8 templates (`number_counter`, `calculation_visual`, `particle_highlight`, `animated_growth_chart`, `animated_comparison`, `animated_timeline`, `apple_notification`, `apple_kpi_ring`).
+  - **Optical Blur-Focus Subtitles (`cinema_clean` / `apple_blur_focus`) & Kinetic Overlays (`output/kinetic_overlays.ass`)**: 30/60fps `libass` optical Gaussian blur-in (`11–16px -> sharp`), word-by-word active accent flash settling to crisp white, subtle scale drift, and optical blur-out exits.
+  - Enforces **16-Gate Strict QA** (`qa --strict`: G01–G16).
 
 ---
 

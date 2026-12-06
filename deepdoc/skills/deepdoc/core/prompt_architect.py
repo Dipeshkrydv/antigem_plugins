@@ -2,7 +2,7 @@
 Backend Subsystem 3: PRIMARY FOCUS — Cinema-Grade Video & Image Prompt Architect + Anti-Dummy-Error Sanitizer.
 
 Converts every beat from script_agent into bespoke, director-level Video & Image prompts for
-DeepX Google Flow (Omni Flash 1.2, Veo 3.1 - Lite, Nano Banana 2.1/Pro):
+DeepX Google Flow (Omni 1.1 Flash, Veo 3.1 - Fast/Quality, Nano Banana 2.1/Pro):
   - Translates each beat's actual concrete story nouns/actions into specific visual choreography
     (never repeats boilerplate templates across consecutive beats)
   - Crafts living atmospheric video motion (drifting dust, shifting shadows, rain streaks, fluttering
@@ -119,16 +119,89 @@ EMOTION_CUES = [
 ]
 
 MASTER_2D_STYLE_LOCK = (
-    "cinematic semi-realistic 2D illustrated documentary animation, hand-painted graphic novel brushwork "
-    "with crisp tonal linework, realistic human proportions and authentic regional facial anatomy, "
-    "subtle 2.5D layered depth and atmospheric perspective"
+    "consistent 2D graphic-novel documentary illustration with uniform crisp black ink outlines (1.5-2.5px), "
+    "clean two-tone cel shading with flat matte color fills and soft atmospheric lighting gradients, "
+    "realistic grounded human proportions and authentic regional facial anatomy"
 )
 
 STRICT_NEGATIVE_GUARDS = (
     "STRICTLY NO text, NO letters, NO numbers, NO watermarks, NO logos, NO subtitles, "
-    "NOT flat corporate vector, NOT plastic 3D CGI, NOT children's cartoon, NOT photorealistic stock photo, "
-    "NOT split screen, NOT deformed hands or extra fingers"
+    "STRICTLY uniform 2D cel-shaded graphic-novel ink illustration — NEVER photorealistic live-action film, "
+    "NEVER real camera photo, NEVER stock photo, NEVER soft oil-painting smudges, NEVER flat corporate vector, "
+    "NEVER plastic 3D CGI, NEVER children's cartoon, NEVER split screen, NEVER deformed hands or extra fingers"
 )
+
+RECYCLED_FILLER_RE = re.compile(
+    r"alternate angle\s*#?\d*|shifted lighting\s*&\s*framing|variation\s*#?\d+",
+    re.IGNORECASE,
+)
+
+
+def _scene_action_tokens(text: str) -> set:
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", text.lower())
+    stop = {
+        "the", "and", "with", "into", "from", "over", "under", "near", "that", "this", "while",
+        "shot", "frame", "scene", "camera", "lens", "light", "lighting", "smooth", "subtle",
+        "cinematic", "documentary", "illustrated", "mouth", "closed", "movement", "blinking",
+    }
+    return {w for w in cleaned.split() if len(w) > 3 and w not in stop}
+
+
+def build_visual_storyboard_template(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
+    """Generate a ready-to-author beat-by-beat visual_storyboard.json skeleton synced 1-to-1 with voiceover."""
+    return {
+        "schema": "video-project-visual-storyboard/v2.1",
+        "topic": script_pkg.get("topic", "Untitled Documentary"),
+        "editorial_mode": script_pkg.get("editorial_mode", "anidoc_cinema"),
+        "instructions": (
+            "Fill in each beat's concrete `visual_action` so it DIRECTLY depicts that exact voiceover line. "
+            "Never repeat prompts or write 'alternate angle'. Reference recurring people via `@CHAR_XX` and places via `@LOC_XX`. "
+            "For age/outfit variants use `parent_ref: 'CHAR_01'` and fill `identity_anchors` (face, mustache/beard, hair, tilak/glasses, garment). "
+            "For day/night/rain location states use `parent_ref: 'LOC_01'`. "
+            "Use `motion_graphic` (`anidoc_era_title`, `anidoc_corner_tag`, `anidoc_floating_name`, `camcorder_hud`, `stat_callout`, `comparison_card`, `growth_chart`, `quote_highlight`) "
+            "and optional `frame_fx` (`iris_spotlight`) or `transition_hint` (`dissolve_ghost`)."
+        ),
+        "characters": [
+            {
+                "id": c["id"],
+                "name": c["name"],
+                "aliases": c.get("aliases", []),
+                "role": c["role"],
+                "parent_ref": c.get("parent_ref"),
+                "identity_anchors": c.get("identity_anchors", {}),
+                "safe_physical_descriptor": c["safe_physical_descriptor"],
+            }
+            for c in script_pkg.get("character_bible", [])
+        ],
+        "locations": [
+            {
+                "id": l["id"],
+                "name": l["name"],
+                "parent_ref": l.get("parent_ref"),
+                "region_era": l["region_era"],
+                "lighting": l["lighting"],
+                "props": l["props"],
+            }
+            for l in script_pkg.get("environment_library", [])
+        ],
+        "beats": [
+            {
+                "beat_index": b["beat_index"],
+                "time_window": f"{b['start_sec']:.2f}s - {b['end_sec']:.2f}s",
+                "narration": b["narration"],
+                "media_role": b["media_role"],
+                "camera_shot": b["shot_type"],
+                "character_refs": b.get("character_refs", []),
+                "location_id": b.get("location_id", "LOC_01"),
+                "visual_action": b.get("visual_direction") or f"[DESCRIBE EXACT 2D INK SCENE DEPICTING: {b['narration'][:90]}]",
+                "lighting_mood": b.get("lighting_mood_override") or "",
+                "frame_fx": b.get("frame_fx", ""),
+                "transition_hint": b.get("transition_hint", ""),
+                "motion_graphic": b.get("evidence_cutout"),
+            }
+            for b in script_pkg.get("beats", [])
+        ],
+    }
 
 CONFLICTING_CAMERA_PAIRS = [
     ("zoom in", "zoom out"),
@@ -180,14 +253,14 @@ VISUAL_MOTIF_LIBRARY = [
 ]
 
 AMBIENT_VIDEO_MOTION = [
-    "Subtle living motion: drifting sunbeam dust motes, gentle fabric/hair sway, natural atmospheric air depth",
-    "Subtle living motion: soft shifting shadow shafts, faint distant window reflections, organic micro-breathing",
-    "Subtle living motion: light wind rustling loose paper edges, slow ambient background movement, crisp focal stability",
-    "Subtle living motion: gentle atmospheric haze drift, soft flickering desk/ambient lamp glow, silky filmic cadence",
-    "Subtle living motion: steady rain streaks sliding down glass panes, subtle neon/lamp shimmer on wet surfaces",
-    "Subtle living motion: slow rising curl of steam or mist, faint distant silhouettes passing in soft background bokeh",
-    "Subtle living motion: subtle swaying venetian-blind light bars, gentle paper curl, grounded natural eye blink",
-    "Subtle living motion: delicate drifting embers or snow flurries in foreground depth, crisp mid-plane stability",
+    "Full-body living animation: natural walking stride and weight shift, torso turning decisively, flowing coat/kurta fabric momentum, drifting sunbeam dust motes, natural atmospheric depth",
+    "Full-body living animation: subject leaning forward across desk and sliding documents with expressive hand gesture, shifting shoulder posture, soft swinging overhead lamp shadow",
+    "Full-body living animation: brisk purposeful walking through corridor/street with swinging arms, head turning to inspect surroundings, wind rustling garments and loose papers",
+    "Full-body living animation: dynamic seated-to-standing posture shift, decisive hand gesture pointing at evidence or horizon, drifting atmospheric haze and warm flickering lamp glow",
+    "Full-body living animation: figures moving across rain-slicked street with umbrella/coat sway, angled rain streaks sliding down glass, headlight beams sweeping across wet surfaces",
+    "Full-body living animation: crowds surging and gesturing organically across multiple depth planes, waving flags/banners, rising steam or dust haze in layered 2.5D parallax",
+    "Full-body living animation: natural head turn and shoulder lean with expressive hand movement handling key prop, swaying light bars, grounded eye focus",
+    "Full-body living animation: character stepping into frame and pausing at threshold with full-body weight settle, subtle jacket/hair wind movement, drifting foreground embers or leaves",
 ]
 
 
@@ -295,13 +368,13 @@ def infer_visual_action(
 
     if is_video:
         temporal_arc = (
-            f"Temporal progression (0s->mid->end): establish {prop_clause} in foreground -> "
-            f"smooth mid-beat optical focus shift onto primary subject/action -> controlled beat-end poise. "
+            f"Full-body animated choreography (0s->mid->end): establish {prop_clause} in foreground as subject initiates natural full-body movement -> "
+            f"fluid mid-beat physical action (walking stride, hand interaction, or torso turn with realistic cloth physics) -> controlled expressive beat-end pose. "
             f"{AMBIENT_VIDEO_MOTION[beat_idx % len(AMBIENT_VIDEO_MOTION)]}"
         )
         craft_spec = (
-            f"Optical depth & finish: cinema shallow depth-of-field separation, smooth 24fps filmic motion cadence, "
-            f"tactile material sheen, color grade: {niche_bible['color_grade']}"
+            f"2D studio animation craft: crisp uniform black ink linework held rock-solid through full-body motion, clean two-tone cel shading, "
+            f"smooth 24fps filmic animation cadence, shallow depth separation, color grade: {niche_bible['color_grade']}"
         )
     else:
         temporal_arc = (
@@ -309,7 +382,7 @@ def infer_visual_action(
             "and generous top-right breathing margin for editorial cutouts, plus 12% peripheral frame margin for silky V-Zoom"
         )
         craft_spec = (
-            f"Illustration craft & lighting ratio: hand-painted brushwork, tactile grain, crisp lineweight; "
+            f"Illustration craft & lighting ratio: uniform crisp black ink outlines, clean two-tone cel shading, matte tonal fills; "
             f"3-point key/rim/fill lighting ratio ({atmo_cue}); color grade: {niche_bible['color_grade']}"
         )
 
@@ -381,10 +454,17 @@ def sanitize_prompt_anti_dummy_error(
     return cleaned.strip(), fixes
 
 
-def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
+def build_prompt_pack(
+    script_pkg: Dict[str, Any],
+    visual_storyboard: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """
-    Creative Video & Image Prompt Creation Agent.
-    Produces cinema-grade, sanitized DeepX Google Flow prompts + safe name-free fallbacks + 4 High-CTR Thumbnails.
+    Creative Video & Image Prompt Creation Agent (v2.0):
+      - Honors bespoke LLM-authored `visual_storyboard.json` (or `beat["visual_direction"]`) 100% faithfully
+        so every beat directly depicts its exact voiceover narration (ZERO generic template drift)
+      - Enforces strict 2D/2.5D illustrated documentary style lock + anti-photorealism negative guards
+      - Injects `@CHAR_XX` and `@LOC_XX` handles + concise identity lock on every recurring beat
+      - Detects recycled filler prompts (`alternate angle`) & duplicate scene actions for QA Gate G13/G14
     """
     niche = script_pkg["niche"]
     niche_bible = get_niche_bible(niche)
@@ -395,43 +475,89 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
     loc_by_id = {l["id"]: l for l in script_pkg.get("environment_library", [])}
     mode = script_pkg["mode"]
 
+    sb_by_beat: Dict[int, Dict[str, Any]] = {}
+    if isinstance(visual_storyboard, dict):
+        for sb_b in visual_storyboard.get("beats", []) or []:
+            if isinstance(sb_b, dict) and sb_b.get("beat_index") is not None:
+                sb_by_beat[int(sb_b["beat_index"])] = sb_b
+
     prompts: List[Dict[str, Any]] = []
     total_auto_fixes = 0
     recent_motifs: List[str] = []
+    storyboard_directed_beats = 0
+    recycled_filler_count = 0
+    action_token_sets: List[Tuple[int, set]] = []
 
     for idx, beat in enumerate(script_pkg["beats"]):
-        shot_type = beat["shot_type"]
+        sb_b = sb_by_beat.get(int(beat["beat_index"]), {})
+        shot_type = sb_b.get("camera_shot") or beat["shot_type"]
         staging = LENS_AND_STAGING.get(shot_type, LENS_AND_STAGING["medium_action"])
-        loc = loc_by_id.get(beat["location_id"], {"id": beat.get("location_id", "LOC_01"), "region_era": f"{script_pkg['region_lock']}, {script_pkg['era_lock']}", "lighting": niche_bible["lighting_signature"]})
+        loc_id = str(sb_b.get("location_id") or beat["location_id"]).upper()
+        loc = loc_by_id.get(loc_id, {"id": loc_id, "region_era": f"{script_pkg['region_lock']}, {script_pkg['era_lock']}", "lighting": niche_bible["lighting_signature"]})
         is_video = beat["media_role"] == "hero_video"
         lip_sync = bool(beat["lip_sync"])
-        char_refs = beat.get("character_refs", [])
-        scene_refs = beat.get("scene_refs", char_refs)
-        no_refs = bool(beat.get("no_references", len(scene_refs) == 0))
+        char_refs = [str(c).upper() for c in (sb_b.get("character_refs") if isinstance(sb_b.get("character_refs"), list) else beat.get("character_refs", []))]
+        scene_refs = list(char_refs)
+        if loc_id not in scene_refs and shot_type != "illustrated_map":
+            scene_refs.append(loc_id)
+        if "STYLE_REF_01" not in scene_refs and len(scene_refs) < 2:
+            scene_refs.append("STYLE_REF_01")
+        no_refs = len(scene_refs) == 0
         has_char = len(char_refs) > 0
 
         char_clause = ""
         safe_char_clause = ""
         if has_char:
-            primary_char = char_by_id.get(char_refs[0])
-            if primary_char:
-                char_clause = f"Subject (@{primary_char['id']}): {primary_char['safe_physical_descriptor']}. "
-                safe_char_clause = f"Subject: {primary_char['safe_physical_descriptor']}. "
+            char_parts = []
+            safe_parts = []
+            for cid in char_refs[:2]:
+                ch = char_by_id.get(cid)
+                if ch:
+                    anchors = ch.get("identity_anchors")
+                    a_txt = ""
+                    if isinstance(anchors, dict) and anchors:
+                        a_txt = "; " + ", ".join(f"{v}" for v in anchors.values() if v)
+                    elif isinstance(anchors, list) and anchors:
+                        a_txt = "; " + ", ".join(str(v) for v in anchors if v)
+                    char_parts.append(f"@{ch['id']} ({ch['safe_physical_descriptor']}{a_txt})")
+                    safe_parts.append(f"{ch['safe_physical_descriptor']}{a_txt}")
+            if char_parts:
+                char_clause = f"Subject Reference ({', '.join(char_parts)}): maintain 100% identical face geometry, nose, brow, hair, facial hair, age, and exact wardrobe from reference sheet. "
+                safe_char_clause = f"Subject: {'; '.join(safe_parts)}. "
 
-        loc_ref_tag = f" (@{loc.get('id', beat['location_id'])})" if (not no_refs and beat["location_id"] in scene_refs) else ""
-        action, mood, temporal_or_layout, craft_spec, used_motifs = infer_visual_action(
+        style_ref_tag = " Matching @STYLE_REF_01 ink weight and cel-shading." if "STYLE_REF_01" in scene_refs else ""
+        loc_ref_tag = f" (@{loc.get('id', loc_id)})" if (not no_refs and loc_id in scene_refs) else ""
+        bespoke_action = str(sb_b.get("visual_action") or sb_b.get("visual_direction") or beat.get("visual_direction") or "").strip()
+        if bespoke_action.startswith("[DESCRIBE EXACT"):
+            bespoke_action = ""
+
+        inferred_action, mood, temporal_or_layout, craft_spec, used_motifs = infer_visual_action(
             beat["narration"], shot_type, niche_bible, lip_sync, is_video=is_video, beat_idx=idx,
             recently_used_motifs=recent_motifs[-4:],
         )
+        if bespoke_action:
+            action = bespoke_action
+            storyboard_directed_beats += 1
+            if has_char and not any(f"@{c}" in action for c in char_refs):
+                action = f"@{char_refs[0]} — {action}"
+        else:
+            action = inferred_action
+        if sb_b.get("lighting_mood") or beat.get("lighting_mood_override"):
+            mood = str(sb_b.get("lighting_mood") or beat.get("lighting_mood_override")).strip()
+
         if used_motifs:
             recent_motifs.extend(used_motifs)
+        if RECYCLED_FILLER_RE.search(action):
+            recycled_filler_count += 1
+        action_token_sets.append((int(beat["beat_index"]), _scene_action_tokens(action)))
+
         cam_move = staging["camera_video"] if is_video else staging["camera_image"]
         sub_clause = " Multi-beat flow: establish -> subtle push-in -> expressive beat." if (mode in ("10s", "15s") and is_video) else ""
         continuity_note = beat.get("visual_continuity_bridge", "")
         same_scene_cont = bool(beat.get("same_scene_continuity", False))
         same_scene_beat = beat.get("same_scene_as_beat")
         scene_anchor_clause = (
-            f" Matching lighting temperature, color grade, and room architecture of Beat {same_scene_beat:03d}."
+            f" Matching exact black ink line weight, two-tone cel shading, lighting temperature, and room architecture of Beat {same_scene_beat:03d}."
             if same_scene_cont and same_scene_beat
             else ""
         )
@@ -439,7 +565,7 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
         short_region = loc["region_era"].split("(")[0].strip()
         raw_prompt = (
             f"{beat['prompt_tag']} [{('VIDEO' if is_video else 'IMAGE')}|{mode}|{shot_type.upper()}|{style_key.upper()}] "
-            f"{style_lock}. "
+            f"{style_lock}.{style_ref_tag} "
             f"{char_clause}"
             f"Setting{loc_ref_tag}: {short_region}, {script_pkg['era_lock']}. "
             f"Scene: {action}.{sub_clause} "
@@ -466,7 +592,7 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
             expected_keyframe = f"{beat['beat_index']:03d}_scene_{beat['beat_index']:03d}_kf.png"
             raw_kf = (
                 f"#{beat['beat_index']:03d}_keyframe_{beat['beat_index']:03d} [KEYFRAME|{shot_type.upper()}|{style_key.upper()}] "
-                f"{style_lock}. "
+                f"{style_lock}.{style_ref_tag} "
                 f"{char_clause}"
                 f"Setting{loc_ref_tag}: {short_region}, {script_pkg['era_lock']}. "
                 f"Opening frame: {action}. "
@@ -483,6 +609,7 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
             {
                 "beat_index": beat["beat_index"],
                 "prompt_tag": beat["prompt_tag"],
+                "narration": beat["narration"],
                 "expected_filename": beat["expected_filename"],
                 "expected_keyframe": expected_keyframe,
                 "media_role": beat["media_role"],
@@ -495,9 +622,10 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
                 "character_refs": char_refs,
                 "scene_refs": scene_refs,
                 "no_references": no_refs,
-                "location_id": beat["location_id"],
+                "location_id": loc_id,
                 "same_scene_continuity": same_scene_cont,
                 "same_scene_as_beat": same_scene_beat,
+                "storyboard_directed": bool(bespoke_action),
                 "lens": staging["lens"],
                 "mood": mood,
                 "final_prompt": final_prompt,
@@ -512,6 +640,24 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
 
     gc.collect()
 
+    # Detect near-duplicate consecutive or recycled scene prompts
+    duplicate_pairs: List[List[int]] = []
+    for i in range(len(action_token_sets)):
+        bi, ti = action_token_sets[i]
+        if len(ti) < 4:
+            continue
+        for j in range(i + 1, min(len(action_token_sets), i + 8)):
+            bj, tj = action_token_sets[j]
+            if len(tj) < 4:
+                continue
+            sim = len(ti & tj) / max(1, len(ti | tj))
+            if sim >= 0.80:
+                duplicate_pairs.append([bi, bj])
+
+    ref_beats = [p for p in prompts if not p["no_references"] and p["scene_refs"]]
+    at_ref_ok = sum(1 for p in ref_beats if any(f"@{r}" in p["final_prompt"] for r in p["scene_refs"]))
+    at_ref_coverage = round(at_ref_ok / max(1, len(ref_beats)), 3) if ref_beats else 1.0
+
     # Build 4 High-CTR 16:9 Thumbnail Concepts using distinct psychological formulas matched to Niche + Style
     lead_char = script_pkg["character_bible"][0] if script_pkg.get("character_bible") else None
     lead_desc = lead_char["safe_physical_descriptor"] if lead_char else "intense documentary protagonist in period attire"
@@ -519,20 +665,24 @@ def build_prompt_pack(script_pkg: Dict[str, Any]) -> Dict[str, Any]:
     hero_prop = niche_bible["environment_props"].split(",")[0].strip()
 
     thumb_templates = [
-        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock}. Rule of Thirds thumbnail composition: dramatic chest-up close-up of {lead_id} ({lead_desc}) on right third staring forward with fierce guarded intensity; left third shows high-contrast symbolic focal scene of {hero_prop} illuminated by stark crimson-amber rim light; clean negative space for post-production headline. Palette: {niche_bible['color_grade']}. 3-layer depth, crisp mobile readability — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock}. Macro-foreground + deep-shadow split thumbnail: razor-sharp foreground close-up of {hero_prop} caught in glowing amber desk pool while {lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']}. Max 3 focal elements — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock}. High-mystery projector-cone thumbnail: silhouetted profile of {lead_id} ({lead_desc}) standing inside a sweeping warm spotlight beam slicing across dark slate backdrop toward glowing distant crisis skyline. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock}. Dual-lighting dramatic reveal thumbnail: intense 85mm close-up of {lead_id} ({lead_desc}) lit half in warm tungsten amber and half in cold midnight blue, atmospheric rain or dust drifting across foreground, razor-sharp eyes, clean uncluttered opposite third — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock}. Rule of Thirds thumbnail composition: dramatic chest-up close-up of @{lead_id} ({lead_desc}) on right third staring forward with fierce guarded intensity; left third shows high-contrast symbolic focal scene of {hero_prop} illuminated by stark crimson-amber rim light; clean negative space for post-production headline. Palette: {niche_bible['color_grade']}. 3-layer depth, crisp mobile readability — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock}. Macro-foreground + deep-shadow split thumbnail: razor-sharp foreground close-up of {hero_prop} caught in glowing amber desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']}. Max 3 focal elements — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock}. High-mystery projector-cone thumbnail: silhouetted profile of @{lead_id} ({lead_desc}) standing inside a sweeping warm spotlight beam slicing across dark slate backdrop toward glowing distant crisis skyline. Palette: {niche_bible['color_grade']} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock}. Dual-lighting dramatic reveal thumbnail: intense 85mm close-up of @{lead_id} ({lead_desc}) lit half in warm tungsten amber and half in cold midnight blue, atmospheric rain or dust drifting across foreground, razor-sharp eyes, clean uncluttered opposite third — {STRICT_NEGATIVE_GUARDS}",
     ]
 
     return {
-        "schema": "deepdoc-prompt-pack/v2",
+        "schema": "video-project-prompt-pack/v2",
         "topic": script_pkg["topic"],
         "niche": niche,
         "visual_style": style_key,
         "style_lock": style_lock,
         "mode": mode,
         "total_prompts": len(prompts),
+        "storyboard_directed_beats": storyboard_directed_beats,
+        "recycled_filler_count": recycled_filler_count,
+        "duplicate_scene_pairs": duplicate_pairs,
+        "at_reference_coverage": at_ref_coverage,
         "sanitizer_total_auto_fixes": total_auto_fixes,
         "zero_dummy_errors_verified": all(
             ("STRICTLY NO text" in p["final_prompt"])

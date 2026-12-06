@@ -1,13 +1,9 @@
 {
-  "manifest_version": 3,
-  "id": "deepdoc",
-  "name": "DeepDoc · Documentary & Ad Video Studio",
-  "version": "1.1.0",
-  "description": "Standalone AntiGem skill & Python production engine built primarily for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with CHAR_XX + LOC_XX reference locking, Smooth V-Zoom, mixed xfade transitions, 18 caption animations & 12-Gate QA — plus Brand Commercial & Product Ad production (9:16 + 16:9 dual masters, contoured transparent logo bugs, Whisper-synced Baloo 2 karaoke pills & low-SFX audio mix).",
   "author": "Dipesh Kr Yadav",
-  "icon": "icon.svg",
-  "skills": "skills",
+  "description": "Standalone AntiGem skill & Python production engine (v2.0.0 — Apple UI & AniDoc Consistency Edition) for multi-niche 2D/2.5D animated documentaries (45s–30m across Finance, Biography, History, Geopolitics, True Crime, Tech & Business) with STYLE_REF_01 + CHAR_XX/LOC_XX reference locking (parent_ref variants), full-body animation + 3:1 Video/Natural-Image cadence, Need-Based 30fps RGBA Apple UI / visionOS Frosted Glass Motion Graphics with live FFmpeg backdrop blur & snapSettle/softLand easing, Apple optical blur-focus captions, 16-Gate QA & Brand Commercial Ads (9:16 + 16:9 dual masters).",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "icon": "icon.svg",
+  "id": "deepdoc",
   "keywords": [
     "deepdoc",
     "documentary",
@@ -24,5 +20,9 @@
     "ffmpeg",
     "captions",
     "antigem-skill"
-  ]
+  ],
+  "manifest_version": 3,
+  "name": "DeepDoc · Documentary \u0026 Ad Video Studio",
+  "skills": "skills",
+  "version": "2.0.0"
 }

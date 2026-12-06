@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DeepDoc — Unified Documentary & Commercial Ad Backend CLI Orchestrator (v1.0.0).
+Video Project — Unified Multi-Niche Backend CLI Orchestrator (v1.3.0).
 
 Subcommands:
   setup            Initialize project workspace & DeepX Google Flow setup blueprint
@@ -28,20 +28,21 @@ from pathlib import Path
 from typing import Any, Dict
 
 from core.captions import CAPTION_STYLES, resolve_caption_style
+from core.consistency_audit import generate_consistency_contact_sheet
 from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, verify_downloaded_media
 from core.niches import list_niches, list_visual_styles
-from core.prompt_architect import build_prompt_pack
+from core.prompt_architect import build_prompt_pack, build_visual_storyboard_template
 from core.render_pipeline import build_master_timeline, execute_render, export_storyboard_preview_html, run_12_gate_qa
 from core.script_agent import run_script_agent
 from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, generate_voiceover, get_voice_provider_status
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
-STYLE_CHOICES = ["cinematic_2d", "vox_collage", "noir_dossier", "minimal_editorial", "photoreal_commercial"]
+STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "photoreal_commercial"]
+EDITORIAL_MODE_CHOICES = ["auto", "anidoc_cinema", "editorial_25d"]
 CAPTION_STYLE_CHOICES = list(CAPTION_STYLES.keys())
 EMOTION_CHOICES = list(EMOTION_MAP.keys())
 PROVIDER_CHOICES = list(VOICE_PROVIDERS)
 ALIGN_CHOICES = ["auto", "match", "acoustic", "whisper"]
-LANGUAGE_CHOICES = ["hindi", "hinglish", "nepali", "english"]
 
 
 def load_json(path: Path) -> Dict[str, Any]:
@@ -75,7 +76,7 @@ def resolve_manifest(path_str: str | None) -> Dict[str, Any]:
         Path(path_str) if path_str else None,
         DEFAULT_MANIFEST,
         Path(__file__).resolve().parent / "assets_manifest.json",
-        Path("skills/deepdoc/assets_manifest.json"),
+        Path("skills/video-project/assets_manifest.json"),
     ]
     for c in candidates:
         if c and c.exists():
@@ -110,12 +111,20 @@ def cmd_voice(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_optional_storyboard(proj: Path, explicit_path: str | None) -> Dict[str, Any] | None:
+    cand = Path(explicit_path) if explicit_path else (proj / "plans" / "visual_storyboard.json")
+    if cand and cand.exists():
+        return load_json(cand)
+    return None
+
+
 def cmd_script(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     script_text = Path(args.script).read_text(encoding="utf-8")
     default_vo_words = proj / "plans" / "vo_words.json"
     vo_words_path = Path(args.vo_words) if args.vo_words else (default_vo_words if default_vo_words.exists() else None)
     vo_words = load_json(vo_words_path) if vo_words_path else None
+    storyboard = _load_optional_storyboard(proj, getattr(args, "storyboard", None))
     pkg = run_script_agent(
         script_text=script_text,
         topic=args.topic or proj.name.replace("_", " ").title(),
@@ -123,10 +132,12 @@ def cmd_script(args: argparse.Namespace) -> int:
         mode=args.mode,
         language=args.language,
         aspect_ratio=args.aspect,
-        video_ratio=max(0.35, min(0.75, args.video_ratio)),
+        video_ratio=max(0.35, min(0.85, args.video_ratio)),
         vo_words=vo_words,  # type: ignore[arg-type]
         visual_style=args.style,
         video_model=args.video_model,
+        visual_storyboard=storyboard,
+        editorial_mode=getattr(args, "editorial_mode", "auto"),
     )
     out = proj / "plans" / "script_package.json"
     save_json(out, pkg)
@@ -134,20 +145,32 @@ def cmd_script(args: argparse.Namespace) -> int:
         f"[script] OK: niche={pkg['niche']} style={pkg['visual_style']} mode={pkg['mode']} beats={pkg['total_beats']} "
         f"words={pkg['total_words']} runtime={pkg['estimated_runtime_sec']}s "
         f"video={pkg['video_beats']} vzoom_img={pkg['vzoom_image_beats']} "
-        f"cutouts={pkg['cutout_evidence_count']} zero_loss={pkg['zero_narration_loss_verified']}"
+        f"motion_graphics={pkg['cutout_evidence_count']} storyboard={bool(storyboard)} zero_loss={pkg['zero_narration_loss_verified']}"
     )
     return 0 if pkg["zero_narration_loss_verified"] else 2
+
+
+def cmd_storyboard_template(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    tpl = build_visual_storyboard_template(pkg)
+    out = Path(args.output) if getattr(args, "output", None) else (proj / "plans" / "visual_storyboard.json")
+    save_json(out, tpl)
+    print(f"[storyboard-template] OK: beats={len(tpl['beats'])} chars={len(tpl['characters'])} locs={len(tpl['locations'])} out={out}")
+    return 0
 
 
 def cmd_prompts(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     pkg = load_json(proj / "plans" / "script_package.json")
-    pack = build_prompt_pack(pkg)
+    storyboard = _load_optional_storyboard(proj, getattr(args, "storyboard", None))
+    pack = build_prompt_pack(pkg, visual_storyboard=storyboard)
     out = proj / "plans" / "prompt_pack.json"
     save_json(out, pack)
     print(
         f"[prompts] OK: niche={pack['niche']} style={pack.get('visual_style', 'cinematic_2d')} "
-        f"prompts={pack['total_prompts']} thumbnails={len(pack['thumbnail_prompts'])} "
+        f"prompts={pack['total_prompts']} storyboard_directed={pack.get('storyboard_directed_beats', 0)}/{pack['total_prompts']} "
+        f"at_ref_cov={pack.get('at_reference_coverage', 1.0):.0%} recycled={pack.get('recycled_filler_count', 0)} "
         f"auto_fixes={pack['sanitizer_total_auto_fixes']} zero_dummy_errors={pack['zero_dummy_errors_verified']}"
     )
     return 0 if pack["zero_dummy_errors_verified"] else 2
@@ -166,6 +189,7 @@ def cmd_deepx_plan(args: argparse.Namespace) -> int:
         aspect_ratio=pkg["aspect_ratio"],
         clip_mode=pkg["mode"],
         environment_library=pkg.get("environment_library"),
+        style_anchor=pkg.get("style_anchor"),
     )
     out = proj / "plans" / "deepx_batch_plan.json"
     save_json(out, plan)
@@ -182,11 +206,23 @@ def cmd_verify_media(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     pkg = load_json(proj / "plans" / "script_package.json")
     res = verify_downloaded_media(pkg, proj / "media" / "clips")
+    cs = generate_consistency_contact_sheet(proj, pkg)
     print(
         f"[verify-media] expected={res['total_expected']} present={res['present_count']} "
-        f"missing={res['missing_count']} corrupt={res['corrupt_count']} ready={res['ready_for_render']}"
+        f"missing={res['missing_count']} corrupt={res['corrupt_count']} duplicates={res.get('duplicate_count', 0)} "
+        f"refs_locked={res.get('references_locked_file', False)} contact_sheet={cs.get('path') if cs.get('created') else 'none'} "
+        f"ready={res['ready_for_render']}"
     )
     return 0 if res["ready_for_render"] else 1
+
+
+def cmd_contact_sheet(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    out = Path(args.output) if getattr(args, "output", None) else None
+    cs = generate_consistency_contact_sheet(proj, pkg, output_path=out, max_beat_samples=getattr(args, "max_beats", 24))
+    print(f"[contact-sheet] {json.dumps(cs)}")
+    return 0 if cs.get("created") else 1
 
 
 def cmd_timeline(args: argparse.Namespace) -> int:
@@ -199,7 +235,7 @@ def cmd_timeline(args: argparse.Namespace) -> int:
     vo_words_arg = getattr(args, "vo_words", None)
     vo_words_path = Path(vo_words_arg) if vo_words_arg else (default_vo_words if default_vo_words.exists() else None)
     vo_words = load_json(vo_words_path) if vo_words_path else None
-    cap_style = resolve_caption_style(getattr(args, "caption_style", "vox_highlight"))
+    cap_style = resolve_caption_style(getattr(args, "caption_style", "cinema_clean"))
     timeline = build_master_timeline(
         script_pkg=pkg,
         prompt_pack=pack,
@@ -320,7 +356,7 @@ TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Documentary & Commercial Ad Backend CLI (v1.1.0)")
+    p = argparse.ArgumentParser(description="Video Project Multi-Niche Autopilot Engine Backend CLI (v1.4.0)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
@@ -335,7 +371,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_voice = sub.add_parser("voice")
     add_common(sp_voice)
     sp_voice.add_argument("--script", required=True)
-    sp_voice.add_argument("--language", default="hinglish", choices=LANGUAGE_CHOICES)
+    sp_voice.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
     sp_voice.add_argument("--voice", default="anuj", help=f"Voice alias ({', '.join(CARTESIA_VOICES.keys())}), Gemini voice (Charon/Kore/Puck), or provider UUID")
     sp_voice.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_voice.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
@@ -348,21 +384,29 @@ def build_parser() -> argparse.ArgumentParser:
     sp_script.add_argument("--topic", default=None)
     sp_script.add_argument("--niche", default="auto")
     sp_script.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
+    sp_script.add_argument("--editorial-mode", default="auto", choices=EDITORIAL_MODE_CHOICES)
     sp_script.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
-    sp_script.add_argument("--language", default="hinglish", choices=LANGUAGE_CHOICES)
+    sp_script.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
     sp_script.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
-    sp_script.add_argument("--video-ratio", type=float, default=0.65)
+    sp_script.add_argument("--video-ratio", type=float, default=0.75)
     sp_script.add_argument("--video-model", default=None)
     sp_script.add_argument("--vo-words", default=None)
+    sp_script.add_argument("--storyboard", default=None)
     sp_script.set_defaults(func=cmd_script)
+
+    sp_sbt = sub.add_parser("storyboard-template")
+    add_common(sp_sbt)
+    sp_sbt.add_argument("--output", default=None)
+    sp_sbt.set_defaults(func=cmd_storyboard_template)
 
     sp_prompts = sub.add_parser("prompts")
     add_common(sp_prompts)
+    sp_prompts.add_argument("--storyboard", default=None)
     sp_prompts.set_defaults(func=cmd_prompts)
 
     sp_dx = sub.add_parser("deepx-plan")
     add_common(sp_dx)
-    sp_dx.add_argument("--generation-mode", default="agent", choices=["agent", "standard"])
+    sp_dx.add_argument("--generation-mode", default="standard", choices=["agent", "standard"])
     sp_dx.add_argument("--flow-project-id", default=None)
     sp_dx.set_defaults(func=cmd_deepx_plan)
 
@@ -370,13 +414,19 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_vm)
     sp_vm.set_defaults(func=cmd_verify_media)
 
+    sp_csheet = sub.add_parser("contact-sheet")
+    add_common(sp_csheet)
+    sp_csheet.add_argument("--output", default=None)
+    sp_csheet.add_argument("--max-beats", type=int, default=24)
+    sp_csheet.set_defaults(func=cmd_contact_sheet)
+
     sp_tl = sub.add_parser("timeline")
     add_common(sp_tl)
     sp_tl.add_argument("--manifest", default=None)
     sp_tl.add_argument("--preset", default="1080p", choices=["turbo", "fast", "1080p", "4k"])
     sp_tl.add_argument("--vo-audio", default=None)
     sp_tl.add_argument("--vo-words", default=None)
-    sp_tl.add_argument("--caption-style", default="vox_highlight", choices=CAPTION_STYLE_CHOICES)
+    sp_tl.add_argument("--caption-style", default="cinema_clean", choices=CAPTION_STYLE_CHOICES)
     sp_tl.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
     sp_tl.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
     sp_tl.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
@@ -410,22 +460,24 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--topic", default=None)
     sp_auto.add_argument("--niche", default="auto")
     sp_auto.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
+    sp_auto.add_argument("--editorial-mode", default="auto", choices=EDITORIAL_MODE_CHOICES)
     sp_auto.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
-    sp_auto.add_argument("--language", default="hinglish", choices=LANGUAGE_CHOICES)
+    sp_auto.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
     sp_auto.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
-    sp_auto.add_argument("--video-ratio", type=float, default=0.65)
+    sp_auto.add_argument("--video-ratio", type=float, default=0.75)
     sp_auto.add_argument("--video-model", default=None)
     sp_auto.add_argument("--vo-words", default=None)
+    sp_auto.add_argument("--storyboard", default=None)
     sp_auto.add_argument("--with-voice", action="store_true")
     sp_auto.add_argument("--voice", default="anuj")
     sp_auto.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_auto.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
     sp_auto.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
-    sp_auto.add_argument("--generation-mode", default="agent", choices=["agent", "standard"])
+    sp_auto.add_argument("--generation-mode", default="standard", choices=["agent", "standard"])
     sp_auto.add_argument("--flow-project-id", default=None)
     sp_auto.add_argument("--manifest", default=None)
     sp_auto.add_argument("--preset", default="1080p", choices=["turbo", "fast", "1080p", "4k"])
-    sp_auto.add_argument("--caption-style", default="vox_highlight", choices=CAPTION_STYLE_CHOICES)
+    sp_auto.add_argument("--caption-style", default="cinema_clean", choices=CAPTION_STYLE_CHOICES)
     sp_auto.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
     sp_auto.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
     sp_auto.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)

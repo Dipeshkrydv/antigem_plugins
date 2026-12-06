@@ -32,8 +32,8 @@ MODE_SPECS: Dict[str, Dict[str, Any]] = {
 WPM_BY_LANG: Dict[str, float] = {
     "hindi": 195.0,
     "hinglish": 195.0,
-    "nepali": 185.0,
     "english": 160.0,
+    "nepali": 195.0,
 }
 
 ACT_MAP = [
@@ -85,8 +85,13 @@ DATE_REGEX = re.compile(
 )
 
 METRIC_REGEX = re.compile(
-    r"(?:₹|\$|€|£)?\s?\d[\d,\.]*\s*(?:crore|lakh|billion|million|trillion|thousand|percent|%|hours|ghanton|days|din|years|saal|km|feet|meters)\b",
+    r"(?:₹|\$|€|£)?\s?\d[\d,\.]*\s*(?:crore|lakh|billion|million|trillion|thousand|percent|%|hours|ghanton|days|din|years|saal|sq\.?\s*ft|km|feet|meters|करोड़|लाख|हज़ार|हजार|मिलियन|बिलियन|साल|प्रतिशत|स्क्वायर\s*फीट)\b"
+    r"|(?:₹|\$|€|£)\s?\d[\d,\.]*\s*(?:M|B|K|Cr|L)?\b",
     re.IGNORECASE,
+)
+
+HINDI_DATE_REGEX = re.compile(
+    r"(?:\d{1,2}\s+(?:जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)\s+\d{4}|(?:18|19|20)\d{2})"
 )
 
 PROPER_NOUN_REGEX = re.compile(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\b")
@@ -187,11 +192,6 @@ def is_dialogue_beat(text: str) -> bool:
 def detect_region_and_era(script_text: str, niche: str) -> Tuple[str, str]:
     low = script_text.lower()
     if any(k in low for k in (
-        "nepal", "kathmandu", "lalitpur", "koteshwor", "balkumari", "pokhara",
-        "नेपाल", "काठमाडौं", "ललितपुर", "कोटेश्वर", "बालकुमारी", "पोखरा", "छतबाट", "सुरक्षित",
-    )):
-        region = "Nepal / Kathmandu Valley (authentic Nepali residential & urban architecture, signage, and Himalayan valley atmosphere)"
-    elif any(k in low for k in (
         "mumbai", "delhi", "india", "rupaye", "crore", "rbi", "siachen", "dalal",
         "calcutta", "kolkata", "bengaluru", "bharat", "मुंबई", "दिल्ली", "भारत",
         "रुपये", "रुपए", "करोड़", "लाख", "यूपीआई", "पैसा", "पैसे", "जेब", "खाते",
@@ -215,6 +215,38 @@ def detect_region_and_era(script_text: str, niche: str) -> Tuple[str, str]:
     return region, decade
 
 
+def build_style_anchor(
+    niche: str,
+    region: str,
+    era: str,
+    style_profile: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Build Pass-1 Master Style Anchor (STYLE_REF_01) locking identical pen linework & cel shading across 100% of beats."""
+    bible = get_niche_bible(niche)
+    sp = style_profile or {}
+    style_lock = sp.get("style_lock", "")
+    anchor_cue = sp.get(
+        "style_anchor_cue",
+        "Master 2D Graphic-Novel Ink & Cel-Shading Style Anchor: uniform crisp 2px black ink contours, clean two-tone matte cel shading",
+    )
+    prompt = (
+        f"STYLE_REF_01 master art-direction reference sheet — {anchor_cue}. "
+        f"Style Lock: {style_lock}. "
+        f"Setting mood showcase: {region.split('(')[0].strip()}, {era}, featuring atmospheric architecture, "
+        f"period props ({bible['environment_props'].split(',')[0].strip()}), and natural lighting contrast "
+        f"({bible['lighting_signature']}). Color grade: {bible['color_grade']}. "
+        f"No main protagonist close-up — pure master ink-weight, cel-shading, and color-palette calibration frame — "
+        f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY uniform 2D cel-shaded graphic-novel ink illustration, "
+        f"NEVER photorealistic photo, NEVER soft oil painting, NEVER 3D CGI"
+    )
+    return {
+        "id": "STYLE_REF_01",
+        "handle": "STYLE_REF_01",
+        "name": "Master Ink & Cel-Shading Style Anchor",
+        "prompt": prompt,
+    }
+
+
 def build_character_bible(
     script_text: str,
     niche: str,
@@ -223,20 +255,53 @@ def build_character_bible(
     custom_characters: Optional[List[Dict[str, Any]]] = None,
     style_profile: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
-    """Build locked Character Bible (CHAR_01..N) with real-name safety descriptors & style-locked turnaround prompts."""
-    if custom_characters:
-        return custom_characters
-
+    """Build locked Character Bible (CHAR_01..N + age/outfit variants) with identity anchors & strict 2D turnaround prompts."""
     bible = get_niche_bible(niche)
     style_turnaround = (style_profile or {}).get(
         "turnaround_style",
-        "Portrait-Office semi-realistic 2D illustrated documentary style with crisp tonal linework",
+        "consistent 2D graphic-novel character turnaround sheet with uniform crisp black ink outlines (1.5-2.5px) and clean two-tone cel shading (strictly 2D illustration, NEVER photorealistic photo)",
     )
+    if custom_characters:
+        enriched: List[Dict[str, Any]] = []
+        for idx, c in enumerate(custom_characters):
+            cid = str(c.get("id") or f"CHAR_{idx + 1:02d}").upper()
+            parent_ref = str(c.get("parent_ref") or "").upper().strip() or None
+            anchors = c.get("identity_anchors")
+            anchor_clause = ""
+            if isinstance(anchors, dict) and anchors:
+                anchor_clause = " Identity Lock: " + "; ".join(f"{k}: {v}" for k, v in anchors.items() if v) + "."
+            elif isinstance(anchors, list) and anchors:
+                anchor_clause = " Identity Lock: " + "; ".join(str(x) for x in anchors if x) + "."
+            desc = c.get("safe_physical_descriptor") or c.get("description") or c.get("wardrobe_default") or f"{c.get('name', cid)}, {era}"
+            parent_note = f" Age/outfit variant derived directly from @{parent_ref} — preserve 100% identical bone structure, nose, brow, eyes, and facial identity." if parent_ref else ""
+            turnaround = c.get("turnaround_prompt") or (
+                f"Character turnaround reference sheet (Front View, Three-Quarter View, Side Profile, Close-Up Portrait) "
+                f"in {style_turnaround} matching @STYLE_REF_01: {desc}.{anchor_clause}{parent_note} "
+                f"Lighting: {bible['lighting_signature']}. Color grade: {bible['color_grade']}. "
+                f"Clean neutral slate studio backdrop, 100% consistent facial structure, hair, ink line weight, and exact wardrobe across all 4 angles — "
+                f"STRICTLY NO text, NO labels, NO letters, STRICTLY 2D cel-shaded graphic-novel ink illustration, NEVER photorealistic photo, NEVER live-action, NEVER plastic 3D"
+            )
+            enriched.append({
+                "id": cid,
+                "handle": cid,
+                "name": c.get("name", cid),
+                "aliases": c.get("aliases", []),
+                "role": c.get("role", "Documentary Subject"),
+                "ethnicity_lock": c.get("ethnicity_lock", region.split("(")[0].strip()),
+                "era_lock": c.get("era_lock", era),
+                "safe_physical_descriptor": desc,
+                "identity_anchors": anchors or {},
+                "parent_ref": parent_ref,
+                "wardrobe_default": c.get("wardrobe_default", desc),
+                "turnaround_prompt": turnaround,
+            })
+        return enriched
+
     found_names: List[str] = []
     for match in PROPER_NOUN_REGEX.findall(script_text):
         if _is_likely_person_name(match) and match not in found_names:
             found_names.append(match)
-        if len(found_names) >= 3:
+        if len(found_names) >= 4:
             break
 
     is_south_asian = "south asian" in region.lower() or "india" in region.lower()
@@ -256,13 +321,6 @@ def build_character_bible(
         if i < len(found_names):
             real_name = found_names[i]
             role_title, phys = _infer_char_context(script_text, real_name, i)
-        elif i == 0 and any(k in low for k in ("app", "phone", "subscription", "trial", "brain", "dopamine", "स्मार्टफोन", "ट्रायल", "जेब", "दिमाग", "फोन", "ऐप", "ऑटो")):
-            role_title = "Relatable Urban Consumer"
-            real_name = role_title
-            phys = (
-                "late 20s man, expressive dark eyes, neatly tousled dark hair, wearing a charcoal zip-hoodie "
-                "over a muted olive crew-neck t-shirt, clean watch on left wrist"
-            )
         else:
             real_name = f"Subject {i + 1}"
             role_title, phys = _infer_char_context(script_text, real_name, i)
@@ -274,13 +332,14 @@ def build_character_bible(
             f"in {style_turnaround}: {safe_descriptor}. "
             f"Lighting: {bible['lighting_signature']}. Color grade: {bible['color_grade']}. "
             f"Clean neutral slate studio backdrop, consistent facial structure and exact wardrobe across all 4 angles — "
-            f"STRICTLY NO text, NO labels, NO letters, NOT photorealistic photo, NOT plastic 3D, NOT generic Western features, NOT flat vector"
+            f"STRICTLY NO text, NO labels, NO letters, STRICTLY 2D illustrated documentary art, NOT photorealistic photo, NOT live-action, NOT plastic 3D, NOT flat vector"
         )
         characters.append(
             {
                 "id": cid,
                 "handle": cid,
                 "name": real_name,
+                "aliases": [],
                 "role": role_title,
                 "ethnicity_lock": ethnicity,
                 "era_lock": era,
@@ -298,12 +357,42 @@ def build_environment_library(
     region: str,
     era: str,
     style_profile: Optional[Dict[str, Any]] = None,
+    custom_locations: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     bible = get_niche_bible(niche)
     style_env = (style_profile or {}).get(
         "environment_style",
-        "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer depth",
+        "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer 2.5D depth (strictly 2D illustration, NOT live-action)",
     )
+    if custom_locations:
+        enriched_locs: List[Dict[str, Any]] = []
+        for idx, loc in enumerate(custom_locations):
+            lid = str(loc.get("id") or f"LOC_{idx + 1:02d}").upper()
+            parent_ref = str(loc.get("parent_ref") or "").upper().strip() or None
+            name = loc.get("name", f"Location {idx + 1}")
+            reg_era = loc.get("region_era") or f"{name}, {era}"
+            lighting = loc.get("lighting") or bible["lighting_signature"]
+            props = loc.get("props") or bible["environment_props"]
+            palette = loc.get("palette") or bible["color_grade"]
+            parent_note = f" Time/weather variant of @{parent_ref} — preserve 100% identical architecture, courtyard layout, rooflines, and landmarks while changing lighting/weather." if parent_ref else ""
+            est = loc.get("establishing_prompt") or (
+                f"{lid} master establishing location plate in {style_env} matching @STYLE_REF_01: "
+                f"{reg_era}.{parent_note} Lighting: {lighting}. Color grade: {palette}. "
+                f"Key props: {props}. Empty architectural/environmental scene with NO people — "
+                f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY 2D cel-shaded graphic-novel ink illustration, NEVER photorealistic photo, NEVER live-action"
+            )
+            enriched_locs.append({
+                "id": lid,
+                "handle": lid,
+                "name": name,
+                "region_era": reg_era,
+                "lighting": lighting,
+                "props": props,
+                "palette": palette,
+                "parent_ref": parent_ref,
+                "establishing_prompt": est,
+            })
+        return enriched_locs
     low = script_text.lower()
     place_keywords = ("house", "parliament", "bank", "exchange", "court", "ministry", "street", "delhi", "mumbai", "bombay", "york", "valley", "palace", "station", "tower", "vault", "bureau", "hospital", "university")
     script_places: List[str] = []
@@ -408,12 +497,12 @@ def slice_words_zero_loss(words: List[str], target_words: int) -> List[List[str]
 
 
 def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], clip_sec: float) -> List[List[str]]:
-    """Slice words using real VO word timestamps so every beat stays strictly within [0.72*clip_sec, 1.32*clip_sec]."""
+    """Slice words using real VO word timestamps so beats align to COMPLETE spoken thoughts/clauses within [0.68*clip_sec, 1.38*clip_sec]."""
     chunks: List[List[str]] = []
     n = len(words)
     i = 0
-    min_d = clip_sec * 0.74
-    max_d = clip_sec * 1.30
+    min_d = clip_sec * 0.68
+    max_d = clip_sec * 1.38
     total_end = float(vo_words[min(n, len(vo_words)) - 1].get("end", clip_sec))
 
     while i < n:
@@ -443,11 +532,13 @@ def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], cl
                 next_gap = (float(vo_words[end].get("start", end_t)) - end_t) if end < len(vo_words) else 0.0
                 if w.endswith((".", "!", "?", "।", ";", "—")):
                     punct_rank = 0
-                elif w.endswith((",", ":")) or next_gap >= 0.16:
+                elif w.endswith((",", ":")) or next_gap >= 0.18:
                     punct_rank = 1
-                else:
+                elif next_gap >= 0.10:
                     punct_rank = 2
-                candidates.append((punct_rank, diff - (0.20 if next_gap >= 0.14 else 0.0), end))
+                else:
+                    punct_rank = 3
+                candidates.append((punct_rank, diff - (0.28 if next_gap >= 0.16 else 0.0), end))
             elif dur > max_d:
                 break
 
@@ -499,9 +590,9 @@ def choose_shot_type(text: str, idx: int, portrait_streak: int) -> str:
     return cand
 
 
-# Ultra-minimal cutout discipline: >90% of documentary stays pure clean video & Smooth V-Zoom art
-MIN_CUTOUT_BEAT_GAP = 10
-MIN_CUTOUT_SEC_GAP = 36.0
+# Rich, balanced 2.5D Documentary Motion Graphics pacing (~28%–45% of beats, breathing cleanly every 2–3 beats)
+MIN_CUTOUT_BEAT_GAP = 3
+MIN_CUTOUT_SEC_GAP = 9.0
 
 
 def classify_story_beat_role(act_num: int, idx: int, total_beats: int, text: str, dialogue: bool) -> Tuple[str, str]:
@@ -548,65 +639,195 @@ def detect_evidence_cutout(
     last_cutout_sec: float,
     cutout_count_so_far: int,
     design_rotation: Optional[List[str]] = None,
+    act_changed: bool = False,
+    act_label: str = "",
+    introduced_char: Optional[Dict[str, Any]] = None,
+    storyboard_mg: Optional[Dict[str, Any]] = None,
+    editorial_mode: str = "editorial_25d",
 ) -> Optional[Dict[str, Any]]:
     """
-    ULTRA-SPARSE minimal cutout highlight selector with rotating editorial card designs:
-      - NEVER clutters the video; >= 92% of beats have ZERO cutouts so video prompts shine
-      - Minimum 10 beats AND 36 seconds between cutouts, hard-capped at max(1, total_beats // 12)
-      - Rotates across 4 distinct editorial card designs: polaroid_pin, redacted_dossier, metric_badge, newspaper_strip
+    2.5D Documentary Motion Graphics & Cutout Scheduler (~28%–45% of beats):
+      - Honors explicit LLM-authored `storyboard_mg` first (exact stats, charts, comparisons, lower thirds)
+      - Auto-schedules Chapter Cards on Act shifts, Lower-Third Subject IDs on first character appearance,
+        Stat Callouts & Growth Charts on numbers/compounding, Comparison Cards on contrast beats,
+        Timeline Milestones on dates, and Vox Quote Highlights / Evidence Cutouts on revelations
+      - Rotates designs & positions (`top_right`, `top_left`, `bottom_left`, `top_center`) so every
+        scene feels like a cohesive, broadcast-grade 2.5D animated documentary with zero clutter
     """
-    if total_beats < 8 or idx <= 2 or idx >= total_beats - 1:
-        return None
-    max_cutouts = max(1, total_beats // 12)
-    if cutout_count_so_far >= max_cutouts:
-        return None
-    if (idx - last_cutout_beat) < MIN_CUTOUT_BEAT_GAP or (start_sec - last_cutout_sec) < MIN_CUTOUT_SEC_GAP:
-        return None
-
-    low = text.lower()
     cutout_cfg = niche_bible["cutout_style"]
-    metric = METRIC_REGEX.search(text)
-    date_hit = DATE_REGEX.search(text)
-    designs = design_rotation or ["polaroid_pin", "redacted_dossier", "metric_badge", "newspaper_strip"]
+    anim_cycle = ("slide_fade_up", "slide_up_slow", "fade_in", "slide_fade_up")
+    designs = design_rotation or [
+        "stat_callout", "lower_third_subject", "polaroid_pin", "comparison_card",
+        "growth_chart", "newspaper_strip", "timeline_milestone", "quote_highlight", "redacted_dossier",
+    ]
     next_design = designs[cutout_count_so_far % len(designs)]
 
-    def make_card(c_type: str, label: str, headline: str, excerpt: str, preferred: str) -> Dict[str, Any]:
-        chosen_design = preferred if (cutout_count_so_far == 0 or preferred != designs[(cutout_count_so_far - 1) % len(designs)]) else next_design
-        anim_cycle = ("slide_fade_up", "fade_in", "slide_up_slow", "fade_in")
-        return {
-            "type": c_type,
-            "design": chosen_design,
-            "anim": anim_cycle[cutout_count_so_far % len(anim_cycle)],
-            "label": label,
-            "headline": headline,
-            "excerpt": excerpt,
-            "position": "top_right",
-            "accent_hex": cutout_cfg["accent_hex"],
-            "highlight_hex": cutout_cfg["highlight_hex"],
-            "card_bg": cutout_cfg["card_bg"],
-            "card_ink": cutout_cfg["card_ink"],
-            "sfx_cue": "cutout_highlight_soft",
-        }
-
-    def _clean_excerpt(raw_txt: str, limit: int = 52) -> str:
+    def _clean_excerpt(raw_txt: str, limit: int = 58) -> str:
         s = re.sub(r"\s+", " ", raw_txt.strip())
         if len(s) <= limit:
             return s
         return s[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "..."
 
-    if any(k in low for k in ("front-page", "newspaper", "headline", "photograph", "photo", "published", "magazine", "times of india", "cover story", "अखबार", "पर्चियां", "रसीद")):
-        head = "TIMES OF INDIA" if "times of india" in low else ("FRONT-PAGE EXPOSÉ" if "front-page" in low else ("BILLING RECORD" if any(k in low for k in ("पर्चियां", "रसीद")) else "ARCHIVAL PRESS"))
-        return make_card("archival_photo", "ARCHIVAL PRESS", head, _clean_excerpt(text), "newspaper_strip")
-    if metric and act_num in (2, 3, 4, 5):
-        return make_card("metric_callout", cutout_cfg["header_label"], metric.group(0).strip().upper(), _clean_excerpt(text, 46), "metric_badge")
-    if any(k in low for k in ("सोलह हजार", "दो हजार", "करोड़", "लाख", "80%", "16,000", "₹199")) and act_num in (2, 3, 4, 5):
-        m_lbl = "80% | ₹16,000+" if ("80%" in low or "सोलह हजार" in low) else ("₹2,000 CONTRAST" if "दो हजार" in low else "KEY METRIC")
-        return make_card("metric_callout", cutout_cfg["header_label"], m_lbl, _clean_excerpt(text, 46), "metric_badge")
-    if date_hit and act_num in (3, 4, 5):
-        return make_card("date_highlight", "TURNING POINT", date_hit.group(0).strip().upper(), _clean_excerpt(text, 46), "polaroid_pin")
-    if any(k in low for k in ("secret", "classified", "leaked", "audit", "cbi", "dossier", "missing", "mismatch", "fake", "seize", "छिपा", "जाल", "जांच", "सबूत")):
-        head = "AUDIT MISMATCH" if ("audit" in low or "mismatch" in low) else ("CBI SEIZURE" if "cbi" in low else ("HIDDEN PATTERN" if "छिपा" in low or "जाल" in low else "KEY RECORD"))
-        return make_card("document_excerpt", cutout_cfg["header_label"], head, _clean_excerpt(text, 48), "redacted_dossier")
+    def make_card(
+        c_type: str,
+        label: str,
+        headline: str,
+        excerpt: str,
+        design: str,
+        position: Optional[str] = None,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        default_pos = (
+            "center" if design == "anidoc_era_title"
+            else ("bottom_left" if design in ("lower_third_subject", "anidoc_corner_tag")
+                  else ("bottom_center" if design == "anidoc_floating_name"
+                        else ("full_frame" if design == "camcorder_hud"
+                              else ("top_left" if design == "chapter_card"
+                                    else ("top_right" if cutout_count_so_far % 2 == 0 else "top_left")))))
+        )
+        return {
+            "type": c_type,
+            "design": design,
+            "anim": "fade_in" if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "camcorder_hud") else anim_cycle[cutout_count_so_far % len(anim_cycle)],
+            "label": label,
+            "headline": headline,
+            "excerpt": excerpt,
+            "position": position or default_pos,
+            "accent_hex": cutout_cfg["accent_hex"],
+            "highlight_hex": cutout_cfg["highlight_hex"],
+            "card_bg": cutout_cfg["card_bg"],
+            "card_ink": cutout_cfg["card_ink"],
+            "sfx_cue": "cutout_highlight_soft",
+            **({"extra": extra} if extra else {}),
+        }
+
+    # 1. Explicit LLM Storyboard Motion Graphic always wins (including explicit {"design": "none"} suppression)
+    if isinstance(storyboard_mg, dict):
+        if storyboard_mg.get("design") in ("none", "off", "false"):
+            return None
+        if storyboard_mg.get("design"):
+            return make_card(
+                c_type=storyboard_mg.get("type", "motion_graphic"),
+                label=str(storyboard_mg.get("label") or ("" if str(storyboard_mg.get("design")).startswith("anidoc_") else cutout_cfg["header_label"])),
+                headline=str(storyboard_mg.get("headline") or ""),
+                excerpt=str(storyboard_mg.get("excerpt") or ""),
+                design=str(storyboard_mg.get("design")),
+                position=storyboard_mg.get("position"),
+                extra=storyboard_mg.get("extra"),
+            )
+
+    if total_beats < 4:
+        return None
+    is_anidoc_clean = editorial_mode == "anidoc_cinema"
+    max_graphics = max(2, int(math.floor(total_beats * (0.28 if is_anidoc_clean else 0.32))))
+    if cutout_count_so_far >= max_graphics:
+        return None
+
+    # Strictly need-based triggers: only add motion graphics when narration has a real metric, calc, contrast, date, or milestone
+    low = text.lower()
+    metric = METRIC_REGEX.search(text)
+    date_hit = DATE_REGEX.search(text) or HINDI_DATE_REGEX.search(text)
+
+    has_calc = any(
+        k in low
+        for k in (
+            "per month", "every month", "times", "multiply", "divided", "total", "equals", "totaled",
+            "formula", "calculate", "calculation", "profit", "loss", "margin", "ratio", "cycles",
+            "हर महीने", "कुल", "हिसाब", "गुणा", "नुकसान", "मुनाफा", "ब्याज", "×", "=",
+        )
+    )
+    has_revelation = any(
+        k in low
+        for k in (
+            "golden rule", "key lesson", "core truth", "turning point", "never forget",
+            "most important", "real secret", "सबसे बड़ा सच", "असली राज", "निष्कर्ष",
+        )
+    )
+    has_chart_cue = any(k in low for k in ("compounding", "कंपाउंडिंग", "growth", "exponential", "doubled", "billion", "मिलियन", "करोड़", "interest", "return", "chart", "surge", "rally"))
+    has_contrast_cue = any(k in low for k in (" vs ", "versus", "लेकिन", "जबकि", "दूसरी तरफ", "opposite", "rich vs", "wealthy", "अंतर", "फर्क"))
+    has_strong_data_need = bool((has_calc and metric) or metric or has_chart_cue or has_contrast_cue)
+
+    if is_anidoc_clean and idx == 0 and date_hit:
+        return make_card("era_title", "", date_hit.group(0).strip().upper(), "", "anidoc_era_title", position="center")
+
+    # Only emit chapter openers on long-form documentaries (>= 18 beats) when beat has no higher-priority data graphic
+    if act_changed and total_beats >= 18 and act_num in (1, 3, 5) and not has_strong_data_need and (idx - last_cutout_beat) >= 2 and (start_sec - last_cutout_sec) >= 8.0:
+        clean_act = act_label.split(":", 1)[-1].strip() if ":" in act_label else act_label
+        if is_anidoc_clean:
+            if date_hit:
+                return make_card("era_title", clean_act.upper(), date_hit.group(0).strip().upper(), "", "anidoc_era_title", position="center")
+            return make_card("era_title", f"CHAPTER 0{act_num}", clean_act.upper(), "", "anidoc_era_title", position="center")
+        return make_card("chapter_opener", f"CHAPTER 0{act_num}", clean_act.upper(), "", "chapter_card", position="top_left")
+
+    if introduced_char and idx >= 1 and (idx - last_cutout_beat) >= 2:
+        c_name = str(introduced_char.get("name") or introduced_char.get("id"))
+        c_role = str(introduced_char.get("role") or "Documentary Subject")
+        if c_name.lower() not in ("subject 1", "subject 2", "protagonist / central figure"):
+            if is_anidoc_clean:
+                return make_card("subject_id", "", c_name, "", "anidoc_floating_name", position="bottom_center")
+            return make_card("subject_id", c_role.upper(), c_name, c_role, "lower_third_subject", position="bottom_left")
+
+    if idx == 0 or idx >= total_beats - 1:
+        return None
+    if (idx - last_cutout_beat) < MIN_CUTOUT_BEAT_GAP or (start_sec - last_cutout_sec) < MIN_CUTOUT_SEC_GAP:
+        return None
+
+    if is_anidoc_clean:
+        if has_calc and metric:
+            return make_card("calculation", "Visual Breakdown", metric.group(0).strip(), _clean_excerpt(text, 48), "calculation_visual", position="bottom_center")
+        if metric and "%" in metric.group(0):
+            return make_card("kpi_ring", cutout_cfg["header_label"], metric.group(0).strip(), _clean_excerpt(text, 48), "apple_kpi_ring", position="top_right")
+        if metric:
+            return make_card("metric_counter", cutout_cfg["header_label"], metric.group(0).strip(), _clean_excerpt(text, 48), "number_counter", position="top_right")
+        if date_hit:
+            return make_card("corner_tag", "", date_hit.group(0).strip(), "", "anidoc_corner_tag", position="bottom_left")
+        if has_revelation:
+            return make_card("spotlight_insight", "Key Takeaway", _clean_excerpt(text, 34), _clean_excerpt(text, 56), "particle_highlight", position="bottom_center")
+        return None
+
+    if has_calc and metric:
+        return make_card("calculation", "Visual Calculation", metric.group(0).strip(), _clean_excerpt(text, 48), "calculation_visual", position="bottom_center")
+
+    if has_chart_cue:
+        hero = metric.group(0).strip() if metric else "Compounding Curve"
+        return make_card("data_chart", "Data Visualization", hero, _clean_excerpt(text, 48), "animated_growth_chart", position="top_right")
+
+    if has_contrast_cue:
+        return make_card(
+            "comparison",
+            "Key Contrast",
+            _clean_excerpt(text, 42),
+            _clean_excerpt(text, 54),
+            "animated_comparison",
+            position="bottom_center",
+            extra={
+                "left_title": "Surface",
+                "left_value": _clean_excerpt(text, 28),
+                "right_title": "Reality",
+                "right_value": "Hidden Truth",
+            },
+        )
+
+    if metric and "%" in metric.group(0):
+        return make_card("kpi_ring", cutout_cfg["header_label"], metric.group(0).strip(), _clean_excerpt(text, 52), "apple_kpi_ring", position="top_right")
+
+    if metric:
+        return make_card("metric_counter", cutout_cfg["header_label"], metric.group(0).strip(), _clean_excerpt(text, 52), "number_counter", position="top_right")
+
+    if date_hit:
+        return make_card("date_highlight", "Timeline Milestone", date_hit.group(0).strip(), _clean_excerpt(text, 52), "animated_timeline", position="bottom_center")
+
+    if any(k in low for k in ("front-page", "newspaper", "headline", "photograph", "photo", "published", "magazine", "times of india", "cover story", "अखबार", "पर्चियां", "रसीद", "वसीयत")):
+        head = "Times of India" if "times of india" in low else ("Front-Page Exposé" if "front-page" in low else ("Archival Record" if "वसीयत" in low else "Archival Press"))
+        return make_card("archival_photo", "Archival Press", head, _clean_excerpt(text, 54), "apple_notification", position="top_center")
+
+    if any(k in low for k in ("secret", "classified", "leaked", "audit", "cbi", "dossier", "missing", "mismatch", "fake", "seize", "छिपा", "जाल", "जांच", "सबूत", "bankrupt", "दिवालिया")):
+        head = "Audit Mismatch" if ("audit" in low or "mismatch" in low) else ("Bankruptcy Record" if ("bankrupt" in low or "दिवालिया" in low) else "Case Exhibit")
+        return make_card("document_excerpt", cutout_cfg["header_label"], head, _clean_excerpt(text, 54), "redacted_dossier")
+
+    if has_revelation:
+        return make_card("key_insight", "Key Takeaway", _clean_excerpt(text, 34), _clean_excerpt(text, 58), "particle_highlight", position="bottom_center")
+
     return None
 
 
@@ -638,11 +859,13 @@ def run_script_agent(
     mode: str = "4s",
     language: str = "hinglish",
     aspect_ratio: str = "16:9",
-    video_ratio: float = 0.65,
+    video_ratio: float = 0.75,
     vo_words: Optional[List[Dict[str, Any]]] = None,
     custom_characters: Optional[List[Dict[str, Any]]] = None,
     visual_style: str = "cinematic_2d",
     video_model: Optional[str] = None,
+    visual_storyboard: Optional[Dict[str, Any]] = None,
+    editorial_mode: str = "auto",
 ) -> Dict[str, Any]:
     """Full Script & Story Production Agent: returns structured Story Bible + Zero-Loss Beat Ledger."""
     if mode not in MODE_SPECS:
@@ -650,13 +873,27 @@ def run_script_agent(
     if language not in WPM_BY_LANG:
         raise ValueError(f"Unsupported language: {language}")
 
+    sb = visual_storyboard or {}
+    sb_chars = custom_characters or sb.get("characters") or sb.get("character_bible")
+    sb_locs = sb.get("locations") or sb.get("environment_library")
+    sb_beats_by_idx: Dict[int, Dict[str, Any]] = {}
+    for sb_b in sb.get("beats", []) if isinstance(sb.get("beats"), list) else []:
+        if isinstance(sb_b, dict) and sb_b.get("beat_index") is not None:
+            sb_beats_by_idx[int(sb_b["beat_index"])] = sb_b
+
     resolved_niche = detect_niche(f"{topic} {script_text}", niche)
     niche_bible = get_niche_bible(resolved_niche)
     style_key = resolve_visual_style(visual_style)
     style_profile = get_visual_style(style_key)
+    req_editorial = str(sb.get("editorial_mode") or editorial_mode or "auto").strip().lower()
+    if req_editorial not in ("anidoc_cinema", "editorial_25d"):
+        resolved_editorial = "anidoc_cinema" if resolved_niche in ("biography", "history", "crime", "geopolitics") else "editorial_25d"
+    else:
+        resolved_editorial = req_editorial
     region, era = detect_region_and_era(script_text, resolved_niche)
-    characters = build_character_bible(script_text, resolved_niche, region, era, custom_characters, style_profile=style_profile)
-    locations = build_environment_library(script_text, resolved_niche, region, era, style_profile=style_profile)
+    style_anchor = build_style_anchor(resolved_niche, region, era, style_profile=style_profile)
+    characters = build_character_bible(script_text, resolved_niche, region, era, sb_chars, style_profile=style_profile)
+    locations = build_environment_library(script_text, resolved_niche, region, era, style_profile=style_profile, custom_locations=sb_locs)
 
     raw_words = normalize_tokens(script_text)
     if not raw_words:
@@ -681,6 +918,8 @@ def run_script_agent(
     word_cursor = 0
     portrait_streak = 0
     image_streak = 0
+    videos_since_image = 0
+    prev_vzoom_motion: Optional[str] = None
     prev_motion: Optional[str] = None
     prev_shot: Optional[str] = None
     prev_transition: Optional[str] = None
@@ -691,15 +930,19 @@ def run_script_agent(
     last_cutout_sec = -MIN_CUTOUT_SEC_GAP
     cutout_count = 0
     video_count = 0
+    seen_char_ids: set = set()
+    char_by_id = {c["id"]: c for c in characters}
+    loc_by_id = {l["id"]: l for l in locations}
 
     for idx, w_slice in enumerate(word_slices):
         beat_num = idx + 1
+        sb_beat = sb_beats_by_idx.get(beat_num, {})
         tag = f"#{beat_num:03d}_scene_{beat_num:03d}"
         narration = " ".join(w_slice)
         progress = idx / max(1, total_beats)
         act_num, act_label = detect_act(progress)
         dialogue = is_dialogue_beat(narration)
-        shot_type = choose_shot_type(narration, idx, portrait_streak)
+        shot_type = sb_beat.get("camera_shot") or sb_beat.get("shot_type") or choose_shot_type(narration, idx, portrait_streak)
 
         if shot_type in PORTRAIT_SHOTS:
             portrait_streak += 1
@@ -731,54 +974,78 @@ def run_script_agent(
             duration_sec = round(max(clip_sec * 0.74, min(clip_sec * 1.30, clip_sec * ratio)), 3)
             end_sec = round(start_sec + duration_sec, 3)
 
-        # Hybrid Video Model + Smooth V-Zoom Image interleaving
-        wants_video = (
-            dialogue
-            or act_num == 0
-            or (act_num == 5 and idx % 3 != 2)
-            or shot_type in ("aerial_establishing", "medium_action", "layered_crowd", "ots_interaction", "dutch_tension", "whip_transition", "match_cut_detail")
-            or image_streak >= 3
-            or (video_count / max(1, beat_num)) < video_ratio
-        )
-        if (
-            not dialogue
-            and act_num != 0
-            and shot_type in ("object_insert", "top_down_desk", "illustrated_map", "portrait_office", "silhouette_metaphor")
-            and image_streak < 3
-            and (video_count / max(1, beat_num)) >= (video_ratio - 0.12)
-        ):
+        # Strict Repeating Hybrid Cadence: 3 Video Scenes -> 1 Natural Animated Image Scene -> Repeat (75% Video / 25% Image)
+        # Honors explicit storyboard media_role when provided; never puts lip-sync dialogue on an image beat.
+        sb_role = str(sb_beat.get("media_role") or "").strip().lower()
+        target_v_per_i = 3 if video_ratio >= 0.70 else (2 if video_ratio >= 0.58 else 1)
+        if sb_role in ("hero_video", "vzoom_image") and not (dialogue and sb_role == "vzoom_image"):
+            wants_video = (sb_role == "hero_video")
+        elif dialogue:
+            wants_video = True
+        elif videos_since_image >= target_v_per_i:
             wants_video = False
+        else:
+            wants_video = True
 
         media_role = "hero_video" if wants_video else "vzoom_image"
         if media_role == "hero_video":
             video_count += 1
             image_streak = 0
-            deepx_model = preferred_video_model or "Omni Flash 1.2"
+            videos_since_image += 1
+            deepx_model = "Veo 3.1 - Fast" if (act_num in (0, 5) or dialogue) and preferred_video_model != "Omni Flash 1.2" else preferred_video_model
             ext = "mp4"
             motion_profile = "natural_video_micro_push" if idx % 3 == 0 else "natural_video_native"
         else:
             image_streak += 1
+            videos_since_image = 0
             deepx_model = "Nano Banana 2.1"
             ext = "png"
             if mode in ("10s", "15s"):
-                motion_profile = "subbeat_punch_zoom" if prev_motion != "subbeat_punch_zoom" else "parallax_pan_lr"
+                motion_profile = "subbeat_punch_zoom" if prev_vzoom_motion != "subbeat_punch_zoom" else "parallax_pan_lr"
             elif shot_type in ("object_insert", "top_down_desk"):
                 motion_profile = "tilt_down_desk"
             elif shot_type in ("aerial_establishing", "wide_environment", "layered_crowd"):
-                motion_profile = "parallax_pan_lr" if idx % 2 == 0 else "parallax_pan_rl"
+                motion_profile = "parallax_pan_lr" if (idx // 4) % 2 == 0 else "parallax_pan_rl"
             elif shot_type in PORTRAIT_SHOTS or shot_type == "silhouette_metaphor":
-                motion_profile = "vzoom_in_smooth" if idx % 2 == 0 else "vzoom_out_reveal"
+                motion_profile = "vzoom_in_smooth" if (idx // 4) % 2 == 0 else "vzoom_out_reveal"
             else:
-                motion_profile = VZOOM_ROTATION[idx % len(VZOOM_ROTATION)]
-            if motion_profile == prev_motion:
+                motion_profile = VZOOM_ROTATION[(idx // 4) % len(VZOOM_ROTATION)]
+            if motion_profile == prev_vzoom_motion:
                 mi = VZOOM_ROTATION.index(motion_profile) if motion_profile in VZOOM_ROTATION else 0
                 motion_profile = VZOOM_ROTATION[(mi + 1) % len(VZOOM_ROTATION)]
+            prev_vzoom_motion = motion_profile
         prev_motion = motion_profile
+
+        # Match characters mentioned in narration (English or Devanagari aliases) OR explicit storyboard character_refs
+        narration_low = narration.lower()
+        if isinstance(sb_beat.get("character_refs"), list):
+            char_refs = [str(c).upper() for c in sb_beat["character_refs"] if str(c).upper() in char_by_id]
+        else:
+            mentioned_chars = []
+            for ch in characters:
+                names_to_check = [ch["name"], *(ch.get("aliases") or [])]
+                if any(nm and len(str(nm)) >= 3 and str(nm).lower() in narration_low for nm in names_to_check):
+                    mentioned_chars.append(ch["id"])
+            if mentioned_chars:
+                char_refs = mentioned_chars[:2]
+            elif shot_type not in ("illustrated_map", "object_insert", "aerial_establishing"):
+                char_refs = [characters[1]["id"] if (dialogue and len(characters) > 1 and idx % 2 == 1) else characters[0]["id"]]
+            else:
+                char_refs = []
+
+        introduced_char = None
+        for cid in char_refs:
+            if cid not in seen_char_ids:
+                seen_char_ids.add(cid)
+                introduced_char = char_by_id.get(cid)
+                break
+
+        act_changed = (prev_act != -1 and act_num != prev_act)
 
         # Clean White Typography (bottom_left date jumps only; keep opening frame free of center banners or // kickers)
         date_hit = DATE_REGEX.search(narration)
         ac_hex = niche_bible["cutout_style"]["accent_hex"]
-        if date_hit and idx > 0 and idx < total_beats - 1:
+        if date_hit and idx > 0 and idx < total_beats - 1 and not act_changed and not introduced_char:
             overlay = {
                 "placement": "bottom_left",
                 "text": date_hit.group(0).upper(),
@@ -787,20 +1054,25 @@ def run_script_agent(
         else:
             overlay = {"placement": "none", "text": ""}
 
-        # Ultra-Sparse Minimal Cutout Highlights (>=10 beats & >=36s apart, <=8% of beats, varied designs)
+        # 2.5D Documentary Motion Graphics / AniDoc Cinema Typography Scheduler
         cutout = detect_evidence_cutout(
             narration, idx, start_sec, total_beats, act_num,
             niche_bible, last_cutout_beat, last_cutout_sec, cutout_count,
             design_rotation=style_profile["cutout_designs"],
+            act_changed=act_changed,
+            act_label=act_label,
+            introduced_char=introduced_char,
+            storyboard_mg=sb_beat.get("motion_graphic"),
+            editorial_mode=resolved_editorial,
         )
         if cutout and overlay["placement"] != "none":
-            cutout = None  # Never collide a cutout card with a date/title typography card
+            # Prefer richer 2.5D motion graphic card over plain drawtext date strap
+            overlay = {"placement": "none", "text": ""}
         if cutout:
             last_cutout_beat = idx
             last_cutout_sec = start_sec
             cutout_count += 1
 
-        act_changed = (prev_act != -1 and act_num != prev_act)
         continuity_bridge = build_continuity_bridge(prev_shot, shot_type, act_changed=act_changed)
         # Mixed documentary transition choreography (smooth dissolves, slides, wipes, blurs, match zoom + punchy clean cuts)
         mixed_flow_pool = ("smooth_left", "dissolve", "wipe_right", "fade", "smooth_right", "hblur", "wipe_left", "smooth_up")
@@ -828,13 +1100,20 @@ def run_script_agent(
             transition_hint = cand_t
         prev_transition = transition_hint
 
-        loc = locations[0] if len(locations) == 1 else locations[min(len(locations) - 1, act_num // 2 if len(locations) >= 3 else act_num % len(locations))]
-        char_refs = []
-        if shot_type not in ("illustrated_map", "object_insert", "aerial_establishing"):
-            char_refs = [characters[1]["id"] if (dialogue and len(characters) > 1 and idx % 2 == 1) else characters[0]["id"]]
+        sb_loc_id = str(sb_beat.get("location_id") or "").upper()
+        if sb_loc_id and sb_loc_id in loc_by_id:
+            loc = loc_by_id[sb_loc_id]
+        else:
+            loc = locations[0] if len(locations) == 1 else locations[min(len(locations) - 1, act_num // 2 if len(locations) >= 3 else act_num % len(locations))]
         scene_refs = list(char_refs)
         if loc["id"] not in scene_refs and shot_type != "illustrated_map":
             scene_refs.append(loc["id"])
+        # Always anchor to STYLE_REF_01 when no character/location ref is attached (or < 3 refs) so 100% of beats share identical ink line weight!
+        if "STYLE_REF_01" not in scene_refs and len(scene_refs) < 2:
+            scene_refs.append("STYLE_REF_01")
+        if sb_beat.get("transition_hint"):
+            transition_hint = str(sb_beat["transition_hint"]).strip().lower()
+        frame_fx = str(sb_beat.get("frame_fx") or "").strip().lower()
 
         same_scene_continuity = bool(
             idx > 0
@@ -854,6 +1133,7 @@ def run_script_agent(
                 "story_pacing_cue": story_pacing_cue,
                 "pacing_energy": pacing_energy,
                 "transition_hint": transition_hint,
+                "frame_fx": frame_fx,
                 "visual_continuity_bridge": continuity_bridge,
                 "chapter_reset": (idx > 0 and int(cursor_sec // 210) > int(max(0.0, cursor_sec - duration_sec) // 210)),
                 "start_sec": start_sec,
@@ -861,6 +1141,8 @@ def run_script_agent(
                 "duration_sec": duration_sec,
                 "word_count": len(w_slice),
                 "narration": narration,
+                "visual_direction": sb_beat.get("visual_action") or sb_beat.get("visual_direction") or "",
+                "lighting_mood_override": sb_beat.get("lighting_mood") or "",
                 "media_role": media_role,
                 "deepx_media_type": "video" if media_role == "hero_video" else "image",
                 "deepx_model": deepx_model,
@@ -895,12 +1177,14 @@ def run_script_agent(
     zero_loss = reconstructed == raw_words
 
     return {
-        "schema": "deepdoc-script-package/v2",
+        "schema": "video-project-script-package/v2.1",
         "topic": topic,
         "niche": resolved_niche,
         "niche_display_name": niche_bible["display_name"],
         "visual_style": style_key,
         "visual_style_profile": style_profile,
+        "editorial_mode": resolved_editorial,
+        "style_anchor": style_anchor,
         "region_lock": region,
         "era_lock": era,
         "mode": mode,

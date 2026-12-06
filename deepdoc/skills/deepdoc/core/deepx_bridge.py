@@ -8,7 +8,7 @@ Responsibilities:
   - Builds Two-Pass Hybrid Media Batch Plans:
       * Pass 1: Character & Environment anchors (Nano Banana Pro)
       * Pass 2: Smooth V-Zoom Keyframe Images (Nano Banana 2.1) split into <=24/part Agent batches
-      * Pass 3: Hero Video Clips (Omni Flash 1.2 / Veo 3.1 - Lite) split into <=24/part Agent batches
+      * Pass 3: Hero Video Clips (Omni 1.1 Flash / Veo 3.1 - Fast) split into <=24/part Agent batches
       * Pass 4: High-CTR 16:9 Thumbnails (Nano Banana Pro + locked CHAR_01)
   - Supports BOTH Agent Mode (<=24/part back-to-back) AND Standard Mode (per-beat references + auto_fallback)
   - Verifies downloaded local media files before rendering (detects missing, zero-byte, or corrupt clips)
@@ -17,6 +17,7 @@ Responsibilities:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -27,8 +28,10 @@ DEEPX_VERIFIED_MODELS = {
     "image_hero": "Nano Banana Pro",
     "image_fast": "Nano Banana 2 Lite",
     "video_primary": "Omni Flash 1.2",
+    "video_legacy": "Omni 1.1 Flash",
+    "video_cinematic": "Veo 3.1 - Fast",
+    "video_hero": "Veo 3.1 - Quality",
     "video_budget": "Veo 3.1 - Lite",
-    "video_legacy": "Omni 1.1 Flash (retiring Dec 5 2026 — prefer Omni Flash 1.2)",
 }
 
 BLOCK_ERROR_SIGNATURES = (
@@ -64,15 +67,16 @@ def build_deepx_setup_checklist(project_dir: Path, project_id: str, aspect_ratio
     (project_dir / "plans").mkdir(parents=True, exist_ok=True)
 
     setup = {
-        "schema": "deepdoc-deepx-setup/v1",
+        "schema": "video-project-deepx-setup/v1",
         "project_id": project_id,
         "project_dir": str(project_dir.resolve()),
         "aspect_ratio": aspect_ratio,
         "deepx_version_required": "1.2.6",
         "preflight_tool_sequence": [
-            {"step": 1, "tool": "deepx_check_login", "args": {}, "purpose": "Verify Google Flow login & active session"},
+            {"step": 1, "tool": "video_project_status", "args": {}, "purpose": "Verify Google Flow login & active plugin state"},
             {"step": 2, "tool": "deepx_get_options", "args": {}, "purpose": "Confirm available Nano Banana / Omni / Veo models"},
-            {"step": 3, "tool": "deepx_flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state & ask Agent vs Standard"},
+            {"step": 3, "tool": "video_project_gate_plan", "args": {"confirmed": False}, "purpose": "Confirm 11-parameter Pre-Generation Gate with user"},
+            {"step": 4, "tool": "deepx_flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state"},
         ],
         "operating_rules": {
             "always_ask_mode_before_batch": True,
@@ -109,32 +113,63 @@ def build_deepx_batch_plan(
     character_bible: List[Dict[str, Any]],
     project_id: str,
     flow_project_id: Optional[str] = None,
-    generation_mode: str = "agent",
+    generation_mode: str = "standard",
     aspect_ratio: str = "16:9",
     clip_mode: str = "4s",
     environment_library: Optional[List[Dict[str, Any]]] = None,
+    style_anchor: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Build exact DeepX v1.2.5+ MCP tool invocation queues from a sanitized Prompt Pack.
-    Enforces Pass 1 CHAR_XX + LOC_XX reference image generation FIRST, and explicit
-    reference_assets / reference_media_ids binding on recurring character & scene beats.
+    Build exact DeepX v2.1 MCP tool invocation queues from a sanitized Prompt Pack.
+    Enforces 100% AniDoc Character, Face, Line-Art & Environment Consistency:
+      - Pass 1A: `STYLE_REF_01` Master Ink & Cel-Shading Style Anchor (Nano Banana Pro) FIRST
+      - Pass 1B: `CHAR_XX` + `LOC_XX` generated referencing `STYLE_REF_01` (and age/weather variants
+        referencing their `parent_ref` e.g. `CHAR_01_YOUNG` -> `CHAR_01`, `LOC_01_NIGHT` -> `LOC_01`)
+      - Pass 2 (`Standard Mode`, Recommended): 100% Keyframe-First (`pass_2_vzoom_images` +
+        `pass_2b_video_keyframes` with attached `CHAR_XX`/`LOC_XX`/`STYLE_REF_01` + same-scene previous
+        beat anchor!) -> `pass_3_hero_videos` animated STRICTLY from locked `start_frame` keyframes
+      - Agent Mode: contiguous chronological micro-batches (`<= 6` per part) grouped by exact
+        `[CHAR_XX, LOC_XX, STYLE_REF_01]` signature so Flow Agent never scrambles beats or drops references
     """
-    mode = "standard" if generation_mode == "standard" else "agent"
+    mode = "agent" if generation_mode == "agent" else "standard"
     prompts = prompt_pack.get("prompts", [])
     vzoom_images = [p for p in prompts if p["media_role"] == "vzoom_image"]
     hero_videos = [p for p in prompts if p["media_role"] == "hero_video"]
     envs = environment_library or []
 
-    # Pass 1: Permanent Character Bible + Master Location Plates (Nano Banana Pro for exact anchor fidelity)
+    # Pass 1A: Master Ink & Cel-Shading Style Anchor (STYLE_REF_01) generated FIRST
+    style_anchor_payload = None
+    if style_anchor and style_anchor.get("prompt"):
+        style_anchor_payload = {
+            "tool": "deepx_generate",
+            "args": {
+                "generation_mode": "standard",
+                "media_type": "image",
+                "image_model": DEEPX_VERIFIED_MODELS["image_hero"],
+                "aspect_ratio": aspect_ratio,
+                "count": 1,
+                "no_references": True,
+                "auto_fallback": True,
+                "download": True,
+                "project_id": flow_project_id or project_id,
+                "prompt": style_anchor["prompt"],
+                "filename": "STYLE_REF_01.png",
+                "wait_seconds": 30,
+            },
+        }
+
+    # Pass 1B: Permanent Character Bible + Master Location Plates (referencing STYLE_REF_01 & parent_ref variants)
     char_payload = {
         "tool": "deepx_auto_character_pipeline",
         "args": {
             "project_id": flow_project_id or project_id,
             "aspect_ratio": aspect_ratio,
+            "style_anchor_ref": "STYLE_REF_01" if style_anchor_payload else None,
             "characters": [
                 {
                     "name": c["id"],
                     "prompt": c["turnaround_prompt"],
+                    **({"parent_ref": c["parent_ref"]} if c.get("parent_ref") else {}),
                 }
                 for c in character_bible
             ],
@@ -142,10 +177,11 @@ def build_deepx_batch_plan(
                 {
                     "name": l["id"],
                     "prompt": l.get("establishing_prompt") or (
-                        f"{l['id']} master establishing location plate in cinematic semi-realistic 2D illustrated documentary style: "
+                        f"{l['id']} master establishing location plate matching @STYLE_REF_01 in crisp black-ink 2D graphic-novel style: "
                         f"{l.get('region_era', l['name'])}. Lighting: {l.get('lighting', 'dramatic chiaroscuro')}. "
                         f"Key props: {l.get('props', '')}. Empty scene with NO people — STRICTLY NO text, NO watermarks"
                     ),
+                    **({"parent_ref": l["parent_ref"]} if l.get("parent_ref") else {}),
                 }
                 for l in envs
             ],
@@ -155,11 +191,11 @@ def build_deepx_batch_plan(
         },
     }
 
-    all_ref_handles = [c["id"] for c in character_bible] + [l["id"] for l in envs]
+    all_ref_handles = (["STYLE_REF_01"] if style_anchor_payload else []) + [c["id"] for c in character_bible] + [l["id"] for l in envs]
     style_lock = prompt_pack.get("style_lock", "")
 
-    # Pass 2: Smooth V-Zoom Keyframes (Nano Banana 2.1)
-    image_parts = chunk_list(vzoom_images, 24)
+    # Pass 2: Smooth V-Zoom Keyframes (Nano Banana 2.1) — micro-batches <=6 in Agent Mode to prevent scrambling
+    image_parts = chunk_list(vzoom_images, 6 if mode == "agent" else 24)
     image_jobs: List[Dict[str, Any]] = []
     for part_idx, part in enumerate(image_parts, start=1):
         if mode == "agent":
@@ -178,7 +214,7 @@ def build_deepx_batch_plan(
                         "character_names": part_refs or all_ref_handles,
                         "references": part_refs,
                         "no_references": len(part_refs) == 0,
-                        "max_per_part": 24,
+                        "max_per_part": 6,
                         "autopilot": True,
                         "auto_fallback": True,
                         "download": True,
@@ -216,8 +252,8 @@ def build_deepx_batch_plan(
                     }
                 )
 
-    # Pass 3: Hero Video Clips (Omni Flash 1.2 native 3-15s or Omni 1.1 Flash / Veo 3.1 - Fast)
-    video_parts = chunk_list(hero_videos, 24)
+    # Pass 3: Hero Video Clips (Omni Flash 1.2 native 3-15s or Veo 3.1 - Fast) — micro-batches <=6 in Agent Mode
+    video_parts = chunk_list(hero_videos, 6 if mode == "agent" else 24)
     video_jobs: List[Dict[str, Any]] = []
     flow_dur_sec = 3 if clip_mode == "3s" else (4 if clip_mode == "4s" else (10 if clip_mode == "10s" else 15))
     for part_idx, part in enumerate(video_parts, start=1):
@@ -239,7 +275,7 @@ def build_deepx_batch_plan(
                         "character_names": part_refs or all_ref_handles,
                         "references": part_refs,
                         "no_references": len(part_refs) == 0,
-                        "max_per_part": 24,
+                        "max_per_part": 6,
                         "autopilot": True,
                         "auto_fallback": True,
                         "download": True,
@@ -339,19 +375,20 @@ def build_deepx_batch_plan(
     }
 
     return {
-        "schema": "deepdoc-deepx-batch-plan/v1",
+        "schema": "video-project-deepx-batch-plan/v2.1",
         "project_id": project_id,
         "generation_mode": mode,
         "aspect_ratio": aspect_ratio,
         "clip_mode": clip_mode,
         "summary": {
+            "style_anchor_locked": bool(style_anchor_payload),
             "characters_to_lock": len(character_bible),
             "locations_to_lock": len(envs),
             "vzoom_image_beats": len(vzoom_images),
             "video_keyframes_to_lock": len(keyframe_jobs),
             "hero_video_beats": len(hero_videos),
-            "image_agent_parts": math.ceil(len(vzoom_images) / 24) if vzoom_images else 0,
-            "video_agent_parts": math.ceil(len(hero_videos) / 24) if hero_videos else 0,
+            "image_agent_parts": math.ceil(len(vzoom_images) / 6) if vzoom_images else 0,
+            "video_agent_parts": math.ceil(len(hero_videos) / 6) if hero_videos else 0,
             "thumbnail_concepts": len(thumb_prompts),
         },
         "recovery_policy": {
@@ -363,6 +400,7 @@ def build_deepx_batch_plan(
             "poll_wait_seconds": 30,
         },
         "passes": {
+            "pass_1a_style_anchor": style_anchor_payload,
             "pass_1_characters": char_payload,
             "pass_2_vzoom_images": image_jobs,
             "pass_2b_video_keyframes": keyframe_jobs,
@@ -405,10 +443,12 @@ def classify_deepx_error(error_message: str) -> Dict[str, Any]:
 
 
 def verify_downloaded_media(ledger: Dict[str, Any], media_dir: Path) -> Dict[str, Any]:
-    """Verify every expected beat file exists and is non-corrupt (>2 KB) before FFmpeg render."""
+    """Verify every expected beat file exists, is non-corrupt (>2 KB), and has NO accidental duplicate hashes across beats."""
     present: List[str] = []
     missing: List[Dict[str, Any]] = []
     corrupt: List[Dict[str, Any]] = []
+    duplicates: List[Dict[str, Any]] = []
+    seen_hashes: Dict[str, str] = {}
 
     for beat in ledger.get("beats", []):
         fname = beat["expected_filename"]
@@ -418,14 +458,35 @@ def verify_downloaded_media(ledger: Dict[str, Any], media_dir: Path) -> Dict[str
         elif fpath.stat().st_size < 2048:
             corrupt.append({"beat_index": beat["beat_index"], "expected_filename": fname, "size_bytes": fpath.stat().st_size})
         else:
+            digest = hashlib.md5(fpath.read_bytes()).hexdigest()
+            if digest in seen_hashes:
+                duplicates.append({"beat_index": beat["beat_index"], "expected_filename": fname, "duplicate_of": seen_hashes[digest]})
+            else:
+                seen_hashes[digest] = fname
             present.append(fname)
+
+    # Check Pass-1 flow_references.json lock if project_dir structure exists
+    project_dir = media_dir.parent.parent if media_dir.name == "clips" else media_dir.parent
+    refs_file = project_dir / "plans" / "flow_references.json"
+    refs_locked = False
+    if refs_file.exists():
+        try:
+            rdata = json.loads(refs_file.read_text(encoding="utf-8"))
+            by_h = rdata.get("by_handle") or {}
+            chars_d = rdata.get("characters") or {}
+            refs_locked = bool(by_h or chars_d)
+        except Exception:
+            refs_locked = False
 
     return {
         "total_expected": len(ledger.get("beats", [])),
         "present_count": len(present),
         "missing_count": len(missing),
         "corrupt_count": len(corrupt),
-        "ready_for_render": len(missing) == 0 and len(corrupt) == 0,
+        "duplicate_count": len(duplicates),
+        "references_locked_file": refs_locked,
+        "ready_for_render": len(missing) == 0 and len(corrupt) == 0 and len(duplicates) == 0,
         "missing": missing,
         "corrupt": corrupt,
+        "duplicates": duplicates,
     }

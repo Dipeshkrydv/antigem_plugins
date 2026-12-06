@@ -259,16 +259,46 @@ def get_niche_bible(niche: str) -> Dict[str, Any]:
 
 VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
     "cinematic_2d": {
-        "display_name": "Cinematic 2D/2.5D Illustrated Documentary",
+        "display_name": "AniDoc Crisp Black-Ink 2D Graphic-Novel Documentary",
+        "style_lock": (
+            "consistent 2D graphic-novel documentary illustration with uniform crisp fine-to-medium black ink outlines "
+            "(1.5-2.5px line weight) on every character, facial fold, clothing crease, vehicle, building, and prop, "
+            "clean two-tone cel shading with flat matte muted color fills and soft atmospheric lighting gradient washes, "
+            "realistic grounded human proportions and authentic regional facial anatomy (European ligne-claire / Indian "
+            "graphic-novel documentary style, strictly uniform 2D cel-shaded ink artwork — NEVER soft oil-painting smudges, "
+            "NEVER photorealistic live-action film, NEVER 3D CGI render shine, NEVER chibi/cartoon)"
+        ),
+        "turnaround_style": (
+            "consistent 2D graphic-novel character turnaround sheet with uniform crisp black ink outlines (1.5-2.5px), "
+            "clean two-tone cel shading, flat matte color fills, and realistic facial anatomy (strictly 2D cel-shaded ink "
+            "illustration matching STYLE_REF_01 — NEVER photorealistic photo, NEVER soft oil brushwork, NEVER 3D CGI)"
+        ),
+        "environment_style": (
+            "consistent 2D graphic-novel establishing plate with uniform crisp black ink architectural linework (1.5-2.5px), "
+            "clean two-tone cel shading, flat matte earth/slate fills, and soft atmospheric depth haze (strictly 2D cel-shaded "
+            "ink illustration matching STYLE_REF_01 — NEVER photorealistic live-action, NEVER soft oil smudges)"
+        ),
+        "style_anchor_cue": (
+            "Master 2D Graphic-Novel Ink & Cel-Shading Style Anchor: uniform crisp 2px black ink contours on architecture, "
+            "trees, props, and faces; clean two-tone matte cel shading with subtle atmospheric gradient wash"
+        ),
+        "composition_cue": "crisp inked foreground-midground-background 2.5D staging with clean two-tone cel shadows and atmospheric lighting wash",
+        "cutout_designs": ["anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "stat_callout", "lower_third_subject", "polaroid_pin", "comparison_card", "growth_chart", "newspaper_strip", "timeline_milestone", "quote_highlight", "redacted_dossier"],
+        "qa_marker": "black ink outlines",
+    },
+    "painterly_2d": {
+        "display_name": "Hand-Painted Brushwork 2.5D Illustrated Documentary",
         "style_lock": (
             "cinematic semi-realistic 2D illustrated documentary animation, hand-painted graphic novel brushwork "
-            "with crisp tonal linework, realistic human proportions and authentic regional facial anatomy, "
-            "subtle 2.5D layered depth and atmospheric perspective"
+            "with crisp dark ink linework and visible painted brushstrokes, realistic human proportions and authentic "
+            "regional facial anatomy, rich 2.5D layered depth and atmospheric perspective, strictly illustrated 2D artwork "
+            "(NEVER photorealistic live-action film or stock photography)"
         ),
-        "turnaround_style": "Portrait-Office semi-realistic 2D illustrated documentary style with crisp tonal linework",
-        "environment_style": "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer depth",
-        "composition_cue": "3-layer foreground-midground-background parallax staging with atmospheric rim lighting",
-        "cutout_designs": ["polaroid_pin", "metric_badge", "newspaper_strip", "redacted_dossier"],
+        "turnaround_style": "Portrait-Office semi-realistic 2D illustrated documentary character turnaround sheet with crisp dark ink linework (strictly 2D illustration, NOT photorealistic photo)",
+        "environment_style": "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer 2.5D depth (strictly 2D illustration, NOT live-action)",
+        "style_anchor_cue": "Master Hand-Painted 2D Graphic-Novel Style Anchor: tactile gouache brushwork with crisp dark ink contours",
+        "composition_cue": "3-layer foreground-midground-background 2.5D parallax staging with atmospheric rim lighting and painted brushwork",
+        "cutout_designs": ["stat_callout", "lower_third_subject", "polaroid_pin", "comparison_card", "growth_chart", "newspaper_strip", "timeline_milestone", "quote_highlight", "redacted_dossier"],
         "qa_marker": "2D illustrated documentary",
     },
     "vox_collage": {
@@ -330,6 +360,9 @@ def resolve_visual_style(style: str = "cinematic_2d") -> str:
         "default": "cinematic_2d",
         "2d": "cinematic_2d",
         "anidoc": "cinematic_2d",
+        "anidoc_ink": "cinematic_2d",
+        "graphic_novel": "cinematic_2d",
+        "painterly": "painterly_2d",
         "vox": "vox_collage",
         "collage": "vox_collage",
         "box": "vox_collage",

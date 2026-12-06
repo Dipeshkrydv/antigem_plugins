@@ -83,7 +83,7 @@ SFX_ROTATION_POOLS: Dict[str, List[str]] = {
 }
 
 MIN_SFX_COOLDOWN_SEC = 10.0
-CUTOUT_SFX_MIN_GAP_SEC = 6.5
+CUTOUT_SFX_MIN_GAP_SEC = 5.5
 MAX_LOW_SFX_GAIN_DB = -19.0
 ALLOWED_SPARSE_SFX_CUES = tuple(LOW_SOUND_SFX_PROFILE.keys())
 
@@ -163,8 +163,10 @@ def build_audio_direction_plan(
             design = cut.get("design", "")
             if design == "polaroid_pin":
                 pool_key = "cutout_polaroid"
-            elif design in ("metric_badge", "evidence_asset"):
+            elif design in ("metric_badge", "stat_callout", "growth_chart", "comparison_card", "timeline_milestone", "evidence_asset"):
                 pool_key = "cutout_metric"
+            elif design in ("chapter_card", "lower_third_subject"):
+                pool_key = "scene_change_soft"
             else:
                 pool_key = "cutout_paper"
         elif int(beat.get("beat_index", 0)) == 1 or beat.get("overlay", {}).get("placement") == "intro_center":
@@ -294,7 +296,7 @@ def build_audio_direction_plan(
             )
 
     return {
-        "schema": "deepdoc-audio-plan/v2",
+        "schema": "video-project-audio-plan/v2",
         "niche": script_pkg["niche"],
         "voiceover": {
             "source_path": vo_audio_path,

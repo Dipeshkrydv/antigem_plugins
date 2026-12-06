@@ -23,11 +23,38 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont  # type: ignore
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features as pil_features  # type: ignore
 
     HAS_PIL = True
+    HAS_RAQM = bool(pil_features.check("raqm"))
 except ImportError:
     HAS_PIL = False
+    HAS_RAQM = False
+
+
+def _shape_text_for_pil(text: str) -> str:
+    """When Pillow lacks libraqm/HarfBuzz, visually reorder pre-base Devanagari chhoti-i matra (U+093F) before its base consonant/conjunct."""
+    if not text or HAS_RAQM or not _has_devanagari(text):
+        return text
+    chars = list(text)
+    out: List[str] = []
+    i = 0
+    n = len(chars)
+    while i < n:
+        if chars[i] == "\u093f" and out:
+            # Walk back over base consonant (+ optional nukta) and preceding halant conjuncts (C + \u094d)
+            pos = len(out) - 1
+            if pos >= 1 and out[pos] == "\u093c":
+                pos -= 1
+            while pos >= 2 and out[pos - 1] == "\u094d":
+                pos -= 2
+                if pos >= 1 and out[pos] == "\u093c":
+                    pos -= 1
+            out.insert(max(0, pos), "\u093f")
+        else:
+            out.append(chars[i])
+        i += 1
+    return "".join(out)
 
 
 def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
@@ -41,52 +68,75 @@ def _has_devanagari(text: str) -> bool:
     return any("\u0900" <= ch <= "\u097f" for ch in text)
 
 
-def _find_studio_font(*rel_candidates: str) -> Optional[Path]:
-    """Locate a bundled font across installed AntiGem plugin/extension directories without hardcoded home paths."""
-    home = Path.home()
-    roots = [
-        Path(__file__).resolve().parent.parent,
-        home / "extensions" / "2d-video-editing-studio",
-        home / ".gemini" / "config" / "skills" / "2d-video-editing-studio",
-        home / ".antigem" / "extensions" / "2d-video-editing-studio",
-    ]
-    for root in roots:
-        for rel in rel_candidates:
-            p = root / "fonts" / rel
-            if p.exists():
-                return p
-            p2 = root / rel
-            if p2.exists():
-                return p2
-    return None
-
-
 def _resolve_pil_font(
     size: int,
     text: str = "",
     preferred: Optional[Path] = None,
     bold: bool = True,
+    italic: bool = False,
+    condensed: bool = False,
 ) -> Any:
     if not HAS_PIL:
         return None
-    candidates: List[Path] = []
+    home_fonts = Path.home() / "Library" / "Fonts"
+    sys_sup = Path("/System/Library/Fonts/Supplemental")
+    candidates: List[Tuple[Path, int]] = []
     if _has_devanagari(text):
-        for rel in ("hindi/Baloo2-ExtraBold.ttf", "hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"):
-            found = _find_studio_font(rel)
-            if found:
-                candidates.append(found)
-        candidates.append(Path("/System/Library/Fonts/Kohinoor.ttc"))
+        koh_idx = 3 if bold else 0
+        candidates.extend([
+            (Path("/System/Library/Fonts/Kohinoor.ttc"), koh_idx),
+            (home_fonts / "NotoSansDevanagari-VF.ttf", 0),
+            (home_fonts / "Baloo2-Bold.ttf", 0),
+            (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/NotoSansDevanagari-VF.ttf"), 0),
+            (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/Baloo2-Bold.ttf"), 0),
+            (sys_sup / "Arial Unicode.ttf", 0),
+        ])
+    elif "₹" in text:
+        hn_idx = 4 if condensed else (3 if (bold and italic) else (2 if italic else (1 if bold else 0)))
+        koh_idx = 3 if bold else 0
+        candidates.extend([
+            (Path("/System/Library/Fonts/HelveticaNeue.ttc"), hn_idx),
+            (Path("/System/Library/Fonts/Kohinoor.ttc"), koh_idx),
+            (home_fonts / "Baloo2-Bold.ttf", 0),
+            (home_fonts / "Merriweather-Bold.ttf", 0),
+            (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/Baloo2-Bold.ttf"), 0),
+        ])
     else:
-        if preferred and preferred.exists():
-            candidates.append(preferred)
-        rels = ("english/Montserrat-Bold.ttf", "english/Manrope-Bold.ttf") if bold else ("english/Manrope-Bold.ttf", "english/Montserrat-Bold.ttf")
-        for rel in rels:
-            found = _find_studio_font(rel)
-            if found:
-                candidates.append(found)
-    for fp in candidates:
+        if italic:
+            candidates.extend([
+                (sys_sup / "Arial Bold Italic.ttf", 0),
+                (sys_sup / "Arial Narrow Bold Italic.ttf", 0),
+                (home_fonts / "Montserrat-BoldItalic.ttf", 0),
+            ])
+        if condensed:
+            candidates.extend([
+                (sys_sup / "DIN Alternate Bold.ttf", 0),
+                (sys_sup / "DIN Condensed Bold.ttf", 0),
+                (sys_sup / "Arial Narrow Bold.ttf", 0),
+            ])
+        if preferred and preferred.exists() and not italic and not condensed:
+            candidates.append((preferred, 0))
+        if bold:
+            candidates.extend([
+                (home_fonts / "Montserrat-Bold.ttf", 0),
+                (home_fonts / "Manrope-Bold.ttf", 0),
+                (sys_sup / "Arial Bold.ttf", 0),
+                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"), 0),
+                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"), 0),
+            ])
+        else:
+            candidates.extend([
+                (home_fonts / "Manrope-Bold.ttf", 0),
+                (home_fonts / "Montserrat-Bold.ttf", 0),
+                (sys_sup / "Arial.ttf", 0),
+                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"), 0),
+                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"), 0),
+            ])
+    for fp, f_idx in candidates:
         if fp.exists():
             try:
+                if fp.suffix.lower() == ".ttc":
+                    return ImageFont.truetype(str(fp), size=max(10, int(size)), index=f_idx)
                 return ImageFont.truetype(str(fp), size=max(10, int(size)))
             except Exception:
                 continue
@@ -244,9 +294,11 @@ def _render_cutout_pil(
     excerpt: str = "",
     font_bold: Optional[Path] = None,
     font_regular: Optional[Path] = None,
+    extra: Optional[Dict[str, Any]] = None,
 ) -> Tuple[int, int]:
-    """Complete Pillow-rendered documentary cutout card with crisp Devanagari/Latin typography & soft padded shadow."""
-    pad = 38  # Generous padding so 13px ambient blur fades cleanly to exact 0.0 alpha before borders
+    """Complete Pillow-rendered 2.5D documentary motion-graphic card with crisp Devanagari/Latin typography & soft padded shadow."""
+    extra = extra or {}
+    pad = 40  # Generous padding so 14px ambient blur fades cleanly to exact 0.0 alpha before borders
     total_w = card_w + pad * 2
     total_h = card_h + pad * 2
 
@@ -257,20 +309,20 @@ def _render_cutout_pil(
     canvas = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
     sh_ambient = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
     d_amb = ImageDraw.Draw(sh_ambient)
-    radius = 12 if design == "metric_badge" else (5 if design == "polaroid_pin" else 7)
+    radius = 12 if design in ("metric_badge", "stat_callout", "comparison_card", "growth_chart", "timeline_milestone", "chapter_card", "lower_third_subject") else (5 if design == "polaroid_pin" else 7)
     d_amb.rounded_rectangle(
-        [pad + 4, pad + 8, pad + card_w - 1 + 4, pad + card_h - 1 + 8],
+        [pad + 4, pad + 9, pad + card_w - 1 + 4, pad + card_h - 1 + 9],
         radius=radius,
-        fill=(14, 16, 22, 92),
+        fill=(10, 12, 18, 108),
     )
-    sh_ambient = sh_ambient.filter(ImageFilter.GaussianBlur(radius=12))
+    sh_ambient = sh_ambient.filter(ImageFilter.GaussianBlur(radius=13))
 
     sh_contact = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
     d_cnt = ImageDraw.Draw(sh_contact)
     d_cnt.rounded_rectangle(
         [pad + 2, pad + 3, pad + card_w - 1 + 2, pad + card_h - 1 + 3],
         radius=radius,
-        fill=(10, 12, 18, 120),
+        fill=(8, 10, 16, 132),
     )
     sh_contact = sh_contact.filter(ImageFilter.GaussianBlur(radius=3))
 
@@ -280,15 +332,350 @@ def _render_cutout_pil(
     card = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
     dc = ImageDraw.Draw(card)
     x0, y0, x1, y1 = pad, pad, pad + card_w - 1, pad + card_h - 1
-    scale = card_w / 380.0
+    scale = card_w / 420.0
+
+    # --- ANIDOC CINEMA BENCHMARK BOX-FREE TYPOGRAPHY & FRAME HUD OVERLAYS ---
+    if design == "anidoc_era_title":
+        # Centered semi-transparent uppercase clean sans-serif over establishing shots (ZERO box!)
+        # e.g. "14 NOVEMBER 2025" OR 2-line: label="NADWAN (LADMA), NEAR BARH" + headline="EARLY 1960S"
+        bare = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+        sh_layer = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+        d_sh = ImageDraw.Draw(sh_layer)
+        d_tx = ImageDraw.Draw(bare)
+        s_era = card_w / 1100.0
+        kicker_txt = _shape_text_for_pil((label or "").strip().upper())[:46]
+        main_txt = _shape_text_for_pil((headline or excerpt or "TIMELINE").strip().upper())[:38]
+        # Avoid redundant default "RECORD" kicker when single-line date is intended
+        if kicker_txt in ("RECORD", "FINANCIAL RECORD", "ARCHIVAL PROFILE", "HISTORICAL ARCHIVE", "CASE EXHIBIT", "DECLASSIFIED BRIEF", "TECHNICAL DATA", "CORPORATE FILING", "TIMELINE", "ERA"):
+            kicker_txt = ""
+        main_sz = max(36, int(round((84 if not kicker_txt else 92) * s_era)))
+        k_sz = max(20, int(round(36 * s_era)))
+        f_main = _resolve_pil_font(main_sz, main_txt, preferred=font_bold, bold=True, condensed=True)
+        while main_sz > 28 and d_tx.textlength(main_txt, font=f_main) > card_w - 40:
+            main_sz -= 4
+            f_main = _resolve_pil_font(main_sz, main_txt, preferred=font_bold, bold=True, condensed=True)
+        f_k = _resolve_pil_font(k_sz, kicker_txt, preferred=font_bold, bold=True, condensed=True) if kicker_txt else None
+        if f_k:
+            while k_sz > 18 and d_tx.textlength(kicker_txt, font=f_k) > card_w - 40:
+                k_sz -= 2
+                f_k = _resolve_pil_font(k_sz, kicker_txt, preferred=font_bold, bold=True, condensed=True)
+        gap_y = int(round(12 * s_era)) if kicker_txt else 0
+        block_h = main_sz + (k_sz + gap_y if kicker_txt else 0)
+        cur_y = (total_h - block_h) // 2
+        if kicker_txt and f_k:
+            kw = int(round(d_tx.textlength(kicker_txt, font=f_k)))
+            kx = (total_w - kw) // 2
+            d_sh.text((kx + 2, cur_y + 4), kicker_txt, font=f_k, fill=(0, 0, 0, 145))
+            d_tx.text((kx, cur_y), kicker_txt, font=f_k, fill=(248, 250, 252, 208))
+            cur_y += k_sz + gap_y
+        mw = int(round(d_tx.textlength(main_txt, font=f_main)))
+        mx = (total_w - mw) // 2
+        d_sh.text((mx + 2, cur_y + 5), main_txt, font=f_main, fill=(0, 0, 0, 160))
+        d_tx.text((mx, cur_y), main_txt, font=f_main, fill=(248, 250, 252, 214))
+        sh_blur = sh_layer.filter(ImageFilter.GaussianBlur(radius=6))
+        out = Image.alpha_composite(sh_blur, bare)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design in ("anidoc_corner_tag", "anidoc_floating_name"):
+        # Clean box-free bold italic white sans-serif with crisp drop shadow (exact AniDoc benchmark look!)
+        bare = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+        sh_layer = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+        d_sh = ImageDraw.Draw(sh_layer)
+        d_tx = ImageDraw.Draw(bare)
+        is_hero_name = design == "anidoc_floating_name"
+        s_tag = card_w / (620.0 if is_hero_name else 680.0)
+        tag_txt = _shape_text_for_pil((headline or excerpt or label or "").strip())[:48]
+        sub_txt = _shape_text_for_pil((excerpt or "").strip())[:48] if (is_hero_name and headline and excerpt and excerpt != headline) else ""
+        sz = max(24, int(round((50 if is_hero_name and tag_txt.isupper() else 38) * s_tag)))
+        f_tag = _resolve_pil_font(sz, tag_txt, preferred=font_bold, bold=True, italic=True)
+        while sz > 20 and d_tx.textlength(tag_txt, font=f_tag) > card_w - 28:
+            sz -= 2
+            f_tag = _resolve_pil_font(sz, tag_txt, preferred=font_bold, bold=True, italic=True)
+        tw = int(round(d_tx.textlength(tag_txt, font=f_tag)))
+        tx = (total_w - tw) // 2 if is_hero_name else pad + 8
+        ty = (total_h - sz) // 2 - (10 if sub_txt else 0)
+        # Tight drop shadow + soft outer halo so white italic text pops cleanly on bright & dark art
+        for ox, oy in ((2, 3), (0, 2), (3, 4)):
+            d_sh.text((tx + ox, ty + oy), tag_txt, font=f_tag, fill=(0, 0, 0, 185))
+        d_tx.text((tx, ty), tag_txt, font=f_tag, fill=(255, 255, 255, 248))
+        if sub_txt:
+            sub_sz = max(16, int(round(22 * s_tag)))
+            f_sub = _resolve_pil_font(sub_sz, sub_txt, preferred=font_regular or font_bold, bold=False, italic=True)
+            sw = int(round(d_tx.textlength(sub_txt, font=f_sub)))
+            sx = (total_w - sw) // 2
+            sy = ty + sz + 8
+            d_sh.text((sx + 2, sy + 2), sub_txt, font=f_sub, fill=(0, 0, 0, 175))
+            d_tx.text((sx, sy), sub_txt, font=f_sub, fill=(226, 232, 240, 230))
+        sh_blur = sh_layer.filter(ImageFilter.GaussianBlur(radius=4))
+        out = Image.alpha_composite(sh_blur, bare)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "camcorder_hud":
+        # Full-frame vintage camcorder viewfinder corners + subtle blurred REC indicator
+        hud = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+        dh = ImageDraw.Draw(hud)
+        s_h = card_h / 1080.0
+        mx = int(round(78 * s_h))
+        my = int(round(56 * s_h))
+        arm = int(round(76 * s_h))
+        lw = max(2, int(round(3 * s_h)))
+        c_col = (240, 244, 248, 175)
+        # Four viewfinder L-brackets
+        for (cx, cy, dx, dy) in (
+            (mx, my, arm, arm),
+            (card_w - mx, my, -arm, arm),
+            (mx, card_h - my, arm, -arm),
+            (card_w - mx, card_h - my, -arm, -arm),
+        ):
+            dh.line([cx, cy, cx + dx, cy], fill=c_col, width=lw)
+            dh.line([cx, cy, cx, cy + dy], fill=c_col, width=lw)
+        # Soft blurred red REC indicator top-right inside viewfinder
+        rec_layer = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(rec_layer)
+        rx = card_w - mx - int(round(135 * s_h))
+        ry = my + int(round(20 * s_h))
+        r_rad = max(7, int(round(11 * s_h)))
+        dr.ellipse([rx, ry, rx + r_rad * 2, ry + r_rad * 2], fill=(220, 38, 38, 225))
+        f_rec = _resolve_pil_font(max(18, int(round(26 * s_h))), "REC", preferred=font_bold, bold=True)
+        dr.text((rx + r_rad * 2 + 10, ry - 2), "REC", font=f_rec, fill=(248, 250, 252, 215))
+        rec_soft = rec_layer.filter(ImageFilter.GaussianBlur(radius=2))
+        hud = Image.alpha_composite(hud, rec_soft)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        hud.save(output_path, format="PNG")
+        return card_w, card_h
+
+    # --- APPLE UI / VISIONOS FROSTED GLASS 2.5D MOTION GRAPHIC TEMPLATES ---
+    if design == "stat_callout":
+        # Apple Stocks / KPI frosted glass callout (zero thick side stripes)
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 226), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        tx = x0 + int(round(24 * scale))
+        max_w = max(120, card_w - int(round(48 * scale)))
+        lbl_sz = max(12, int(round(14 * scale)))
+        num_sz = max(28, int(round(44 * scale)))
+        sub_sz = max(13, int(round(16 * scale)))
+        y_cur = y0 + int(round(18 * scale))
+        if label:
+            f_lbl = _resolve_pil_font(lbl_sz, label, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), label[:32].title(), font=f_lbl, fill=(235, 235, 245, 185))
+            y_cur += lbl_sz + int(round(6 * scale))
+        hero_txt = (headline or "Key Stat").strip()[:24]
+        f_num = _resolve_pil_font(num_sz, hero_txt, preferred=font_bold, bold=True)
+        while num_sz > 20 and dc.textlength(hero_txt, font=f_num) > max_w:
+            num_sz -= 3
+            f_num = _resolve_pil_font(num_sz, hero_txt, preferred=font_bold, bold=True)
+        dc.text((tx, y_cur), hero_txt, font=f_num, fill=(245, 245, 247, 255))
+        y_cur += num_sz + int(round(10 * scale))
+        dc.rounded_rectangle([tx, y_cur, x1 - int(round(24 * scale)), y_cur + 4], radius=2, fill=(*hl_rgb, 210))
+        y_cur += int(round(12 * scale))
+        if excerpt:
+            f_sub = _resolve_pil_font(sub_sz, excerpt, preferred=font_regular or font_bold, bold=False)
+            for line in _wrap_text_to_width(dc, excerpt, f_sub, max_w, max_lines=2):
+                if y_cur + sub_sz <= y1 - 12:
+                    dc.text((tx, y_cur), _shape_text_for_pil(line), font=f_sub, fill=(235, 235, 245, 190))
+                    y_cur += sub_sz + int(round(4 * scale))
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "lower_third_subject":
+        # Apple frosted glass subject identifier pill (lower-left above captions)
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=20, fill=(20, 22, 30, 224), outline=(255, 255, 255, 72), width=1)
+        dc.line([x0 + 20, y0 + 1, x1 - 20, y0 + 1], fill=(255, 255, 255, 125), width=1)
+        tx = x0 + int(round(24 * scale))
+        max_w = max(140, card_w - int(round(48 * scale)))
+        head_sz = max(20, int(round(28 * scale)))
+        sub_sz = max(13, int(round(16 * scale)))
+        name_txt = (headline or label or "Subject").strip()[:32]
+        f_head = _resolve_pil_font(head_sz, name_txt, preferred=font_bold, bold=True)
+        while head_sz > 15 and dc.textlength(name_txt, font=f_head) > max_w:
+            head_sz -= 2
+            f_head = _resolve_pil_font(head_sz, name_txt, preferred=font_bold, bold=True)
+        y_cur = y0 + int(round(18 * scale))
+        dc.text((tx, y_cur), name_txt, font=f_head, fill=(245, 245, 247, 255))
+        y_cur += head_sz + int(round(6 * scale))
+        role_txt = (excerpt or label or "").strip()
+        if role_txt and role_txt != name_txt:
+            f_sub = _resolve_pil_font(sub_sz, role_txt, preferred=font_regular or font_bold, bold=False)
+            for line in _wrap_text_to_width(dc, role_txt, f_sub, max_w, max_lines=1):
+                dc.text((tx, y_cur), line, font=f_sub, fill=(*hl_rgb, 238))
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "chapter_card":
+        # Apple Keynote frosted glass chapter badge
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 222), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        tx = x0 + int(round(24 * scale))
+        max_w = max(140, card_w - int(round(48 * scale)))
+        k_sz = max(11, int(round(13 * scale)))
+        t_sz = max(20, int(round(28 * scale)))
+        y_cur = y0 + int(round(18 * scale))
+        if label:
+            f_k = _resolve_pil_font(k_sz, label, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), label[:34].title(), font=f_k, fill=(*hl_rgb, 235))
+            y_cur += k_sz + int(round(6 * scale))
+        title_txt = (headline or excerpt or "Chapter").strip()[:38]
+        f_t = _resolve_pil_font(t_sz, title_txt, preferred=font_bold, bold=True)
+        while t_sz > 15 and dc.textlength(title_txt, font=f_t) > max_w:
+            t_sz -= 2
+            f_t = _resolve_pil_font(t_sz, title_txt, preferred=font_bold, bold=True)
+        dc.text((tx, y_cur), title_txt, font=f_t, fill=(245, 245, 247, 255))
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "comparison_card":
+        # Apple split-glass comparison card (nested sub-panels, zero yellow VS circle)
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 226), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        mid_x = (x0 + x1) // 2
+        gap = int(round(10 * scale))
+        half_w = (card_w // 2) - int(round(28 * scale))
+        dc.rounded_rectangle([x0 + 14, y0 + 14, mid_x - gap // 2, y1 - 14], radius=14, fill=(255, 255, 255, 16), outline=(255, 255, 255, 40), width=1)
+        dc.rounded_rectangle([mid_x + gap // 2, y0 + 14, x1 - 14, y1 - 14], radius=14, fill=(*hl_rgb, 24), outline=(*hl_rgb, 88), width=1)
+
+        left_title = str(extra.get("left_title") or label or "Baseline")[:22].title()
+        left_val = str(extra.get("left_value") or headline.split(" vs ")[0] if " vs " in headline.lower() else headline)[:22]
+        right_title = str(extra.get("right_title") or "Contrast")[:22].title()
+        right_val = str(extra.get("right_value") or (headline.split(" vs ")[1] if " vs " in headline.lower() else excerpt))[:26]
+        t_sz = max(11, int(round(13 * scale)))
+        v_sz = max(15, int(round(20 * scale)))
+        f_t1 = _resolve_pil_font(t_sz, left_title, preferred=font_bold, bold=True)
+        f_t2 = _resolve_pil_font(t_sz, right_title, preferred=font_bold, bold=True)
+        f_v1 = _resolve_pil_font(v_sz, left_val, preferred=font_bold, bold=True)
+        f_v2 = _resolve_pil_font(v_sz, right_val, preferred=font_bold, bold=True)
+        dc.text((x0 + 26, y0 + int(round(24 * scale))), left_title, font=f_t1, fill=(100, 210, 255, 240))
+        y_l = y0 + int(round(46 * scale))
+        for ln in _wrap_text_to_width(dc, left_val, f_v1, half_w, max_lines=2):
+            dc.text((x0 + 26, y_l), ln, font=f_v1, fill=(245, 245, 247, 250))
+            y_l += v_sz + 4
+        dc.text((mid_x + gap // 2 + 12, y0 + int(round(24 * scale))), right_title, font=f_t2, fill=(*hl_rgb, 240))
+        y_r = y0 + int(round(46 * scale))
+        for ln in _wrap_text_to_width(dc, right_val, f_v2, half_w, max_lines=2):
+            dc.text((mid_x + gap // 2 + 12, y_r), ln, font=f_v2, fill=(245, 245, 247, 250))
+            y_r += v_sz + 4
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "growth_chart":
+        # Apple Stocks mini frosted glass chart
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 226), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        tx = x0 + int(round(22 * scale))
+        lbl_sz = max(11, int(round(13 * scale)))
+        head_sz = max(18, int(round(23 * scale)))
+        y_cur = y0 + int(round(16 * scale))
+        if label:
+            f_lbl = _resolve_pil_font(lbl_sz, label, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), label[:30].title(), font=f_lbl, fill=(235, 235, 245, 185))
+            y_cur += lbl_sz + 4
+        if headline:
+            f_hd = _resolve_pil_font(head_sz, headline, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), headline[:30], font=f_hd, fill=(245, 245, 247, 255))
+            y_cur += head_sz + 8
+        gx0, gx1 = tx, x1 - int(round(22 * scale))
+        gy0, gy1 = y_cur + 4, y1 - int(round(18 * scale))
+        if gy1 > gy0 + 24:
+            for g_i in range(3):
+                gy = gy0 + int(round((gy1 - gy0) * g_i / 2.0))
+                dc.line([gx0, gy, gx1, gy], fill=(255, 255, 255, 24), width=1)
+            pts_raw = extra.get("points") or [0.06, 0.11, 0.18, 0.29, 0.45, 0.68, 0.96]
+            pts = []
+            for pi, val in enumerate(pts_raw):
+                px = gx0 + int(round((gx1 - gx0) * pi / max(1, len(pts_raw) - 1)))
+                py = gy1 - int(round((gy1 - gy0) * max(0.04, min(0.98, float(val)))))
+                pts.append((px, py))
+            poly = [(gx0, gy1), *pts, (gx1, gy1)]
+            fill_layer = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+            ImageDraw.Draw(fill_layer).polygon(poly, fill=(*hl_rgb, 48))
+            card = Image.alpha_composite(card, fill_layer)
+            dc = ImageDraw.Draw(card)
+            dc.line(pts, fill=(*hl_rgb, 252), width=max(3, int(round(3.5 * scale))))
+            for px, py in pts[-1:]:
+                dc.ellipse([px - 5, py - 5, px + 5, py + 5], fill=(255, 255, 255, 255), outline=(*hl_rgb, 255), width=2)
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "timeline_milestone":
+        # Apple Live Activity horizontal milestone pill
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 226), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        tx = x0 + int(round(22 * scale))
+        max_w = max(140, card_w - int(round(44 * scale)))
+        lbl_sz = max(11, int(round(13 * scale)))
+        head_sz = max(18, int(round(24 * scale)))
+        sub_sz = max(12, int(round(15 * scale)))
+        y_cur = y0 + int(round(16 * scale))
+        if label:
+            f_lbl = _resolve_pil_font(lbl_sz, label, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), label[:30].title(), font=f_lbl, fill=(235, 235, 245, 185))
+            y_cur += lbl_sz + int(round(10 * scale))
+        line_y = y_cur + int(round(8 * scale))
+        dc.line([tx + 8, line_y, x1 - int(round(28 * scale)), line_y], fill=(255, 255, 255, 45), width=3)
+        dc.line([tx + 8, line_y, (tx + x1) // 2, line_y], fill=(*hl_rgb, 245), width=3)
+        nodes = [tx + 8, (tx + x1 - int(round(20 * scale))) // 2, x1 - int(round(28 * scale))]
+        for ni, nx in enumerate(nodes):
+            r_n = 7 if ni == 1 else 5
+            col_n = (*hl_rgb, 255) if ni <= 1 else (142, 142, 147, 190)
+            dc.ellipse([nx - r_n, line_y - r_n, nx + r_n, line_y + r_n], fill=col_n, outline=(255, 255, 255, 240) if ni == 1 else None, width=2)
+        y_cur = line_y + int(round(14 * scale))
+        if headline:
+            f_hd = _resolve_pil_font(head_sz, headline, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), headline[:32], font=f_hd, fill=(245, 245, 247, 255))
+            y_cur += head_sz + 4
+        if excerpt:
+            f_sub = _resolve_pil_font(sub_sz, excerpt, preferred=font_regular or font_bold, bold=False)
+            for ln in _wrap_text_to_width(dc, excerpt, f_sub, max_w, max_lines=1):
+                dc.text((tx, y_cur), _shape_text_for_pil(ln), font=f_sub, fill=(235, 235, 245, 190))
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
+
+    if design == "quote_highlight":
+        # Apple Keynote frosted glass quote card (clean accent typography, zero yellow rectangle)
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 226), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        tx = x0 + int(round(24 * scale))
+        max_w = max(140, card_w - int(round(48 * scale)))
+        lbl_sz = max(11, int(round(13 * scale)))
+        head_sz = max(18, int(round(23 * scale)))
+        y_cur = y0 + int(round(18 * scale))
+        if label:
+            f_lbl = _resolve_pil_font(lbl_sz, label, preferred=font_bold, bold=True)
+            dc.text((tx, y_cur), _shape_text_for_pil(label[:30].title()), font=f_lbl, fill=(*hl_rgb, 240))
+            y_cur += lbl_sz + int(round(10 * scale))
+        q_txt = (excerpt or headline or "Key Insight").strip()
+        f_q = _resolve_pil_font(head_sz, q_txt, preferred=font_bold, bold=True)
+        lines = _wrap_text_to_width(dc, q_txt, f_q, max_w, max_lines=3)
+        for li, ln in enumerate(lines):
+            if y_cur + head_sz <= y1 - 12:
+                shaped_ln = _shape_text_for_pil(ln)
+                col_ln = (*hl_rgb, 252) if (li == len(lines) - 1 and len(lines) > 1) else (245, 245, 247, 255)
+                dc.text((tx, y_cur), shaped_ln, font=f_q, fill=col_ln)
+                y_cur += head_sz + int(round(8 * scale))
+        out = Image.alpha_composite(canvas, card)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        out.save(output_path, format="PNG")
+        return total_w, total_h
 
     if design == "metric_badge":
-        dc.rounded_rectangle([x0 - 3, y0 - 3, x1 + 3, y1 + 3], radius=15, fill=(248, 250, 252, 238))
-        dc.rounded_rectangle([x0, y0, x1, y1], radius=12, fill=(18, 22, 31, 248), outline=(255, 255, 255, 48), width=1)
-        dc.rounded_rectangle([x0, y0, x0 + max(7, int(9 * scale)), y1], radius=4, fill=(*ac_rgb, 255))
-        dc.line([x0 + int(18 * scale), y0 + int(12 * scale), x1 - int(18 * scale), y0 + int(12 * scale)], fill=(*hl_rgb, 110), width=2)
-        dc.ellipse([x1 - int(22 * scale), y0 + int(7 * scale), x1 - int(14 * scale), y0 + int(15 * scale)], fill=(*hl_rgb, 220))
-        ink_rgb = (248, 250, 252)
+        dc.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=(20, 22, 30, 228), outline=(255, 255, 255, 76), width=1)
+        dc.line([x0 + 22, y0 + 1, x1 - 22, y0 + 1], fill=(255, 255, 255, 130), width=1)
+        ink_rgb = (245, 245, 247)
         lbl_rgb = hl_rgb
     elif design == "redacted_dossier":
         tab_w = max(84, int(card_w * 0.36))
@@ -375,9 +762,10 @@ def render_cutout_backplate_png(
     asset_image_path: Optional[str] = None,
     font_bold: Optional[Path] = None,
     font_regular: Optional[Path] = None,
+    extra: Optional[Dict[str, Any]] = None,
 ) -> Tuple[int, int]:
     """
-    Synthesize a crisp, professional documentary cutout evidence card PNG (or isolated asset PNG).
+    Synthesize a crisp, professional 2.5D documentary motion-graphic or cutout PNG.
     Uses Pillow when available so all typography & contours render cleanly, with stdlib fallback.
     """
     if HAS_PIL:
@@ -405,6 +793,7 @@ def render_cutout_backplate_png(
             excerpt=excerpt,
             font_bold=font_bold,
             font_regular=font_regular,
+            extra=extra,
         )
 
     pad = 24
@@ -463,6 +852,15 @@ def escape_drawtext(text: str) -> str:
 
 STYLE_GRADE_PROFILES: Dict[str, Dict[str, Any]] = {
     "cinematic_2d": {
+        "contrast": 1.05,
+        "saturation": 1.04,
+        "brightness": 0.00,
+        "gamma": 0.99,
+        "balance": "rs=0.018:gs=0.004:bs=-0.025:rh=0.02:bh=-0.015",
+        "unsharp": "5:5:0.50:3:3:0.0",
+        "vignette": 0.44,
+    },
+    "painterly_2d": {
         "contrast": 1.06,
         "saturation": 1.08,
         "brightness": 0.00,
@@ -561,17 +959,22 @@ def build_transition_ramp_filter(
         elif transition_hint in ("match_cut", "exposure_flash") and duration_sec >= 0.9:
             chain.append("eq=brightness=0.08:contrast=0.97:enable='lt(t,0.09)'")
 
-    if width > height and visual_style in ("cinematic_2d", "noir_dossier") and (
-        is_intro or pacing_energy in ("high_hook", "climax_surge")
-    ):
-        bar_h = max(12, int(round(height * 0.052)))
-        chain.append(f"drawbox=x=0:y=0:w={width}:h={bar_h}:color=#07090D@0.92:t=fill")
-        chain.append(f"drawbox=x=0:y={height - bar_h}:w={width}:h={bar_h}:color=#07090D@0.92:t=fill")
-
+    # Keep consistent full-frame cinema aspect across ALL beats (no blinking letterbox bars popping on/off!)
     if transition_out == "fade_out_0.50s":
         chain.append(f"fade=t=out:st={max(0.0, duration_sec - 0.50):.3f}:d=0.50:color=#0B0E14")
 
     return ",".join(chain)
+
+
+def build_anidoc_frame_fx_filter(frame_fx: Optional[str]) -> str:
+    """Optional AniDoc signature cinema frame treatment per beat (e.g. iris_spotlight for hero reveals)."""
+    fx = (frame_fx or "").strip().lower().replace("-", "_")
+    if fx in ("iris_spotlight", "iris", "spotlight", "hero_vignette"):
+        # Strong circular dark iris spotlight framing central hero (matches AniDoc hero character reveals)
+        return "vignette=angle=1.18:mode=forward:eval=init"
+    if fx in ("noir_flash", "memory_desat"):
+        return "eq=saturation=0.58:contrast=1.12"
+    return ""
 
 
 def build_smooth_vzoom_filter(
@@ -585,68 +988,93 @@ def build_smooth_vzoom_filter(
     niche: str = "finance",
     pacing_energy: str = "steady_build",
 ) -> str:
-    """Sub-pixel supersampled Smooth V-Zoom / 2.5D Ken Burns with normalized [0..1] quintic smootherstep curves."""
+    """
+    Natural Cinema 2.5D Image Animation Engine:
+      - Sub-pixel supersampled compound fluid-dolly motion (quintic smootherstep zoom + gentle curved
+        camera arc so image beats feel mounted on a real cinema slider, never a flat robotic slideshow)
+      - Subtle entrance optical lens focus settle + ultra-fine living 30fps film grain so image scenes
+        blend seamlessly alongside surrounding Omni Flash 1.2 / Veo 3.1 video clips!
+    """
     frames = max(12, int(round(duration_sec * fps)))
     denom = max(1, frames - 1)
-    # High lanczos oversampling minimizes zoompan integer pixel snapping (<0.36px at 1080p)
-    eff_over = min(oversample, max(1.45, 4800.0 / max(1, width)))
+    # High lanczos oversampling eliminates zoompan integer pixel snapping (<0.32px at 1080p)
+    eff_over = min(max(oversample, 2.2), max(1.6, 4800.0 / max(1, width)))
     up_w = int(round(width * eff_over / 2.0) * 2)
     up_h = int(round(height * eff_over / 2.0) * 2)
 
     p_norm = f"min(max((on-1)/{denom},0),1)"
     if pacing_energy in ("high_hook", "climax_surge"):
-        ease = f"(1-pow(1-{p_norm},2.5))"
-        travel_boost = 0.025
+        ease = f"(1-pow(1-{p_norm},2.6))"
+        travel_boost = 0.018
     elif pacing_energy == "breathing_hold":
         # Quintic smootherstep (zero velocity & zero acceleration at endpoints)
         ease = f"(pow({p_norm},3)*({p_norm}*({p_norm}*6-15)+10))"
-        travel_boost = -0.015
+        travel_boost = -0.012
     else:
-        # Smooth quintic ease for silky documentary camera travel across transitions
         ease = f"(pow({p_norm},3)*({p_norm}*({p_norm}*6-15)+10))"
         travel_boost = 0.0
 
-    z_travel = round(0.11 + travel_boost, 3)
+    # Dignified, natural cinema zoom travel (7.5%-9.5%, never frantic slideshow zoom!)
+    z_travel = round(0.082 + travel_boost, 3)
 
     if profile == "vzoom_out_reveal":
-        z_start = round(1.12 + max(0.0, travel_boost), 3)
-        z_expr, x_expr, y_expr = f"{z_start}-{z_travel}*{ease}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+        z_start = round(1.095 + max(0.0, travel_boost), 3)
+        z_expr = f"{z_start}-{z_travel}*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50-0.08*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.50+0.04*sin(PI*{p_norm}))"
     elif profile == "parallax_pan_lr":
-        z_expr, x_expr, y_expr = "1.10", f"(iw-iw/zoom)*(0.12+0.76*{ease})", "(ih-ih/zoom)/2"
+        z_expr = f"1.075+0.028*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.18+0.64*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.50-0.05*sin(PI*{p_norm}))"
     elif profile == "parallax_pan_rl":
-        z_expr, x_expr, y_expr = "1.10", f"(iw-iw/zoom)*(0.88-0.76*{ease})", "(ih-ih/zoom)/2"
+        z_expr = f"1.075+0.028*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.82-0.64*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.50+0.05*sin(PI*{p_norm}))"
     elif profile == "diagonal_drift_ne":
-        z_expr = "1.11"
-        x_expr = f"(iw-iw/zoom)*(0.14+0.72*{ease})"
-        y_expr = f"(ih-ih/zoom)*(0.78-0.58*{ease})"
+        z_expr = f"1.08+0.032*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.20+0.60*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.74-0.48*{ease})"
     elif profile == "whip_settle_push":
-        z_expr = f"1.13-0.09*(1-pow(1-{p_norm},3.2))"
-        x_expr = f"(iw-iw/zoom)*(0.16+0.34*(1-pow(1-{p_norm},3.2)))"
-        y_expr = "(ih-ih/zoom)/2"
+        z_expr = f"1.10-0.068*(1-pow(1-{p_norm},3.0))"
+        x_expr = f"(iw-iw/zoom)*(0.22+0.28*(1-pow(1-{p_norm},3.0)))"
+        y_expr = f"(ih-ih/zoom)*(0.50-0.03*sin(PI*{p_norm}))"
     elif profile == "tilt_up_monument":
-        z_expr, x_expr, y_expr = f"1.07+0.05*{ease}", "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(0.82-0.58*{ease})"
+        z_expr = f"1.065+0.038*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.05*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.78-0.52*{ease})"
     elif profile == "tilt_down_desk":
-        z_expr, x_expr, y_expr = f"1.06+0.07*{ease}", "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(0.18+0.60*{ease})"
+        z_expr = f"1.060+0.045*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50-0.05*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.22+0.52*{ease})"
     elif profile == "subbeat_punch_zoom":
         half1 = max(6, int(round(denom * 0.48)))
         mid = max(6, int(round(denom * 0.52)))
         z_expr = (
-            f"1.00+0.06*0.5*(1-cos(PI*min(max((on-1)/{half1},0),1)))"
-            f"+0.07*0.5*(1-cos(PI*max(0,min((on-1-{mid})/{half1},1))))"
+            f"1.015+0.045*0.5*(1-cos(PI*min(max((on-1)/{half1},0),1)))"
+            f"+0.055*0.5*(1-cos(PI*max(0,min((on-1-{mid})/{half1},1))))"
         )
-        x_expr, y_expr = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.05*sin(PI*{p_norm}))"
+        y_expr = "(ih-ih/zoom)/2"
     elif profile == "micro_breathe_hold":
-        z_expr, x_expr, y_expr = f"1.025+0.020*sin(PI*{p_norm})", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+        z_expr = f"1.022+0.032*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.06*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.50-0.04*sin(PI*{p_norm}))"
     else:
-        z_expr, x_expr, y_expr = f"1.00+{z_travel}*{ease}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+        # Organic compound Steadicam push-in (smooth zoom + gentle curved horizontal arc!)
+        z_expr = f"1.010+{z_travel}*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.07*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.50-0.03*sin(PI*{p_norm}))"
 
     grade_vf = build_style_grade_filter(visual_style=visual_style, niche=niche, pacing_energy=pacing_energy)
+    # Ultra-subtle optical lens focus settle (first 140ms) + fine living 30fps organic film grain (alls=2)
+    # eliminates sterile "frozen JPEG" feel between surrounding video clips!
+    lens_life = "gblur=sigma=0.55:enable='lt(t,0.14)',noise=alls=2:allf=t+u"
     return (
         f"scale={up_w}:{up_h}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd,"
         f"crop={up_w}:{up_h},"
         f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps},"
         f"trim=0:{duration_sec:.3f},setpts=PTS-STARTPTS,"
-        f"{grade_vf},setsar=1,settb=1/90000,fps={fps},format=yuv420p"
+        f"{grade_vf},{lens_life},setsar=1,settb=1/90000,fps={fps},format=yuv420p"
     )
 
 
@@ -667,15 +1095,15 @@ def build_smooth_video_filter(
     frames = max(12, int(round(duration_sec * fps)))
     denom = max(1, frames - 1)
 
-    # Keep live commercial & documentary video clips crisp near 1.0x real-time speed; never stretch into slow-motion
     pre_time = ""
     padded_tail = False
     if source_duration_sec and source_duration_sec > 0.4 and source_duration_sec < duration_sec:
         ratio = duration_sec / source_duration_sec
-        if ratio <= 1.12:
+        if ratio <= 1.38:
             pre_time = f"setpts=PTS*{ratio:.4f},"
         else:
-            pre_time = "setpts=PTS*1.08,"
+            stretch = 1.32
+            pre_time = f"setpts=PTS*{stretch:.4f},"
             padded_tail = True
 
     blend_fps = f"framerate=fps={fps}:interp_start=15:interp_end=240:scene=10,"
@@ -968,13 +1396,47 @@ def build_cutout_overlay_spec(
     cutout_anim: str = "auto",
 ) -> Dict[str, Any]:
     """
-    Generate varied 2.5D cutout evidence PNG (or isolated asset PNG) with complete Pillow
-    typography & smooth slow slide-up / fade-in documentary entrance (zero abrupt snaps).
+    Generate varied 2.5D documentary motion-graphic / cutout evidence PNG with complete Pillow
+    typography, smooth damped entrance, and subtle 2.5D depth parallax drift (zero abrupt snaps).
     """
     scale = min(width / 1920.0, height / 1080.0)
-    card_w = max(290, int(round(390 * scale)))
-    card_h = max(124, int(round((166 if cutout.get("excerpt") else 124) * scale)))
     design = cutout.get("design", "newspaper_strip")
+    if design == "anidoc_era_title":
+        card_w = max(560, int(round(width * 0.78)))
+        card_h = max(140, int(round(220 * scale)))
+    elif design == "anidoc_corner_tag":
+        card_w = max(420, int(round(680 * scale)))
+        card_h = max(64, int(round(88 * scale)))
+    elif design == "anidoc_floating_name":
+        card_w = max(380, int(round(620 * scale)))
+        card_h = max(84, int(round(118 * scale)))
+    elif design == "camcorder_hud":
+        card_w = width
+        card_h = height
+    elif design == "comparison_card":
+        card_w = max(360, int(round(520 * scale)))
+        card_h = max(145, int(round(182 * scale)))
+    elif design == "growth_chart":
+        card_w = max(340, int(round(450 * scale)))
+        card_h = max(180, int(round(230 * scale)))
+    elif design == "chapter_card":
+        card_w = max(340, int(round(480 * scale)))
+        card_h = max(108, int(round(126 * scale)))
+    elif design == "lower_third_subject":
+        card_w = max(320, int(round(440 * scale)))
+        card_h = max(92, int(round(108 * scale)))
+    elif design == "stat_callout":
+        card_w = max(320, int(round(430 * scale)))
+        card_h = max(148, int(round(184 * scale)))
+    elif design == "timeline_milestone":
+        card_w = max(340, int(round(450 * scale)))
+        card_h = max(124, int(round(142 * scale)))
+    elif design == "quote_highlight":
+        card_w = max(330, int(round(440 * scale)))
+        card_h = max(118, int(round(138 * scale)))
+    else:
+        card_w = max(300, int(round(405 * scale)))
+        card_h = max(130, int(round((172 if cutout.get("excerpt") else 128) * scale)))
 
     png_path = cutout_dir / f"cutout_beat_{beat_index:03d}.png"
     total_w, total_h = render_cutout_backplate_png(
@@ -992,32 +1454,72 @@ def build_cutout_overlay_spec(
         asset_image_path=cutout.get("asset_image_path"),
         font_bold=font_bold,
         font_regular=font_regular or font_bold,
+        extra=cutout.get("extra"),
     )
 
     margin = int(round(44 * scale))
-    target_x = width - total_w - margin
-    caption_lift = int(round(138 * (height / 1080.0))) if cutout.get("captions_enabled") else 0
-    target_y = (
-        margin
-        if cutout.get("position", "top_right") == "top_right"
-        else max(margin, height - total_h - margin - int(round(20 * scale)) - caption_lift)
+    caption_lift = int(round(142 * (height / 1080.0))) if cutout.get("captions_enabled") else 0
+    pos = cutout.get("position") or (
+        "center" if design == "anidoc_era_title" else (
+            "bottom_left" if design == "anidoc_corner_tag" else (
+                "bottom_center" if design == "anidoc_floating_name" else (
+                    "full_frame" if design == "camcorder_hud" else "top_right"
+                )
+            )
+        )
     )
+    if design == "camcorder_hud" or pos == "full_frame":
+        target_x, target_y = 0, 0
+    elif pos == "center":
+        target_x = max(0, (width - total_w) // 2)
+        target_y = max(0, int(round((height - total_h) * 0.44)))
+    elif pos == "bottom_center":
+        target_x = max(0, (width - total_w) // 2)
+        target_y = max(margin, height - total_h - int(round(62 * scale)) - caption_lift)
+    elif pos == "mid_left":
+        target_x = margin
+        target_y = max(margin, int(round((height - total_h) * 0.56)))
+    elif pos == "mid_right":
+        target_x = max(margin, width - total_w - margin)
+        target_y = max(margin, int(round((height - total_h) * 0.56)))
+    elif pos == "top_left":
+        target_x = margin
+        target_y = margin
+    elif pos == "top_center":
+        target_x = max(margin, (width - total_w) // 2)
+        target_y = margin
+    elif pos == "bottom_left":
+        target_x = margin if design != "anidoc_corner_tag" else max(8, int(round(20 * scale)))
+        target_y = max(margin, height - total_h - (int(round(24 * scale)) if design == "anidoc_corner_tag" else margin) - caption_lift)
+    elif pos == "bottom_right":
+        target_x = max(margin, width - total_w - margin)
+        target_y = max(margin, height - total_h - margin - caption_lift)
+    else:  # top_right default
+        target_x = max(margin, width - total_w - margin)
+        target_y = margin
 
-    anim_choice = (cutout_anim if cutout_anim and cutout_anim != "auto" else cutout.get("anim", "slide_fade_up")).lower()
-    enter_st = 0.22
-    exit_end = max(enter_st + 1.4, clip_duration - 0.18)
-    fade_in_d = 0.58 if anim_choice == "fade_in" else 0.48
-    fade_out_d = 0.42
-    rise_px = max(24, int(round(56 * scale)))
+    default_anim = "fade_in" if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "camcorder_hud") else "slide_fade_up"
+    anim_choice = (cutout_anim if cutout_anim and cutout_anim != "auto" else cutout.get("anim", default_anim)).lower()
+    enter_st = 0.04 if design == "camcorder_hud" else (0.14 if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name") else 0.18)
+    exit_end = clip_duration if design == "camcorder_hud" else max(enter_st + 1.4, clip_duration - 0.16)
+    fade_in_d = 0.15 if design == "camcorder_hud" else (0.55 if design == "anidoc_era_title" else (0.50 if anim_choice == "fade_in" else 0.42))
+    fade_out_d = 0.15 if design == "camcorder_hud" else 0.38
+    rise_px = max(24, int(round(52 * scale)))
+    parallax_px = 0 if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "camcorder_hud") else max(6, int(round(12 * scale)))
+    span_t = max(0.8, exit_end - enter_st)
+    drift_sign = -1 if pos in ("top_right", "bottom_right") else 1
 
-    if anim_choice == "fade_in":
+    if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "camcorder_hud"):
         x_expr = str(target_x)
         y_expr = str(target_y)
-    else:  # slide_fade_up / slide_up_slow: silky 0.72s slow upward glide + subtle calm breathe
-        glide_dur = 0.78 if anim_choice == "slide_up_slow" else 0.68
+    elif anim_choice == "fade_in":
+        x_expr = f"{target_x}+{drift_sign}*{parallax_px}*min(max((t-{enter_st:.2f})/{span_t:.2f},0),1)"
+        y_expr = str(target_y)
+    else:  # slide_fade_up / slide_up_slow: silky cubic rise-in + subtle 2.5D horizontal parallax counter-drift
+        glide_dur = 0.72 if anim_choice == "slide_up_slow" else 0.58
         p_rem = f"min(max(1-(t-{enter_st:.2f})/{glide_dur:.2f},0),1)"
-        x_expr = str(target_x)
-        y_expr = f"{target_y}+{rise_px}*pow({p_rem},3)+2*sin(1.4*max(0,t-{enter_st + glide_dur:.2f}))"
+        x_expr = f"{target_x}+{drift_sign}*{parallax_px}*min(max((t-{enter_st:.2f})/{span_t:.2f},0),1)"
+        y_expr = f"{target_y}+{rise_px}*pow({p_rem},3)+2*sin(1.3*max(0,t-{enter_st + glide_dur:.2f}))"
 
     card_filters = [
         "format=rgba",
@@ -1029,6 +1531,7 @@ def build_cutout_overlay_spec(
         "beat_index": beat_index,
         "type": cutout.get("type", "document_excerpt"),
         "design": design,
+        "position": pos,
         "anim": anim_choice,
         "png_path": str(png_path),
         "dimensions": [total_w, total_h],
@@ -1038,64 +1541,3 @@ def build_cutout_overlay_spec(
         "card_filter": ",".join(card_filters),
         "overlay_filter": f"overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{enter_st:.2f},{exit_end:.2f})':shortest=1",
     }
-
-
-def create_contoured_transparent_logo(
-    src_path: Path,
-    out_png: Path,
-    bg_threshold: int = 236,
-    halo_radius: float = 2.0,
-) -> Path:
-    """
-    Remove outer solid white box background via edge floodfill (preserving interior white badge details)
-    and apply a subtle dark ambient drop halo so brand logos read cleanly over both bright skies and dark scenes.
-    """
-    if not HAS_PIL:
-        raise RuntimeError("Pillow is required for contoured transparent logo extraction.")
-    from collections import deque
-
-    img = Image.open(src_path).convert("RGBA")
-    w, h = img.size
-    px = img.load()
-    visited = bytearray(w * h)
-    q: deque[Tuple[int, int]] = deque()
-
-    def is_bg(r: int, g: int, b: int, a: int) -> bool:
-        return a < 16 or (r >= bg_threshold and g >= bg_threshold and b >= bg_threshold and max(r, g, b) - min(r, g, b) < 22)
-
-    for x in range(w):
-        q.append((x, 0))
-        q.append((x, h - 1))
-    for y in range(h):
-        q.append((0, y))
-        q.append((w - 1, y))
-
-    while q:
-        cx, cy = q.popleft()
-        if cx < 0 or cx >= w or cy < 0 or cy >= h:
-            continue
-        idx = cy * w + cx
-        if visited[idx]:
-            continue
-        visited[idx] = 1
-        r, g, b, a = px[cx, cy]
-        if is_bg(r, g, b, a):
-            px[cx, cy] = (0, 0, 0, 0)
-            q.append((cx + 1, cy))
-            q.append((cx - 1, cy))
-            q.append((cx, cy + 1))
-            q.append((cx, cy - 1))
-
-    bbox = img.getbbox()
-    if bbox:
-        pad = 12
-        img = img.crop((max(0, bbox[0] - pad), max(0, bbox[1] - pad), min(w, bbox[2] + pad), min(h, bbox[3] + pad)))
-
-    alpha = img.split()[3]
-    halo = alpha.filter(ImageFilter.GaussianBlur(radius=halo_radius))
-    shadow = Image.new("RGBA", img.size, (5, 10, 22, 0))
-    shadow.putalpha(halo.point(lambda p: min(170, int(p * 0.72))))
-    out = Image.alpha_composite(shadow, img)
-    out_png.parent.mkdir(parents=True, exist_ok=True)
-    out.save(out_png)
-    return out_png

@@ -39,13 +39,21 @@ except ImportError:
     HAS_PIL_FONT = False
 
 CAPTION_STYLES: Dict[str, Dict[str, str]] = {
+    "apple_blur_focus": {
+        "display_name": "Apple / Linear Optical Blur-Focus Kinetic (Recommended)",
+        "description": "Silky optical Gaussian blur-to-sharp word focus pull + active accent color flash settling smoothly into crisp white + optical blur-out exit (zero boxes)",
+    },
+    "cinema_clean": {
+        "display_name": "Cinema Clean Optical Subtitles (Default)",
+        "description": "Broadcast floating upright white subtitles with optical blur-in/out, word-synced warm gold flash-to-white settle, and soft shadow halo (zero boxes)",
+    },
     "vox_highlight": {
         "display_name": "Vox Documentary Highlight",
-        "description": "Floating rounded frosted pill + smooth rise + active-word amber spotlight",
+        "description": "Tight borderless frosted obsidian pill + smooth rise + active-word amber spotlight",
     },
     "doc_glass_pill": {
         "display_name": "Editorial Frosted Glass Pill",
-        "description": "Sleek rounded dark-glass pill with luminous top hairline rule & power-word emphasis",
+        "description": "Sleek tight borderless dark-glass pill with subtle flush bottom hairline & power-word emphasis",
     },
     "karaoke_glow": {
         "display_name": "Karaoke Spotlight Sweep",
@@ -119,12 +127,23 @@ POWER_WORD_RE = re.compile(
 )
 
 
-def resolve_caption_style(style: str = "vox_highlight") -> str:
-    key = (style or "vox_highlight").strip().lower().replace("-", "_").replace(" ", "_")
+def resolve_caption_style(style: str = "cinema_clean") -> str:
+    key = (style or "cinema_clean").strip().lower().replace("-", "_").replace(" ", "_")
     aliases = {
-        "default": "vox_highlight",
+        "default": "cinema_clean",
+        "apple": "apple_blur_focus",
+        "apple_kinetic": "apple_blur_focus",
+        "linear": "apple_blur_focus",
+        "optical": "apple_blur_focus",
+        "focus": "apple_blur_focus",
+        "kinetic_blur": "apple_blur_focus",
+        "clean": "cinema_clean",
+        "cinema": "cinema_clean",
+        "netflix": "cinema_clean",
+        "broadcast": "cinema_clean",
+        "simple": "cinema_clean",
         "vox": "vox_highlight",
-        "documentary": "vox_highlight",
+        "documentary": "cinema_clean",
         "glass": "doc_glass_pill",
         "pill": "doc_glass_pill",
         "glass_pill": "doc_glass_pill",
@@ -167,7 +186,7 @@ def resolve_caption_style(style: str = "vox_highlight") -> str:
         "false": "none",
     }
     key = aliases.get(key, key)
-    return key if key in CAPTION_STYLES else "vox_highlight"
+    return key if key in CAPTION_STYLES else "cinema_clean"
 
 
 def _ass_ts(sec: float) -> str:
@@ -209,96 +228,77 @@ def _visual_char_len(text: str) -> float:
     return max(1.0, total)
 
 
-def _find_studio_font(*rel_candidates: str) -> Optional[Path]:
-    """Locate a bundled font across installed AntiGem plugin/extension locations without hardcoded home paths."""
-    home = Path.home()
-    roots = [
-        Path(__file__).resolve().parent.parent,
-        home / "extensions" / "2d-video-editing-studio",
-        home / ".gemini" / "config" / "skills" / "2d-video-editing-studio",
-        home / ".antigem" / "extensions" / "2d-video-editing-studio",
-    ]
-    for root in roots:
-        for rel in rel_candidates:
-            p = root / "fonts" / rel
-            if p.exists():
-                return p
-            p2 = root / rel
-            if p2.exists():
-                return p2
-    return None
-
-
 def _measure_text_width(text: str, font_sz: int, font_name: str, style_key: str) -> int:
-    """Measure pixel width cleanly using Pillow font metrics when available, else visual glyph estimate."""
+    """Measure pixel width accurately for both Devanagari and Latin (prevents oversized empty pills)."""
     if HAS_PIL_FONT:
-        candidates: List[Path] = []
-        if "Baloo" in font_name:
-            found = _find_studio_font("hindi/Baloo2-ExtraBold.ttf", "hindi/Baloo2-Bold.ttf")
-            if found:
-                candidates.append(found)
-        elif "Kohinoor" in font_name:
+        candidates = []
+        if "Kohinoor" in font_name:
             candidates.append(Path("/System/Library/Fonts/Kohinoor.ttc"))
-        elif "Noto" in font_name:
-            found = _find_studio_font("hindi/NotoSansDevanagari-VF.ttf")
-            if found:
-                candidates.append(found)
+        elif "Devanagari" in font_name:
+            candidates.extend([
+                Path.home() / "Library/Fonts/NotoSansDevanagari-VF.ttf",
+                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/NotoSansDevanagari-VF.ttf"),
+            ])
         elif "Space Mono" in font_name:
-            found = _find_studio_font("english/SpaceMono-Bold.ttf")
-            if found:
-                candidates.append(found)
+            candidates.extend([
+                Path.home() / "Library/Fonts/SpaceMono-Bold.ttf",
+                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/SpaceMono-Bold.ttf"),
+            ])
         elif "Montserrat" in font_name:
-            found = _find_studio_font("english/Montserrat-Bold.ttf")
-            if found:
-                candidates.append(found)
+            candidates.extend([
+                Path.home() / "Library/Fonts/Montserrat-Bold.ttf",
+                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"),
+            ])
         else:
-            found = _find_studio_font("english/Manrope-Bold.ttf")
-            if found:
-                candidates.append(found)
+            candidates.extend([
+                Path.home() / "Library/Fonts/Manrope-Bold.ttf",
+                Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"),
+            ])
         for fp in candidates:
             if fp.exists():
                 try:
                     font = ImageFont.truetype(str(fp), size=font_sz)
-                    # Devanagari CoreText/HarfBuzz shaping renders slightly fuller than unshaped glyph advance
-                    adj = 1.06 if _has_devanagari(text) else 1.02
-                    return int(round(font.getlength(text) * adj))
+                    # libass renders Devanagari slightly tighter than PIL unshaped advance
+                    raw_w = float(font.getlength(text))
+                    if _has_devanagari(text):
+                        raw_w *= 0.84
+                    return max(40, int(round(raw_w)))
                 except Exception:
                     break
-    char_factor = 0.60 if style_key == "typewriter_dossier" else (0.58 if ("Baloo" in font_name or font_name == "Montserrat") else 0.52)
-    return int(round(_visual_char_len(text) * font_sz * char_factor))
+    if _has_devanagari(text):
+        char_factor = 0.44
+    else:
+        char_factor = 0.58 if style_key == "typewriter_dossier" else (0.54 if font_name == "Montserrat" else 0.50)
+    return max(40, int(round(_visual_char_len(text) * font_sz * char_factor)))
 
 
 def _choose_font_family(script_text: str, caption_style: str) -> str:
     if _has_devanagari(script_text):
-        if caption_style in ("doc_glass_pill", "karaoke_glow", "vox_highlight", "kinetic_punch", "viral_reel_pop", "mixed"):
-            if _find_studio_font("hindi/Baloo2-ExtraBold.ttf"):
-                return "Baloo 2 ExtraBold"
-            if _find_studio_font("hindi/Baloo2-Bold.ttf"):
-                return "Baloo 2 Bold"
         if Path("/System/Library/Fonts/Kohinoor.ttc").exists():
             return "Kohinoor Devanagari"
         return "Noto Sans Devanagari"
     if caption_style in ("typewriter_dossier", "type"):
         return "Space Mono"
-    if caption_style in ("doc_glass_pill", "karaoke_glow", "kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup"):
+    if caption_style in ("apple_blur_focus", "cinema_clean"):
+        return "Helvetica Neue" if Path("/System/Library/Fonts/HelveticaNeue.ttc").exists() else "Manrope"
+    if caption_style in ("kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup"):
         return "Montserrat"
     return "Manrope"
 
 
 def _ass_rounded_rect(w: int, h: int, r: int = 12) -> str:
-    """Return an ASS {\\p1} smooth Bezier rounded-rectangle vector path centered via \\an5."""
+    """Return an ASS {\\p1} Bezier rounded-rectangle vector path centered via \\an5."""
     r = max(2, min(r, w // 2 - 1, h // 2 - 1))
-    k = int(round(r * 0.55228))
     return (
         f"m {r} 0 "
         f"l {w - r} 0 "
-        f"b {w - r + k} 0 {w} {r - k} {w} {r} "
+        f"b {w} 0 {w} 0 {w} {r} "
         f"l {w} {h - r} "
-        f"b {w} {h - r + k} {w - r + k} {h} {w - r} {h} "
+        f"b {w} {h} {w} {h} {w - r} {h} "
         f"l {r} {h} "
-        f"b {r - k} {h} 0 {h - r + k} 0 {h - r} "
+        f"b 0 {h} 0 {h} 0 {h - r} "
         f"l 0 {r} "
-        f"b 0 {r - k} {r - k} 0 {r} 0"
+        f"b 0 0 0 0 {r} 0"
     )
 
 
@@ -375,7 +375,14 @@ def _group_phrases(word_items: List[Dict[str, Any]], caption_style: str, aspect_
             cur = []
             cur_chars = 0.0
     if cur:
-        phrases.append(cur)
+        # Avoid orphaned 1-word trailing captions by merging into previous phrase when reasonable
+        if len(cur) == 1 and phrases and len(phrases[-1]) <= max_words:
+            prev_len = sum(_visual_char_len(x["word"]) + 1.0 for x in phrases[-1])
+            if prev_len + _visual_char_len(cur[0]["word"]) <= max_chars + 8:
+                phrases[-1].extend(cur)
+                cur = []
+        if cur:
+            phrases.append(cur)
     return phrases
 
 
@@ -383,15 +390,15 @@ def _choose_mixed_phrase_anim(p_idx: int, beat_meta: Dict[str, Any]) -> str:
     role = beat_meta.get("story_beat_role", "grounded_progression")
     energy = beat_meta.get("pacing_energy", "steady_build")
     if p_idx == 1 or role == "cold_open_hook":
-        return "blur_in" if p_idx % 2 == 1 else "flicker"
+        return "blur_in" if p_idx % 2 == 1 else "cinema_clean"
     if energy == "climax_surge" or role == "climax_surge":
-        cycle = ("smooth_popup", "bounce_right", "flicker", "bounce_left")
+        cycle = ("cinema_clean", "smooth_popup", "wipe_right", "slide_up")
         return cycle[p_idx % len(cycle)]
     if role == "revelation_twist":
         return "blur_in" if p_idx % 2 == 0 else "fade"
     if role == "circular_aftermath" or energy == "breathing_hold":
-        return "fade" if p_idx % 2 == 0 else "slide_up"
-    cycle = ("slide_up", "wipe_right", "fade", "smooth_popup", "bounce_left", "blur_in", "wipe_left", "bounce_right")
+        return "fade" if p_idx % 2 == 0 else "cinema_clean"
+    cycle = ("cinema_clean", "slide_up", "fade", "blur_in", "cinema_clean", "wipe_right")
     return cycle[(p_idx - 1) % len(cycle)]
 
 
@@ -400,7 +407,7 @@ def generate_documentary_captions(
     vo_words: Optional[List[Dict[str, Any]]],
     width: int,
     height: int,
-    caption_style: str = "vox_highlight",
+    caption_style: str = "cinema_clean",
     output_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Build multi-layer animated ASS + SRT documentary captions and structured caption_track."""
@@ -418,27 +425,27 @@ def generate_documentary_captions(
     scale = height / 1080.0
     if style_key in ("kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup", "blur_in", "wipe_right", "wipe_left", "slide_up", "flicker", "mixed"):
         font_sz = max(24, int(round((50 if aspect == "16:9" else 42) * scale)))
+    elif style_key in ("apple_blur_focus", "cinema_clean"):
+        font_sz = max(24, int(round((48 if aspect == "16:9" else 40) * scale)))
     elif style_key in ("typewriter_dossier", "type"):
         font_sz = max(20, int(round((38 if aspect == "16:9" else 34) * scale)))
     else:
-        font_sz = max(22, int(round((44 if aspect == "16:9" else 35) * scale)))
+        font_sz = max(22, int(round((44 if aspect == "16:9" else 36) * scale)))
 
-    # Safe bottom clearance: keeps 9:16 clear of CTA cards & bottom social UI, and 16:9 inside title safe zone
-    margin_v = int(round((140 if aspect == "9:16" else 68) * scale))
+    margin_v = int(round((128 if aspect == "9:16" else 68) * scale))
     pos_x = width // 2
     pos_y = height - margin_v
 
-    # ASS BGR color formatting (&HAABBGGRR where 00=opaque, FF=transparent)
-    primary = "&H00FFFFFF"       # crisp white
-    highlight = "&H0015CCFA"     # Everest / Documentary Gold (#FACC15)
+    # ASS BGR color formatting (&HBBGGRR&)
+    primary = "&H00FFFFFF"       # crisp pure white
+    highlight = "&H0024BFFB"     # warm editorial gold (#FBBF24)
     cyan = "&H00F8BD38"          # crisp slate sky (#38BDF8)
     accent = "&H004444EF"        # understated crimson (#EF4444)
-    secondary = "&H00FFFFFF"     # crisp pure-white pre-sweep state for \kf
-    outline_col = "&H28080B10"   # clean subtle dark edge
-    pill_fill = "&H0012100D"     # obsidian frosted glass backdrop
+    secondary = "&H00E2E8F0"     # pre-sweep slate-white
+    outline_col = "&H3606080C"   # deep soft cinema edge
+    pill_fill = "&H000D0B09"     # deep translucent obsidian glass
 
-    # Strictly 0 letter spacing when Devanagari or Baloo is active so conjunct ligatures never split
-    spacing = 0 if (_has_devanagari(full_text) or "Devanagari" in font_name or "Baloo" in font_name) else 0.3
+    spacing = 0 if "Devanagari" in font_name else 0.3
 
     header = "\n".join([
         "[Script Info]",
@@ -450,9 +457,9 @@ def generate_documentary_captions(
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Pill,{font_name},{font_sz},{pill_fill},{pill_fill},&H002C3648,&H00000000,0,0,0,0,100,100,0,0,1,1.2,0,5,0,0,0,1",
-        f"Style: Glow,{font_name},{font_sz},{highlight},{secondary},&H00141820,&H00000000,1,0,0,0,100,100,{spacing},0,1,4.5,0,2,48,48,{margin_v},1",
-        f"Style: DocCap,{font_name},{font_sz},{primary},{secondary},{outline_col},&H55080B10,1,0,0,0,100,100,{spacing},0,1,1.4,1.0,2,48,48,{margin_v},1",
+        f"Style: Pill,{font_name},{font_sz},{pill_fill},{pill_fill},&HFF000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1",
+        f"Style: Glow,{font_name},{font_sz},&H00000000,&H00000000,&H0005070B,&H00000000,1,0,0,0,100,100,{spacing},0,1,5.2,0,2,48,48,{margin_v},1",
+        f"Style: DocCap,{font_name},{font_sz},{primary},{secondary},{outline_col},&H6205070B,1,0,0,0,100,100,{spacing},0,1,1.6,1.8,2,48,48,{margin_v},1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -469,10 +476,10 @@ def generate_documentary_captions(
         has_intro_collision = any(g.get("overlay_placement") == "intro_center" for g in group)
         y_target = (height - int(round(58 * scale))) if has_intro_collision else pos_y
         text_w_px = _measure_text_width(plain_text, font_sz, font_name, style_key)
-        box_h = max(34, int(round(font_sz * 1.48)))
-        box_w = min(width - 64, max(130, int(round(text_w_px + font_sz * 1.10))))
-        box_cy = y_target - int(round(font_sz * 0.48))
-        rise_px = int(round(16 * scale))
+        box_h = max(34, int(round(font_sz * 1.38)))
+        box_w = min(width - 96, max(96, int(round(text_w_px + font_sz * 0.72))))
+        box_cy = y_target - int(round(font_sz * 0.44))
+        rise_px = int(round(12 * scale))
 
         beat_meta = beat_by_idx.get(int(group[0]["beat_index"]), {})
         eff_style = _choose_mixed_phrase_anim(p_idx, beat_meta) if style_key == "mixed" else style_key
@@ -499,11 +506,64 @@ def generate_documentary_captions(
                     parts.append(w_esc)
             return " ".join(parts)
 
-        if eff_style == "vox_highlight":
+        if eff_style in ("apple_blur_focus", "cinema_clean"):
+            # Apple / Linear Optical Blur-Focus Kinetic Typography:
+            # Each word enters with Gaussian blur (11 -> 0.4) + accent glow flash, then smoothly settles to crisp pure white,
+            # followed by an optical blur-out exit (0.4 -> 12) so text never snaps abruptly!
+            phrase_dur_ms = max(350, int(round((p_end - p_start) * 1000)))
+            out_ms = min(220, max(120, phrase_dur_ms // 5))
+            out_st = max(140, phrase_dur_ms - out_ms)
+            word_accent = "&H009A38F4" if eff_style == "apple_blur_focus" else highlight  # vibrant Apple magenta-rose or warm cinema gold
+            word_tokens: List[str] = []
+            glow_tokens: List[str] = []
+            for wi, g in enumerate(group):
+                w_esc = _escape_ass(g["word"])
+                rel_st = max(0, int(round((float(g["start"]) - p_start) * 1000)))
+                rel_in_en = min(out_st, rel_st + 210)
+                is_power = bool(POWER_WORD_RE.match(g["word"].strip(".,!?:;\"'")))
+                next_st = (
+                    int(round((float(group[wi + 1]["start"]) - p_start) * 1000))
+                    if wi + 1 < len(group)
+                    else out_st
+                )
+                settle_st = min(out_st, max(rel_in_en + 40, next_st))
+                settle_en = min(out_st, settle_st + 240)
+                # Keep power words (numbers/dates/keywords) subtly tinted in warm highlight; settle normal words cleanly to white
+                final_col = highlight if (is_power and eff_style == "cinema_clean") else primary
+                settle_tag = (
+                    f"\\t({settle_st},{settle_en},\\1c{final_col})"
+                    if settle_en > settle_st and wi + 1 < len(group)
+                    else (f"\\t({min(out_st, rel_in_en + 160)},{out_st},\\1c{final_col})" if not is_power else "")
+                )
+                glow_tokens.append(
+                    f"{{\\alpha&HFF&\\blur14\\t({rel_st},{rel_in_en},0.45,\\alpha&H6C&\\blur10)\\t({out_st},{phrase_dur_ms},\\blur16\\alpha&HFF&)}}{w_esc}"
+                )
+                tok_tag = (
+                    f"{{\\alpha&HFF&\\blur11\\1c{word_accent}"
+                    f"\\t({rel_st},{rel_in_en},0.45,\\alpha&H00&\\blur0.4)"
+                    f"{settle_tag}"
+                    f"\\t({out_st},{phrase_dur_ms},\\blur12\\alpha&HFF&)}}{w_esc}"
+                )
+                word_tokens.append(tok_tag)
+
+            shadow_motion = (
+                f"{{\\an2\\move({pos_x},{y_target + rise_px},{pos_x},{y_target},0,240)"
+                f"\\fscx103\\fscy103\\t(0,240,0.45,\\fscx100\\fscy100)"
+                f"\\t(240,{out_st},\\fscx102\\fscy102)}}"
+            )
+            base_motion = (
+                f"{{\\an2\\move({pos_x},{y_target + rise_px},{pos_x},{y_target},0,240)"
+                f"\\fscx103\\fscy103\\t(0,240,0.45,\\fscx100\\fscy100)"
+                f"\\t(240,{out_st},\\fscx102\\fscy102)}}"
+            )
+            ass_lines.append(f"Dialogue: 0,{_ass_ts(p_start)},{_ass_ts(p_end)},Glow,,0,0,0,,{shadow_motion}{' '.join(glow_tokens)}")
+            ass_lines.append(f"Dialogue: 1,{_ass_ts(p_start)},{_ass_ts(p_end)},DocCap,,0,0,0,,{base_motion}{' '.join(word_tokens)}")
+
+        elif eff_style == "vox_highlight":
             pill_vec = _ass_rounded_rect(box_w, box_h, r=max(8, int(round(12 * scale))))
             pill_anim = (
-                f"{{\\an5\\move({pos_x},{box_cy + rise_px},{pos_x},{box_cy},0,150)"
-                f"\\1c{pill_fill}\\1a&H38&\\3c&H48362C&\\3a&H65&\\fad(65,60)\\p1}}{pill_vec}{{\\p0}}"
+                f"{{\\an5\\move({pos_x},{box_cy + rise_px},{pos_x},{box_cy},0,140)"
+                f"\\1c{pill_fill}\\1a&H3E&\\bord0\\blur2.2\\fad(70,60)\\p1}}{pill_vec}{{\\p0}}"
             )
             ass_lines.append(f"Dialogue: 0,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{pill_anim}")
 
@@ -523,7 +583,7 @@ def generate_documentary_captions(
                     else:
                         rendered_words.append(w_esc)
                 if wi == 0:
-                    motion = f"\\move({pos_x},{y_target + rise_px},{pos_x},{y_target},0,150)\\blur3\\t(0,115,\\blur0)\\fad(65,0)"
+                    motion = f"\\move({pos_x},{y_target + rise_px},{pos_x},{y_target},0,140)\\blur2\\t(0,110,\\blur0)\\fad(70,0)"
                 elif wi == len(group) - 1:
                     motion = f"\\pos({pos_x},{y_target})\\fad(0,60)"
                 else:
@@ -531,40 +591,26 @@ def generate_documentary_captions(
                 ass_lines.append(f"Dialogue: 1,{_ass_ts(w_st)},{_ass_ts(w_en)},DocCap,,0,0,0,,{{\\an2{motion}}}{' '.join(rendered_words)}")
 
         elif eff_style == "doc_glass_pill":
-            pill_vec = _ass_rounded_rect(box_w, box_h, r=max(12, int(round(14 * scale))))
-            rule_w = min(int(round(140 * scale)), max(64, box_w - int(round(88 * scale))))
-            rule_vec = _ass_rounded_rect(rule_w, max(3, int(round(3.5 * scale))), r=2)
-            # Frosted midnight-navy glass pill + crisp subtle white glass rim (zero double gold outline)
+            pill_vec = _ass_rounded_rect(box_w, box_h, r=max(10, int(round(14 * scale))))
+            rule_w = max(56, box_w - int(round(36 * scale)))
+            rule_vec = _ass_rect(rule_w, max(2, int(round(2.5 * scale))))
             pill_anim = (
-                f"{{\\an5\\pos({pos_x},{box_cy})\\1c&H200F06&\\1a&H2C&\\3c&HFFFFFF&\\3a&H66&\\bord1.5"
-                f"\\fscx98\\fscy98\\t(0,110,\\fscx103\\fscy103)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)\\p1}}{pill_vec}{{\\p0}}"
+                f"{{\\an5\\move({pos_x},{box_cy + rise_px},{pos_x},{box_cy},0,150)"
+                f"\\1c&H120E0B&\\1a&H3C&\\bord0\\blur2.0\\fad(75,65)\\p1}}{pill_vec}{{\\p0}}"
             )
-            top_y = box_cy - (box_h // 2) + 2
+            bot_y = box_cy + (box_h // 2) - 2
             rule_anim = (
-                f"{{\\an5\\pos({pos_x},{top_y})\\1c{highlight}\\1a&H00&\\bord0"
-                f"\\fscx103\\fscy100\\t(0,110,\\fscx103\\fscy100)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)\\p1}}{rule_vec}{{\\p0}}"
+                f"{{\\an5\\move({pos_x},{bot_y + rise_px},{pos_x},{bot_y},0,150)"
+                f"\\1c{highlight}\\1a&H28&\\bord0\\fscx12\\t(40,220,\\fscx100)\\fad(75,65)\\p1}}{rule_vec}{{\\p0}}"
             )
             ass_lines.append(f"Dialogue: 0,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{pill_anim}")
-            ass_lines.append(f"Dialogue: 1,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{rule_anim}")
-
-            # Word-by-word smooth \kf sweep placed strictly at space boundaries (never splitting Devanagari clusters)
-            k_parts: List[str] = []
-            for wi, g in enumerate(group):
-                cs = max(8, int(round((float(g["end"]) - float(g["start"])) * 100)))
-                w_esc = _escape_ass(g["word"])
-                prefix = " " if wi > 0 else ""
-                k_parts.append(f"{prefix}{{\\1c{highlight}\\kf{cs}}}{w_esc}")
-            karaoke_body = "".join(k_parts)
-            glow_anim = (
-                f"{{\\an5\\pos({pos_x},{box_cy + 1})\\blur6\\1a&H88&\\3a&H88&"
-                f"\\fscx98\\fscy98\\t(0,110,\\fscx104\\fscy104)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)}}"
-            )
+            ass_lines.append(f"Dialogue: 0,{_ass_ts(p_start)},{_ass_ts(p_end)},Pill,,0,0,0,,{rule_anim}")
+            body = _styled_words()
             txt_anim = (
-                f"{{\\an5\\pos({pos_x},{box_cy + 1})"
-                f"\\fscx98\\fscy98\\t(0,110,\\fscx104\\fscy104)\\t(110,220,\\fscx100\\fscy100)\\fad(75,75)}}"
+                f"{{\\an2\\move({pos_x},{y_target + rise_px},{pos_x},{y_target},0,150)"
+                f"\\blur2\\t(0,115,\\blur0)\\fad(75,65)}}"
             )
-            ass_lines.append(f"Dialogue: 2,{_ass_ts(p_start)},{_ass_ts(p_end)},Glow,,0,0,0,,{glow_anim}{_escape_ass(plain_text)}")
-            ass_lines.append(f"Dialogue: 3,{_ass_ts(p_start)},{_ass_ts(p_end)},DocCap,,0,0,0,,{txt_anim}{karaoke_body}")
+            ass_lines.append(f"Dialogue: 1,{_ass_ts(p_start)},{_ass_ts(p_end)},DocCap,,0,0,0,,{txt_anim}{body}")
 
         elif eff_style == "karaoke_glow":
             chunks: List[str] = []
@@ -741,7 +787,7 @@ def generate_documentary_captions(
         srt_path_str = str(srt_p)
 
     return {
-        "schema": "deepdoc-captions/v2",
+        "schema": "video-project-captions/v2.2",
         "style": style_key,
         "enabled": True,
         "font_family": font_name,
@@ -750,4 +796,221 @@ def generate_documentary_captions(
         "ass_path": ass_path_str,
         "srt_path": srt_path_str,
         "events": caption_events,
+    }
+
+
+KINETIC_ASS_DESIGNS = {
+    "anidoc_era_title",
+    "anidoc_corner_tag",
+    "anidoc_floating_name",
+    "apple_kinetic_title",
+    "apple_typewriter",
+}
+
+
+def generate_kinetic_title_overlays_ass(
+    overlay_items: List[Dict[str, Any]],
+    width: int,
+    height: int,
+    output_dir: Path,
+    captions_enabled: bool = True,
+) -> Dict[str, Any]:
+    """
+    Generate Apple / Linear Optical Blur-Focus Kinetic Typography overlays as a 30/60fps ASS track
+    (`output/kinetic_overlays.ass`) for all text-only titles, era stamps, floating names, and corner tags:
+      - anidoc_era_title / apple_kinetic_title : Depth-zoom optical focus pull (134%->100%, blur 15->0.4)
+        + continuous subtle scale drift (100%->103.5%) + optical blur-out exit
+      - anidoc_floating_name : Word-by-word optical blur-in with subtle accent flash -> crisp bold italic white settle
+      - anidoc_corner_tag : Bottom-left bold italic optical blur-wave reveal + optical blur-out
+      - apple_typewriter : Live blinking accent cursor typewriter + optical blur-out
+    """
+    if not overlay_items:
+        return {"enabled": False, "count": 0, "ass_path": None}
+
+    all_txt = " ".join(
+        f"{it.get('label', '')} {it.get('headline', '')} {it.get('excerpt', '')}"
+        for it in overlay_items
+    )
+    is_dev = _has_devanagari(all_txt)
+    if is_dev:
+        main_font = "Kohinoor Devanagari" if Path("/System/Library/Fonts/Kohinoor.ttc").exists() else "Noto Sans Devanagari"
+        era_font = main_font
+        italic_flag = 0
+    else:
+        main_font = "Helvetica Neue" if Path("/System/Library/Fonts/HelveticaNeue.ttc").exists() else "Arial"
+        era_font = "DIN Alternate" if Path("/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf").exists() else main_font
+        italic_flag = -1
+
+    scale = height / 1080.0
+    era_sz = max(36, int(round(92 * scale)))
+    kicker_sz = max(20, int(round(38 * scale)))
+    name_sz = max(26, int(round(52 * scale)))
+    tag_sz = max(22, int(round(40 * scale)))
+    type_sz = max(26, int(round(50 * scale)))
+    caption_lift = int(round(118 * scale)) if captions_enabled else 0
+
+    header = "\n".join([
+        "[Script Info]",
+        "ScriptType: v4.00+",
+        f"PlayResX: {width}",
+        f"PlayResY: {height}",
+        "WrapStyle: 2",
+        "ScaledBorderAndShadow: yes",
+        "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: EraMain,{era_font},{era_sz},&H1AFFFFFF,&H00FFFFFF,&H50000000,&H90000000,-1,0,0,0,100,100,2.5,0,1,0.5,3.2,5,40,40,40,1",
+        f"Style: EraKicker,{era_font},{kicker_sz},&H20FFFFFF,&H00FFFFFF,&H50000000,&H90000000,-1,0,0,0,100,100,2.0,0,1,0.4,2.4,5,40,40,40,1",
+        f"Style: FloatName,{main_font},{name_sz},&H00FFFFFF,&H00FFFFFF,&H45000000,&HA0000000,-1,{italic_flag},0,0,100,100,-0.5,0,1,0.7,3.0,5,40,40,40,1",
+        f"Style: CornerTag,{main_font},{tag_sz},&H00FFFFFF,&H00FFFFFF,&H45000000,&HA8000000,-1,{italic_flag},0,0,100,100,-0.4,0,1,0.7,2.8,1,42,42,42,1",
+        f"Style: AppleType,{main_font},{type_sz},&H00FFFFFF,&H00FFFFFF,&H40000000,&H98000000,-1,0,0,0,100,100,-0.8,0,1,0.6,2.4,5,40,40,40,1",
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ])
+
+    lines: List[str] = [header]
+    generic_kickers = {
+        "RECORD", "FINANCIAL RECORD", "ARCHIVAL PROFILE", "HISTORICAL ARCHIVE",
+        "CASE EXHIBIT", "DECLASSIFIED BRIEF", "TECHNICAL DATA", "CORPORATE FILING", "TIMELINE", "ERA",
+    }
+
+    for it in overlay_items:
+        design = str(it.get("design") or "apple_kinetic_title")
+        st = float(it.get("start_sec", 0.0)) + 0.14
+        en = max(st + 1.1, float(it.get("end_sec", st + 3.0)) - 0.14)
+        dur_ms = max(900, int(round((en - st) * 1000)))
+        out_ms = min(280, max(160, dur_ms // 5))
+        out_st = max(380, dur_ms - out_ms)
+        label = str(it.get("label") or "").strip()
+        headline = str(it.get("headline") or it.get("excerpt") or "").strip()
+        excerpt = str(it.get("excerpt") or "").strip()
+        pos = str(it.get("position") or "")
+        accent_bgr = "&H0024BFFB"  # warm cinema gold (#FBBF24)
+        apple_rose = "&H009A38F4"  # Apple magenta-violet accent
+
+        if design in ("anidoc_era_title", "apple_kinetic_title"):
+            k_txt = "" if label.upper() in generic_kickers else label.upper()
+            m_txt = (headline or k_txt or "TIMELINE").upper() if design == "anidoc_era_title" else (headline or label)
+            cx = width // 2
+            cy = int(round(height * 0.47))
+            if design == "anidoc_era_title":
+                # Centered semi-transparent DIN Alternate with Apple optical depth-focus pull + slow drift + blur-out
+                if k_txt:
+                    ky = cy - int(round(era_sz * 0.68))
+                    k_words = [w for w in k_txt.split() if w]
+                    k_toks = []
+                    for wi, w in enumerate(k_words):
+                        ws = wi * 75
+                        we = min(out_st, ws + 260)
+                        k_toks.append(
+                            f"{{\\alpha&HFF&\\blur12\\t({ws},{we},0.45,\\alpha&H22&\\blur0.4)\\t({out_st},{dur_ms},\\blur13\\alpha&HFF&)}}{_escape_ass(w)}"
+                        )
+                    lines.append(
+                        f"Dialogue: 2,{_ass_ts(st)},{_ass_ts(en)},EraKicker,,0,0,0,,"
+                        f"{{\\an5\\pos({cx},{ky})\\t(0,{out_st},\\fscx103\\fscy103)}}{' '.join(k_toks)}"
+                    )
+                my = cy + (int(round(kicker_sz * 0.55)) if k_txt else 0)
+                m_anim = (
+                    f"{{\\an5\\pos({cx},{my})\\fscx132\\fscy132\\blur16\\alpha&HFF&"
+                    f"\\t(60,400,0.42,\\fscx100\\fscy100\\blur0.5\\alpha&H18&)"
+                    f"\\t(400,{out_st},\\fscx104\\fscy104)"
+                    f"\\t({out_st},{dur_ms},\\blur15\\alpha&HFF&)}}"
+                )
+                lines.append(f"Dialogue: 2,{_ass_ts(st)},{_ass_ts(en)},EraMain,,0,0,0,,{m_anim}{_escape_ass(m_txt)}")
+            else:
+                # Apple Kinetic Title: word-by-word optical blur-focus + magenta/gold flash settling cleanly to white
+                words = [w for w in m_txt.split() if w]
+                step_ms = min(220, max(110, (out_st - 300) // max(1, len(words))))
+                toks = []
+                for wi, w in enumerate(words):
+                    ws = wi * step_ms
+                    we = min(out_st, ws + 240)
+                    is_last = wi == len(words) - 1
+                    col_hi = apple_rose if is_last else accent_bgr
+                    settle_s = min(out_st, we + 120)
+                    settle_e = min(out_st, settle_s + 240)
+                    settle_t = f"\\t({settle_s},{settle_e},\\1c&H00FFFFFF&)" if (not is_last and settle_e > settle_s) else ""
+                    toks.append(
+                        f"{{\\alpha&HFF&\\blur14\\1c{col_hi}\\t({ws},{we},0.42,\\alpha&H00&\\blur0.4){settle_t}\\t({out_st},{dur_ms},\\blur14\\alpha&HFF&)}}{_escape_ass(w)}"
+                    )
+                lines.append(
+                    f"Dialogue: 2,{_ass_ts(st)},{_ass_ts(en)},AppleType,,0,0,0,,"
+                    f"{{\\an5\\pos({cx},{cy})\\fscx118\\fscy118\\t(0,300,0.45,\\fscx100\\fscy100)\\t(300,{out_st},\\fscx104\\fscy104)}}{' '.join(toks)}"
+                )
+
+        elif design == "anidoc_floating_name":
+            # Floating bold italic character label with per-word optical blur-in + subtle rise + blur-out
+            cx = int(round(width * (0.24 if pos == "mid_left" else (0.76 if pos == "mid_right" else 0.50))))
+            cy = int(round(height * (0.56 if pos in ("mid_left", "mid_right") else 0.84))) - caption_lift
+            words = [w for w in (headline or label).split() if w]
+            toks = []
+            for wi, w in enumerate(words):
+                ws = wi * 110
+                we = min(out_st, ws + 240)
+                settle_s = min(out_st, we + 80)
+                settle_e = min(out_st, settle_s + 220)
+                toks.append(
+                    f"{{\\alpha&HFF&\\blur12\\1c{accent_bgr}\\t({ws},{we},0.45,\\alpha&H00&\\blur0.4)\\t({settle_s},{settle_e},\\1c&H00FFFFFF&)\\t({out_st},{dur_ms},\\blur12\\alpha&HFF&)}}{_escape_ass(w)}"
+                )
+            lines.append(
+                f"Dialogue: 2,{_ass_ts(st)},{_ass_ts(en)},FloatName,,0,0,0,,"
+                f"{{\\an5\\move({cx},{cy + int(round(16 * scale))},{cx},{cy},0,280)\\t(280,{out_st},\\fscx103\\fscy103)}}{' '.join(toks)}"
+            )
+
+        elif design == "anidoc_corner_tag":
+            # Bottom-left bold italic tag with silky left-to-right per-word optical blur-wave + blur-out
+            tx = int(round(46 * scale))
+            ty = height - int(round(44 * scale)) - caption_lift
+            words = [w for w in (headline or excerpt or label).split() if w]
+            toks = []
+            for wi, w in enumerate(words):
+                ws = wi * 70
+                we = min(out_st, ws + 220)
+                is_num = bool(POWER_WORD_RE.match(w.strip(".,!?:;+·")))
+                init_c = accent_bgr if is_num else "&H00E2E8F0"
+                settle_s = min(out_st, we + 90)
+                settle_e = min(out_st, settle_s + 200)
+                toks.append(
+                    f"{{\\alpha&HFF&\\blur10\\1c{init_c}\\t({ws},{we},0.45,\\alpha&H00&\\blur0.4)\\t({settle_s},{settle_e},\\1c&H00FFFFFF&)\\t({out_st},{dur_ms},\\blur11\\alpha&HFF&)}}{_escape_ass(w)}"
+                )
+            lines.append(
+                f"Dialogue: 2,{_ass_ts(st)},{_ass_ts(en)},CornerTag,,0,0,0,,"
+                f"{{\\an1\\move({tx},{ty + int(round(12 * scale))},{tx},{ty},0,240)}}{' '.join(toks)}"
+            )
+
+        elif design == "apple_typewriter":
+            # Live blinking accent cursor typewriter + optical blur-out (matches pinsave-video.mp4 17.5s-19.8s)
+            txt = (headline or label or "").strip()
+            cx = width // 2
+            cy = int(round(height * 0.50))
+            chars = list(txt)
+            type_span = min(1.2, max(0.35, (en - st) * 0.45))
+            dt = type_span / max(1, len(chars))
+            for ci in range(len(chars) + 1):
+                seg_st = st + ci * dt
+                seg_en = (st + (ci + 1) * dt) if ci < len(chars) else en
+                sub = _escape_ass("".join(chars[:ci]))
+                is_last = ci == len(chars)
+                cursor = f"{{\\1c{apple_rose}}}|{{\\1c&H00FFFFFF&}}"
+                if is_last:
+                    rem_ms = max(240, int(round((seg_en - seg_st) * 1000)))
+                    b_out = max(120, rem_ms - 240)
+                    lines.append(
+                        f"Dialogue: 2,{_ass_ts(seg_st)},{_ass_ts(seg_en)},AppleType,,0,0,0,,"
+                        f"{{\\an5\\pos({cx},{cy})\\t({b_out},{rem_ms},\\blur13\\alpha&HFF&)}}{sub}"
+                    )
+                else:
+                    lines.append(
+                        f"Dialogue: 2,{_ass_ts(seg_st)},{_ass_ts(seg_en)},AppleType,,0,0,0,,"
+                        f"{{\\an5\\pos({cx},{cy})}}{sub}{cursor}"
+                    )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    out_ass = output_dir / "kinetic_overlays.ass"
+    out_ass.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return {
+        "enabled": True,
+        "count": len(overlay_items),
+        "ass_path": str(out_ass),
     }
