@@ -7,7 +7,7 @@ Limits: ≤500 prompts per call; `count` 1–4 outputs per prompt.
 - Image models: Nano Banana 3 (default; automatic quota fallback `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`), Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.
 - Video models: Omni Flash 1.2 (default, 3–15 s, 360p/720p/1080p, Omni Extend supported), Veo 3.1 - Lite (4/6/8 s, 720p/1080p).
 - Video ratio: 16:9 or 9:16.
-- Features (v1.2.8): sync Chrome scripting bridge fixes, `@mention` auto-reference attachment, hardened `Add (+)` -> `Upload media` overlay portal + `MutationObserver` + `DragEvent` fallback, center-scrolled buttons on mobile/desktop-in-phone viewports, orderly `download_folder` / `filename` saves, 3-tier paste fallback, missed-tap recovery, and `remodifyPromptForSafety` safety auto-healing.
+- Features (v1.2.9): instant synchronous `execCommand('insertText')` paste without `blurAll()` Send-button stalls, collapsed `ProseMirror` (`shownEditor`) & `.agent-panel-slide-out` isolation, Dec 2026 `Add (+)` -> `Characters` / `Upload media` overlay portal + `flow-character-chip` reference resolution via `@handles`, smooth Character Studio `Edit name` -> `Done` creation, center-scrolled buttons on mobile/desktop-in-phone viewports, orderly `download_folder` / `filename` saves, 3-tier paste fallback, missed-tap recovery, and `remodifyPromptForSafety` safety auto-healing.
 - `dry_run:true` prepares everything and blocks the request before it is sent (no credits spent).
 
 ## Block detection → Agent Mode

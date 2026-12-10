@@ -12,10 +12,22 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
   const remember=async entry=>{const data=await registry();data[entry.project_id+':'+entry.handle]=entry;await chrome.storage.local.set({characters:data});return entry;};
   client.referenceResolver=async value=>{
     if(typeof value!=='string')throw new Error('Reference must be a media ID, handle or local path');
-    const data=Object.values(await registry()).filter(c=>c.handle===handleOf(value));
-    if(data.length===1)return data[0].media_id||value;
-    if(data.length>1){const project=client.currentProjectId;const exact=data.find(c=>c.project_id===project);if(exact)return exact.media_id||value;throw new Error('Reference handle exists in several projects; pass its media ID: '+value);}
+    const h = handleOf(value);
+    const data=Object.values(await registry()).filter(c=>c.handle===h||handleOf(c.name)===h);
+    if(data.length===1)return data[0].media_id||('char:'+(data[0].name||data[0].handle));
+    if(data.length>1){const project=client.currentProjectId;const exact=data.find(c=>c.project_id===project)||data[0];if(exact)return exact.media_id||('char:'+(exact.name||exact.handle));}
     return value;
+  };
+  client.characterResolver=async(tabId,name)=>{
+    const want=handleOf(name);
+    if(!want)return null;
+    const list=await characters({scan_menu:false}).catch(()=>[]);
+    let hit=list.find(c=>handleOf(c.handle||c.name)===want);
+    if(!hit){
+      const full=await characters({scan_menu:true}).catch(()=>[]);
+      hit=full.find(c=>handleOf(c.handle||c.name)===want);
+    }
+    return hit||null;
   };
   function workflow(kind,args,run) {
     const job={job_id:crypto.randomUUID().slice(0,8),type:'workflow',kind,status:'queued',stage:'queued',request:args,abort:new AbortController(),files:[],media_ids:[],child_job_ids:[],credits_used:0};
@@ -58,7 +70,7 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
     const model=video?videoModel(args.model):imageModel(args.model);
     const duration=args.duration??(model==='Omni Flash 1.2'?10:8);
     if(args.seed!=null)throw new Error('seed cannot be selected by the current Flow website UI');
-    const references=args.no_references?[]:(args.references||args.reference_media_ids||args.reference_assets||args.hero_references||[]);
+    const references=args.no_references?[]:[...new Set([...(args.hero_references||[]),...(args.references||[]),...(args.reference_media_ids||[]),...(args.reference_assets||[]),...(args.character_names||[])].filter(Boolean))];
     return {...args,prompt:args.prompt||args.action_prompt,model,duration,count:args.count??args.output_count??1,aspect_ratio:args.aspect_ratio||'16:9',references,start_frame:args.start_frame||args.start_image_id,end_frame:args.end_frame||args.end_image_id};
   }
   async function childGeneration(args,video,parent,budget) {
@@ -89,10 +101,28 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
   async function characters(args={}) {
     const tabId=await client.tab();const project=args.project_id||(await client.js(tabId,'s.ui()')).projectId;
     const stored=Object.values(await registry()).filter(c=>!project||c.project_id===project);
-    const native=await client.evaluate(tabId,()=>Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')).map(el=>{
-      const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';
-      return {name:(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||el.innerText||'').split('\n')[0].replace(/accessibility_new|favorite|more_vert|delete/gi,'').trim(),media_id:/\/image\/([^?/#]+)/.exec(src)?.[1]||null,type:'native_character'};
-    }).filter(c=>c.name));
+    const readDom=()=>client.evaluate(tabId,()=>{
+      const clean=(el)=>{let t=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();el.querySelectorAll('mat-icon,.material-symbols-outlined,.material-symbols-rounded,.google-symbols,i').forEach(ic=>{const s=String(ic.textContent||'').trim();if(s)t=t.replace(s,' ');});return t.replace(/\s+/g,' ').trim();};
+      return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')).map(el=>{
+        const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';
+        const mid=el.getAttribute('data-media-id')||el.getAttribute('media-id')||/\/(?:image|media)\/([^?/#]+)/.exec(src)?.[1]||null;
+        const name=(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||clean(el)||'').split('\n')[0].replace(/^(add|close|edit|delete|more_vert|person|face)\s+/i,'').trim();
+        return {name,media_id:mid,type:'native_character'};
+      }).filter(c=>c.name&&!/^(add|close|cancel|save|done|characters?)$/i.test(c.name));
+    });
+    let native=await readDom().catch(()=>[]);
+    if(args.scan_menu!==false && native.length===0){
+      try{
+        await client.js(tabId,'s.openAddMenu()').catch(()=>null);
+        await sleep(180);
+        await client.js(tabId,"s.switchAddMenuTab('Characters')").catch(()=>null);
+        await sleep(180);
+        const menuNative=await readDom().catch(()=>[]);
+        if(menuNative.length)native=menuNative;
+      }finally{
+        await client.js(tabId,'(s.closeAddMenu(), s.escape())').catch(()=>null);
+      }
+    }
     return [...stored,...native.filter(n=>!stored.some(s=>s.handle===handleOf(n.name)))];
   }
   async function studio(args,parent) {
@@ -105,10 +135,11 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
         parent.stage='opening Character Studio';await client.page(tabId,project,'/character');
         const before=await client.evaluate(tabId,()=>[...document.querySelectorAll('img')].map(i=>i.currentSrc||i.src));
         await client.evaluate(tabId,promptText=>{
+          const normWs=s=>String(s||'').replace(/\s+/g,' ').trim();
           const box=document.querySelector("textarea[placeholder*='character' i],input[placeholder*='character' i],flow-character-prompt-box [contenteditable=true],div.ProseMirror,[contenteditable=true]");
           if(!box)throw new Error('Character Studio prompt box not found');
           box.focus();if('value'in box){const setter=Object.getOwnPropertyDescriptor(box.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(box,promptText);box.dispatchEvent(new Event('input',{bubbles:true}));}else{document.execCommand('selectAll');document.execCommand('insertText',false,promptText);}
-          if(String(box.value||box.innerText||'').trim()!==String(promptText).trim())throw new Error('Character Studio did not accept the prompt');
+          if(normWs(box.value||box.innerText||'')!==normWs(promptText))throw new Error('Character Studio did not accept the prompt');
           return true;
         },[args.prompt]);
         const prepared=await client.wait(async()=>client.evaluate(tabId,()=>{
@@ -120,18 +151,29 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
         }),5000,30).catch(()=>{throw new Error('Character Studio Send is not ready');});
         if(args.dry_run){parent.stage='dry run: Character Studio prepared without sending';parent.request_sent={validated_ui:true,character_name:args.character_name,sent:false};return;}
         parent.abort.signal.throwIfAborted();await client.tapOrClick(tabId,prepared);parent.stage='waiting for character candidates';
-        await client.wait(async()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item,input.name-input,input.editable-text-input,input[aria-label="Character name"]')),180000,500,parent.abort.signal);
-        await client.evaluate(tabId,()=>{const candidate=document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item');if(candidate)candidate.click();});
+        await client.wait(async()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item,button[aria-label="Edit name"],input.name-input,input.editable-text-input,input[aria-label="Character name"]')),180000,500,parent.abort.signal);
+        await client.evaluate(tabId,()=>{const candidate=document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item');if(candidate)candidate.click();const edit=document.querySelector("button[aria-label='Edit name'],button[aria-label*='edit name' i]");if(edit)edit.click();});
         const result=await client.wait(async()=>client.evaluate(tabId,(name,before)=>{
-          const input=document.querySelector('input.name-input,input.editable-text-input,input[aria-label="Character name"]');if(input){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
-          const images=[...document.querySelectorAll('flow-character-candidate img,.character-candidate-card img,.character-preview img,img')];const image=images.find(i=>!before.includes(i.currentSrc||i.src)&&/\/image\//.test(i.currentSrc||i.src));const mediaId=/\/image\/([^?/#]+)/.exec(image?.currentSrc||image?.src||'')?.[1]||null;
-          const done=[...document.querySelectorAll('button')].find(b=>/^(done|save)$/i.test(b.innerText.trim())&&!b.disabled);if(done&&input?.value===name){done.click();return {saved:true,mediaId};}return false;
-        },[args.character_name,before]),12000,50,parent.abort.signal).catch(()=>{throw new Error('Character Studio did not offer a ready Save/Done action');});
+          let input=document.querySelector('input.name-input,input.editable-text-input,input[aria-label="Character name"],input[placeholder*="name" i]');
+          if(!input){const edit=document.querySelector("button[aria-label='Edit name'],button[aria-label*='edit name' i]");if(edit)edit.click();input=document.querySelector('input.name-input,input.editable-text-input,input[aria-label="Character name"]');}
+          if(input&&input.value!==name){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
+          const images=[...document.querySelectorAll('flow-character-candidate img,.character-candidate-card img,.character-preview img,img')];const image=images.find(i=>!before.includes(i.currentSrc||i.src)&&/\/(?:image|media)\//.test(i.currentSrc||i.src));
+          const hostMid=image?.closest('[data-media-id],[media-id]')?.getAttribute('data-media-id');
+          const mediaId=hostMid||/\/(?:image|media)\/([^?/#]+)/.exec(image?.currentSrc||image?.src||'')?.[1]||null;
+          const done=[...document.querySelectorAll('button')].find(b=>b.offsetWidth>0&&/^(done|save)$/i.test(b.innerText.trim())&&!b.disabled);
+          if(done&&(!input||input.value===name)){done.click();return {saved:true,mediaId};}
+          return false;
+        },[args.character_name,before]),12000,80,parent.abort.signal).catch(()=>{throw new Error('Character Studio did not offer a ready Save/Done action');});
         if(!result.saved)throw new Error('Character was not saved');
-        parent.stage='verifying saved character';await client.wait(async()=>client.evaluate(tabId,name=>[...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].some(tile=>(tile.getAttribute('data-character-name')||tile.innerText||'').trim().toLowerCase().includes(name.toLowerCase())),[args.character_name]),15000,250,parent.abort.signal);
-        parent.studio_settings='Current Character Studio configuration';parent.character=await remember({handle:handleOf(args.character_name),name:args.character_name,media_id:result.mediaId,project_id:project,type:'native_character',mentionSyntax:'@'+handleOf(args.character_name)});
+        parent.stage='verifying saved character';
+        await client.wait(async()=>client.evaluate(tabId,name=>{
+          if(!/\/character\b/i.test(location.pathname))return true;
+          return [...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].some(tile=>(tile.getAttribute('data-character-name')||tile.innerText||'').trim().toLowerCase().includes(name.toLowerCase()));
+        },[args.character_name]),15000,250,parent.abort.signal).catch(()=>{});
+        parent.studio_settings='Current Character Studio configuration';parent.character=await remember({handle:handleOf(args.character_name),name:args.character_name,media_id:result.mediaId,project_id:project,type:'native_character',auto_selected:true,mentionSyntax:'@'+handleOf(args.character_name)});
         if(result.mediaId){parent.media_ids=[result.mediaId];parent.files=[await client.file(tabId,result.mediaId)];}
       }finally{if(project)await client.page(tabId,project).catch(()=>{});await client.end(tabId);}
+      if(args.auto_attach){await call('flow_attach_references',{project_id:project,references:[parent.character?.media_id||parent.character?.name||args.character_name]}).catch(()=>{});if(parent.character)parent.character.attached=true;}
     });
   }
   async function analyze(args) {
@@ -255,7 +297,7 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
       });
     }
     if(canonical==='flow_attach_references')return client.exclusive(async()=>{
-      const tab=await client.tab();await client.begin(tab);try{const project=await client.project(tab,args.project_id);if(args.clear_stale)await client.clear(tab);const values=args.references||args.asset_names||[args.asset_name].filter(Boolean);if(!values.length)throw new Error('references or asset_name is required');const library=await client.contents(tab,project,true);for(const value of values){let id=await client.referenceResolver(value);const inLibrary=library.find(m=>m.mediaId===id);if(!inLibrary&&id===value&&!/^[a-zA-Z0-9_-]{20,}$/.test(value)&&!value.includes('/')){const matches=library.filter(m=>handleOf(m.title)===handleOf(value));if(matches.length!==1)throw new Error('Reference name is missing or ambiguous; use its media ID: '+value);id=matches[0].mediaId;}else if(!inLibrary)id=await client.resolveReference(tab,id);const media=library.find(m=>m.mediaId===id)||await client.media(tab,id);await client.attach(tab,id,media.title||id,args.slot||null);}return {project_id:project,media_ids:await client.js(tab,'s.chipIds()')};}finally{await client.end(tab);}});
+      const tab=await client.tab();await client.begin(tab);try{const project=await client.project(tab,args.project_id);if(args.clear_stale)await client.clear(tab);const values=args.references||args.asset_names||[args.asset_name].filter(Boolean);if(!values.length)throw new Error('references or asset_name is required');const library=await client.contents(tab,project,true);for(const value of values){const resolvedId=await client.resolveReference(tab,value);const isChar=typeof resolvedId==='string'&&resolvedId.startsWith('char:');const media=isChar?null:library.find(m=>m.mediaId===resolvedId)||(await client.media(tab,resolvedId).catch(()=>null));const title=isChar?resolvedId.slice(5):(media?.title||String(value).replace(/^[@#]/,'')||resolvedId);await client.attach(tab,resolvedId,title,args.slot||null);}return {project_id:project,media_ids:await client.js(tab,'s.chipIds()')};}finally{await client.end(tab);}});
     if(canonical==='flow_download_media'){
       if(Array.isArray(args.media_ids)&&args.media_ids.length){
         // v1.2.4 bulk download: all media in parallel (8 at a time), saved with ordered zero-padded names 001_, 002_ ... in the given order.

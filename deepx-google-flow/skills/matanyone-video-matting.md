@@ -1,11 +1,11 @@
 ---
 name: matanyone-video-matting
-description: "Generates consistent character and object video generations optimized for video matting, chroma keying, background removal, and VFX compositing on Google Flow (v1.2.8). Inspired by pq-yang/MatAnyone. Use for green screen, solid black background, character isolation, rotoscoping, or transparent-ready video layers."
+description: "Generates consistent character and object video generations optimized for video matting, chroma keying, background removal, and VFX compositing on Google Flow (v1.2.9). Inspired by pq-yang/MatAnyone. Use for green screen, solid black background, character isolation, rotoscoping, or transparent-ready video layers."
 ---
 
 # MatAnyone Consistent Character Video Matting Skill
 
-> **DeepX Google Flow Studio plugin (v1.2.8):** write prompts with this skill, then generate with `deepx_generate` (defaults: `Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`; `Omni Flash 1.2` / `Veo 3.1 - Lite`). Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
+> **DeepX Google Flow Studio plugin (v1.2.9):** write prompts with this skill, then generate with `deepx_generate` (defaults: `Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`; `Omni Flash 1.2` / `Veo 3.1 - Lite`). Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
 
 Based on the consistent appearance memory and object matting principles from `pq-yang/MatAnyone`.
 

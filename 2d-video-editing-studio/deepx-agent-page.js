@@ -13,7 +13,7 @@
 //       Video generation: default orientation, number of outputs, video model
 //   References .......... bottom of prompt box -> "Add" (or drag assets into the prompt box)
 (function () {
-  var VERSION = 19; // v19: Dec 10 2026 UI (flow-agent-panel, flow-creative-agent-prompt-box, Agent settings) + Nano Banana 3 -> 2.1 -> Pro -> 2 Lite + diagnostics & quota notice
+  var VERSION = 20; // v20: Dec 10 2026 UI + instant execCommand insertText paste + collapsed ProseMirror tapPoint + Approve & generate / Generate card + preparePromptBox/pasted compat
   if (window.__deepxAgent && window.__deepxAgent.v === VERSION) return;
 
   var BLOCK_RE = /unusual (?:activity|traffic|behaviou?r|request|usage)|suspicious (?:activity|traffic|request)|automated (?:queries|requests|traffic|software|access)|(?:browser )?extensions? (?:is|are|may be|might be)? ?(?:interfering|blocking|not (?:allowed|supported))|unsupported (?:browser|extension)|disable (?:your |any )?(?:browser )?extensions?|verify (?:that )?(?:you(?:'|’)re|you are) (?:a )?human|not a robot|re-?captcha|captcha (?:failed|required|verification)|couldn(?:'|’)t verify|PUBLIC_ERROR_UNUSUAL|UNUSUAL_ACTIVITY|PERMISSION_DENIED|request (?:was )?blocked by google/i;
@@ -79,12 +79,17 @@
     clearStuckLoader();
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
     var r = el.getBoundingClientRect();
+    var host = (el.isContentEditable && r.width < 12)
+      ? (el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box'))
+      : null;
+    var tr = (host && shown(host)) ? host.getBoundingClientRect() : r;
     var v = window.visualViewport;
     var vw = v ? v.width : innerWidth, vh = v ? v.height : innerHeight;
     var ox = v ? v.offsetLeft : 0, oy = v ? v.offsetTop : 0;
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var cx = (host && r.width < 12) ? (tr.left + Math.min(48, Math.max(12, tr.width / 2))) : (tr.left + tr.width / 2);
+    var cy = (host && r.width < 12 && r.height >= 12) ? (r.top + r.height / 2) : (tr.top + tr.height / 2);
     var hit = document.elementFromPoint(cx, cy);
-    return { x: Math.round(cx), y: Math.round(cy), fx: (cx - ox) / vw, fy: (cy - oy) / vh, canTap: !!hit && (hit === el || el.contains(hit)) };
+    return { x: Math.round(cx), y: Math.round(cy), fx: (cx - ox) / vw, fy: (cy - oy) / vh, canTap: !!hit && (hit === el || el.contains(hit) || (!!host && (hit === host || host.contains(hit)))) };
   }
 
   // ---------- Agent toggle ----------
@@ -395,6 +400,16 @@
         if (p) {
           mdcClick(p);
           await until(function () { return !agentActive(); }, 2000, 50);
+          if (agentActive() && isAgentPanelOpen()) {
+            await closeAgentSidePanel();
+          }
+          if (agentActive()) {
+            var pRetry = agentPill();
+            if (pRetry) {
+              mdcClick(pRetry);
+              await until(function () { return !agentActive(); }, 1200, 50);
+            }
+          }
         } else {
           var exitBtn = textButton(/^(exit agent|turn off agent|standard mode|back to standard)$/i);
           if (exitBtn) {
@@ -405,7 +420,7 @@
       }
       // Wait briefly for Standard Mode prompt box / settings trigger to finish mounting
       if (!agentActive()) {
-        await until(function () { return standardTriggerShown() || promptBox(); }, 1000, 40);
+        await until(function () { return standardTriggerShown() && !!promptBox(true); }, 1000, 40);
       }
     } else {
       // Switching Standard Mode -> Agent Mode:
@@ -957,15 +972,23 @@
     return el;
   }
   // "To open the expanded Agent side panel, select Expand" (in the Agent prompt box).
-  var CHAT_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-chat, flow-agent-side-panel, flow-agent-chat-message, flow-agent-message, .agent-message-container, .agent-side-panel, [class*="agent-side-panel"]';
+  var CHAT_PANEL_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-panel, flow-agent-chat, flow-agent-side-panel, .agent-side-panel, [class*="agent-side-panel"]';
+  var CHAT_MSG_SEL = 'flow-agent-chat-message, flow-agent-message, .agent-message-container';
   function fullChatOpen() {
     if (isAgentPanelOpen()) return true;
-    var list = document.querySelectorAll(CHAT_SEL);
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i];
+    var panels = document.querySelectorAll(CHAT_PANEL_SEL);
+    for (var i = 0; i < panels.length; i++) {
+      var el = panels[i];
       if (isPromptBoxHost(el) || !shown(el) || isPanelSlideOut(el)) continue;
       var r = el.getBoundingClientRect();
       if (r.width >= 120 && r.height >= 80) return true;
+    }
+    var msgs = document.querySelectorAll(CHAT_MSG_SEL);
+    for (var m = 0; m < msgs.length; m++) {
+      var msg = msgs[m];
+      if (!shown(msg) || isPanelSlideOut(msg)) continue;
+      if (msg.closest && msg.closest('flow-agent-quick-reply, flow-agent-inline-response, [class*="agent-quick"], [class*="quick-answer"]')) continue;
+      return true;
     }
     return false;
   }
@@ -1043,6 +1066,23 @@
 
   // ---------- Autopilot approvals + question resolver ----------
   var handled = new WeakSet();
+  var APPROVAL_CARD_SEL = 'flow-agent-chat-message, flow-agent-message, .agent-message-container, .choice-container, flow-agent-approval-card, [class*="approval"], flow-agent-quick-reply, flow-agent-inline-response, [class*="agent-quick"], [class*="quick-answer"], [class*="agent-inline"]';
+  var APPROVAL_BTN_RE = /^(?:[✓✔]\s*)?(?:approve(?:\s*(?:&|and)\s*generate)?|generate(?:\s+now)?)$/i;
+  function pendingApprovalButtons() {
+    var out = [];
+    var cards = Array.prototype.slice.call(document.querySelectorAll(APPROVAL_CARD_SEL));
+    for (var c = 0; c < cards.length; c++) {
+      if (!shown(cards[c])) continue;
+      var btns = Array.prototype.slice.call(cards[c].querySelectorAll("button, [role='button'], div.option-row")).filter(shown);
+      for (var i = 0; i < btns.length; i++) {
+        var b = btns[i];
+        if (isDisabled(b) || b.classList.contains('read-only')) continue;
+        var t = norm(visibleText(b) || b.innerText || b.getAttribute('aria-label'));
+        if (/always approve/i.test(t) || APPROVAL_BTN_RE.test(t)) out.push(b);
+      }
+    }
+    return out;
+  }
   function approve(keywords, allowReply) {
     // Compact strip may hide approval cards / questions: expand it into the full side-panel chat.
     var cr = !fullChatOpen() && compactReply();
@@ -1051,13 +1091,13 @@
       var sp = expandButton();
       if (sp) mdcClick(sp);
     }
-    var cards = Array.prototype.slice.call(document.querySelectorAll('flow-agent-chat-message, flow-agent-message, .agent-message-container, .choice-container, flow-agent-approval-card, [class*="approval"], flow-agent-quick-reply, flow-agent-inline-response, [class*="agent-quick"], [class*="quick-answer"], [class*="agent-inline"]'));
+    var cards = Array.prototype.slice.call(document.querySelectorAll(APPROVAL_CARD_SEL));
     var scope = cards.length ? cards : [document];
     for (var c = 0; c < scope.length; c++) {
       var buttons = Array.prototype.slice.call(scope[c].querySelectorAll("button, [role='button'], div.option-row")).filter(shown);
-      var always = buttons.find(function (b) { return !isDisabled(b) && !b.classList.contains('read-only') && /always approve/i.test(b.innerText || ''); });
+      var always = buttons.find(function (b) { return !isDisabled(b) && !b.classList.contains('read-only') && /always approve/i.test(visibleText(b) || b.innerText || ''); });
       if (always) { mdcClick(always); return { approved: true, type: 'always_approve', label: norm(always.innerText) }; }
-      var appr = buttons.find(function (b) { var t = norm(b.innerText).toLowerCase(); return !isDisabled(b) && !b.classList.contains('read-only') && /^(✓ )?approve( and generate)?$/.test(t); });
+      var appr = buttons.find(function (b) { var t = norm(visibleText(b) || b.innerText || b.getAttribute('aria-label')).toLowerCase(); return !isDisabled(b) && !b.classList.contains('read-only') && APPROVAL_BTN_RE.test(t); });
       if (appr) { mdcClick(appr); return { approved: true, type: 'approve', label: norm(appr.innerText) }; }
     }
     var choices = document.querySelectorAll(".choice-container, [class*='choice-container']");
@@ -1225,19 +1265,33 @@
   }
   function normPasted(t) { return String(t || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim(); }
   function boxValue(el) { return normPasted(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' ? el.value : (el.innerText || el.textContent)); }
-  function pasted(el, text, keepChips) {
+  function closeMentionMenu() {
+    var list = document.querySelectorAll(".cdk-overlay-pane [role='listbox'], .cdk-overlay-pane mat-option, [class*='mention-menu'], [class*='mention-list']");
+    var open = Array.prototype.some.call(list, shown);
+    if (!open) return false;
+    var el = promptBox(false) || document.activeElement || document;
+    try {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    } catch (e) {}
+    return true;
+  }
+  function isPasted(el, text, keepChips) {
     var v = boxValue(el), t = normPasted(text);
     if (!t) return true;
-    var maxRatio = keepChips ? 2.2 : 1.15;
-    var maxSlack = keepChips ? 120 : 8;
-    if (v.length < t.length * 0.85 || v.length > t.length * maxRatio + maxSlack) return false;
-    var head = t.slice(0, Math.min(28, t.length)), tail = t.slice(-Math.min(24, t.length));
-    return v.indexOf(head) >= 0 && (v.indexOf(tail) >= 0 || t.indexOf('@') >= 0);
+    var maxRatio = (keepChips || t.indexOf('@') >= 0) ? 2.4 : 1.15;
+    var maxSlack = (keepChips || t.indexOf('@') >= 0) ? 140 : 12;
+    if (v.length < t.length * 0.72 || v.length > t.length * maxRatio + maxSlack) return false;
+    if (v === t || v.indexOf(t) >= 0) return true;
+    var cleanT = t.replace(/@[A-Za-z0-9_.-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    var refStr = cleanT.length >= 12 ? cleanT : t;
+    var head = refStr.slice(0, Math.min(28, refStr.length));
+    var tail = refStr.slice(-Math.min(24, refStr.length));
+    return v.indexOf(head) >= 0 && (v.indexOf(tail) >= 0 || keepChips || t.indexOf('@') >= 0);
   }
   function clearBox(el, keepInlineChips) {
     el.focus();
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') { el.select(); document.execCommand('delete', false); if (el.value) setValue(el, ''); return; }
-    var chipSel = 'flow-ingredient-chip, [data-type="mention"], [contenteditable="false"]';
+    var chipSel = 'flow-ingredient-chip, flow-character-chip, [data-type="mention"], [contenteditable="false"]';
     if (keepInlineChips && el.querySelector(chipSel)) {
       Array.prototype.slice.call(el.childNodes).forEach(function (node) {
         var hasChip = node.nodeType === 1 && (node.matches(chipSel) || node.querySelector(chipSel));
@@ -1268,6 +1322,19 @@
     var range = document.createRange(); range.selectNodeContents(el);
     var sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
   }
+  async function preparePromptBox(opts) {
+    opts = opts || {};
+    var keepChips = !!opts.keepChips;
+    var preferMain = !!opts.preferMain;
+    closeMentionMenu();
+    await closePanels().catch(function () {});
+    var el = await ensurePromptBox(preferMain);
+    if (!el) return { ok: false, error: 'Prompt box not found on the Flow canvas (a panel may be covering it).' };
+    try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
+    clearBox(el, keepChips);
+    var p = tapPoint(el);
+    return { ok: true, x: p.x, y: p.y, canTap: p.canTap, tag: el.tagName, isContentEditable: !!el.isContentEditable };
+  }
   // Instant paste with safe clearing of prior text (preserves inline chips when keepChips=true; external Flow ingredient chips are outside ProseMirror)
   async function fillPrompt(text, opts) {
     opts = opts || {};
@@ -1275,32 +1342,35 @@
     var preferMain = !!opts.preferMain;
     window.__agFlowExpect = null;
     text = String(text || '');
+    closeMentionMenu();
     var el = await ensurePromptBox(preferMain);
     if (!el) return { ok: false, error: 'Prompt box not found on the Flow canvas (a panel may be covering it).' };
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
     var method = 'none';
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
       el.focus(); el.select(); document.execCommand('insertText', false, text); method = 'insertText';
-      if (!pasted(el, text, keepChips)) { setValue(el, text); method = 'setValue'; }
+      if (!isPasted(el, text, keepChips)) { setValue(el, text); method = 'setValue'; }
     } else {
+      // 1. Fastest path: synchronous single-shot insertText (0ms)
       clearBox(el, keepChips);
-      var dt = new DataTransfer(); dt.setData('text/plain', text);
-      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-      method = 'paste';
-      if (!pasted(el, text, keepChips)) await sleep(15);
-      if (!pasted(el, text, keepChips)) {
-        clearBox(el, keepChips);
-        el.focus();
-        document.execCommand('insertText', false, text);
-        if (!pasted(el, text, keepChips)) {
-          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-        }
-        method = 'insertText';
-        if (!pasted(el, text, keepChips)) await sleep(20);
+      el.focus();
+      document.execCommand('insertText', false, text);
+      method = 'insertText';
+      if (!isPasted(el, text, keepChips)) {
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
       }
-      if (!pasted(el, text, keepChips)) {
+      // 2. Fallback: ClipboardEvent paste
+      if (!isPasted(el, text, keepChips)) {
         clearBox(el, keepChips);
-        var chipSel = 'flow-ingredient-chip, [data-type="mention"], [contenteditable="false"]';
+        var dt = new DataTransfer(); dt.setData('text/plain', text);
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        method = 'paste';
+        if (!isPasted(el, text, keepChips)) await sleep(10);
+      }
+      // 3. Last-resort direct ProseMirror <p> DOM write + events
+      if (!isPasted(el, text, keepChips)) {
+        clearBox(el, keepChips);
+        var chipSel = 'flow-ingredient-chip, flow-character-chip, [data-type="mention"], [contenteditable="false"]';
         var preserved = keepChips ? Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1 && (n.matches(chipSel) || n.querySelector(chipSel)); }) : [];
         if (!preserved.length) el.innerHTML = '';
         text.split('\n').forEach(function (line) {
@@ -1312,11 +1382,11 @@
         el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
         method = 'dom';
-        if (!pasted(el, text, keepChips)) await sleep(20);
       }
       el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (text.indexOf('@') >= 0) closeMentionMenu();
     }
-    var ok = pasted(el, text, keepChips);
+    var ok = isPasted(el, text, keepChips);
     return { ok: ok, length: boxValue(el).length, expected: normPasted(text).length, method: method, error: ok ? null : 'Prompt text did not stick in the Flow prompt box.' };
   }
   async function submitPoint(opts) {
@@ -1393,8 +1463,10 @@
     var boxText = box ? norm(box.tagName === 'TEXTAREA' || box.tagName === 'INPUT' ? box.value : box.innerText) : '';
     var ts = tileStats();
     var cr = compactReply();
+    var pending = pendingApprovalButtons();
     return {
       isBusy: !!(stop && shown(stop)) || streaming,
+      hasPendingApproval: pending.length > 0,
       hasSubmit: !!sb && !isDisabled(sb),
       boxEmpty: !boxText,
       boxText: boxText.slice(0, 200),
@@ -1487,17 +1559,19 @@
     var t0 = Date.now(), lastCount = -1, stable = 0;
     var tileSel = 'flow-grid-tile-container, flow-tile-container, [data-tile-id], [data-media-id]';
     while (Date.now() - t0 < wait) { // wait until results settle
-      await sleep(150);
+      await sleep(180);
       var c = document.querySelectorAll(tileSel).length;
-      if (c === lastCount) { if (++stable >= 2 && Date.now() - t0 > 450) break; } else { stable = 0; lastCount = c; }
+      if (c === lastCount) { if (++stable >= 3 && Date.now() - t0 > 700) break; } else { stable = 0; lastCount = c; }
     }
     var tiles = Array.prototype.filter.call(document.querySelectorAll(tileSel), shown);
-    // Find a "Similar results" heading: tiles after it in document order are similar, before it exact.
+    // Find a "Similar results" heading: prioritize semantic heading elements and never match a container holding tiles.
     var heading = null;
     var hs = document.querySelectorAll('h1, h2, h3, h4, h5, [role="heading"], .section-header, [class*="section-title"], [class*="similar"], span, div');
     for (var h = 0; h < hs.length; h++) {
-      var tx = norm(hs[h].childElementCount <= 2 ? hs[h].innerText : '');
-      if (/^similar( results)?$/i.test(tx) && shown(hs[h])) { heading = hs[h]; break; }
+      var cand = hs[h];
+      if (!shown(cand) || (cand.querySelector && cand.querySelector(tileSel))) continue;
+      var tx = norm(cand.childElementCount <= 2 ? cand.innerText : '');
+      if (/^similar( results)?$/i.test(tx)) { heading = cand; break; }
     }
     var exact = [], similar = [];
     for (var k = 0; k < tiles.length && exact.length + similar.length < (opts.limit || 60); k++) {
@@ -1598,7 +1672,9 @@
     v: VERSION, invoke: invoke, poll: poll,
     viewportProfile: viewportProfile, highlightControls: highlightControls, detectQuotaNotice: detectQuotaNotice,
     status: status, setAgent: setAgent, configure: configure, syncInstructions: syncInstructions,
-    approve: approve, fillPrompt: fillPrompt, submitPoint: submitPoint, clickSubmit: clickSubmit,
+    approve: approve, pendingApprovalButtons: pendingApprovalButtons, preparePromptBox: preparePromptBox,
+    fillPrompt: fillPrompt, pasted: function (text, opts) { var pm = !!(opts && opts.preferMain), kc = !!(opts && opts.keepChips); var el = promptBox(pm); return !!(el && isPasted(el, text, kc)); },
+    submitPoint: submitPoint, clickSubmit: clickSubmit,
     pressEnter: pressEnter, busy: busy, blockMark: blockMark, blockScan: blockScan, isBlockText: isBlockText,
     openFullChat: openFullChat, compactReply: function () { var c = compactReply(); return c ? norm(c.innerText).slice(0, 2000) : null; },
     searchAssets: searchAssets, clearSearch: clearSearch, getCompletedTiles: getCompletedTiles, closePanels: closePanels, ensurePromptBox: function () { return ensurePromptBox().then(function (el) { return { ok: !!el }; }); },

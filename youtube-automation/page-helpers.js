@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 34) {
+        if (!window.__agFlow || window.__agFlow.v !== 35) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -130,7 +130,7 @@
               }
               return null;
             }
-            function promptEl() {
+            function promptEl(allowAgent) {
               var pmList = document.querySelectorAll('div.ProseMirror[contenteditable="true"]');
               for (var i = 0; i < pmList.length; i++) {
                 if (shownEditor(pmList[i]) && !isInAgentBox(pmList[i])) return pmList[i];
@@ -139,8 +139,10 @@
               for (var j = 0; j < list.length; j++) {
                 if (shownEditor(list[j]) && !isInAgentBox(list[j])) return list[j];
               }
-              for (var k = 0; k < pmList.length; k++) if (shownEditor(pmList[k])) return pmList[k];
-              for (var m = 0; m < list.length; m++) if (shownEditor(list[m])) return list[m];
+              if (allowAgent) {
+                for (var k = 0; k < pmList.length; k++) if (shownEditor(pmList[k])) return pmList[k];
+                for (var m = 0; m < list.length; m++) if (shownEditor(list[m])) return list[m];
+              }
               return null;
             }
             var RADIO_SEL = '[role="radio"], mat-button-toggle button, mat-button-toggle, button[aria-checked], button[aria-pressed]';
@@ -167,10 +169,12 @@
             }
             // The asset picker ("+" ingredients and Start/End frame slots) is the overlay pane with the asset list
             function picker() {
+              var direct = document.querySelector('flow-add-menu-popover-content, flow-add-menu-side-nav');
+              if (direct && shown(direct)) return direct.closest('.cdk-overlay-pane') || direct;
               var panes = document.querySelectorAll('.cdk-overlay-pane');
               for (var i = 0; i < panes.length; i++) {
                 var p = panes[i];
-                if (shown(p) && (p.querySelector('[role="listbox"][aria-label="Asset list"], flow-add-menu-side-nav, button.asset-item, button.detail-add-to-prompt-btn') || byText('upload\\s*media|add\\s*to\\s*prompt', 'button', p))) return p;
+                if (shown(p) && !p.querySelector('flow-prompt-box-settings') && (p.querySelector('[role="listbox"][aria-label="Asset list"], flow-add-menu-side-nav, flow-add-menu-popover-content, flow-character-tile, [data-character-name], button.asset-item, button.detail-add-to-prompt-btn') || byText('upload\\s*media|add\\s*to\\s*prompt|characters', 'button, [role="tab"], [role="menuitem"]', p))) return p;
               }
               return null;
             }
@@ -202,8 +206,9 @@
                 || boxes.find(function (b) { return !isInAgentBox(b); })
                 || boxes[0] || null;
               if (!pBox) return [];
-              var custom = Array.from(pBox.querySelectorAll('flow-ingredient-chip'));
-              return custom.length ? custom : Array.from(pBox.querySelectorAll('[aria-label="Ingredient"], [aria-label="Image ingredient"]'));
+              var custom = Array.from(pBox.querySelectorAll('flow-ingredient-chip, flow-character-chip, [data-type="mention"]'));
+              if (custom.length) return custom;
+              return Array.from(pBox.querySelectorAll('[aria-label="Ingredient"], [aria-label="Image ingredient"], [aria-label*="character" i]'));
             }
             function clearChipsKick() {
               var list = chips();
@@ -228,13 +233,28 @@
               }
               return null;
             }
+            function cleanTextWithoutIcons(el) {
+              if (!el) return '';
+              var t = norm(el.innerText || el.textContent);
+              var ics = el.querySelectorAll ? el.querySelectorAll('mat-icon, .material-symbols-outlined, .material-symbols-rounded, .google-symbols, i') : [];
+              for (var i = 0; i < ics.length; i++) {
+                var it = norm(ics[i].textContent);
+                if (it) t = t.replace(it, ' ');
+              }
+              return norm(t);
+            }
             function cleanAssetTitle(value) {
               return norm(value).replace(/^[@#]/, '').replace(/\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i, '').toLowerCase();
             }
             // The media id or title each attached chip really carries
             function chipIds() {
               return chips().map(function (el) {
-                return mediaIdOf(el) || norm((el.innerText || el.textContent || '').split('\n')[0]);
+                var id = mediaIdOf(el);
+                if (id) return id;
+                var attr = el.getAttribute('data-character-name') || el.getAttribute('aria-label') || '';
+                var imgAlt = el.querySelector && el.querySelector('img') ? (el.querySelector('img').getAttribute('alt') || '') : '';
+                var txt = cleanTextWithoutIcons(el);
+                return norm((txt || imgAlt || attr).split('\n')[0]);
               });
             }
             function chipPoint(index) { var c = chips()[index]; return c ? point(c) : { found: false }; }
@@ -406,9 +426,11 @@
                 instructions: hasInstr, panel: !!(panelEl || byAria('Start new session')) };
             }
             function agentOff() {
+              clearStuckLoader();
+              closeSettings();
               var panelEl = openAgentPanelEl();
               if (panelEl || byAria('Start new session')) {
-                var closeScope = panelEl || document.querySelector('.agent-panel-header, flow-agent-side-panel, .agent-side-panel, ' + SIDE_PANEL_SEL);
+                var closeScope = panelEl || document.querySelector('.agent-panel-header, flow-agent-panel, flow-agent-side-panel, .agent-side-panel, ' + SIDE_PANEL_SEL);
                 if (closeScope) {
                   var closeBtn = closeScope.querySelector('button[aria-label="Close"], button[aria-label*="close" i], button[aria-label*="collapse" i]');
                   if (!closeBtn) {
@@ -421,8 +443,9 @@
                 }
               }
               var pill = agentPill();
-              if (pill && pillChecked(pill)) clickEl(pill);
-              if (!pill || !pillChecked(pill)) {
+              if (pill && pillChecked(pill)) {
+                clickEl(pill);
+              } else if (!pill || !pillChecked(pill)) {
                 var exitBtn = byText('^\\s*(exit agent|turn off agent|standard mode|back to standard)\\s*$', 'button, [role="button"]');
                 if (exitBtn && shown(exitBtn)) clickEl(exitBtn);
               }
@@ -685,6 +708,15 @@
                 var warn = root.querySelector('button[aria-label*="Insufficient credits" i], button.prompt-warning-button');
                 if (warn && shown(warn)) return { found: false, insufficientCredits: true, error: 'insufficient_credits' };
                 return { found: false, error: 'submit_button_not_found' };
+              }
+              if (disabled(btn)) {
+                var box = promptEl();
+                if (box && normPrompt(box.innerText || box.textContent || box.value || '').length > 0) {
+                  try {
+                    box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }));
+                    box.dispatchEvent(new Event('change', { bubbles: true }));
+                  } catch (e) {}
+                }
               }
               if (disabled(btn)) return { found: true, disabled: true, error: 'submit_button_disabled' };
 
@@ -1053,7 +1085,8 @@
             }
             // Port of flow_mcp/service-worker.js: attachLibraryAssetsBatch (generation path).
             async function attachLibraryAssetBatch(targets, doClear, promptText, targetMediaId) {
-              const poll = (fn, timeout = 600, interval = 12) => new Promise(resolve => {
+              clearStuckLoader();
+              const poll = (fn, timeout = 900, interval = 15) => new Promise(resolve => {
                 const res = fn();
                 if (res) return resolve(res);
                 const start = performance.now();
@@ -1070,86 +1103,101 @@
 
               // Clear stale/excess chips in prompt box if explicitly requested
               if (doClear || targets.includes(":clear_stale")) {
-                const pBox = promptRoot() || document.querySelector("flow-prompt-box, flow-base-prompt-box");
-                if (pBox) {
-                  pBox.querySelectorAll("flow-ingredient-chip").forEach(chip => {
-                    const overlay = chip.querySelector(".hover-icon-overlay, mat-icon.hover-icon") || chip.querySelector("button");
-                    if (overlay) {
-                      ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(evt => {
-                        overlay.dispatchEvent(new MouseEvent(evt, { bubbles: true, cancelable: true, view: window }));
-                      });
-                    }
-                  });
-                }
+                clearChipsKick();
                 await new Promise(r => setTimeout(r, 100));
               }
 
               const attached = [];
               const cleanTargets = targets
                 .filter(t => t && t !== ":clear_stale" && t !== ":recent_images" && t !== ":latest_images")
-                .map(t => String(t || "").replace(/^@/, "").trim().toLowerCase());
+                .map(t => String(t || "").replace(/^[@#]/, "").trim().toLowerCase());
 
-              // Helper to open Add ingredients menu
+              const findMenuPane = () => {
+                const direct = document.querySelector("flow-add-menu-popover-content, flow-add-menu-side-nav");
+                if (direct && shown(direct)) return direct.closest(".cdk-overlay-pane") || direct;
+                const p = picker();
+                if (p && shown(p)) return p;
+                const panes = Array.from(document.querySelectorAll(".cdk-overlay-pane"));
+                return panes.find(pane => shown(pane) && !pane.querySelector("flow-prompt-box-settings") && pane.querySelector("button.asset-item, flow-character-tile, [data-character-name], [role='tab'], [role='option'], [role='menuitem']")) || null;
+              };
+
+              // Helper to open Add ingredients / Add media menu
               const ensureMenuOpen = async () => {
-                let sideNav = document.querySelector("flow-add-menu-side-nav");
-                if (sideNav && sideNav.offsetHeight > 0) return true;
+                if (findMenuPane()) return true;
 
                 const backdrop = document.querySelector(".cdk-overlay-backdrop");
                 if (backdrop) {
-                  backdrop.click();
-                  await new Promise(r => setTimeout(r, 150));
+                  clickEl(backdrop);
+                  await new Promise(r => setTimeout(r, 120));
                 }
 
-                const addBtn = document.querySelector("button[aria-label*='Add ingredients' i], button.add-menu-trigger, flow-add-menu button");
+                const root = promptRoot() || document;
+                const addBtn = root.querySelector("button.add-menu-trigger, button[aria-label*='Add media' i], button[aria-label*='Add ingredients' i], flow-add-menu button")
+                  || document.querySelector("button.add-menu-trigger, button[aria-label*='Add media' i], button[aria-label*='Add ingredients' i], flow-add-menu button");
                 if (addBtn) {
-                  addBtn.click();
-                  await poll(() => {
-                    const nav = document.querySelector("flow-add-menu-side-nav");
-                    return nav && nav.offsetHeight > 0 ? nav : null;
-                  }, 1000, 15);
+                  clickEl(addBtn);
+                  await poll(() => findMenuPane(), 1200, 15);
                 }
-                return !!(document.querySelector("flow-add-menu-side-nav")?.offsetHeight > 0);
+                return !!findMenuPane();
               };
 
               if (!(await ensureMenuOpen())) {
-                return { success: false, reason: "Could not open Add ingredients menu" };
+                return { success: false, reason: "Could not open Add ingredients/media menu" };
               }
 
-              // Helper to switch tabs
+              // Helper to switch tabs inside Dec 2026 Add popover/menu
               const switchTab = async (tabName) => {
-                const allTabs = Array.from(document.querySelectorAll("flow-add-menu-side-nav mat-list-item[role='tab'], .cdk-overlay-pane mat-list-item[role='tab']"));
-                const tabEl = allTabs.find(t => (t.innerText || "").toLowerCase().includes(tabName.toLowerCase()));
+                const menuPane = findMenuPane() || document;
+                const tabs = Array.from(menuPane.querySelectorAll("mat-list-item[role='tab'], [role='tab'], button[role='tab'], flow-add-menu-side-nav button, .cdk-overlay-pane [role='tab']"));
+                const want = tabName.toLowerCase();
+                const tabEl = tabs.find(t => shown(t) && cleanTextWithoutIcons(t).toLowerCase().includes(want));
                 if (tabEl) {
-                  tabEl.click();
-                  await new Promise(r => setTimeout(r, 80));
+                  clickEl(tabEl);
+                  await new Promise(r => setTimeout(r, 90));
                   return true;
                 }
                 return false;
               };
 
-              // Helper to find match across name, aria-label, alt, title with priority to exact match
-              const findMatch = (targetName) => {
-                const btns = Array.from(document.querySelectorAll("button.asset-item, flow-menu-item, [role='option'], [role='menuitem'], .cdk-overlay-pane button"));
-                if(targetMediaId){const byId=btns.find(b=>b.outerHTML.includes(targetMediaId));if(byId)return byId;}
-                const clean = targetName.replace(/^[:#@]/, "").toLowerCase().trim();
-                const cleanSpaced = clean.replace(/_/g, " ");
+              const ITEM_SEL = "flow-character-tile, [data-character-name], button.asset-item, flow-menu-item, [role='option'], [role='menuitem'], .cdk-overlay-pane button, .cdk-overlay-pane [role='button']";
 
-                // Priority 1: Exact first-line match (title)
+              // Helper to find match across data-character-name, visible text (without mat-icon), aria-label, alt, title
+              const findMatch = (targetName) => {
+                const menuPane = findMenuPane() || document;
+                const btns = Array.from(menuPane.querySelectorAll(ITEM_SEL)).filter(el => {
+                  if (!shown(el) || disabled(el)) return false;
+                  const role = el.getAttribute("role") || "";
+                  if (role === "tab") return false;
+                  return true;
+                });
+                const cleanMediaId = targetMediaId && !String(targetMediaId).startsWith("char:") ? String(targetMediaId) : "";
+                if (cleanMediaId) {
+                  const byId = btns.find(b => b.outerHTML.includes(cleanMediaId) || mediaIdOf(b) === cleanMediaId);
+                  if (byId) return byId;
+                }
+                const clean = String(targetName || "").replace(/^[:#@]/, "").replace(/^char:/, "").toLowerCase().trim();
+                const cleanSpaced = clean.replace(/[_-]+/g, " ").trim();
+                const cleanSlug = clean.replace(/[\s-]+/g, "_").trim();
+                const normName = (s) => cleanTextWithoutIcons(s).toLowerCase().split("\n")[0].replace(/\.(png|jpe?g|webp)$/i, "").replace(/^[@#]/, "").trim();
+
+                // Priority 1: Exact name/title/data-character-name match
                 let match = btns.find(b => {
-                  const lines = (b.innerText || "").toLowerCase().split("\n").map(l => l.trim()).filter(Boolean);
-                  const title = (lines[0] || "").replace(/\.(png|jpg|jpeg|webp)$/i, "");
-                  return title === clean || title === cleanSpaced;
+                  const attr = (b.getAttribute("data-character-name") || "").toLowerCase().replace(/^[@#]/, "").trim();
+                  const title = normName(b);
+                  const aria = (b.getAttribute("aria-label") || "").toLowerCase().replace(/^[@#]/, "").trim();
+                  return [attr, title, aria].some(v => v && (v === clean || v === cleanSpaced || v === cleanSlug));
                 });
                 if (match) return match;
 
-                // Priority 2: Word boundary or exact inclusion
+                // Priority 2: Word boundary / inclusion without icon noise
                 return btns.find(b => {
-                  const txt = (b.innerText || "").toLowerCase();
+                  const txt = cleanTextWithoutIcons(b).toLowerCase();
+                  const attr = (b.getAttribute("data-character-name") || "").toLowerCase();
                   const aria = (b.getAttribute("aria-label") || "").toLowerCase();
                   const alt = (b.querySelector("img")?.getAttribute("alt") || "").toLowerCase();
                   const title = (b.getAttribute("title") || "").toLowerCase();
-                  const all = `${txt} ${aria} ${alt} ${title}`;
-                  return all.includes(clean) || all.includes(cleanSpaced);
+                  const all = `${attr} ${txt} ${aria} ${alt} ${title}`;
+                  return all.includes(clean) || all.includes(cleanSpaced) || all.includes(cleanSlug);
                 });
               };
 
@@ -1158,22 +1206,39 @@
                 if (!targetName) continue;
                 if (getPromptChips().length >= 5) break;
 
-                const tabNames = ["Characters", "Images", "All", "Uploads", "Videos"];
+                const tabNames = ["Characters", "All", "Images", "Uploads", "Videos"];
+                let hitMatch = false;
+                // First try current visible view before cycling tabs (avoids unnecessary clicks)
+                if (await ensureMenuOpen()) {
+                  const immediate = findMatch(targetName);
+                  if (immediate) {
+                    const prevLen = getPromptChips().length;
+                    clickEl(immediate);
+                    await new Promise(r => setTimeout(r, 90));
+                    const addPromptBtn = Array.from(document.querySelectorAll("button")).find(b => shown(b) && (cleanTextWithoutIcons(b) || "").includes("Add to prompt") && !disabled(b));
+                    if (addPromptBtn) clickEl(addPromptBtn);
+                    await poll(() => getPromptChips().length > prevLen, 600, 15);
+                    attached.push(targetName);
+                    hitMatch = true;
+                  }
+                }
+                if (hitMatch) continue;
+
                 for (const tabName of tabNames) {
                   if (getPromptChips().length >= 5) break;
                   if (!(await ensureMenuOpen())) break;
-                  await switchTab(tabName);
-                  await new Promise(r => setTimeout(r, 80));
+                  const switched = await switchTab(tabName);
+                  if (!switched && tabName !== "All") continue;
 
                   const match = findMatch(targetName);
                   if (match) {
                     const prevLen = getPromptChips().length;
-                    match.click();
-                    await new Promise(r => setTimeout(r, 100));
-                    const addPromptBtn = Array.from(document.querySelectorAll("button")).find(b => (b.innerText || "").includes("Add to prompt") && !b.disabled);
-                    if (addPromptBtn) addPromptBtn.click();
+                    clickEl(match);
+                    await new Promise(r => setTimeout(r, 90));
+                    const addPromptBtn = Array.from(document.querySelectorAll("button")).find(b => shown(b) && (cleanTextWithoutIcons(b) || "").includes("Add to prompt") && !disabled(b));
+                    if (addPromptBtn) clickEl(addPromptBtn);
 
-                    await poll(() => getPromptChips().length > prevLen, 400, 15);
+                    await poll(() => getPromptChips().length > prevLen, 600, 15);
                     attached.push(targetName);
                     break;
                   }
@@ -1181,7 +1246,6 @@
               }
 
               // Pass 2: Targeted Scene-Specific Image Matching (Zero Dummy Padding)
-              // Only attach images that genuinely match the prompt's scene tags or key nouns
               if (promptText && getPromptChips().length < 5) {
                 const stopwords = new Set([
                   "with", "from", "that", "this", "they", "into", "their", "have", "been",
@@ -1199,52 +1263,42 @@
 
                 if (await ensureMenuOpen()) {
                   await switchTab("Images");
-                  await new Promise(r => setTimeout(r, 80));
-
-                  const imgBtns = Array.from(document.querySelectorAll("button.asset-item, .cdk-overlay-pane button"))
-                    .filter(b => b.querySelector("img") && !b.disabled);
+                  const menuPane = findMenuPane() || document;
+                  const imgBtns = Array.from(menuPane.querySelectorAll("button.asset-item, flow-character-tile, .cdk-overlay-pane button"))
+                    .filter(b => shown(b) && b.querySelector("img") && !disabled(b));
 
                   for (const imgBtn of imgBtns) {
                     if (getPromptChips().length >= 5) break;
-                    const txt = (imgBtn.innerText || "").toLowerCase();
+                    const txt = cleanTextWithoutIcons(imgBtn).toLowerCase();
                     const aria = (imgBtn.getAttribute("aria-label") || "").toLowerCase();
                     const alt = (imgBtn.querySelector("img")?.getAttribute("alt") || "").toLowerCase();
                     const fullInfo = `${txt} ${aria} ${alt}`;
 
-                    // Check if this image matches any scene tag or key prompt terms
                     const matchesTag = sceneTags.some(tag => tag.length >= 3 && fullInfo.includes(tag));
                     const matchesWord = promptWords.filter(word => fullInfo.includes(word)).length >= 2;
+                    if (!matchesTag && !matchesWord) continue;
 
-                    // Strict Filter: Never attach unrelated / dummy images!
-                    if (!matchesTag && !matchesWord) {
-                      continue;
-                    }
-
-                    // Avoid duplicate attachment
                     const cleanTitle = txt.split("\n")[0].trim().toLowerCase();
-                    if (attached.some(att => att.toLowerCase().includes(cleanTitle) || cleanTitle.includes(att.toLowerCase()))) {
-                      continue;
-                    }
+                    if (attached.some(att => att.toLowerCase().includes(cleanTitle) || cleanTitle.includes(att.toLowerCase()))) continue;
 
                     if (!(await ensureMenuOpen())) break;
                     const prevLen = getPromptChips().length;
-                    imgBtn.click();
-                    await new Promise(r => setTimeout(r, 100));
+                    clickEl(imgBtn);
+                    await new Promise(r => setTimeout(r, 90));
 
-                    const addPromptBtn = Array.from(document.querySelectorAll("button")).find(b => (b.innerText || "").includes("Add to prompt") && !b.disabled);
-                    if (addPromptBtn) addPromptBtn.click();
+                    const addPromptBtn = Array.from(document.querySelectorAll("button")).find(b => shown(b) && (cleanTextWithoutIcons(b) || "").includes("Add to prompt") && !disabled(b));
+                    if (addPromptBtn) clickEl(addPromptBtn);
 
-                    await poll(() => getPromptChips().length > prevLen, 400, 15);
+                    await poll(() => getPromptChips().length > prevLen, 600, 15);
                     attached.push(cleanTitle);
                   }
                 }
               }
 
               // Close backdrop cleanly
-              const backdrop = document.querySelector(".cdk-overlay-backdrop");
-              if (backdrop) backdrop.click();
+              closeSettings();
 
-              const finalChips = getPromptChips().map(c => c.innerText.trim());
+              const finalChips = getPromptChips().map(c => cleanTextWithoutIcons(c) || c.getAttribute("aria-label") || "");
               return {
                 success: attached.length > 0 || finalChips.length > 0,
                 attachedCount: attached.length,
@@ -1294,31 +1348,41 @@
             }
 
             function fastInsertPrompt(text) {
-              // 3-tier fast text insertion: execCommand -> ClipboardEvent paste -> ProseMirror/textarea DOM fallback.
+              clearStuckLoader();
+              // 3-tier instant text insertion: execCommand -> ClipboardEvent paste -> ProseMirror/textarea DOM fallback.
               var box = promptEl();
               if (!box) {
-                var boxes = document.querySelectorAll("div.ProseMirror[contenteditable='true'], flow-rich-text-editor div[role='textbox'], div[contenteditable='true'], textarea");
+                var boxes = document.querySelectorAll("div.ProseMirror[contenteditable='true'], flow-rich-text-editor div[role='textbox'], [contenteditable='true'][role='textbox'], div[contenteditable='true'], textarea");
                 for (var bi = 0; bi < boxes.length; bi++) {
                   if (shownEditor(boxes[bi]) && !isInAgentBox(boxes[bi])) { box = boxes[bi]; break; }
                 }
-                if (!box) box = boxes[0] || null;
               }
               if (!box) return { success: false, reason: 'Prompt box not found' };
               var want = normPrompt(text);
+              var isSamePrompt = function () {
+                var cur = normPrompt(box.tagName === 'TEXTAREA' ? box.value : (box.innerText || box.textContent));
+                if (!want) return true;
+                if (cur === want) return true;
+                if (want.indexOf('@') >= 0) {
+                  var cleanWant = want.replace(/@[A-Za-z0-9_.-]+/g, ' ').replace(/\s+/g, ' ').trim();
+                  if (cleanWant.length >= 10 && cur.indexOf(cleanWant.slice(0, 24)) >= 0) return true;
+                }
+                return false;
+              };
+              try { box.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
               try { box.focus(); } catch (e) {}
 
-              if (box.tagName === 'TEXTAREA') {
-                var desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+              if (box.tagName === 'TEXTAREA' || box.tagName === 'INPUT') {
+                var proto = box.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                var desc = Object.getOwnPropertyDescriptor(proto, 'value');
                 if (desc && desc.set) desc.set.call(box, String(text || ''));
                 else box.value = String(text || '');
                 box.dispatchEvent(new Event('input', { bubbles: true }));
                 box.dispatchEvent(new Event('change', { bubbles: true }));
-                var okTa = normPrompt(box.value) === want;
-                blurAll();
-                return { success: okTa };
+                return { success: isSamePrompt() };
               }
 
-              // Tier 1: Selection + execCommand insertText (do NOT dispatch bogus post-execCommand beforeinput)
+              // Tier 1: Selection + execCommand insertText (instantaneous)
               try {
                 var range = document.createRange();
                 range.selectNodeContents(box);
@@ -1327,13 +1391,13 @@
                 document.execCommand('selectAll', false, null);
                 document.execCommand('delete', false, null);
                 document.execCommand('insertText', false, String(text || ''));
-                if (normPrompt(box.innerText || box.textContent) !== want) {
-                  box.dispatchEvent(new Event('input', { bubbles: true }));
+                if (!isSamePrompt()) {
+                  box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: String(text || '') }));
                 }
               } catch (e) {}
 
-              if (normPrompt(box.innerText || box.textContent) !== want && typeof DataTransfer === 'function' && typeof ClipboardEvent === 'function') {
-                // Tier 2: ClipboardEvent paste fallback (ideal for ProseMirror)
+              if (!isSamePrompt() && typeof DataTransfer === 'function' && typeof ClipboardEvent === 'function') {
+                // Tier 2: ClipboardEvent paste fallback (for ProseMirror)
                 try {
                   var r2 = document.createRange();
                   r2.selectNodeContents(box);
@@ -1345,14 +1409,14 @@
                   box.dispatchEvent(new ClipboardEvent('paste', {
                     bubbles: true, cancelable: true, clipboardData: dt
                   }));
-                  if (normPrompt(box.innerText || box.textContent) !== want) {
-                    box.dispatchEvent(new Event('input', { bubbles: true }));
+                  if (!isSamePrompt()) {
+                    box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: String(text || '') }));
                   }
                 } catch (e) {}
               }
 
-              if (normPrompt(box.innerText || box.textContent) !== want) {
-                // Tier 3: Preserve ProseMirror paragraphs safely cleanly across lines + input event
+              if (!isSamePrompt()) {
+                // Tier 3: Preserve ProseMirror paragraphs cleanly across lines + input/change events
                 try {
                   while (box.firstChild) box.removeChild(box.firstChild);
                   String(text || '').split('\n').forEach(function (line) {
@@ -1361,18 +1425,28 @@
                     else p.appendChild(document.createElement('br'));
                     box.appendChild(p);
                   });
+                  box.dispatchEvent(new InputEvent('beforeinput', {
+                    bubbles: true, cancelable: true, inputType: 'insertFromPaste', data: String(text || '')
+                  }));
                   box.dispatchEvent(new InputEvent('input', {
                     bubbles: true, cancelable: true, inputType: 'insertFromPaste', data: String(text || '')
                   }));
+                  box.dispatchEvent(new Event('change', { bubbles: true }));
                 } catch (e) {}
               }
 
-              var accepted = normPrompt(box.innerText || box.textContent) === want;
-              blurAll();
-              return { success: accepted };
+              // Close @-mention autocomplete listbox ONLY if open so it does not intercept clicks/Enter
+              if (String(text || '').indexOf('@') >= 0) {
+                var mentionList = document.querySelector(".cdk-overlay-pane [role='listbox'], [class*='mention-menu']");
+                if (mentionList && shown(mentionList)) {
+                  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+                }
+              }
+              return { success: isSamePrompt() };
             }
 
             function fastPrep(reqJson) {
+              clearStuckLoader();
               var req = JSON.parse(reqJson);
               var curUi = ui();
               if (!curUi.projectId || (req.project_id && curUi.projectId !== req.project_id) ||
@@ -1662,7 +1736,13 @@
                 if (exp.aspect != null && aspect !== exp.aspect) p.push('aspect ' + aspect + ' != ' + exp.aspect);
                 if (isImage || isRefs) {
                   var refs = isImage ? (e[2] || []).map(function (r) { return r && r[0]; }) : (e[1] || []).map(function (r) { return r && r[1]; });
-                  if (!sameList(refs, exp.refs)) p.push('reference ids ' + JSON.stringify(refs) + ' != ' + JSON.stringify(exp.refs || []));
+                  var expRefs = exp.refs || [];
+                  var allMediaIds = expRefs.every(function (x) { return /^[a-zA-Z0-9_-]{20,}$/.test(String(x || '')); });
+                  if (allMediaIds) {
+                    if (!sameList(refs, expRefs)) p.push('reference ids ' + JSON.stringify(refs) + ' != ' + JSON.stringify(expRefs));
+                  } else if (refs.length < expRefs.length) {
+                    p.push('reference count ' + refs.length + ' < ' + expRefs.length);
+                  }
                 }
                 if (isImage && exp.workflowId && at(e, [7, 4]) !== exp.workflowId) p.push('edit targets workflow ' + at(e, [7, 4]) + ' != ' + exp.workflowId);
                 if (exp.start != null && at(e, [4, 1]) !== exp.start) p.push('start frame ' + at(e, [4, 1]) + ' != ' + exp.start);
@@ -1845,7 +1925,7 @@
                 }
                 return { quota_hit: hits.length > 0, messages: hits.slice(0, 5) };
               },
-              v: 34,
+              v: 35,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
               modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,
@@ -1864,7 +1944,8 @@
               attachStart: attachStart, clickAddToPrompt: clickAddToPrompt, closeAddMenu: closeAddMenu,
               clickEl: clickEl, clickRadio: clickRadio, clickModelButton: clickModelButton, clickPickerTab: clickPickerTab, clickChip: clickChip, byText: byText, agentPill: agentPill,
               clickPickerOption: clickPickerOption, clickPickerButton: clickPickerButton, submitInfo: submitInfo,
-              clickSubmit: clickSubmit, pressEnter: pressEnter, tapArm: tapArm, tapSeen: tapSeen
+              clickSubmit: clickSubmit, pressEnter: pressEnter, tapArm: tapArm, tapSeen: tapSeen,
+              attachLibraryAssetBatch: attachLibraryAssetBatch
             };
           })();
         }

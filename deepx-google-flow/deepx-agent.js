@@ -4,7 +4,7 @@
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 export const AGENT_MAX_PER_PART = 24;
-export const AGENT_PAGE_VERSION = 19;
+export const AGENT_PAGE_VERSION = 20;
 export const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -443,15 +443,19 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
           }).catch(e => { rec.download = 'failed: ' + e.message; }));
         };
         job.stage = 'switching to Agent Mode + 100% autopilot';
-        const rawRefs = opts.noReferences ? [] : [...new Set([...(opts.heroReferences || []), ...(opts.references || []), ...(opts.referenceMediaIds || [])].filter(Boolean))];
+        const rawRefs = opts.noReferences ? [] : [...new Set([...(opts.heroReferences || []), ...(opts.references || []), ...(opts.referenceMediaIds || []), ...(opts.characterNames || [])].filter(Boolean))];
         const attachedRefs = [];
         if (rawRefs.length) {
           job.stage = `resolving ${rawRefs.length} reference asset(s)`;
           for (const rawRef of rawRefs.slice(0, 5)) {
             try {
               const id = await client.resolveReference(tabId, rawRef);
-              const media = await client.media(tabId, id).catch(() => ({ title: id }));
-              attachedRefs.push({ id, title: media?.title || id });
+              if (typeof id === 'string' && id.startsWith('char:')) {
+                attachedRefs.push({ id, title: id.slice(5) });
+              } else {
+                const media = await client.media(tabId, id).catch(() => null);
+                attachedRefs.push({ id, title: media?.title || String(rawRef).replace(/^[@#]/, '') || id });
+              }
             } catch (_) {}
           }
         }

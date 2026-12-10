@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.8), Facebook Automation & SEO Studio (v1.8.8), Meta Suite Page Management (v2.9.8), DeepX Google Flow Studio (v1.2.8), DeepDoc (v2.4.0), and YouTube Automation (v2.0.3).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.4.0), and YouTube Automation (v2.0.4).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -11,8 +11,8 @@
       "name": "2d-video-editing-studio",
       "source": "./2d-video-editing-studio",
       "displayName": "2D Video Editing Studio",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.8): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
-      "version": "3.5.8",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.9): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+      "version": "3.5.9",
       "author": {
         "name": "Dipesh Kr Yadav"
       },
@@ -33,8 +33,8 @@
       "name": "facebook-automation",
       "source": "./facebook-automation",
       "displayName": "Facebook Automation & SEO Studio",
-      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.8): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
-      "version": "1.8.8",
+      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.9): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+      "version": "1.8.9",
       "author": {
         "name": "Dipesh Kr Yadav"
       },
@@ -82,8 +82,8 @@
       "name": "deepx-google-flow",
       "source": "./deepx-google-flow",
       "displayName": "DeepX Google Flow Studio",
-      "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generates images & videos on Google Flow via AntiGem MCP. Dec 2026 UI & model sync: Nano Banana 3 flagship default with 4-tier quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 - Lite, Flow Agent panel & Settings trigger isolation, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching, auto-approvals, storyboard analyzer, characters, references, scene chaining, upscale & UI diagnostics.",
-      "version": "1.2.8",
+      "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.9): generates images & videos on Google Flow via AntiGem MCP. Dec 2026 UI & model sync: Nano Banana 3 flagship default with 4-tier quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 - Lite, Flow Agent panel & Settings trigger isolation, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching, auto-approvals, storyboard analyzer, characters, references, scene chaining, upscale & UI diagnostics.",
+      "version": "1.2.9",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {
@@ -130,8 +130,8 @@
       "name": "youtube-automation",
       "source": "./youtube-automation",
       "displayName": "YouTube Automation",
-      "description": "Production YouTube Automation & Master SEO Engine (v2.0.3): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.8.",
-      "version": "2.0.3",
+      "description": "Production YouTube Automation & Master SEO Engine (v2.0.4): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.9.",
+      "version": "2.0.4",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {

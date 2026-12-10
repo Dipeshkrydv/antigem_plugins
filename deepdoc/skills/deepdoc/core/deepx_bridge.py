@@ -2,7 +2,7 @@
 Backend Subsystem 1: DeepX Google Flow Extension Setup, Batch Planner & Media Bridge.
 
 Responsibilities:
-  - Generates deterministic DeepX Google Flow v1.2.8 setup & execution manifests
+  - Generates deterministic DeepX Google Flow v1.2.9 setup & execution manifests
     (strictly using extension_deepx-google-flow MCP tools)
   - Builds Character Bible registration payloads (deepx_auto_character_pipeline)
   - Builds Hybrid OR Image-Only Media Batch Plans:
@@ -72,7 +72,7 @@ def build_deepx_setup_checklist(project_dir: Path, project_id: str, aspect_ratio
         "project_id": project_id,
         "project_dir": str(project_dir.resolve()),
         "aspect_ratio": aspect_ratio,
-        "deepx_version_required": "1.2.8",
+        "deepx_version_required": "1.2.9",
         "mcp_server_priority": ["extension_deepx-google-flow", "deepx-flow"],
         "deepx_flow_tool_mapping": {
             "deepx_check_login": "deepx_status",

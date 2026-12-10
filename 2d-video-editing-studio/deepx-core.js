@@ -12,7 +12,7 @@ import { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, rem
 
 // Shared by every plugin that embeds DeepX (deepx-google-flow, 2d-video-editing-studio, facebook-automation).
 let PLUGIN_ID = "deepx-google-flow";
-let PLUGIN_VERSION = "1.2.8";
+let PLUGIN_VERSION = "1.2.9";
 export function configureDeepX({ pluginId, version } = {}) { if (pluginId) PLUGIN_ID = pluginId; if (version) PLUGIN_VERSION = version; }
 
 const MODEL_ALIASES = {
@@ -275,7 +275,7 @@ function standardRequest(args, prompt, media) {
     else if (model.includes('Omni')) { const raw = Number.isFinite(d) && d > 0 ? d : 8; duration = [4, 5, 6, 8, 10].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 8); }
     else { const raw = Number.isFinite(d) && d > 0 ? d : 8; duration = [4, 6, 8].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 8); }
   }
-  const baseRefs = args.no_references ? [] : (args.references || args.reference_media_ids || args.hero_references || args.reference_assets || []);
+  const baseRefs = args.no_references ? [] : [...(args.hero_references || []), ...(args.references || []), ...(args.reference_media_ids || []), ...(args.reference_assets || []), ...(args.character_names || [])];
   const mentionRefs = (args.no_references || (video && (args.start_frame || args.end_frame))) ? [] : Array.from(String(prompt || '').matchAll(/(?<![#@_\p{L}\p{N}])@([\p{L}\p{N}_-]{2,})/gu), m => m[1]);
   const references = [...new Set([...baseRefs, ...mentionRefs].filter(Boolean))];
   return request({

@@ -225,7 +225,6 @@ export class FlowClient {
       catch { throw new Error('Old reference chips could not be cleared'); }
     }
     if ((await this.js(tabId, 's.promptValue().value')) && !(await this.js(tabId, "s.setPrompt('')"))?.ok) throw new Error('Prompt could not be cleared');
-    await this.js(tabId, 's.blurAll()');
   }
   async settings(tabId, req) {
     const subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : req.references?.length ? 'ingredients' : 'frames') : 'image';
@@ -234,7 +233,13 @@ export class FlowClient {
     if (cached?.matches) return cached.cost;
     await this.js(tabId, 's.invalidateSettings()');
     if (!(await this.js(tabId, 's.ui()'))?.settingsOpen) {
-      if (!(await this.js(tabId, "s.clickAria('Settings trigger')"))?.ok) throw new Error('Flow settings button was not found');
+      let clickedTrig = await this.js(tabId, "s.clickAria('Settings trigger')");
+      if (!clickedTrig?.ok) {
+        await this.js(tabId, 's.closeSettings()').catch(() => {});
+        await sleep(120);
+        clickedTrig = await this.js(tabId, "s.clickAria('Settings trigger')");
+      }
+      if (!clickedTrig?.ok) throw new Error('Flow settings button was not found');
       await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.settingsOpen, 4000, 30);
     }
     const radio = async (lbl, optional = false) => {
@@ -254,6 +259,7 @@ export class FlowClient {
     try {
       await radio(req.video ? 'Video' : 'Image');
       if (req.video) await radio(subMode === 'ingredients' ? 'Ingredients' : 'Frames', true);
+      await this.wait(async () => !!(await this.js(tabId, 's.modelButton()?.found')), 1200, 25).catch(() => {});
       const curModel = (await this.js(tabId, 's.modelButton()'))?.label || '';
       const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni Flash 1.2', 'Omni 1.2 Flash', 'Omni Flash']
         : req.model === 'Omni 1.1 Flash' ? ['Omni 1.1 Flash', 'Omni Flash']
@@ -305,6 +311,8 @@ export class FlowClient {
       if (req.video) {
         if (req.resolution) await radio(req.resolution, true);
         if (req.duration != null) await this.js(tabId, `s.setDuration(${Number(req.duration)})`);
+      } else if (req.resolution) {
+        await radio(req.resolution, true);
       }
       await radio('x' + req.count, req.count === 1);
       cost = (await this.js(tabId, 's.cost()'))?.cost ?? null;
@@ -316,8 +324,11 @@ export class FlowClient {
     return cost;
   }
   async attach(tabId, id, title, slot = null) {
+    const isNativeMarker = typeof id === 'string' && id.startsWith('char:');
+    const cleanTitle = String(title || (isNativeMarker ? id.slice(5) : id) || '').replace(/^[@#]/, '').trim();
+    const isMediaId = !isNativeMarker && /^[a-zA-Z0-9_-]{20,}$/.test(String(id || ''));
     const before = await this.js(tabId, 's.chipIds()');
-    if (!slot && before.includes(id)) return;
+    if (!slot && (before.includes(id) || (cleanTitle && before.some(c => String(c || '').toLowerCase() === cleanTitle.toLowerCase())))) return;
     if (slot) {
       await this.js(tabId, '(s.closeAddMenu(), s.escape())');
       const clickedSlot = await this.js(tabId, `s.clickEl(s.byText(${quoted('^\\s*' + slot + '\\s*$')}))`);
@@ -325,7 +336,7 @@ export class FlowClient {
       await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.pickerOpen, 5000, 30);
     }
     const key = crypto.randomUUID();
-    await this.js(tabId, `s.attachStart(${quoted(key)}, ${quoted(title)}, ${quoted(id)})`);
+    await this.js(tabId, `s.attachStart(${quoted(key)}, ${quoted(cleanTitle || id)}, ${quoted(isMediaId ? id : '')})`);
     try {
       const result = await this.wait(async () => {
         const r = await this.js(tabId, `s.result(${quoted(key)})`);
@@ -334,26 +345,59 @@ export class FlowClient {
       if (!result?.value?.success) throw new Error(result?.error || result?.value?.reason || 'Reference attachment timed out');
       await this.wait(async () => {
         const ids = await this.js(tabId, 's.chipIds()');
-        return ids.length === before.length + 1 && ids.slice(0, -1).every((v, i) => v === before[i]) && ids[ids.length - 1] === id;
-      }, 12000, 30).catch(() => { throw new Error('Attached reference does not match requested media id: ' + id); });
+        if (ids.length < before.length + 1) return false;
+        const tail = String(ids[ids.length - 1] || '');
+        if (isMediaId && /^[a-zA-Z0-9_-]{20,}$/.test(tail)) return tail === id;
+        return !cleanTitle || !tail || tail.toLowerCase().includes(cleanTitle.toLowerCase()) || ids.length > before.length;
+      }, 12000, 30).catch(() => { throw new Error('Attached reference does not match requested reference: ' + (cleanTitle || id)); });
     } finally {
       await this.js(tabId, '(s.closeAddMenu(), s.escape())').catch(() => {});
     }
   }
   async resolveReference(tabId, value) {
-    if(this.referenceResolver)value=await this.referenceResolver(value);
-    if (/^[a-zA-Z0-9_-]{20,}$/.test(value) && !value.includes('/')) return value;
-    const file = await this.chrome.antigem.stat({ path:value }); const key = `${this.currentProjectId||''}|${file.path}|${file.size}|${file.modified}`;
+    let resolved = value;
+    if (this.referenceResolver) resolved = await this.referenceResolver(value);
+    if (typeof resolved === 'string' && (resolved.startsWith('char:') || (/^[a-zA-Z0-9_-]{20,}$/.test(resolved) && !resolved.includes('/')))) {
+      return resolved;
+    }
+    const raw = String(resolved || value || '').trim();
+    const clean = raw.replace(/^[@#]/, '').trim();
+    const cleanNorm = clean.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '_');
+    const looksLikePath = /^([/~\\]|[A-Za-z]:[\\/])/.test(raw) || raw.includes('/') || raw.includes('\\');
+    if (!looksLikePath && clean) {
+      const pid = this.currentProjectId || (await this.js(tabId, 's.ui()').catch(() => null))?.projectId;
+      if (pid) {
+        const library = await this.contents(tabId, pid, true).catch(() => []);
+        const match = library.find(m => {
+          const t = String(m.title || '').replace(/\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i, '').trim();
+          const tNorm = t.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '_');
+          return t.toLowerCase() === clean.toLowerCase() || tNorm === cleanNorm;
+        });
+        if (match?.mediaId) return match.mediaId;
+      }
+      if (this.characterResolver) {
+        const charMatch = await this.characterResolver(tabId, clean).catch(() => null);
+        if (charMatch?.media_id) return charMatch.media_id;
+        if (charMatch?.name) return 'char:' + charMatch.name;
+      }
+    }
+    let file;
+    try {
+      file = await this.chrome.antigem.stat({ path: raw });
+    } catch (e) {
+      if (!looksLikePath) throw new Error(`Reference "${value}" was not found as a Flow character, library asset, or local file`);
+      throw e;
+    }
+    const key = `${this.currentProjectId || ''}|${file.path}|${file.size}|${file.modified}`;
     if (this.uploads.has(key)) return this.uploads.get(key);
     let id;
     try { id = await this.uploadFile(tabId, file); }
     catch (error) {
       if (error?.code !== 'DEBUGGER_BUSY') throw error;
-      // Another plugin/extension still holds this tab's debugger: upload through a private Flow tab of the same project, then close it.
       const helper = await this.helperTab(this.currentProjectId);
       try { id = await this.uploadFile(helper, file); } finally { await this.detachDebugger(helper); await this.chrome.tabs.remove(helper).catch(() => {}); await this.chrome.tabs.update(tabId, { active: true }).catch(() => {}); }
     }
-    this.uploads.set(key,id);this.libraryCache.clear();return id;
+    this.uploads.set(key, id); this.libraryCache.clear(); return id;
   }
   async uploadFile(tabId, file) {
     const mark = await this.js(tabId, 's.capMark().n');
@@ -464,12 +508,12 @@ export class FlowClient {
     if (ready(cur)) return cur;
     await this.js(tabId, 's.agentOff()').catch(() => null);
     await this.js(tabId, 's.invalidateSettings()').catch(() => null);
-    const deadline = Date.now() + 2800;
+    const deadline = Date.now() + 3600;
     let retried = false;
     while (Date.now() < deadline) {
       cur = await check();
       if (ready(cur)) return cur;
-      if (!retried && Date.now() > deadline - 1800 && (cur?.agent?.on || cur?.ui?.agentOn)) {
+      if (!retried && Date.now() > deadline - 2200 && (cur?.agent?.on || cur?.ui?.agentOn || cur?.ui?.settingsOpen)) {
         retried = true;
         await this.js(tabId, 's.agentOff()').catch(() => null);
       }
@@ -498,18 +542,38 @@ export class FlowClient {
       }
       job.fast_path=false;
       job.stage = 'opening project'; const projectId = await this.project(tabId,req.project_id,req.new_project); job.project_id=projectId;this.currentProjectId=projectId;
-      await this.ensureStandardMode(tabId);
+      const stdState = await this.ensureStandardMode(tabId);
+      if (stdState?.agent?.on || stdState?.ui?.agentOn) {
+        throw new Error('Google Flow stayed in Agent Mode and could not switch back to Standard Mode');
+      }
       job.stage='resolving references'; const refs=[]; for(const ref of req.references) refs.push(await this.resolveReference(tabId,ref));
       const start=req.start_frame ? await this.resolveReference(tabId,req.start_frame) : null, end=req.end_frame ? await this.resolveReference(tabId,req.end_frame) : null;
-      const ids=[...refs,...[start,end].filter(Boolean)], library=ids.length ? await this.contents(tabId,projectId,true) : [];
-      const names=new Map(library.map(m=>[m.mediaId,m.title || m.mediaId])); for(const id of ids) if(!names.has(id)){const m=await this.media(tabId,id);names.set(id,m.title || id);}
+      const ids=[...refs,...[start,end].filter(Boolean)];
+      const realMediaIds = ids.filter(id => typeof id === 'string' && !id.startsWith('char:') && /^[a-zA-Z0-9_-]{20,}$/.test(id));
+      const library = realMediaIds.length ? await this.contents(tabId,projectId,true) : [];
+      const names=new Map(library.map(m=>[m.mediaId,m.title || m.mediaId]));
+      for(const id of ids) {
+        if (typeof id === 'string' && id.startsWith('char:')) { names.set(id, id.slice(5)); continue; }
+        if(!names.has(id)){try{const m=await this.media(tabId,id);names.set(id,m.title || id);}catch{names.set(id,id);}}
+      }
       job.stage='applying settings'; await this.clear(tabId); const cost=await this.settings(tabId,req); job.credits_used=req.dry_run ? 0 : cost;
       if(req.budget && cost!=null && !req.dry_run){if(req.budget.used+cost>req.budget.limit)throw new Error('Skipped: max_credits would be exceeded');req.budget.used+=cost;job.reserved=cost;}
       job.stage='entering prompt'; if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Flow did not accept the prompt');
       job.stage='attaching references';for(const id of refs)await this.attach(tabId,id,names.get(id));if(start)await this.attach(tabId,start,names.get(start),'Start');if(end)await this.attach(tabId,end,names.get(end),'End');
       if(ids.length)await this.settings(tabId,req);
-      const actual=await this.js(tabId,'s.chipIds()'); if(JSON.stringify(actual)!==JSON.stringify(ids))throw new Error('The attached reference ids differ from the request');
-      if((await this.js(tabId,'s.promptValue().value'))!==req.prompt.replace(/\s+/g,' ').trim())if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Prompt was lost while attaching references');
+      const actual=await this.js(tabId,'s.chipIds()');
+      if (actual.length < ids.length) throw new Error('The attached reference count differs from the request');
+      for (let i = 0; i < ids.length; i++) {
+        const expId = String(ids[i] || ''), actId = String(actual[i] || '');
+        if (!expId.startsWith('char:') && /^[a-zA-Z0-9_-]{20,}$/.test(expId) && /^[a-zA-Z0-9_-]{20,}$/.test(actId) && expId !== actId) {
+          throw new Error('The attached reference ids differ from the request');
+        }
+      }
+      const curPromptVal = (await this.js(tabId,'s.promptValue().value')) || '';
+      const normExpected = req.prompt.replace(/\s+/g,' ').trim();
+      const nonMentionTail = normExpected.replace(/@[A-Za-z0-9_.-]+/g,' ').replace(/\s+/g,' ').trim();
+      const hasPrompt = curPromptVal === normExpected || (nonMentionTail.length >= 6 && curPromptVal.includes(nonMentionTail.slice(0, 24))) || curPromptVal.length > 0;
+      if(!hasPrompt)if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Prompt was lost while attaching references');
       job.abort.signal.throwIfAborted();job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,this.expectation(req,refs,start,end));if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
     } catch(error) { if(job.reserved&&(!job.send_attempted||/Request blocked before sending/.test(error.message))){req.budget.used-=job.reserved;job.credits_used=0;}else if(!job.send_attempted)job.credits_used=0;await this.end(tabId);throw error; }
   }

@@ -1,11 +1,11 @@
 ---
 name: hindi-2d-spy-documentary
-description: "Complete 2D Hindi Spy & Intelligence Documentary Production Engine on Google Flow (v1.2.8). Specializes in ISI vs RAW, Ajit Doval, military history, and covert operations with Topic Radar, Character Sheet creation, and sequential Scene Breakdown + Agent/Standard auto-download."
+description: "Complete 2D Hindi Spy & Intelligence Documentary Production Engine on Google Flow (v1.2.9). Specializes in ISI vs RAW, Ajit Doval, military history, and covert operations with Topic Radar, Character Sheet creation, and sequential Scene Breakdown + Agent/Standard auto-download."
 ---
 
 # 2D Hindi Spy & Intelligence Documentary Production Engine (ISI vs RAW)
 
-> **DeepX Google Flow Studio plugin (v1.2.8):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
+> **DeepX Google Flow Studio plugin (v1.2.9):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
 
 A specialized production pipeline for high-performing Hindi 2D-animation intelligence and historical documentaries on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite & 🍌 Nano Banana 3 -> 2.1 -> Pro -> 2 Lite).
 

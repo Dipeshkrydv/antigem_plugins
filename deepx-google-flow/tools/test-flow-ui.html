@@ -146,18 +146,35 @@
         ok('search_similar', s.similar.length === 2 && s.similar_section_found);
         ok('submit_found', !!A.submitPoint && (await A.submitPoint()).found);
 
-        // Dec 8 extensions: Settings trigger isolation + Dec 5 video upgrade + Nano Banana 3 selection
+        // Dec 8/10 extensions: Settings trigger isolation + Dec 5 video upgrade + Nano Banana 3 selection
         const cfg = await A.configure({ autopilot: true, agentVideoModel: 'Veo 3.1 - Fast', agentImageModel: '🍌 Nano Banana 3' });
         ok('agent_cfg_ok', cfg.success === true);
         ok('skips_std_settings_trigger', document.getElementById('cfgNever').getAttribute('aria-checked') === 'true');
-        ok('dec5_video_fast_upgraded_to_lite', /Veo 3\.1 - Lite/.test(document.getElementById('vidPicker').textContent));
+        ok('dec5_video_fast_upgraded_to_omni', /Omni Flash 1\.2/.test(document.getElementById('vidPicker').textContent));
         ok('nano_banana_3_selected', /Nano Banana 3/.test(document.getElementById('imgPicker').textContent));
 
-        // Prompt + Submit + Highlight + Agent Generate/Approve + Viewport profile
+        // Prompt + Instant Insert + Standard Mode isolation + Highlight + Agent Generate/Approve + Viewport profile
         const fp = await A.fillPrompt('A stylized 2D documentary scene #01_scene_01');
-        ok('fill_prompt', fp && /01_scene_01/.test(document.querySelector('.ProseMirror').textContent || ''));
+        ok('fill_prompt_instant', fp && fp.ok && fp.method === 'insertText' && /01_scene_01/.test(document.querySelector('.ProseMirror').textContent || ''));
         const clk = await A.clickSubmit(600);
         ok('submit_clicked', !!(clk && clk.ok));
+
+        // Return from Agent Mode -> Standard Mode, then test slide-out + collapsed ProseMirror + fastInsertPrompt without losing Send
+        const stdBack = await A.setAgent(false);
+        const slideOut = document.createElement('div');
+        slideOut.className = 'agent-panel-animation-container agent-panel-slide-out';
+        slideOut.style.cssText = 'display:block;width:320px;height:400px;';
+        slideOut.innerHTML = '<div class="ProseMirror" contenteditable="true" style="display:block;width:280px;height:36px">agent box</div>';
+        document.body.appendChild(slideOut);
+        ok('ignores_slide_out_panel', !!(stdBack && stdBack.success && A.status().active === false && H.agentState().on === false));
+
+        const mainPm = document.querySelector('flow-prompt-box .ProseMirror');
+        mainPm.textContent = '';
+        mainPm.style.width = '0px';
+        mainPm.style.height = '24px';
+        const fip = H.fastInsertPrompt('Standard prompt instant @hero');
+        ok('fast_insert_on_collapsed_editor', !!(fip && fip.success && /@hero/.test(mainPm.textContent || '')));
+        ok('fast_insert_keeps_submit_ready', H.submitInfo().found && !H.submitInfo().disabled);
 
         // Agent card "Approve & generate" and standalone "Generate" card buttons
         const card1 = document.createElement('flow-agent-message');
@@ -187,14 +204,34 @@
         ok('highlight_controls', hl && hl.found && hl.found.includes('Prompt Box') && hl.found.includes('Generate'));
         ok('agent_viewport_profile', A.viewportProfile().kind === 'desktop');
 
-        // page-helpers v26 checks: quota detector + overlay portal Upload media with <mat-icon>
-        ok('helper_v26', !!(H && H.v === 26));
+        // page-helpers v35 checks: quota detector + overlay portal Upload media with <mat-icon>
+        ok('helper_v35', !!(H && H.v === 35));
         ok('quota_none_initially', H.detectQuotaNotice().quota_hit === false);
         document.getElementById('quotaAlert').style.display = 'block';
         ok('quota_detected', H.detectQuotaNotice().quota_hit === true);
         document.getElementById('addMediaBtn').click();
         const mc = H.menuClick('Upload media');
         ok('portal_upload_menu_click', !!(mc && mc.ok && document.getElementById('dynamicFileInput')));
+
+        // Character chip + Dec 2026 Characters tab attachLibraryAssetBatch
+        const oc = document.getElementById('overlayContainer');
+        document.getElementById('addMediaBtn').addEventListener('click', () => {
+          oc.innerHTML = `<div class="cdk-overlay-pane" style="display:block">
+            <flow-add-menu-popover-content style="display:block">
+              <div role="tablist"><button role="tab" id="tabChars"><mat-icon>person</mat-icon>Characters</button><button role="tab" id="tabUpload">Uploads</button></div>
+              <div id="tabBody"><flow-character-tile data-character-name="Arjun" role="option"><mat-icon>person</mat-icon>Arjun</flow-character-tile></div>
+            </flow-add-menu-popover-content>
+          </div>`;
+          oc.querySelector('flow-character-tile').onclick = () => {
+            const chip = document.createElement('flow-character-chip');
+            chip.innerHTML = '<mat-icon>person</mat-icon>Arjun';
+            document.querySelector('flow-prompt-box').appendChild(chip);
+          };
+        });
+        document.getElementById('addMediaBtn').click();
+        const att = await H.attachLibraryAssetBatch(['@Arjun'], false, '', '');
+        ok('attach_character_tile_dec2026', !!(att && att.success && H.chipIds().some(x => x.toLowerCase() === 'arjun')));
+        oc.innerHTML = '';
       } catch (e) { r.error = String(e && e.stack || e); }
       document.getElementById('out').textContent = 'RESULT ' + JSON.stringify(r);
     })();

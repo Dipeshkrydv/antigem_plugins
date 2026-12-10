@@ -1,7 +1,7 @@
 ---
 name: deepx-mcp
-description: "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generate images and videos on Google Flow from chat with zero setup. Supports Nano Banana 3 default + orderly quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 Lite, fixed sync AntiGem executeScript bridge across Standard & Agent Mode, hardened Add (+) -> Upload media overlay portal & Generate button fixes, reliable bidirectional Agent <-> Standard switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly."
-version: 1.2.8
+description: "DeepX Google Flow Studio & DeepX MCP (v1.2.9): generate images and videos on Google Flow from chat with zero setup. Supports Nano Banana 3 default + orderly quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 Lite, instant non-Agent Standard Mode prompt paste, reliable Agent <-> Standard switching, smooth Character Studio creation & @character reference resolution across library & Characters drawer, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly."
+version: 1.2.9
 ---
 
 # DeepX Google Flow Studio — Instant Production Playbook

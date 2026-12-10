@@ -1,5 +1,5 @@
 /**
- * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v2.0.3)
+ * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v2.0.4)
  *
  * Architecture modeled on meta-suite-automation (v2.9.4):
  * - Runs natively inside AntiGem's WebView browser (no external Chrome bridge).
@@ -22,7 +22,7 @@ importScripts("youtube-seo-advanced.js");
 importScripts("youtube-creator-suite.js");
 
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "2.0.3" });
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "2.0.4" });
 
 const DEEPX_TOOLS = new Set([
   "deepx_generate",
@@ -44,7 +44,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "2.0.3";
+const PLUGIN_VERSION = "2.0.4";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();

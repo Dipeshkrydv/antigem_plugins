@@ -1,8 +1,8 @@
 {
   "name": "deepx-google-flow",
   "displayName": "DeepX Google Flow Studio (DeepX MCP)",
-  "version": "1.2.8",
-  "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generates images & videos on Google Flow via AntiGem MCP. Dec 2026 UI & model sync: Nano Banana 3 flagship default with 4-tier quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 - Lite, Flow Agent panel & Settings trigger isolation, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching, auto-approvals, storyboard analyzer, characters, references, scene chaining, upscale & UI diagnostics.",
+  "version": "1.2.9",
+  "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.9): generates images & videos on Google Flow via AntiGem MCP. Fixes Standard Mode & instant prompt paste without Agent Mode (collapsed ProseMirror support, slide-out exclusion, non-blurring execCommand insertText), smooth Character Studio naming (Edit name async mount), Add (+) Characters discovery & @character / flow-character-chip reference locking, Nano Banana 3 -> 2.1 -> Pro -> 2 Lite cascade, and Omni Flash 1.2 / Veo 3.1 Lite.",
   "logo": "assets/logo.png",
   "icon": "icon.png",
   "author": {

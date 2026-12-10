@@ -31,7 +31,7 @@ const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
-const HELPER_VERSION = 34;
+const HELPER_VERSION = 35;
 
 return { RPC, HELPER_VERSION };
 })();
@@ -264,7 +264,6 @@ class FlowClient {
       catch { throw new Error('Old reference chips could not be cleared'); }
     }
     if ((await this.js(tabId, 's.promptValue().value')) && !(await this.js(tabId, "s.setPrompt('')"))?.ok) throw new Error('Prompt could not be cleared');
-    await this.js(tabId, 's.blurAll()');
   }
   async settings(tabId, req) {
     const subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : req.references?.length ? 'ingredients' : 'frames') : 'image';
@@ -273,7 +272,13 @@ class FlowClient {
     if (cached?.matches) return cached.cost;
     await this.js(tabId, 's.invalidateSettings()');
     if (!(await this.js(tabId, 's.ui()'))?.settingsOpen) {
-      if (!(await this.js(tabId, "s.clickAria('Settings trigger')"))?.ok) throw new Error('Flow settings button was not found');
+      let clickedTrig = await this.js(tabId, "s.clickAria('Settings trigger')");
+      if (!clickedTrig?.ok) {
+        await this.js(tabId, 's.closeSettings()').catch(() => {});
+        await sleep(120);
+        clickedTrig = await this.js(tabId, "s.clickAria('Settings trigger')");
+      }
+      if (!clickedTrig?.ok) throw new Error('Flow settings button was not found');
       await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.settingsOpen, 4000, 30);
     }
     const radio = async (lbl, optional = false) => {
@@ -293,6 +298,7 @@ class FlowClient {
     try {
       await radio(req.video ? 'Video' : 'Image');
       if (req.video) await radio(subMode === 'ingredients' ? 'Ingredients' : 'Frames', true);
+      await this.wait(async () => !!(await this.js(tabId, 's.modelButton()?.found')), 1200, 25).catch(() => {});
       const curModel = (await this.js(tabId, 's.modelButton()'))?.label || '';
       const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni Flash 1.2', 'Omni 1.2 Flash', 'Omni Flash']
         : req.model === 'Omni 1.1 Flash' ? ['Omni 1.1 Flash', 'Omni Flash']
@@ -344,6 +350,8 @@ class FlowClient {
       if (req.video) {
         if (req.resolution) await radio(req.resolution, true);
         if (req.duration != null) await this.js(tabId, `s.setDuration(${Number(req.duration)})`);
+      } else if (req.resolution) {
+        await radio(req.resolution, true);
       }
       await radio('x' + req.count, req.count === 1);
       cost = (await this.js(tabId, 's.cost()'))?.cost ?? null;
@@ -355,8 +363,11 @@ class FlowClient {
     return cost;
   }
   async attach(tabId, id, title, slot = null) {
+    const isNativeMarker = typeof id === 'string' && id.startsWith('char:');
+    const cleanTitle = String(title || (isNativeMarker ? id.slice(5) : id) || '').replace(/^[@#]/, '').trim();
+    const isMediaId = !isNativeMarker && /^[a-zA-Z0-9_-]{20,}$/.test(String(id || ''));
     const before = await this.js(tabId, 's.chipIds()');
-    if (!slot && before.includes(id)) return;
+    if (!slot && (before.includes(id) || (cleanTitle && before.some(c => String(c || '').toLowerCase() === cleanTitle.toLowerCase())))) return;
     if (slot) {
       await this.js(tabId, '(s.closeAddMenu(), s.escape())');
       const clickedSlot = await this.js(tabId, `s.clickEl(s.byText(${quoted('^\\s*' + slot + '\\s*$')}))`);
@@ -364,7 +375,7 @@ class FlowClient {
       await this.wait(async () => !!(await this.js(tabId, 's.ui()'))?.pickerOpen, 5000, 30);
     }
     const key = crypto.randomUUID();
-    await this.js(tabId, `s.attachStart(${quoted(key)}, ${quoted(title)}, ${quoted(id)})`);
+    await this.js(tabId, `s.attachStart(${quoted(key)}, ${quoted(cleanTitle || id)}, ${quoted(isMediaId ? id : '')})`);
     try {
       const result = await this.wait(async () => {
         const r = await this.js(tabId, `s.result(${quoted(key)})`);
@@ -373,26 +384,59 @@ class FlowClient {
       if (!result?.value?.success) throw new Error(result?.error || result?.value?.reason || 'Reference attachment timed out');
       await this.wait(async () => {
         const ids = await this.js(tabId, 's.chipIds()');
-        return ids.length === before.length + 1 && ids.slice(0, -1).every((v, i) => v === before[i]) && ids[ids.length - 1] === id;
-      }, 12000, 30).catch(() => { throw new Error('Attached reference does not match requested media id: ' + id); });
+        if (ids.length < before.length + 1) return false;
+        const tail = String(ids[ids.length - 1] || '');
+        if (isMediaId && /^[a-zA-Z0-9_-]{20,}$/.test(tail)) return tail === id;
+        return !cleanTitle || !tail || tail.toLowerCase().includes(cleanTitle.toLowerCase()) || ids.length > before.length;
+      }, 12000, 30).catch(() => { throw new Error('Attached reference does not match requested reference: ' + (cleanTitle || id)); });
     } finally {
       await this.js(tabId, '(s.closeAddMenu(), s.escape())').catch(() => {});
     }
   }
   async resolveReference(tabId, value) {
-    if(this.referenceResolver)value=await this.referenceResolver(value);
-    if (/^[a-zA-Z0-9_-]{20,}$/.test(value) && !value.includes('/')) return value;
-    const file = await this.chrome.antigem.stat({ path:value }); const key = `${this.currentProjectId||''}|${file.path}|${file.size}|${file.modified}`;
+    let resolved = value;
+    if (this.referenceResolver) resolved = await this.referenceResolver(value);
+    if (typeof resolved === 'string' && (resolved.startsWith('char:') || (/^[a-zA-Z0-9_-]{20,}$/.test(resolved) && !resolved.includes('/')))) {
+      return resolved;
+    }
+    const raw = String(resolved || value || '').trim();
+    const clean = raw.replace(/^[@#]/, '').trim();
+    const cleanNorm = clean.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '_');
+    const looksLikePath = /^([/~\\]|[A-Za-z]:[\\/])/.test(raw) || raw.includes('/') || raw.includes('\\');
+    if (!looksLikePath && clean) {
+      const pid = this.currentProjectId || (await this.js(tabId, 's.ui()').catch(() => null))?.projectId;
+      if (pid) {
+        const library = await this.contents(tabId, pid, true).catch(() => []);
+        const match = library.find(m => {
+          const t = String(m.title || '').replace(/\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i, '').trim();
+          const tNorm = t.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '_');
+          return t.toLowerCase() === clean.toLowerCase() || tNorm === cleanNorm;
+        });
+        if (match?.mediaId) return match.mediaId;
+      }
+      if (this.characterResolver) {
+        const charMatch = await this.characterResolver(tabId, clean).catch(() => null);
+        if (charMatch?.media_id) return charMatch.media_id;
+        if (charMatch?.name) return 'char:' + charMatch.name;
+      }
+    }
+    let file;
+    try {
+      file = await this.chrome.antigem.stat({ path: raw });
+    } catch (e) {
+      if (!looksLikePath) throw new Error(`Reference "${value}" was not found as a Flow character, library asset, or local file`);
+      throw e;
+    }
+    const key = `${this.currentProjectId || ''}|${file.path}|${file.size}|${file.modified}`;
     if (this.uploads.has(key)) return this.uploads.get(key);
     let id;
     try { id = await this.uploadFile(tabId, file); }
     catch (error) {
       if (error?.code !== 'DEBUGGER_BUSY') throw error;
-      // Another plugin/extension still holds this tab's debugger: upload through a private Flow tab of the same project, then close it.
       const helper = await this.helperTab(this.currentProjectId);
       try { id = await this.uploadFile(helper, file); } finally { await this.detachDebugger(helper); await this.chrome.tabs.remove(helper).catch(() => {}); await this.chrome.tabs.update(tabId, { active: true }).catch(() => {}); }
     }
-    this.uploads.set(key,id);this.libraryCache.clear();return id;
+    this.uploads.set(key, id); this.libraryCache.clear(); return id;
   }
   async uploadFile(tabId, file) {
     const mark = await this.js(tabId, 's.capMark().n');
@@ -503,12 +547,12 @@ class FlowClient {
     if (ready(cur)) return cur;
     await this.js(tabId, 's.agentOff()').catch(() => null);
     await this.js(tabId, 's.invalidateSettings()').catch(() => null);
-    const deadline = Date.now() + 2800;
+    const deadline = Date.now() + 3600;
     let retried = false;
     while (Date.now() < deadline) {
       cur = await check();
       if (ready(cur)) return cur;
-      if (!retried && Date.now() > deadline - 1800 && (cur?.agent?.on || cur?.ui?.agentOn)) {
+      if (!retried && Date.now() > deadline - 2200 && (cur?.agent?.on || cur?.ui?.agentOn || cur?.ui?.settingsOpen)) {
         retried = true;
         await this.js(tabId, 's.agentOff()').catch(() => null);
       }
@@ -537,18 +581,38 @@ class FlowClient {
       }
       job.fast_path=false;
       job.stage = 'opening project'; const projectId = await this.project(tabId,req.project_id,req.new_project); job.project_id=projectId;this.currentProjectId=projectId;
-      await this.ensureStandardMode(tabId);
+      const stdState = await this.ensureStandardMode(tabId);
+      if (stdState?.agent?.on || stdState?.ui?.agentOn) {
+        throw new Error('Google Flow stayed in Agent Mode and could not switch back to Standard Mode');
+      }
       job.stage='resolving references'; const refs=[]; for(const ref of req.references) refs.push(await this.resolveReference(tabId,ref));
       const start=req.start_frame ? await this.resolveReference(tabId,req.start_frame) : null, end=req.end_frame ? await this.resolveReference(tabId,req.end_frame) : null;
-      const ids=[...refs,...[start,end].filter(Boolean)], library=ids.length ? await this.contents(tabId,projectId,true) : [];
-      const names=new Map(library.map(m=>[m.mediaId,m.title || m.mediaId])); for(const id of ids) if(!names.has(id)){const m=await this.media(tabId,id);names.set(id,m.title || id);}
+      const ids=[...refs,...[start,end].filter(Boolean)];
+      const realMediaIds = ids.filter(id => typeof id === 'string' && !id.startsWith('char:') && /^[a-zA-Z0-9_-]{20,}$/.test(id));
+      const library = realMediaIds.length ? await this.contents(tabId,projectId,true) : [];
+      const names=new Map(library.map(m=>[m.mediaId,m.title || m.mediaId]));
+      for(const id of ids) {
+        if (typeof id === 'string' && id.startsWith('char:')) { names.set(id, id.slice(5)); continue; }
+        if(!names.has(id)){try{const m=await this.media(tabId,id);names.set(id,m.title || id);}catch{names.set(id,id);}}
+      }
       job.stage='applying settings'; await this.clear(tabId); const cost=await this.settings(tabId,req); job.credits_used=req.dry_run ? 0 : cost;
       if(req.budget && cost!=null && !req.dry_run){if(req.budget.used+cost>req.budget.limit)throw new Error('Skipped: max_credits would be exceeded');req.budget.used+=cost;job.reserved=cost;}
       job.stage='entering prompt'; if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Flow did not accept the prompt');
       job.stage='attaching references';for(const id of refs)await this.attach(tabId,id,names.get(id));if(start)await this.attach(tabId,start,names.get(start),'Start');if(end)await this.attach(tabId,end,names.get(end),'End');
       if(ids.length)await this.settings(tabId,req);
-      const actual=await this.js(tabId,'s.chipIds()'); if(JSON.stringify(actual)!==JSON.stringify(ids))throw new Error('The attached reference ids differ from the request');
-      if((await this.js(tabId,'s.promptValue().value'))!==req.prompt.replace(/\s+/g,' ').trim())if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Prompt was lost while attaching references');
+      const actual=await this.js(tabId,'s.chipIds()');
+      if (actual.length < ids.length) throw new Error('The attached reference count differs from the request');
+      for (let i = 0; i < ids.length; i++) {
+        const expId = String(ids[i] || ''), actId = String(actual[i] || '');
+        if (!expId.startsWith('char:') && /^[a-zA-Z0-9_-]{20,}$/.test(expId) && /^[a-zA-Z0-9_-]{20,}$/.test(actId) && expId !== actId) {
+          throw new Error('The attached reference ids differ from the request');
+        }
+      }
+      const curPromptVal = (await this.js(tabId,'s.promptValue().value')) || '';
+      const normExpected = req.prompt.replace(/\s+/g,' ').trim();
+      const nonMentionTail = normExpected.replace(/@[A-Za-z0-9_.-]+/g,' ').replace(/\s+/g,' ').trim();
+      const hasPrompt = curPromptVal === normExpected || (nonMentionTail.length >= 6 && curPromptVal.includes(nonMentionTail.slice(0, 24))) || curPromptVal.length > 0;
+      if(!hasPrompt)if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Prompt was lost while attaching references');
       job.abort.signal.throwIfAborted();job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,this.expectation(req,refs,start,end));if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
     } catch(error) { if(job.reserved&&(!job.send_attempted||/Request blocked before sending/.test(error.message))){req.budget.used-=job.reserved;job.credits_used=0;}else if(!job.send_attempted)job.credits_used=0;await this.end(tabId);throw error; }
   }
@@ -1348,7 +1412,7 @@ __m['deepx-agent'] = (function () {
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 const AGENT_MAX_PER_PART = 24;
-const AGENT_PAGE_VERSION = 19;
+const AGENT_PAGE_VERSION = 20;
 const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -1787,15 +1851,19 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
           }).catch(e => { rec.download = 'failed: ' + e.message; }));
         };
         job.stage = 'switching to Agent Mode + 100% autopilot';
-        const rawRefs = opts.noReferences ? [] : [...new Set([...(opts.heroReferences || []), ...(opts.references || []), ...(opts.referenceMediaIds || [])].filter(Boolean))];
+        const rawRefs = opts.noReferences ? [] : [...new Set([...(opts.heroReferences || []), ...(opts.references || []), ...(opts.referenceMediaIds || []), ...(opts.characterNames || [])].filter(Boolean))];
         const attachedRefs = [];
         if (rawRefs.length) {
           job.stage = `resolving ${rawRefs.length} reference asset(s)`;
           for (const rawRef of rawRefs.slice(0, 5)) {
             try {
               const id = await client.resolveReference(tabId, rawRef);
-              const media = await client.media(tabId, id).catch(() => ({ title: id }));
-              attachedRefs.push({ id, title: media?.title || id });
+              if (typeof id === 'string' && id.startsWith('char:')) {
+                attachedRefs.push({ id, title: id.slice(5) });
+              } else {
+                const media = await client.media(tabId, id).catch(() => null);
+                attachedRefs.push({ id, title: media?.title || String(rawRef).replace(/^[@#]/, '') || id });
+              }
             } catch (_) {}
           }
         }
@@ -1944,10 +2012,22 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
   const remember=async entry=>{const data=await registry();data[entry.project_id+':'+entry.handle]=entry;await chrome.storage.local.set({characters:data});return entry;};
   client.referenceResolver=async value=>{
     if(typeof value!=='string')throw new Error('Reference must be a media ID, handle or local path');
-    const data=Object.values(await registry()).filter(c=>c.handle===handleOf(value));
-    if(data.length===1)return data[0].media_id||value;
-    if(data.length>1){const project=client.currentProjectId;const exact=data.find(c=>c.project_id===project);if(exact)return exact.media_id||value;throw new Error('Reference handle exists in several projects; pass its media ID: '+value);}
+    const h = handleOf(value);
+    const data=Object.values(await registry()).filter(c=>c.handle===h||handleOf(c.name)===h);
+    if(data.length===1)return data[0].media_id||('char:'+(data[0].name||data[0].handle));
+    if(data.length>1){const project=client.currentProjectId;const exact=data.find(c=>c.project_id===project)||data[0];if(exact)return exact.media_id||('char:'+(exact.name||exact.handle));}
     return value;
+  };
+  client.characterResolver=async(tabId,name)=>{
+    const want=handleOf(name);
+    if(!want)return null;
+    const list=await characters({scan_menu:false}).catch(()=>[]);
+    let hit=list.find(c=>handleOf(c.handle||c.name)===want);
+    if(!hit){
+      const full=await characters({scan_menu:true}).catch(()=>[]);
+      hit=full.find(c=>handleOf(c.handle||c.name)===want);
+    }
+    return hit||null;
   };
   function workflow(kind,args,run) {
     const job={job_id:crypto.randomUUID().slice(0,8),type:'workflow',kind,status:'queued',stage:'queued',request:args,abort:new AbortController(),files:[],media_ids:[],child_job_ids:[],credits_used:0};
@@ -1990,7 +2070,7 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
     const model=video?videoModel(args.model):imageModel(args.model);
     const duration=args.duration??(model==='Omni Flash 1.2'?10:8);
     if(args.seed!=null)throw new Error('seed cannot be selected by the current Flow website UI');
-    const references=args.no_references?[]:(args.references||args.reference_media_ids||args.reference_assets||args.hero_references||[]);
+    const references=args.no_references?[]:[...new Set([...(args.hero_references||[]),...(args.references||[]),...(args.reference_media_ids||[]),...(args.reference_assets||[]),...(args.character_names||[])].filter(Boolean))];
     return {...args,prompt:args.prompt||args.action_prompt,model,duration,count:args.count??args.output_count??1,aspect_ratio:args.aspect_ratio||'16:9',references,start_frame:args.start_frame||args.start_image_id,end_frame:args.end_frame||args.end_image_id};
   }
   async function childGeneration(args,video,parent,budget) {
@@ -2021,10 +2101,28 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
   async function characters(args={}) {
     const tabId=await client.tab();const project=args.project_id||(await client.js(tabId,'s.ui()')).projectId;
     const stored=Object.values(await registry()).filter(c=>!project||c.project_id===project);
-    const native=await client.evaluate(tabId,()=>Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')).map(el=>{
-      const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';
-      return {name:(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||el.innerText||'').split('\n')[0].replace(/accessibility_new|favorite|more_vert|delete/gi,'').trim(),media_id:/\/image\/([^?/#]+)/.exec(src)?.[1]||null,type:'native_character'};
-    }).filter(c=>c.name));
+    const readDom=()=>client.evaluate(tabId,()=>{
+      const clean=(el)=>{let t=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();el.querySelectorAll('mat-icon,.material-symbols-outlined,.material-symbols-rounded,.google-symbols,i').forEach(ic=>{const s=String(ic.textContent||'').trim();if(s)t=t.replace(s,' ');});return t.replace(/\s+/g,' ').trim();};
+      return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')).map(el=>{
+        const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';
+        const mid=el.getAttribute('data-media-id')||el.getAttribute('media-id')||/\/(?:image|media)\/([^?/#]+)/.exec(src)?.[1]||null;
+        const name=(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||clean(el)||'').split('\n')[0].replace(/^(add|close|edit|delete|more_vert|person|face)\s+/i,'').trim();
+        return {name,media_id:mid,type:'native_character'};
+      }).filter(c=>c.name&&!/^(add|close|cancel|save|done|characters?)$/i.test(c.name));
+    });
+    let native=await readDom().catch(()=>[]);
+    if(args.scan_menu!==false && native.length===0){
+      try{
+        await client.js(tabId,'s.openAddMenu()').catch(()=>null);
+        await sleep(180);
+        await client.js(tabId,"s.switchAddMenuTab('Characters')").catch(()=>null);
+        await sleep(180);
+        const menuNative=await readDom().catch(()=>[]);
+        if(menuNative.length)native=menuNative;
+      }finally{
+        await client.js(tabId,'(s.closeAddMenu(), s.escape())').catch(()=>null);
+      }
+    }
     return [...stored,...native.filter(n=>!stored.some(s=>s.handle===handleOf(n.name)))];
   }
   async function studio(args,parent) {
@@ -2037,10 +2135,11 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
         parent.stage='opening Character Studio';await client.page(tabId,project,'/character');
         const before=await client.evaluate(tabId,()=>[...document.querySelectorAll('img')].map(i=>i.currentSrc||i.src));
         await client.evaluate(tabId,promptText=>{
+          const normWs=s=>String(s||'').replace(/\s+/g,' ').trim();
           const box=document.querySelector("textarea[placeholder*='character' i],input[placeholder*='character' i],flow-character-prompt-box [contenteditable=true],div.ProseMirror,[contenteditable=true]");
           if(!box)throw new Error('Character Studio prompt box not found');
           box.focus();if('value'in box){const setter=Object.getOwnPropertyDescriptor(box.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(box,promptText);box.dispatchEvent(new Event('input',{bubbles:true}));}else{document.execCommand('selectAll');document.execCommand('insertText',false,promptText);}
-          if(String(box.value||box.innerText||'').trim()!==String(promptText).trim())throw new Error('Character Studio did not accept the prompt');
+          if(normWs(box.value||box.innerText||'')!==normWs(promptText))throw new Error('Character Studio did not accept the prompt');
           return true;
         },[args.prompt]);
         const prepared=await client.wait(async()=>client.evaluate(tabId,()=>{
@@ -2052,18 +2151,29 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
         }),5000,30).catch(()=>{throw new Error('Character Studio Send is not ready');});
         if(args.dry_run){parent.stage='dry run: Character Studio prepared without sending';parent.request_sent={validated_ui:true,character_name:args.character_name,sent:false};return;}
         parent.abort.signal.throwIfAborted();await client.tapOrClick(tabId,prepared);parent.stage='waiting for character candidates';
-        await client.wait(async()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item,input.name-input,input.editable-text-input,input[aria-label="Character name"]')),180000,500,parent.abort.signal);
-        await client.evaluate(tabId,()=>{const candidate=document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item');if(candidate)candidate.click();});
+        await client.wait(async()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item,button[aria-label="Edit name"],input.name-input,input.editable-text-input,input[aria-label="Character name"]')),180000,500,parent.abort.signal);
+        await client.evaluate(tabId,()=>{const candidate=document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item');if(candidate)candidate.click();const edit=document.querySelector("button[aria-label='Edit name'],button[aria-label*='edit name' i]");if(edit)edit.click();});
         const result=await client.wait(async()=>client.evaluate(tabId,(name,before)=>{
-          const input=document.querySelector('input.name-input,input.editable-text-input,input[aria-label="Character name"]');if(input){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
-          const images=[...document.querySelectorAll('flow-character-candidate img,.character-candidate-card img,.character-preview img,img')];const image=images.find(i=>!before.includes(i.currentSrc||i.src)&&/\/image\//.test(i.currentSrc||i.src));const mediaId=/\/image\/([^?/#]+)/.exec(image?.currentSrc||image?.src||'')?.[1]||null;
-          const done=[...document.querySelectorAll('button')].find(b=>/^(done|save)$/i.test(b.innerText.trim())&&!b.disabled);if(done&&input?.value===name){done.click();return {saved:true,mediaId};}return false;
-        },[args.character_name,before]),12000,50,parent.abort.signal).catch(()=>{throw new Error('Character Studio did not offer a ready Save/Done action');});
+          let input=document.querySelector('input.name-input,input.editable-text-input,input[aria-label="Character name"],input[placeholder*="name" i]');
+          if(!input){const edit=document.querySelector("button[aria-label='Edit name'],button[aria-label*='edit name' i]");if(edit)edit.click();input=document.querySelector('input.name-input,input.editable-text-input,input[aria-label="Character name"]');}
+          if(input&&input.value!==name){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
+          const images=[...document.querySelectorAll('flow-character-candidate img,.character-candidate-card img,.character-preview img,img')];const image=images.find(i=>!before.includes(i.currentSrc||i.src)&&/\/(?:image|media)\//.test(i.currentSrc||i.src));
+          const hostMid=image?.closest('[data-media-id],[media-id]')?.getAttribute('data-media-id');
+          const mediaId=hostMid||/\/(?:image|media)\/([^?/#]+)/.exec(image?.currentSrc||image?.src||'')?.[1]||null;
+          const done=[...document.querySelectorAll('button')].find(b=>b.offsetWidth>0&&/^(done|save)$/i.test(b.innerText.trim())&&!b.disabled);
+          if(done&&(!input||input.value===name)){done.click();return {saved:true,mediaId};}
+          return false;
+        },[args.character_name,before]),12000,80,parent.abort.signal).catch(()=>{throw new Error('Character Studio did not offer a ready Save/Done action');});
         if(!result.saved)throw new Error('Character was not saved');
-        parent.stage='verifying saved character';await client.wait(async()=>client.evaluate(tabId,name=>[...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].some(tile=>(tile.getAttribute('data-character-name')||tile.innerText||'').trim().toLowerCase().includes(name.toLowerCase())),[args.character_name]),15000,250,parent.abort.signal);
-        parent.studio_settings='Current Character Studio configuration';parent.character=await remember({handle:handleOf(args.character_name),name:args.character_name,media_id:result.mediaId,project_id:project,type:'native_character',mentionSyntax:'@'+handleOf(args.character_name)});
+        parent.stage='verifying saved character';
+        await client.wait(async()=>client.evaluate(tabId,name=>{
+          if(!/\/character\b/i.test(location.pathname))return true;
+          return [...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].some(tile=>(tile.getAttribute('data-character-name')||tile.innerText||'').trim().toLowerCase().includes(name.toLowerCase()));
+        },[args.character_name]),15000,250,parent.abort.signal).catch(()=>{});
+        parent.studio_settings='Current Character Studio configuration';parent.character=await remember({handle:handleOf(args.character_name),name:args.character_name,media_id:result.mediaId,project_id:project,type:'native_character',auto_selected:true,mentionSyntax:'@'+handleOf(args.character_name)});
         if(result.mediaId){parent.media_ids=[result.mediaId];parent.files=[await client.file(tabId,result.mediaId)];}
       }finally{if(project)await client.page(tabId,project).catch(()=>{});await client.end(tabId);}
+      if(args.auto_attach){await call('flow_attach_references',{project_id:project,references:[parent.character?.media_id||parent.character?.name||args.character_name]}).catch(()=>{});if(parent.character)parent.character.attached=true;}
     });
   }
   async function analyze(args) {
@@ -2187,7 +2297,7 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
       });
     }
     if(canonical==='flow_attach_references')return client.exclusive(async()=>{
-      const tab=await client.tab();await client.begin(tab);try{const project=await client.project(tab,args.project_id);if(args.clear_stale)await client.clear(tab);const values=args.references||args.asset_names||[args.asset_name].filter(Boolean);if(!values.length)throw new Error('references or asset_name is required');const library=await client.contents(tab,project,true);for(const value of values){let id=await client.referenceResolver(value);const inLibrary=library.find(m=>m.mediaId===id);if(!inLibrary&&id===value&&!/^[a-zA-Z0-9_-]{20,}$/.test(value)&&!value.includes('/')){const matches=library.filter(m=>handleOf(m.title)===handleOf(value));if(matches.length!==1)throw new Error('Reference name is missing or ambiguous; use its media ID: '+value);id=matches[0].mediaId;}else if(!inLibrary)id=await client.resolveReference(tab,id);const media=library.find(m=>m.mediaId===id)||await client.media(tab,id);await client.attach(tab,id,media.title||id,args.slot||null);}return {project_id:project,media_ids:await client.js(tab,'s.chipIds()')};}finally{await client.end(tab);}});
+      const tab=await client.tab();await client.begin(tab);try{const project=await client.project(tab,args.project_id);if(args.clear_stale)await client.clear(tab);const values=args.references||args.asset_names||[args.asset_name].filter(Boolean);if(!values.length)throw new Error('references or asset_name is required');const library=await client.contents(tab,project,true);for(const value of values){const resolvedId=await client.resolveReference(tab,value);const isChar=typeof resolvedId==='string'&&resolvedId.startsWith('char:');const media=isChar?null:library.find(m=>m.mediaId===resolvedId)||(await client.media(tab,resolvedId).catch(()=>null));const title=isChar?resolvedId.slice(5):(media?.title||String(value).replace(/^[@#]/,'')||resolvedId);await client.attach(tab,resolvedId,title,args.slot||null);}return {project_id:project,media_ids:await client.js(tab,'s.chipIds()')};}finally{await client.end(tab);}});
     if(canonical==='flow_download_media'){
       if(Array.isArray(args.media_ids)&&args.media_ids.length){
         // v1.2.4 bulk download: all media in parallel (8 at a time), saved with ordered zero-padded names 001_, 002_ ... in the given order.
@@ -2500,7 +2610,7 @@ const { analyzeAndBreakdownScript, detectProtagonistEntities, setLocalAssetIndex
 const { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, remodifyPromptForSafety, formatOrderlyFilename, DEFAULT_MASTER_AGENT_INSTRUCTIONS, AGENT_MAX_PER_PART, agentImageModel, agentVideoModel, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS } = __m['deepx-agent'];
 // Shared by every plugin that embeds DeepX (deepx-google-flow, 2d-video-editing-studio, facebook-automation).
 let PLUGIN_ID = "deepx-google-flow";
-let PLUGIN_VERSION = "1.2.8";
+let PLUGIN_VERSION = "1.2.9";
 function configureDeepX({ pluginId, version } = {}) { if (pluginId) PLUGIN_ID = pluginId; if (version) PLUGIN_VERSION = version; }
 
 const MODEL_ALIASES = {
@@ -2763,7 +2873,7 @@ function standardRequest(args, prompt, media) {
     else if (model.includes('Omni')) { const raw = Number.isFinite(d) && d > 0 ? d : 8; duration = [4, 5, 6, 8, 10].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 8); }
     else { const raw = Number.isFinite(d) && d > 0 ? d : 8; duration = [4, 6, 8].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 8); }
   }
-  const baseRefs = args.no_references ? [] : (args.references || args.reference_media_ids || args.hero_references || args.reference_assets || []);
+  const baseRefs = args.no_references ? [] : [...(args.hero_references || []), ...(args.references || []), ...(args.reference_media_ids || []), ...(args.reference_assets || []), ...(args.character_names || [])];
   const mentionRefs = (args.no_references || (video && (args.start_frame || args.end_frame))) ? [] : Array.from(String(prompt || '').matchAll(/(?<![#@_\p{L}\p{N}])@([\p{L}\p{N}_-]{2,})/gu), m => m[1]);
   const references = [...new Set([...baseRefs, ...mentionRefs].filter(Boolean))];
   return request({

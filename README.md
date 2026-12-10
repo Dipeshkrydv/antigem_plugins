@@ -1,21 +1,25 @@
 # 🎬 Deepesh Autonomous Studios & AntiGem Plugins Repository
 
 [![AntiGem Compatible](https://img.shields.io/badge/AntiGem-Plugins_Ready-brightgreen.svg)](https://github.com/Dipeshkrydv/2d-video-editing-skill)
-[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.8_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
-[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.8-blue.svg)](./facebook-automation)
-[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.8-purple.svg)](./meta-suite-automation)
-[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.8_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
+[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.9_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
+[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.9-blue.svg)](./facebook-automation)
+[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.9-purple.svg)](./meta-suite-automation)
+[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.9_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v2.4.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
-[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.3-red.svg)](./youtube-automation)
+[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.4-red.svg)](./youtube-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v2.4.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads + Image Story Director)**, **2D Video Editing Studio (v3.5.8)**, **Facebook Automation & SEO Studio (v1.8.8)**, **Meta Suite Page Management (v2.9.8)**, **DeepX Google Flow Studio (v1.2.8)**, and **YouTube Automation (v2.0.3)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v2.4.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads + Image Story Director)**, **2D Video Editing Studio (v3.5.9)**, **Facebook Automation & SEO Studio (v1.8.9)**, **Meta Suite Page Management (v2.9.9)**, **DeepX Google Flow Studio (v1.2.9)**, and **YouTube Automation (v2.0.4)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. DeepX Google Flow (`v1.2.8`) + DeepDoc (`v2.4.0`) + Suite Model & MCP Sync (`2D Studio v3.5.8`, `Meta v2.9.8`, `FB v1.8.8`, `YT v2.0.3`)
+### NEW. DeepX Google Flow (`v1.2.9`) + Standard Mode, Instant Paste & Smooth Character Lock (`2D Studio v3.5.9`, `Meta v2.9.9`, `FB v1.8.9`, `YT v2.0.4`)
+- **Standard Mode & Instant Non-Agent Prompt Paste (`page-helpers.js v35`, `deepx-agent-page.js v20`, `flow-client.js`)**: Fixes `promptEl()` leaking into Agent panels, adds instant synchronous `execCommand('insertText')` first-pass paste without premature `blurAll()` disabling Send, fixes `tapPoint()` on collapsed 0-width `ProseMirror` composers, improves Agent slide-out isolation & `agentOff()`, and waits cleanly for controls after Video/Image mode toggles.
+- **Smooth Character Generation & Auto-Select Reference Lock (`flow-workflows.js`, `flow-client.js`, `deepx-agent.js`, `deepx-core.js`)**: Fixes Character Studio `button[aria-label="Edit name"]` async mount before clicking `Done`, scans `Add (+) -> Characters` menus with `<mat-icon>` ligature stripping, resolves `@character` handles against library & native characters before local filesystem `stat`, supports `flow-character-chip` / `[data-type="mention"]` chips in `attachLibraryAssetBatch` & `validate()`, and forwards `character_names` + `hero_references` uniformly.
+
+### PREV. DeepX Google Flow (`v1.2.8`) + DeepDoc (`v2.4.0`) + Suite Model & MCP Sync (`2D Studio v3.5.8`, `Meta v2.9.8`, `FB v1.8.8`, `YT v2.0.3`)
 - **DeepX Google Flow Dec 2026 UI & 4-Model Quota Cascade (`page-helpers.js v34`, `deepx-agent-page.js v19`, `deepx-core.js`, `flow-client.js`, `deepx-bundle.js`)**:
   - Upgrades default image model to **`Nano Banana 3`** with automatic orderly quota cascade **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`** (`auto_fallback_model: true`), active video models **`Omni Flash 1.2`** & **`Veo 3.1 - Lite`**, and `macaron_cookie` handling.
   - Fixes Dec 10 Flow UI selector collisions (`button[aria-label="Select model family"]` vs `Aspect ratio`, `[role="menuitemradio"]`, `settingsPane` exclusion in `menu()`, `flow-agent-panel`, `flow-creative-agent-prompt-box`, header `Agent settings`), plus `deepx_model_status`, `flow_report_quota_and_fallback`, `flow_get_ui_diagnostics`, and `flow_highlight_controls`.

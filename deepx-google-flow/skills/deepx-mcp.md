@@ -1,7 +1,7 @@
 ---
 name: deepx-mcp
-description: "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generate images and videos on Google Flow from chat with zero setup. Supports Dec 8 2026 Nano Banana 3 default (1K/2K, layer edit/extract, SVG, 14 refs) + automatic quota fallback (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 Lite, hardened Add (+) -> Upload media overlay portal & Generate button fixes across desktop/mobile/desktop-in-phone viewports, reliable bidirectional Agent <-> Standard switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly."
-version: 1.2.8
+description: "DeepX Google Flow Studio & DeepX MCP (v1.2.9): generate images and videos on Google Flow from chat with zero setup. Supports Nano Banana 3 default + orderly quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 Lite, instant non-Agent Standard Mode prompt paste, reliable Agent <-> Standard switching, smooth Character Studio creation & @character reference resolution across library & Characters drawer, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly."
+version: 1.2.9
 ---
 
 # DeepX Google Flow Studio — Instant Production Playbook
@@ -34,7 +34,7 @@ Rules:
 | Script / storyboard with blank-line scenes | `deepx_generate {script_text, generation_mode, media_type:"video"}` |
 | Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `flow_analyze_script` first if the user wants to review scenes |
 | Video settings | `media_type:"video"`, `video_model` (default `"Omni Flash 1.2"`, or `"Veo 3.1 - Lite"`), `duration` (`3–15`s for Omni 1.2; `4/6/8`s for Veo 3.1 Lite), `resolution` (`"360p"`/`"720p"`/`"1080p"`), `aspect_ratio:"9:16"` for Shorts/Reels |
-| Image settings | `image_model` (`"Nano Banana 3"` default -> auto quota fallback `"Nano Banana 2.1"` -> `"Nano Banana Pro"` -> `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
+| Image settings | `image_model` (`"Nano Banana 3"` default -> orderly quota fallback `"Nano Banana 2.1"` -> `"Nano Banana Pro"` -> `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
 | Consistent characters | Mention `@handles` in prompts (auto-attached in Standard too); Standard & Agent: `references:[...]`, `hero_references:[...]`, `character_names:[...]`, `style_lock` |
 | Orderly folder export | Pass `download_folder:"deepx_renders/my_proj"` (or `filename` for single items) in either Standard or Agent Mode |
 
@@ -44,11 +44,11 @@ Rules:
 - Returns a job: `total_parts`, `parts[]` (status per part), `approvals`, `media_ids` (new media in the project). Big jobs take minutes: keep polling `deepx_job_status`.
 Details: read `agent-mode.md` in this skill's folder.
 
-## ⚡ 2b. Speed & reliability (v1.2.8 — Dec 5–8 2026 UI, Model & Quota Fallback + Bidirectional Switching)
-- **Nano Banana 3 + Auto Quota Fallback**: `Nano Banana 3` is the default image model (20/day 1K free; 150/day Plus/Pro; 600/day Ultra). Standard mode automatically detects quota/daily-limit errors (`QUOTA_ERR_RE` + page snackbar/alert scan) and cascades `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite` without failing the batch.
-- **Video Model Upgrades**: Retired Dec 5, 2026 aliases silently normalize to `Omni Flash 1.2` or `Veo 3.1 - Lite`.
-- **Hardened Upload & Generate (Desktop + Mobile + Desktop-in-Phone)**: `page-helpers.js` v28 + `FlowClient` strip `<mat-icon>` ligatures, search `[role="menu"]` / `[role="listbox"]` / `.cdk-overlay-container` overlay portals for `Add (+)` -> `Upload media` / `Images` / `From device`, capture dynamic `<input type="file">` via `MutationObserver` + prototype hook + `DragEvent` drop fallback, and scroll/dispatch center taps cleanly past sticky mobile toolbars (`flow_highlight_controls`, `flow_get_ui_diagnostics`, `deepx_model_status`).
-- **Smooth, fast Standard Mode**: `page-helpers.js` v28 + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s `flow-duration-slider` driving (fixing off-by-3 offset), 3-tier paste fallback, fast chip clearing, 1.8s missed-tap recovery (`dom_click` → `Enter`), automatic `@mention` reference attachment, orderly `download_folder` saving, and `remodifyPromptForSafety` safety retry.
+## ⚡ 2b. Speed & reliability (v1.2.8 — Sync AntiGem Scripting Fixes + Orderly Quota Fallback)
+- **Nano Banana 3 + Auto Quota Fallback**: `Nano Banana 3` is the default image model (20/day 1K free; 150/day Plus/Pro; 600/day Ultra). Both Standard Mode and Agent Mode automatically detect quota/daily-limit errors (`QUOTA_ERR_RE` + page snackbar/alert scan) and cascade in exact order **`Nano Banana 3` -> `Nano Banana 2.1` -> `Nano Banana Pro` -> `Nano Banana 2 Lite`** without failing the batch.
+- **Active Video Models**: `Omni Flash 1.2` (3–15s, 360p/720p/1080p, Omni Extend) and `Veo 3.1 - Lite` (4/6/8s, 720p/1080p).
+- **Hardened Upload & Generate (Desktop + Mobile + Desktop-in-Phone)**: `page-helpers.js` v26 + `FlowClient` strip `<mat-icon>` ligatures, search `[role="menu"]` / `[role="listbox"]` / `.cdk-overlay-container` overlay portals for `Add (+)` -> `Upload media` / `Images` / `From device`, capture dynamic `<input type="file">` via `MutationObserver` + prototype hook + `DragEvent` drop fallback, and scroll/dispatch center taps cleanly past sticky mobile toolbars (`flow_highlight_controls`, `flow_get_ui_diagnostics`, `deepx_model_status`).
+- **Smooth, fast Standard Mode**: `page-helpers.js` v26 + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s `flow-duration-slider` driving (fixing off-by-3 offset), 3-tier paste fallback, fast chip clearing, 1.8s missed-tap recovery (`dom_click` → `Enter`), automatic `@mention` reference attachment, orderly `download_folder` saving, and `remodifyPromptForSafety` safety retry.
 - **Reliable Agent ↔ Standard mode switching**: `deepx_flow_agent_toggle {active:true|false}` and Standard mode's automatic `ensureStandardMode` handle the Nov 2026 spark switch, expanded Agent side panels (`flow-agent-side-panel` / `.agent-panel-animation-container`), and legacy Agent pills. Switching back to Standard closes expanded Agent side panels, flips off the spark switch/pill, invalidates stale settings caches, waits cleanly for the Standard prompt box and `Settings trigger`, and excludes `button.settings-trigger-button` from Agent settings.
 - **Preserved Agent Mode references**: `references`, `hero_references`, and `character_names` resolve/attach and lock cleanly into Agent Mode batches (as well as `2d-video-editing-studio` `r.ref` scenes and `flow_chain_scene`).
 - **Instant paste**: the prompt is pasted in one shot (clipboard paste → insertText → paragraph write), and verified head + tail + length (never half-pasted, never doubled). Agent Settings / Agent Instructions panels are **closed automatically** before pasting, so "Prompt box not found" no longer happens.
