@@ -6,7 +6,7 @@ While DeepDoc focuses primarily on **long-form & short-form documentaries**, use
 
 ## 1. Commercial Intake Checklist (Ask Only Missing Essentials)
 
-Confirm with the user once before generating media:
+Read `PROJECT_INTAKE.md` first and reuse every supplied answer from the current project. Collect only missing essentials together; a complete brief needs no additional confirmation. The fields below are a working checklist, not questions to repeat:
 1. **Brand Details**: Exact business name, location/address lines, phone/WhatsApp number, offer/warranty (e.g., `10 Years Warranty`), and up to 4 service pillars.
 2. **Client Real Media**: Brand logo PNG/JPG + any real photos/clips of the site, team, or product (preferred for middle proof beats — never fabricate testimonials when real work footage exists).
 3. **Target Aspect Ratios & Duration**: `9:16` (Reels/Shorts/TikTok), `16:9` (YouTube/Facebook), or **both** (`30s`–`90s` tight commercial structure).

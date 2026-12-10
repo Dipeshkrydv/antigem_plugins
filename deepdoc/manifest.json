@@ -1,6 +1,6 @@
 {
   "author": "Dipesh Kr Yadav",
-  "description": "Standalone AntiGem skill & Python production engine (v2.2.0 \u2014 Zero-Forgotten-References + Unified Color Palette Lock + Creative Prompting Agent): Hard-enforced [STYLE_REF_01, CHAR_XX, LOC_XX] Flow chip lock across Standard/Agent/Auto-Fallback, 5-hex Unified Color Palette Bible + uniform FFmpeg harmonization, 4-Section Creative Director Prompt Engine (PROMPT_ENGINE_AGENT.md), 3:1 Video/Natural-Image cadence, Need-Based Apple UI Frosted Glass Motion Graphics with live backdrop blur, Commercial Ads, and 18-Gate Strict QA.",
+  "description": "DeepDoc v2.3.0: documentary and commercial video engine plus Image Story Director for still-image-only documentaries and short/long stories. Shared human-language intake with persistent project answers, deep visual-reference analysis, real reference attachments, continuity bibles, and detailed narration-matched image prompts. Existing mixed-video engine remains available.",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
   "id": "deepdoc",
@@ -24,5 +24,5 @@
   "manifest_version": 3,
   "name": "DeepDoc \u00b7 Documentary & Ad Video Studio",
   "skills": "skills",
-  "version": "2.2.0"
+  "version": "2.3.0"
 }

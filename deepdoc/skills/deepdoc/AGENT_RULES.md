@@ -6,14 +6,10 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
 
 ## 1. Pre-Flight & Login Verification Rules
 
-1. **Always Check Login First**: Before proposing batch counts or invoking any DeepX media tool, call `deepx_check_login` (and `deepx_get_options`).
-   - If `logged_in: false` (`action_required: "LOGIN_REQUIRED"`), STOP immediately and instruct the user to sign in once inside the AntiGem Google Flow browser tab.
-2. **Never Skip the Interactive Gate**: Present the Pre-Generation Gate (`SKILL.md`, plus `COMMERCIAL_ADS.md` when making an ad) before generating any media.
-3. **Never Skip the Agent vs. Standard Mode Choice**:
-   - Following `deepx-google-flow` strict protocol, always obtain the user's explicit choice between:
-     - **`agent` (With Google Flow Agent Mode)**: Best for large documentary batches (>10 clips/frames). Auto-splits into `≤24` prompts per part pasted back-to-back, auto-approves credit confirmation cards, and auto-answers Flow Agent follow-up prompts.
-     - **`standard` (Without Agent Mode)**: Native AntiGem Flow engine with exact per-beat model, aspect ratio, reference attachment, and 1-to-1 file mapping. Auto-switches to Agent Mode for 15 minutes if Google displays an unusual-activity / extension block (`unusual activity`, `captcha`, `PUBLIC_ERROR_UNUSUAL`, `PERMISSION_DENIED`, HTTP `403`).
-   - Do **not** guess or hardcode `generation_mode` before the user answers.
+1. **Load Project State First**: Follow `PROJECT_INTAKE.md`. Read the current brief, guide, attachments, and saved project choices before asking. Missing essential details are collected together; supplied answers are never re-asked for the same project.
+2. **Check Login Before Flow Generation**: Call `deepx_check_login` and `deepx_get_options` when the selected workflow needs Flow. If login is required, identify that action clearly and preserve the project brief while waiting. Brief writing and reference analysis do not require a Flow login.
+3. **Reuse the Project's Flow Mode**: For the existing Flow workflow, obtain Agent or Standard mode once if unanswered, explain the choice simply, and save it in `project_state.json`. Reuse it across scenes, parts, retries, and restarts. Existing authorized fallback behavior preserves that choice's reference requirements. The separate image-only skill follows the actual selected image tool's capabilities and must not inherit an unrelated Flow-mode questionnaire.
+4. **Analyze Real References**: Follow the shared reference contract. Verify actual attached style, character, location, and prop files for each scene and each retry; text handles alone do not establish a reference lock.
 
 ---
 
@@ -35,7 +31,7 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
    - Generate and upload ALL recurring `CHAR_01..N` turnarounds and `LOC_01..N` master frames **before** queuing scene beats.
    - Verify assets exist in the Flow project via `deepx_search_assets { query: "CHAR_01", project_id }` (uses Nov 2026 semantic search returning `exact[]` + `similar[]`).
    - Attach references via `deepx_attach_library_reference` or `deepx_generate { references: ["CHAR_01", "LOC_01"] }`.
-   - For scenes without recurring characters (maps, documents, aerial landscapes), explicitly pass `no_references: true` so Flow does not bleed a character face into a map or ledger shot.
+   - For scenes without recurring characters, omit character references but retain the style anchor and any relevant location/prop references. Do not set `no_references: true` when a style reference is required.
 6. **Automatic Retry & Rate-Limit Recovery**:
    - On `429 Too Many Requests` or transient generation failure: exponential backoff `30s -> 60s -> 120s`, max 3 retries per beat.
    - On Google block (`unusual activity`, `captcha`, `PUBLIC_ERROR_UNUSUAL`, `PERMISSION_DENIED`, HTTP `403`): immediately trigger `auto_fallback: true` → switches to Google Flow Agent Mode via `deepx_flow_agent_toggle { active: true }` for a 15-minute cooldown window.

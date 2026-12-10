@@ -1,5 +1,7 @@
 # Creative Prompting Agent Protocol (`PROMPT_ENGINE_AGENT.md`)
 
+Before prompt authoring, read `PROJECT_INTAKE.md` and the project's reference analysis and continuity bible. Derive style/palette from supplied images rather than overwriting them with a niche preset. Verify real attachments for each scene. For still-image-only production, follow `../image-story-director/SKILL.md` and its still-frame prompt contract instead of importing video choreography.
+
 > Modeled on the 4-Section Shot-by-Shot Video Prompt Builder framework (Shot-by-Shot Effects Timeline, Master Effects Inventory, Effects Density Map, and Three-Act Energy Arc) engineered specifically for 2D/2.5D animated documentaries on **Google Flow** (`Nano Banana 2.1/Pro` keyframes + `Omni Flash 1.2` / `Veo 3.1` start-frame locked video).
 
 ---

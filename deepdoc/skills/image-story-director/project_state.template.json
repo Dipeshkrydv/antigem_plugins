@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "project_id": "",
+  "stage": "brief",
+  "revision": 1,
+  "decisions": {},
+  "pending_questions": [],
+  "sources": [],
+  "references": [],
+  "entities": [],
+  "state_events": [],
+  "scenes": [],
+  "budget": {
+    "user_generation_cap": null,
+    "initial_images_per_scene": 1,
+    "max_correction_attempts_per_scene": 3,
+    "optional_variants": false
+  },
+  "checks": []
+}

@@ -1,27 +1,22 @@
 ---
 name: deepdoc
-description: DeepDoc — Multi-Niche 2D/2.5D Documentary Autopilot & Brand Commercial Video Skill (v1.1.0). Primary focus on gripping 45s-30m documentaries (Finance, Biography, History, Geopolitics, Crime, Tech/Science, Business) with CHAR_XX + LOC_XX reference locking, scene-chained Nano Banana keyframes & start-frame video lock, 30fps optical Smooth V-Zoom + mixed xfade scene transitions, 18 upright animated caption styles (Baloo 2 Devanagari zero-spacing, circular frosted glass pills, \kf gold karaoke), Pillow die-cut 2.5D cutouts, and rotating curated SFX + 48kHz sidechain BGM — plus Brand Commercials & Product/Service Ads (9:16 + 16:9 dual masters, contoured transparent logo bugs, Whisper sync & low-SFX mix).
-version: 1.1.0
+description: Documentary and commercial video production with reference-locked visuals and a shared human-language project intake. Route image-model-only documentaries and short or long stories to the companion image-story-director skill.
+version: 2.3.0
 ---
 
-# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v1.1.0)
+# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.3.0)
 
 **DeepDoc** is a standalone AntiGem video-production skill and Python backend (`skills/deepdoc/engine.py`).
 - **Primary Focus (~75%) — Multi-Niche Documentaries (`45s` to `30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Science/Tech, and Business across `cinematic_2d`, `vox_collage`, `noir_dossier`, and `minimal_editorial` visual presets.
 - **Additional Mode — Brand Commercials & Service/Product Ads (`30s–90s`)**: High-converting photorealistic or hybrid `9:16` + `16:9` dual-master ads combining client site/product footage with Google Flow scenes, contoured transparent logo bugs, Whisper-synced frosted glass karaoke captions (`Baloo 2 ExtraBold` / `Montserrat`), trust badges, clickable-style phone CTA bars, and clean End Cards (see `COMMERCIAL_ADS.md`).
 
-## Mandatory Pre-Generation Gate (Check First)
+## Project intake and workflow routing
 
-1. **Google Flow Login Check**: Verify login first with `deepx_check_login` (from the `deepx-google-flow` MCP server). If it returns `LOGIN_REQUIRED`, tell the user to sign in once inside the AntiGem Google Flow browser tab and stop.
-2. **Interactive Production Gate**: Confirm parameters with the user before generating media:
-   - **Project Format**: `documentary` *(Primary Default — 7 niches)* OR `commercial_ad` *(Brand/Product/Service Ad)*
-   - **Topic / Brief / Assets**: Documentary topic/script OR business name, logo, phone/CTA, service list & any client photos/clips
-   - **Visual Style**: `cinematic_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial` *(documentaries)* or `photoreal_commercial` *(ads)*
-   - **Caption & Text Animation**: `mixed`, `doc_glass_pill`, `karaoke_glow`, `vox_highlight`, `typewriter_dossier`, `kinetic_punch`, `viral_reel_pop`, `fade`, `type`, `smooth_popup`, `blur_in`, `bounce_left`, `bounce_right`, `wipe_right`, `wipe_left`, `slide_up`, `flicker`, `none`
-   - **Runtime & Clip Mode**: `45s`–`30 min` (`3s`, `4s`, `10s`, `15s` slices for documentaries; `30s`–`90s` beat-locked cuts for ads)
-   - **Aspect Ratio**: `16:9` (YouTube), `9:16` (Shorts/Reels/TikTok), or `both`
-   - **Language & Voice**: `hindi` / `hinglish` / `english` / `nepali` (`cartesia` / `gemini` / `elevenlabs` / `openai` / `edge` or client audio WAV)
-3. **Agent vs. Standard Mode Choice**: Before calling `deepx_generate` (unless already chosen), always ask once: **With Google Flow Agent Mode** (`<=24` prompts/part back-to-back) or **Without Agent Mode (Standard Mode)** (per-beat reference locking + keyframe-first video lock + auto-fallback to Agent on Google blocks).
+Read `deepdoc/PROJECT_INTAKE.md` first. Reuse the conversation, user guide, supplied files, and project's `project_state.json`. Confirm a complete brief through a short working summary and proceed. Ask only missing essentials once: project/title, topic, sources, reference images and visual style, caption style, duration, aspect ratio, language and voice. Use human language, never ask again for a choice already supplied for this project, and save changes without restarting intake.
+
+Analyze reference style, colors, texture, lighting, framing, and identity deeply. Use the original image files as real generation references on every relevant scene; preserve their palette over generic presets. Read the shared guide for the continuity and attachment contract.
+
+For documentaries, short stories, or long stories made using an image model only, use the separate `image-story-director` skill (`image-story-director/SKILL.md`). Its image-only workflow does not use the mixed-video pipeline below. For existing Flow productions, check login/options before generation and ask Agent versus Standard only once per project if unanswered. Reuse that decision across batches and restarts.
 
 ## Documentary Autopilot Architecture (Main Workflow)
 
@@ -39,7 +34,7 @@ version: 1.1.0
 ## Detail Guides (in `skills/deepdoc/`)
 
 Read via `get_skill_file { name: "deepdoc", file: "<filename>" }` when needed:
-- `SKILL.md` — Complete operational playbook, 11-parameter gate & CLI pipeline
+- `SKILL.md` — Complete operational playbook, project intake routing & existing CLI pipeline
 - `COMMERCIAL_ADS.md` — Dedicated high-converting Brand Commercials & Product/Service Ads playbook (`9:16` + `16:9`, logo contouring, Baloo 2 karaoke pills, Whisper sync, CTA end cards)
 - `AGENT_RULES.md` — DeepX safety, `30s` polling, `#001_` zero-padded tagging & Anti-Offline memory shield
 - `STORY_ENGINE.md` — 7-Act documentary narrative architecture & `CHAR_XX` / `LOC_XX` Bible rules
@@ -48,3 +43,6 @@ Read via `get_skill_file { name: "deepdoc", file: "<filename>" }` when needed:
 - `AUTOPILOT_EDITOR_SPEC.md` — Smooth V-Zoom, mixed `xfade` transitions, captions & audio mastering specs
 - `THUMBNAIL_ENGINE.md` — High-CTR `16:9` & `9:16` thumbnail formulas & Flow prompt rules
 - `QUALITY_CONTROL.md` — 12-Gate strict pre-render & `ffprobe` QA acceptance rules
+
+- `PROJECT_INTAKE.md` — Shared human intake, per-project memory, and deep visual-reference analysis
+- `../image-story-director/SKILL.md` — Image-only documentary and short/long story production
