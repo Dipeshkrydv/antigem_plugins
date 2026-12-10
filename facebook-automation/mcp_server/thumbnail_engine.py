@@ -326,7 +326,7 @@ class ClickbaitThumbnailEngine:
         # Node 1 Icon & Title
         draw.ellipse([left + n_pad + 16, node1_top + 16, left + n_pad + 32, node1_top + 32], fill=(0, 245, 255))
         draw.text((left + n_pad + 42, node1_top + 12), "1. GOOGLE FLOW  [AI]", font=font_node_title, fill=(255, 234, 0))
-        draw.text((left + n_pad + 42, node1_top + 44), "Nano Banana Pro / 2.1 Engine  Scene Synthesis", font=font_node_sub, fill=(210, 225, 245))
+        draw.text((left + n_pad + 42, node1_top + 44), "Nano Banana 3 / 2.1 Engine  Scene Synthesis", font=font_node_sub, fill=(210, 225, 245))
 
         # Node 1 Pill
         p1_rect = [left + n_pad + 42, node1_top + 76, left + n_pad + 240, node1_top + 106]

@@ -15,7 +15,7 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
 
 ## 2. Exact DeepX Google Flow Execution Rules
 
-1. **Zero Guessing of Tool Names**: Use ONLY the verified `deepx_*` and `flow_*` MCP tool names from `deepx-google-flow` (documented in `GOOGLE_FLOW_DEEPX_PIPELINE.md`).
+1. **Zero Guessing of Tool Names**: ALWAYS call **`extension_deepx-google-flow` MCP** (`call_mcp_tool` with `ServerName="extension_deepx-google-flow"`) using verified `deepx_*` and `flow_*` tool names (documented in `GOOGLE_FLOW_DEEPX_PIPELINE.md`). Always honor orderly image model quota fallback: **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`**.
 2. **Polling Discipline (`wait_seconds: 30`)**:
    - NEVER poll `deepx_job_status` faster than once every **30 seconds**.
    - Always pass `{"job_id": "<id>", "wait_seconds": 30}` so the worker handles server-side backoff cleanly without flooding the browser tab.
@@ -43,7 +43,7 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
 
 ## 3. Anti-Offline Server Shield & Memory Discipline (12–30 Min Renders)
 
-Inherited directly from `2d-video-editing-studio` v3.5.6 to prevent Termux, Android, and cloud container timeouts during long renders:
+Inherited directly from `2d-video-editing-studio` v3.5.8 to prevent Termux, Android, and cloud container timeouts during long renders:
 
 1. **Zero MoviePy Frame-Buffer Bloat**: Never load an entire 20–30 minute video into Python RAM via MoviePy/PIL composite arrays. `autopilot_editor.py` drives **native FFmpeg subprocesses** with chunked segment rendering (`segment_size = 30 beats` per chunk → concat demuxer) keeping peak RAM under **140 MB**.
 2. **GIL Micro-Yielding**: Inside Python coordination loops (`sync_narration_ledger.py`, `build_timeline_plan.py`, `autopilot_editor.py`), yield every 10 iterations (`time.sleep(0.001)`) and run periodic `gc.collect()` so the MCP server heartbeat stays responsive.

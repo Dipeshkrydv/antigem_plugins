@@ -4,20 +4,30 @@ These rules govern intake and references for DeepDoc and Image Story Director. T
 
 ## Ask once, in a human way
 
-Before any question, read the conversation, supplied guide, attachments, and the active project's `project_state.json`. Extract all details already supplied, including details embedded in a script, audio file, or reference image. Never ask the user to restate them. If the brief is complete, give a short working summary and proceed; a complete request already confirms the project. Do not add an approval round to reconfirm it.
+Before any question, read the conversation, supplied guide, attachments, and the active project's `project_state.json`. Extract all details already supplied, including details embedded in a script, audio file, or reference image. **NEVER double-ask or re-ask a question already answered.** Save every confirmed choice immediately to `project_state.json`. If the brief is complete, summarize cleanly and proceed.
 
-Use this order for missing details, grouped into one concise message rather than sequential questionnaires:
+Ask **ONLY the missing questions from these 6 items** in order (using `ask_question` with clickable options when helpful):
 
-1. **Project and working title**: Establish which project is active and its type: documentary, short story, long story, or commercial. A working title can be proposed from the topic; a final title is not a blocker. Do not ask whether a project is new when that is already clear.
-2. **Topic and focus**: Identify the subject, central angle, audience if given, and intended takeaway. Build an engaging hook and storytelling approach without inventing documentary facts.
-3. **Sources**: Read supplied scripts, notes, documents, links, audio, and factual data. Distinguish factual sources from visual references. A fictional story needs a premise, not a research packet. Ask about a factual gap only if it materially blocks the work; never invent sources or claim an unread source was verified.
-4. **Visual style and reference images**: Reuse supplied references. Only ask about style if neither a reference nor a usable description exists and choosing it would materially change the result. Use everyday choices such as textured illustrated storybook, cinematic illustration, or realistic photography, not internal preset names.
-5. **Caption style**: Examples: clean subtitles, highlighted spoken words, or no captions. A screenshot's captions are not automatically the requested caption design. Keep captions separate from generated artwork.
-6. **Duration**: Use this single label. Accept seconds or minutes. Do not ask separately for runtime, clip duration, or beat mode. If no duration is requested, derive it from supplied audio or estimate it from the script and identify the estimate. Actual audio timing supersedes an estimate; if a requested duration conflicts materially with supplied audio, ask only how to resolve that conflict.
-7. **Aspect ratio**: Say vertical 9:16, horizontal 16:9, square 1:1, or both. Infer it from an explicit delivery request; do not blindly inherit the dimensions of a screenshot containing a social app interface.
-8. **Language and voice**: Say "Which language, and should I use your recording or create the voiceover?" Skip either half already answered. Present the requested voice choices in ordinary language: Google AI Studio voice, a free local voice if installed, ElevenLabs API, your own voiceover, or Cartesia API. Offer only choices available in the environment, explaining briefly if setup is needed. Do not expose TTS, alignment flags, backend names, or credential jargon in the intake. Google AI Studio browser speech creation is distinct from Gemini API speech creation; do not silently substitute one for the other. Existing engine providers must be checked before use; a voice option in this guide does not implement a new engine provider.
+1. **Visual Style, Colors, Background & Pipeline (`Q1`)**:
+   - Which visual style do you need? (e.g., Pixel 8-bit/16-bit, 2D Documentary Illustration, Painterly Gouache, Vox Paper Collage, Noir Dossier, Minimal Ink, Photoreal Commercial, or describe your own custom style — and invite the user to share any **reference image or screenshot**).
+   - What **colors** & **background type** do you want?
+   - **Image-Only vs Image + Video**:
+     - *Image-Only (`image_only`)*: Uses the Flow Image model (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite` quota fallback) to generate consistent characters/locations first, then attaches them as references for every sequential voiceover scene (`Scene 1, 2, 3...`).
+     - *Image + Video (`image_plus_video`)*: Uses the image model for character/scene consistency anchors, then generates video clips from those references (`Omni Flash 1.2` / `Veo 3.1 - Lite`).
+2. **Topic or Existing Script (`Q2`)**:
+   - What topic do you want, OR do you already have a script to paste?
+   - Suggest 3–5 **real-time trending topics** fetched right now via `python3 engine.py trends --niche auto --geo IN`, and if the user suggests any topic you lack up-to-date facts on, search real-time data immediately via `python3 engine.py trends --topic "<query>"`!
+3. **Duration, Aspect Ratio & Language (`Q3`)**:
+   - Accept exact duration (or infer from supplied audio), Aspect Ratio (`16:9` Landscape, `9:16` Vertical, or `1:1`), and Language (Hindi, Hinglish, English, Nepali, or custom).
+4. **Voiceover Preference (`Q4`)**:
+   - Ask whether they want **Google AI Studio** (deep expressive script format) or another voiceover (Cartesia / ElevenLabs / Edge TTS / custom audio).
+   - If **Google AI Studio** is chosen: run `python3 engine.py aistudio-script` so the script has an expressive `Audio Style Direction` header and inline bracketed cues (`[deep engaging tone]`, `[shocked urgency]`, `[short dramatic pause]`), AND explicitly recommend enabling silence removal (`silenceremove`, applied automatically on `--input-audio` unless `--no-trim-silence` is passed).
+5. **Google Flow Mode (`Q5` — Ask ONLY once per project)**:
+   - Choose **Agent Mode (Recommended)** or **Standard Mode**. Always execute via `extension_deepx-google-flow` MCP (`deepx_check_login`, `deepx_model_status`, `deepx_generate`, `deepx_job_status`).
+6. **Scene Gap (`Q6` — Especially for Image-Only)**:
+   - Ask the gap between consecutive generated scenes according to the voiceover: **`0.5s` (Recommended)**, `1.2s`, `1.5s`, `2.0s`, `2.5s`, `3.0s`, `3.5s`, `4.0s`, `4.5s`, or Custom. (For example, a 60s VO at `0.5s` gap generates ~120 narration-matched consistent scenes.)
 
-Ask only genuinely necessary missing questions. Optional details can use stated working defaults. If the user has supplied a proper guide, follow it and resolve routine choices from that guide. One focused follow-up is appropriate for a new material conflict or a newly missing dependency, never to repeat the intake.
+For supplied factual sources, scripts, notes, or audio: read them thoroughly before drafting; distinguish factual evidence from fictional framing and never fabricate statistics or citations. Keep captions separate from generated artwork (`clean subtitles`, `highlighted spoken words`, or `no captions`) using explicit defaults unless the user overrides them.
 
 Persist each confirmed field, its source, reference paths/IDs, the chosen workflow and model, any still-pending question, and current stage in `project_state.json` inside the project's directory. Record working assumptions separately from user-confirmed choices. Update the record when the user changes a choice; do not reopen unrelated fields. Resume from it after a restart. Mark completion without deleting it. Revisions, exports, and continued scenes belong to the same project; start a fresh record only for a clearly new project. If identity is genuinely ambiguous, ask which existing project the user means, without repeating production questions.
 

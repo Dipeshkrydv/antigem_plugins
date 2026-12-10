@@ -212,7 +212,7 @@ class MetaViralSEOEngine:
         full_caption = "\n".join(full_caption_lines)
 
         # 7. AI Image Model Thumbnail Prompt (Volumetric 3D Gradient Hook + Contrast Framing)
-        # STRICT RULE 8: AI Image Model ONLY (Nano Banana Pro / image-generator / Google Flow). Zero Python PIL!
+        # STRICT RULE 8: AI Image Model ONLY (Nano Banana 3 / image-generator / Google Flow). Zero Python PIL!
         giant_title_hook = fw.get("thumbnail_dominant_hook", "CRITICAL TRAP").upper()
         small_subtitle = f"The Real Truth About {topic_noun}" if len(topic_noun) <= 24 else f"{topic_noun} Breakthrough"
 

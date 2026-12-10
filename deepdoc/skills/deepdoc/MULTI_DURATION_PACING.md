@@ -41,7 +41,7 @@ To produce 12–30 minute documentaries that look premium without AI video morph
    - Direct on-screen dialogue (requires natural lip-sync).
    - Crowds, protests, trading floors, moving convoys, rainstorms, or aerial flyovers.
    - Act 0 Cold Open (100% video preferred for first 30s) and Act 5 Climax (70%+ video).
-2. **Use Google Flow Image Model (`Nano Banana 2.1` / `Pro`) + Smooth V-Zoom (`vzoom_image` — ~45% of beats)** when the beat involves:
+2. **Use Google Flow Image Model (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`) + Smooth V-Zoom (`vzoom_image` — ~45% of beats, or 100% in `image_only`)** when the beat involves:
    - Documents, bank cheques, ledgers, contracts, newspaper front pages, classified files.
    - Illustrated geopolitical/city maps and financial flow diagrams.
    - Executive Portrait-Office tension holds and silent psychological realizations.

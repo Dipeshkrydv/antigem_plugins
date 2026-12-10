@@ -1,10 +1,10 @@
-// 2D Video Editing Studio — AntiGem worker (v3.5.7).
-// Google Flow asset generation uses the built-in DeepX engine (deepx-core.js v1.2.6): login check,
+// 2D Video Editing Studio — AntiGem worker (v3.5.8).
+// Google Flow asset generation uses the built-in DeepX engine (deepx-core.js v1.2.8): login check,
 // Agent Mode / Standard mode choice, bidirectional Agent <-> Standard switching, ≤24-per-part Agent queue and automatic Agent fallback.
 import { configureDeepX, deepxExecute, deepxGenerate, loginCheck, jobs, snapshot, sleep, mcpListener } from './deepx-core.js';
 
 const PLUGIN_ID = "2d-video-editing-studio";
-const PLUGIN_VERSION = "3.5.7";
+const PLUGIN_VERSION = "3.5.8";
 configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
 
 const STYLES = {
@@ -157,7 +157,7 @@ async function studioGenerateAssets(args) {
         job.stage = `${mode === 'agent' ? 'Agent Mode' : 'Standard mode'}: ${g.rows.length} asset(s) at ${g.aspect}`;
         const res = await deepxGenerate({
           prompts: g.rows.map(r => r.prompt), generation_mode: mode, media_type: 'image', aspect_ratio: g.aspect,
-          image_model: args.model || 'Nano Banana 2.1', references: g.refPath ? [g.refPath] : [], download: true,
+          image_model: args.model || 'Nano Banana 3', references: g.refPath ? [g.refPath] : [], download: true,
           expand_bulk: false, skip_login_check: true, wait_seconds: 0, style_lock: args.style_lock
         });
         const child = jobs.get(res.job_id);

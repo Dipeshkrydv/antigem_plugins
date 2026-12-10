@@ -1,5 +1,5 @@
 /**
- * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v1.5.1)
+ * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v2.0.3)
  *
  * Architecture modeled on meta-suite-automation (v2.9.4):
  * - Runs natively inside AntiGem's WebView browser (no external Chrome bridge).
@@ -22,7 +22,7 @@ importScripts("youtube-seo-advanced.js");
 importScripts("youtube-creator-suite.js");
 
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "2.0.2" });
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "2.0.3" });
 
 const DEEPX_TOOLS = new Set([
   "deepx_generate",
@@ -34,13 +34,17 @@ const DEEPX_TOOLS = new Set([
   "deepx_upscale_media",
   "deepx_download_media",
   "deepx_upload_asset",
+  "deepx_model_status",
+  "flow_report_quota_and_fallback",
+  "flow_get_ui_diagnostics",
+  "flow_highlight_controls",
   "flow_get_last_media",
   "flow_get_media",
   "flow_list_media"
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "2.0.2";
+const PLUGIN_VERSION = "2.0.3";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();
@@ -1856,11 +1860,15 @@ async function ytTrendSearch(args = {}) {
 
 const YT_IMAGE_MODEL = (v) => {
   const s = String(v || "").toLowerCase();
-  return s.includes("pro") ? "Nano Banana Pro" : s.includes("lite") ? "Nano Banana 2 Lite" : "Nano Banana 2.1";
+  if (!s || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(s)) return "Nano Banana 3";
+  if (s.includes("pro") && !s.includes("project")) return "Nano Banana Pro";
+  if (s.includes("2.1") || s === "nano banana" || s === "nano-banana-2" || s.includes("beluga")) return "Nano Banana 2.1";
+  if (s.includes("lite") || s.includes("harbor")) return "Nano Banana 2 Lite";
+  return "Nano Banana 3";
 };
 const YT_VIDEO_MODEL = (v) => {
   const s = String(v || "").toLowerCase();
-  return s.includes("quality") ? "Veo 3.1 - Quality" : s.includes("fast") ? "Veo 3.1 - Fast" : s.includes("lite") ? "Veo 3.1 - Lite" : s.includes("1.1") ? "Omni 1.1 Flash" : "Omni Flash 1.2";
+  return (s.includes("lite") || s.includes("fast")) ? "Veo 3.1 - Lite" : "Omni Flash 1.2";
 };
 
 function deepxNext(res) {

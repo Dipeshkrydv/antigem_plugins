@@ -2,14 +2,14 @@
 Backend Subsystem 1: DeepX Google Flow Extension Setup, Batch Planner & Media Bridge.
 
 Responsibilities:
-  - Generates deterministic DeepX Google Flow v1.2.5 setup & execution manifests
-    (strictly matching verified Dipeshkrydv/antigem_plugins/deepx-google-flow tools)
+  - Generates deterministic DeepX Google Flow v1.2.8 setup & execution manifests
+    (strictly using extension_deepx-google-flow MCP tools)
   - Builds Character Bible registration payloads (deepx_auto_character_pipeline)
-  - Builds Two-Pass Hybrid Media Batch Plans:
-      * Pass 1: Character & Environment anchors (Nano Banana Pro)
-      * Pass 2: Smooth V-Zoom Keyframe Images (Nano Banana 2.1) split into <=24/part Agent batches
-      * Pass 3: Hero Video Clips (Omni 1.1 Flash / Veo 3.1 - Fast) split into <=24/part Agent batches
-      * Pass 4: High-CTR 16:9 Thumbnails (Nano Banana Pro + locked CHAR_01)
+  - Builds Hybrid OR Image-Only Media Batch Plans:
+      * Pass 1: Style/Character/Environment anchors (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite)
+      * Pass 2: Scene Images / Smooth V-Zoom Keyframes (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite)
+      * Pass 3 (when Image + Video selected): Hero Video Clips (Omni Flash 1.2 / Veo 3.1 - Lite)
+      * Pass 4: High-CTR 16:9 Thumbnails (Nano Banana 3 + locked CHAR_01)
   - Supports BOTH Agent Mode (<=24/part back-to-back) AND Standard Mode (per-beat references + auto_fallback)
   - Verifies downloaded local media files before rendering (detects missing, zero-byte, or corrupt clips)
   - Handles automatic safe-descriptor fallback when Google Flow rejects real-person names
@@ -24,13 +24,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 DEEPX_VERIFIED_MODELS = {
-    "image_default": "Nano Banana 2.1",
-    "image_hero": "Nano Banana Pro",
+    "image_default": "Nano Banana 3",
+    "image_hero": "Nano Banana 3",
+    "image_fallback_1": "Nano Banana 2.1",
+    "image_fallback_2": "Nano Banana Pro",
     "image_fast": "Nano Banana 2 Lite",
+    "image_quota_fallback_chain": ["Nano Banana 3", "Nano Banana 2.1", "Nano Banana Pro", "Nano Banana 2 Lite"],
     "video_primary": "Omni Flash 1.2",
-    "video_legacy": "Omni 1.1 Flash",
-    "video_cinematic": "Veo 3.1 - Fast",
-    "video_hero": "Veo 3.1 - Quality",
+    "video_cinematic": "Veo 3.1 - Lite",
     "video_budget": "Veo 3.1 - Lite",
 }
 
@@ -71,12 +72,11 @@ def build_deepx_setup_checklist(project_dir: Path, project_id: str, aspect_ratio
         "project_id": project_id,
         "project_dir": str(project_dir.resolve()),
         "aspect_ratio": aspect_ratio,
-        "deepx_version_required": "1.2.6",
+        "deepx_version_required": "1.2.8",
         "preflight_tool_sequence": [
-            {"step": 1, "tool": "video_project_status", "args": {}, "purpose": "Verify Google Flow login & active plugin state"},
-            {"step": 2, "tool": "deepx_get_options", "args": {}, "purpose": "Confirm available Nano Banana / Omni / Veo models"},
-            {"step": 3, "tool": "video_project_gate_plan", "args": {"confirmed": False}, "purpose": "Confirm 11-parameter Pre-Generation Gate with user"},
-            {"step": 4, "tool": "deepx_flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state"},
+            {"step": 1, "tool": "deepx_check_login", "args": {}, "purpose": "Verify Google Flow login session via extension_deepx-google-flow"},
+            {"step": 2, "tool": "deepx_model_status", "args": {}, "purpose": "Confirm Nano Banana 3 -> 2.1 -> Pro -> 2 Lite quota chain & Omni Flash 1.2"},
+            {"step": 3, "tool": "deepx_flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state"},
         ],
         "operating_rules": {
             "always_ask_mode_before_batch": True,
@@ -239,10 +239,10 @@ def build_deepx_batch_plan(
         ] if p
     )
 
-    # Pass 2: Smooth V-Zoom Keyframes (Nano Banana 2.1) — contiguous ref-locked micro-batches <=6 in Agent Mode
+    # Pass 2: Scene Images / Smooth V-Zoom Keyframes (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite)
     image_jobs: List[Dict[str, Any]] = []
     if mode == "agent":
-        for part_idx, run in enumerate(_group_contiguous_by_refs(vzoom_images, max_per_part=6), start=1):
+        for part_idx, run in enumerate(_group_contiguous_by_refs(vzoom_images, max_per_part=24), start=1):
             part = run["items"]
             part_refs = run["refs"]
             image_jobs.append(
@@ -262,9 +262,10 @@ def build_deepx_batch_plan(
                         "references": part_refs,
                         "no_references": len(part_refs) == 0,
                         "strict_reference_lock": len(part_refs) > 0,
-                        "max_per_part": 6,
+                        "max_per_part": 24,
                         "autopilot": True,
                         "auto_fallback": True,
+                        "auto_fallback_model": True,
                         "download": True,
                         "download_concurrency": 8,
                         "project_id": flow_project_id or project_id,
@@ -436,7 +437,9 @@ def build_deepx_batch_plan(
     }
 
     return {
-        "schema": "video-project-deepx-batch-plan/v3.3",
+        "schema": "video-project-deepx-batch-plan/v3.4",
+        "generation_pipeline": "image_only" if len(hero_videos) == 0 else "image_plus_video",
+        "image_quota_fallback_chain": DEEPX_VERIFIED_MODELS["image_quota_fallback_chain"],
         "project_id": project_id,
         "generation_mode": mode,
         "strict_reference_lock": True,

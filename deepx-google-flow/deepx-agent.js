@@ -4,7 +4,7 @@
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 export const AGENT_MAX_PER_PART = 24;
-export const AGENT_PAGE_VERSION = 18;
+export const AGENT_PAGE_VERSION = 19;
 export const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -77,26 +77,22 @@ export const isBlockError = text => BLOCK_RE.test(String(text || ''));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clampPart = n => Math.max(1, Math.min(AGENT_MAX_PER_PART, Math.floor(Number(n) || AGENT_MAX_PER_PART)));
 
-export const AGENT_IMAGE_MODELS = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite', 'Imagen 3'];
-export const AGENT_VIDEO_MODELS = ['Omni Flash 1.2', 'Omni 1.1 Flash', 'Veo 3.1 - Quality', 'Veo 3.1 - Fast', 'Veo 3.1 - Lite'];
+export const AGENT_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+export const AGENT_IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+export const AGENT_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
 
 export function agentImageModel(value) {
   const v = String(value || '').replace(/^🍌\s*/, '').trim().toLowerCase();
-  if (!v || v.includes('2.1') || v === 'nano banana' || v === 'nano-banana-2' || v === 'imagen-3' || v === 'narwhal') return 'Nano Banana 2.1';
-  if (v.includes('pro')) return 'Nano Banana Pro';
-  if (v.includes('lite') || v === 'nano banana 2') return 'Nano Banana 2 Lite';
-  if (v.includes('imagen')) return 'Imagen 3';
+  if (!v || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(v)) return 'Nano Banana 3';
+  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(v) || (v.includes('pro') && !v.includes('project'))) return 'Nano Banana Pro';
+  if (v.includes('2.1') || v === 'nano banana' || v === 'nano-banana-2' || v === 'beluga') return 'Nano Banana 2.1';
+  if (v.includes('lite') || v === 'nano banana 2' || v === 'harbor_seal') return 'Nano Banana 2 Lite';
   return String(value).replace(/^🍌\s*/, '');
 }
 export function agentVideoModel(value) {
   const v = String(value || '').trim().toLowerCase();
-  if (!v || v.includes('1.2') || v === 'omni-flash-1.2') return 'Omni Flash 1.2';
-  if (v.includes('1.1') || v === 'veo-omni') return 'Omni 1.1 Flash';
-  if (v.includes('omni')) return 'Omni Flash 1.2';
-  if (v.includes('quality')) return 'Veo 3.1 - Quality';
-  if (v.includes('fast')) return 'Veo 3.1 - Fast';
-  if (v.includes('lite')) return 'Veo 3.1 - Lite';
-  return String(value);
+  if (v.includes('lite') || v.includes('fast')) return 'Veo 3.1 - Lite';
+  return 'Omni Flash 1.2';
 }
 
 /** Split a free-text bulk request ("100 images of cars", "1 to 1000 numbers") into numbered items. */

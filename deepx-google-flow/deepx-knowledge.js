@@ -1,13 +1,13 @@
-// DeepX Knowledge Base for Google Flow (Omni Flash 1.2, Veo 3.1 Lite & Nano Banana) - updated Nov 21 2026
+// DeepX Knowledge Base for Google Flow (Nano Banana 3, Omni Flash 1.2, Veo 3.1 Lite) - updated Dec 9 2026
 
 export const FLOW_OPTIONS = {
-  // Source: Google Flow help "Learn about Google Flow models" + "Manage your credits" (checked Nov 21 2026).
+  // Active Google Flow Dec 2026 models only.
   videoModels: [
     {
       id: "omni-flash-1.2",
-      name: "⚡ Omni Flash 1.2 (Default since Nov 5 2026)",
+      name: "⚡ Omni Flash 1.2 (Default)",
       status: "current",
-      description: "Default Flow video model. Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p. Clips 3-15s (10s on the free plan). Only model that can extend videos (Omni Extend, 3-10s per extension, Google AI Plus/Pro/Ultra, web only).",
+      description: "Default Flow video model. Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p (also 1080p). Clips 3-15s (10s on free plan). Supports Omni Extend (3-10s), Ingredients, Frames, and @Voice.",
       durations: [3, 5, 8, 10, 15],
       aspectRatios: ["16:9", "9:16"],
       canExtend: true
@@ -16,38 +16,8 @@ export const FLOW_OPTIONS = {
       id: "veo-lite",
       name: "Veo 3.1 Lite",
       status: "current",
-      description: "Fast, low-cost Veo model: 10 credits per generation (5 on Ultra). No extend support (Veo Extend retired Nov 5 2026).",
+      description: "Fast, low-cost Veo model: 10 credits per generation (5 on Ultra), 4s/6s/8s clips at 720p/1080p.",
       durations: [4, 6, 8],
-      aspectRatios: ["16:9", "9:16"],
-      canExtend: false
-    },
-    {
-      id: "veo-quality",
-      name: "Veo 3.1 Quality (retiring Dec 5 2026)",
-      status: "retiring",
-      retiresOn: "2026-12-05",
-      description: "Retires Dec 5 2026. Use Omni Flash 1.2 for new work.",
-      durations: [4, 6, 8],
-      aspectRatios: ["16:9", "9:16"],
-      canExtend: false
-    },
-    {
-      id: "veo-fast",
-      name: "Veo 3.1 Fast (retiring Dec 5 2026)",
-      status: "retiring",
-      retiresOn: "2026-12-05",
-      description: "Retires Dec 5 2026. Use Veo 3.1 Lite or Omni Flash 1.2.",
-      durations: [4, 6, 8],
-      aspectRatios: ["16:9", "9:16"],
-      canExtend: false
-    },
-    {
-      id: "veo-omni",
-      name: "Omni Flash 1.1 (retiring Dec 5 2026)",
-      status: "retiring",
-      retiresOn: "2026-12-05",
-      description: "Previous Omni Flash. Retires Dec 5 2026; DeepX maps unversioned 'omni' requests to Omni Flash 1.2.",
-      durations: [4, 6, 8, 10],
       aspectRatios: ["16:9", "9:16"],
       canExtend: false
     }
@@ -55,38 +25,41 @@ export const FLOW_OPTIONS = {
 
   imageModels: [
     {
+      id: "🍌 Nano Banana 3",
+      internalKey: "BANANA_3",
+      name: "🍌 Nano Banana 3 (Default)",
+      status: "current",
+      description: "Flagship model launched Dec 8 2026. Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated @Style, editable SVG/PNG outputs, and hover object/layer Edit/Extract. Free: 20/day (1K). Plus/Pro: 150/day (1K), 75/day (2K). Ultra: 600/day (1K), 300/day (2K). Auto-falls back in order: Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite.",
+      outputsPerPrompt: [1, 2, 4],
+      resolutions: ["1K", "2K"],
+      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+    },
+    {
       id: "🍌 Nano Banana 2.1",
-      internalKey: "BANANA_2_1",
-      name: "🍌 Nano Banana 2.1 (Ultra Real)",
-      description: "Hyper-realistic flagship image generator with photorealistic skin textures, lighting, and cinematic grading.",
+      internalKey: "BELUGA",
+      name: "🍌 Nano Banana 2.1 (Quota Fallback #1)",
+      status: "current",
+      description: "High-detail model; first automatic fallback when Nano Banana 3 hits daily quota.",
       outputsPerPrompt: [1, 2, 4],
       aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
     },
     {
       id: "🍌 Nano Banana Pro",
-      internalKey: "BANANA_PRO",
-      name: "🍌 Nano Banana Pro",
-      description: "Professional creative studio model with high dynamic range and fine artistic styling.",
+      internalKey: "GEM_PIX_2",
+      name: "🍌 Nano Banana Pro (Quota Fallback #2)",
+      status: "current",
+      description: "Pro-tier image model; second automatic fallback when Nano Banana 3 & 2.1 hit quota.",
       outputsPerPrompt: [1, 2, 4],
       aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
     },
     {
       id: "🍌 Nano Banana 2 Lite",
       internalKey: "HARBOR_SEAL",
-      name: "🍌 Nano Banana 2 Lite (free default)",
+      name: "🍌 Nano Banana 2 Lite (Free / Quota Fallback #3)",
       status: "current",
-      description: "Default image model available at no charge. Fastest and cheapest.",
+      description: "Fastest low-cost model and final automatic fallback when Nano Banana 3 / 2.1 / Pro quota limits are reached.",
       outputsPerPrompt: [1, 2, 4],
       aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
-    },
-    {
-      id: "imagen-3",
-      internalKey: "NARWHAL",
-      name: "Imagen 3 (legacy, not in Flow's Nov 2026 model list)",
-      status: "legacy",
-      description: "Legacy model alias; routed to Nano Banana 2.1 in Standard Mode.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4", "2:3", "3:2"]
     }
   ],
 
@@ -163,17 +136,19 @@ export const FLOW_OPTIONS = {
 };
 
 export function getDeepXKnowledgeMarkdown() {
-  return `# DeepX Knowledge Base: Google Flow (Omni Flash 1.2, Veo 3.1 Lite & Nano Banana)
+  return `# DeepX Knowledge Base: Google Flow (Nano Banana 3, Omni Flash 1.2 & Veo 3.1 Lite)
 
-## Available Video Models (Nov 2026)
-- **omni-flash-1.2** (Omni Flash 1.2, default since Nov 5 2026): Multimodal video + audio, 3–15s (10s on free plan). Only model supporting video extension (**Omni Extend**, 3–10s per extension, Google AI Plus/Pro/Ultra, web only).
-- **veo-lite** (Veo 3.1 Lite): Ultra-fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s. Does NOT support Extend.
-- **veo-quality / veo-fast / omni-flash-1.1**: Retiring Dec 5 2026 — prefer Omni Flash 1.2 or Veo 3.1 Lite for new work.
+## Active Video Models (Dec 2026)
+- **omni-flash-1.2** (Omni Flash 1.2, default): Multimodal video + audio, 3–15s (10s on free plan), 360p (1 credit/s) / 720p (3 credits/s) / 1080p, \`@Voice\`, Ingredients & Frames. Only model supporting video extension (**Omni Extend**, 3–10s per extension, Google AI Plus/Pro/Ultra, web only).
+- **veo-lite** (Veo 3.1 Lite): Fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s at 720p/1080p.
 
-## Image Generation
-- **Nano Banana 2 Lite**: Default free image model (0 credits).
-- **Nano Banana 2.1**: Standard flagship model (ultrareal details, 1x to 4x outputs).
-- **Nano Banana Pro**: Pro / Ultra studio model.
+## Image Generation & Quota Fallback Chain (Dec 8 2026)
+- **Nano Banana 3** *(Default since Dec 8 2026)*: Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated \`@Style\`, editable SVG/transparent PNG, hover object/layer Edit/Extract. Free 20/day (1K); Plus/Pro 150/day (1K), 75/day (2K); Ultra 600/day (1K), 300/day (2K).
+- **Automatic Quota Fallback**: \`Nano Banana 3\` -> \`Nano Banana 2.1\` -> \`Nano Banana Pro\` -> \`Nano Banana 2 Lite\`.
+
+## Dec 8 2026 UI & Mobile Fixes
+- Standard upload supports \`Add (+)\` / \`Add ingredients\` -> \`Upload media\` / \`Images\` inside Angular Material overlay portals (\`[role="menu"]\`, \`[role="listbox"]\`, \`[role="dialog"]\`, \`.cdk-overlay-container\`) with icon-stripped labels, dynamic \`<input type="file">\` capture, and \`DragEvent\` fallback.
+- Prompt / Generate automation supports centered full-screen Flow Agent layout, excludes Nano Banana 3 tile hover edit/extract bars, and handles desktop, mobile (\`<=640px\`), and desktop-in-phone touch viewports with center-scrolled buttons and pointer+mouse+click dispatch.
 
 ## Video & Image Modes
 1. **textToVideo**: Text prompt -> video.
@@ -185,10 +160,10 @@ export function getDeepXKnowledgeMarkdown() {
 
 ## Character Generation & Studio (@mentions)
 DeepX directly automates Google Flow's native Character Studio (\`/project/<id>/character\`):
-- **deepx_generate_character**: Takes \`character_name\` and \`prompt\` to generate character candidate cards in Flow's Character Studio using \`🍌 Nano Banana 2.1\` or \`Imagen 3\`, assign the official character handle (e.g. \`rohan_student\`), and save the character into the project library.
+- **deepx_generate_character**: Takes \`character_name\` and \`prompt\` to generate character candidate cards in Flow's Character Studio using \`🍌 Nano Banana 3\` or \`🍌 Nano Banana 2.1\`, assign the official character handle (e.g. \`rohan_student\`), and save the character into the project library.
 - **deepx_upload_character**: Uploads a local image file and registers it as a named character (supports \`auto_attach\`).
 - **Reference in Prompts**: Once saved, reference characters using \`@character_name\` in subsequent image and video prompts (e.g. \`"@rohan_student studying at night with desk lamp"\`). DeepX automatically binds the character asset during generation.
-- **Safe Mode Routing**: When generating character images or portraits, always use \`mode: "textToImage"\` and image models (\`🍌 Nano Banana 2.1\` or \`Nano Banana 2 Lite\`). DeepX guards against accidental video generation.
+- **Safe Mode Routing**: When generating character images or portraits, always use \`mode: "textToImage"\` and image models (\`🍌 Nano Banana 3\`, \`🍌 Nano Banana 2.1\`, \`🍌 Nano Banana Pro\`, or \`Nano Banana 2 Lite\`). DeepX guards against accidental video generation.
 
 ## Storytelling Concatenation (isConcat)
 When \`isConcat: true\` is used during \`deepx_batch_generate\`, DeepX captures the ending frame of video \`N\` and supplies it as the \`start_frame\` (or Ingredients frame + preserved user references) for video \`N+1\`, ensuring seamless continuity across scenes.
@@ -196,12 +171,10 @@ When \`isConcat: true\` is used during \`deepx_batch_generate\`, DeepX captures 
 ## Google Flow Agent Mode Policy, Credit Economics & Autopilot Architecture
 Google Flow Agent Mode allows users to submit complete multi-scene concepts and storyboards in a single shot. DeepX gives you 100% autonomous autopilot control over the Agent:
 
-### 1. Credit Economics & Model Costs (Google help pages, Nov 2026)
-- **⚡ Omni Flash 1.2 (default since Nov 5 2026)**: Per-second billing, **3 credits/s at 720p**, **1 credit/s at 360p**. Clips 3–15s (10s on free plan). Omni Extend: 3–10s per extension at the same per-second rate, paid plans only.
-- **Veo 3.1 Lite**: **10 credits** per generation (**5** on Ultra). No extend.
-- **Veo 3.1 Fast, Veo 3.1 Quality, Omni Flash 1.1**: Retire **Dec 5 2026**. Do not pick them for new work.
-- **Veo Extend**: Retired **Nov 5 2026**. Extending requires Omni Flash 1.2 + Google AI Plus/Pro/Ultra. For older Veo clips, use \`flow_extract_frame\` + \`flow_generate_video\` with \`start_frame\`.
-- **🍌 Nano Banana 2 Lite**: Default free image model. **🍌 Nano Banana 2.1**: Standard model. **🍌 Nano Banana Pro**: Default for Ultra.
+### 1. Credit Economics & Model Costs (Google Flow Dec 2026)
+- **⚡ Omni Flash 1.2 (default)**: Per-second billing, **3 credits/s at 720p**, **1 credit/s at 360p**. Clips 3–15s (10s on free plan). Supports Omni Extend (3–10s per extension, paid plans only) or \`flow_extract_frame\` + \`flow_generate_video\` with \`start_frame\`.
+- **Veo 3.1 Lite**: **10 credits** per generation (**5** on Ultra), 4s/6s/8s clips.
+- **🍌 Nano Banana 3**: Default flagship image model (auto quota fallback -> \`🍌 Nano Banana 2.1\` -> \`🍌 Nano Banana Pro\` -> \`🍌 Nano Banana 2 Lite\`).
 - Image cost scales with outputs (\`x1\` is cheapest/fastest). Daily free allowance: 50 credits/day. Plus 200/month, Pro 1,000, Ultra 10,000 / 25,000.
 
 ### 2. Autopilot Mode & Zero-Approval Policy
@@ -215,7 +188,7 @@ DeepX eliminates these pauses with a 2-tier defense:
 ### 3. Media Type & Model Selection in Agent Mode
 Agent Mode is not limited to a single model. DeepX allows programmatic control over:
 - **Video generation** section: default orientation (landscape/portrait), number of outputs, video model (Omni Flash 1.2 or Veo 3.1 Lite).
-- **Image generation** section: default aspect ratio, number of outputs, image model (🍌 Nano Banana 2.1, 🍌 Nano Banana Pro, 🍌 Nano Banana 2 Lite).
+- **Image generation** section: default aspect ratio, number of outputs, image model (🍌 Nano Banana 3, 🍌 Nano Banana 2.1, 🍌 Nano Banana Pro, 🍌 Nano Banana 2 Lite).
 - Configure via \`deepx_flow_agent_configure\`.
 
 ### Agent UI locations (Google help "Use the Google Flow Agent", Nov 2026)
@@ -292,7 +265,7 @@ Flow Agent supports persistent project guidelines:
 When a user pastes ANY raw input (rough prompt, full story, bullet points, Hindi / multilingual script, or commercial brief):
 - **deepx_analyze_and_breakdown_script**: Automatically decomposes raw text into an advanced cinematic multi-scene storyboard (#scene_01, #scene_02).
 - **Universal Entity Isolation**: Detects vehicles (@tesla_roadster), animals (@golden_tiger), characters (@samurai_kaito, @rohan), and hero products (@auraring).
-- **Master Reference Ingestion**: Generates master reference prompts for Imagen 3 / 🍌 Nano Banana 2.1 or uploads local assets from \`assets/\`.
+- **Master Reference Ingestion**: Generates master reference prompts for 🍌 Nano Banana 3 / 🍌 Nano Banana 2.1 or uploads local assets from \`assets/\`.
 - **Autonomous Production**: Feeds the resulting script to \`deepx_rapid_storyboard_autopilot\` for instant back-to-back video rendering, terminal frame grabbing, reference binding, and auto-download.
 `;
 }

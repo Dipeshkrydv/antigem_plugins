@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 33) {
+        if (!window.__agFlow || window.__agFlow.v !== 34) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -26,7 +26,7 @@
               if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
               var r = el.getBoundingClientRect();
               if (r.height >= 12) {
-                var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
+                var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
                 if (host && shown(host)) return true;
               }
               return false;
@@ -113,12 +113,12 @@
               });
               return best;
             }
-            var SIDE_PANEL_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"]';
+            var SIDE_PANEL_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-panel, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"]';
             function isPromptBoxHost(el) {
-              return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
+              return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-creative-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
             }
             function isInAgentBox(el) {
-              return !!(el && el.closest && el.closest(SIDE_PANEL_SEL + ', .agent-panel-prompt-box, flow-agent-prompt-box, .agent-prompt-box'));
+              return !!(el && el.closest && el.closest(SIDE_PANEL_SEL + ', .agent-panel-prompt-box, flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-prompt-box'));
             }
             function openAgentPanelEl() {
               var list = document.querySelectorAll(SIDE_PANEL_SEL + ', [class*="agent-chat"]');
@@ -156,11 +156,12 @@
               return null;
             }
             function menu() {
+              var settingsPane = pane();
               var list = document.querySelectorAll('[role="menu"], .flow-model-picker-panel');
-              for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
+              for (var i = 0; i < list.length; i++) if (shown(list[i]) && (!settingsPane || !settingsPane.contains(list[i]))) return list[i];
               var panes = document.querySelectorAll('.cdk-overlay-pane');
               for (var j = 0; j < panes.length; j++) {
-                if (shown(panes[j]) && !panes[j].querySelector('flow-prompt-box-settings') && panes[j].querySelector('[role="menuitem"], flow-menu-item, .flow-model-picker-panel')) return panes[j];
+                if (shown(panes[j]) && panes[j] !== settingsPane && !panes[j].querySelector('flow-prompt-box-settings') && panes[j].querySelector('[role="menuitem"], [role="menuitemradio"], flow-menu-item, .flow-model-picker-panel')) return panes[j];
               }
               return null;
             }
@@ -484,7 +485,7 @@
             }
             function menuClick(name) {
               var best = null, bestLen = Infinity;
-              var els = document.querySelectorAll('[role="menu"] [role="menuitem"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane flow-menu-item, .flow-model-picker-panel button, .flow-model-picker-panel [role="option"]');
+              var els = document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="menuitemradio"], .cdk-overlay-pane flow-menu-item, .flow-model-picker-panel button, .flow-model-picker-panel [role="option"]');
               els.forEach(function (el) {
                 var l = label(el);
                 if (shown(el) && matchesModelText(l, name) && l.length < bestLen) { best = el; bestLen = l.length; }
@@ -585,7 +586,7 @@
               var aliases = { '16:9': /widescreen|landscape|horizontal/i, '9:16': /stories|portrait|vertical/i, '1:1': /profile|square/i, '4:3': /\btv\b|standard/i, '3:4': /portrait/i };
               var aliasRe = aliases[want] || null;
               var best = null, bestLen = Infinity, fallback = null, fallbackLen = Infinity;
-              var els = document.querySelectorAll('.cdk-overlay-pane flow-menu-item, .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="option"], .cdk-overlay-pane button.mat-mdc-menu-item');
+              var els = document.querySelectorAll('.cdk-overlay-pane flow-menu-item, .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="menuitemradio"], .cdk-overlay-pane [role="option"], .cdk-overlay-pane button.mat-mdc-menu-item');
               els.forEach(function (el) {
                 if (!shown(el) || (el.closest && el.closest('flow-prompt-box-settings'))) return;
                 var l = label(el);
@@ -594,7 +595,7 @@
               });
               var pick = best || fallback;
               if (!pick) return { ok: false, error: 'aspect_option_not_found' };
-              var target = pick.tagName === 'FLOW-MENU-ITEM' ? (pick.querySelector('button, [role="menuitem"]') || pick) : pick;
+              var target = pick.tagName === 'FLOW-MENU-ITEM' ? (pick.querySelector('button, [role="menuitem"], [role="menuitemradio"]') || pick) : pick;
               if (disabled(target)) return { ok: false, disabled: true };
               return clickEl(target);
             }
@@ -801,7 +802,7 @@
             function menuItem(name) {
               if (!menu()) return { found: false };
               var best = null, bestLen = Infinity;
-              var els = document.querySelectorAll('[role="menu"] [role="menuitem"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane flow-menu-item, .flow-model-picker-panel button, .flow-model-picker-panel [role="option"]');
+              var els = document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="menuitemradio"], .cdk-overlay-pane flow-menu-item, .flow-model-picker-panel button, .flow-model-picker-panel [role="option"]');
               els.forEach(function (el) {
                 var l = label(el);
                 if (shown(el) && matchesModelText(l, name) && l.length < bestLen) { best = el; bestLen = l.length; }
@@ -817,7 +818,7 @@
             }
             function menuItems() {
               var root = menu(), out = [];
-              if (root) root.querySelectorAll('[role="menuitem"], flow-menu-item, button, [role="option"]').forEach(function (el) { if (shown(el)) out.push(label(el)); });
+              if (root) root.querySelectorAll('[role="menuitem"], [role="menuitemradio"], flow-menu-item, button, [role="option"]').forEach(function (el) { if (shown(el)) out.push(label(el)); });
               return out;
             }
             function setDuration(sec) {
@@ -1826,7 +1827,25 @@
             }
 
             return {
-              v: 33,
+              viewportProfile: function () {
+                var w = window.innerWidth || document.documentElement.clientWidth || 0;
+                var h = window.innerHeight || document.documentElement.clientHeight || 0;
+                var coarse = !!(window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches));
+                var hasTouch = coarse || ('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0);
+                var kind = w <= 640 ? 'mobile' : (hasTouch && w >= 720 ? 'desktop-in-phone' : 'desktop');
+                return { kind: kind, width: w, height: h, touch: hasTouch, dpr: window.devicePixelRatio || 1 };
+              },
+              detectQuotaNotice: function () {
+                var nodes = document.querySelectorAll('[role="alert"], [role="status"], .mat-mdc-snack-bar-label, .mat-simple-snackbar, .cdk-overlay-pane, flow-toast, [class*="toast"], [class*="error"], [class*="banner"]');
+                var hits = [];
+                for (var i = 0; i < nodes.length; i++) {
+                  if (!shown(nodes[i])) continue;
+                  var t = (nodes[i].innerText || nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
+                  if (t && t.length < 400 && /\b(quota|limit reached|daily limit|reached your.*limit|too many requests|rate limit|out of credits|not enough credits|insufficient credits|exceeded|try again later|credits? exhausted)\b/i.test(t) && hits.indexOf(t) < 0) hits.push(t);
+                }
+                return { quota_hit: hits.length > 0, messages: hits.slice(0, 5) };
+              },
+              v: 34,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
               modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,

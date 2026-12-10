@@ -18,7 +18,7 @@ Distinguish documentary facts, user-approved script, fictional invention, and vi
 
 ## 2. Model and available tools
 
-Record the requested model label, including "Nano Banana 3" when requested. Inspect available generation tools and their current model options before using an actual identifier. Do not invent a model ID, assume a similarly named model is equivalent, or silently substitute Nano Banana Pro or a video model. If the exact requested model is unavailable or ambiguous, finish the brief and prompt plan, report the concrete limitation, and ask once only if a model decision is necessary to generate. Save the resolved model and reuse it.
+Record the requested model label, including `"Nano Banana 3"` when requested. Execute Google Flow calls via **`extension_deepx-google-flow` MCP** (`deepx_check_login`, `deepx_model_status`, `deepx_generate`, `deepx_job_status`), which natively enforces the orderly quota cascade **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`** (`auto_fallback_model: true`) without switching to video models. Inspect available generation tools and their current model options first; never claim a fallback silently if the user disabled model fallback (`auto_fallback_model: false`). Save the resolved model and reuse it.
 
 Use only tools actually present and their documented schemas. Reference images must be submitted through real reference inputs. If using Flow, obey that tool's login, mode, attachment, polling, and batch rules while reusing project choices. This skill does not add a second Flow-mode question. If references cannot be attached, do not claim locked image generation. A prompt mentioning `STYLE_REF_01` is not an attached file.
 

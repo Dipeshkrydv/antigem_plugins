@@ -61,7 +61,7 @@ def main():
     ap.add_argument("--standard", action="store_true", help="same as --mode standard")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--regen", nargs="*")
-    ap.add_argument("--model", default="Nano Banana 2.1")
+    ap.add_argument("--model", default="Nano Banana 3")
     ap.add_argument("--status", action="store_true")
     a, _ = ap.parse_known_args()
     if not os.path.exists(a.elements):

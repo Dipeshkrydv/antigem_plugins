@@ -1,13 +1,13 @@
 ---
 name: hindi-2d-spy-documentary
-description: "Complete 2D Hindi Spy & Intelligence Documentary Production Engine on Google Flow (v1.2.6). Specializes in ISI vs RAW, Ajit Doval, military history, and covert operations with Topic Radar, Character Sheet creation, and sequential Scene Breakdown + Agent/Standard auto-download."
+description: "Complete 2D Hindi Spy & Intelligence Documentary Production Engine on Google Flow (v1.2.8). Specializes in ISI vs RAW, Ajit Doval, military history, and covert operations with Topic Radar, Character Sheet creation, and sequential Scene Breakdown + Agent/Standard auto-download."
 ---
 
 # 2D Hindi Spy & Intelligence Documentary Production Engine (ISI vs RAW)
 
-> **DeepX Google Flow Studio plugin (v1.2.6):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
+> **DeepX Google Flow Studio plugin (v1.2.8):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
 
-A specialized production pipeline for high-performing Hindi 2D-animation intelligence and historical documentaries on Google Flow (Veo 3.1 / Omni Flash & 🍌 Nano Banana 2.1 / Imagen 3).
+A specialized production pipeline for high-performing Hindi 2D-animation intelligence and historical documentaries on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite & 🍌 Nano Banana 3 -> 2.1 -> Pro -> 2 Lite).
 
 ---
 
@@ -232,12 +232,12 @@ Deliver each scene cleanly formatted with labels outside code blocks and prompts
 - **Assets Attached**: `[@character_handle, :recent_images, reference keyframe]`
 - **On-Screen Date / Overlay**: `[e.g. "Rawalpindi, October 1971" — English bottom-left, or None]`
 
-**Image Prompt (Imagen 3 / 🍌 Nano Banana 2.1)**:
+**Image Prompt (🍌 Nano Banana 3 — quota fallback 2.1 / 2 Lite)**:
 ```text
 #01_scene_01 vibrant 2D animated cartoon, Disney-Pixar movie-still character design, Japanese anime cel-shading, bold clean linework, saturated cinematic color grading, semi-realistic cartoon proportions — NOT photorealistic, NOT gritty ink-wash comic-book style, NOT desaturated, NOT 3D. [Character description & action with South Asian features], [cinematic lighting, crisp background details], 16:9 aspect ratio.
 ```
 
-**Video Prompt (Veo 3.1 Omni / Quality)**:
+**Video Prompt (Omni Flash 1.2 / Veo 3.1 Lite)**:
 ```text
 #01_scene_01 vibrant 2D animated cartoon style, Disney-Pixar character animation, anime cel-shading, fluid 24fps 2D character movement. [Camera movement: e.g. slow cinematic push-in on @character_handle looking over tactical map], subtle dust particles in soft ceiling lamplight, high emotional tension, 10s duration.
 ```

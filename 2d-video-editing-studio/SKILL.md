@@ -161,7 +161,7 @@ Once all parameters are locked, in the NEXT message:
      `[14:55 - 15:00] Line 240: Concluding revelation and thought-provoking outro.`
 3. In the **EXACT SAME message**, present the **Image Generation Mode Selection**:
    > 🎨 **Choose Image Generation Mode:**
-   > - **1. Direct Generation (🍌 Nano Banana 2.1 — Rapid Parallel Engine)**: Generates visual assets directly on Google Flow (`🍌 Nano Banana 2.1` / `Nano Banana Pro`) in parallel with rate guard (0.5s–1.3s apart), 100% duplicate-proofing, and automatic cutout keying.
+   > - **1. Direct Generation (🍌 Nano Banana 3 (auto quota fallback -> 2.1 -> Pro -> 2 Lite) — Rapid Parallel Engine)**: Generates visual assets directly on Google Flow (`🍌 Nano Banana 3 (auto quota fallback -> 2.1 -> Pro -> 2 Lite)` / `Nano Banana Pro`) in parallel with rate guard (0.5s–1.3s apart), 100% duplicate-proofing, and automatic cutout keying.
    > - **2. Flow Agent Mode (Batch Paste All Prompts at Once)**: Pastes the entire multi-scene storyboard into Google Flow Agent mode in one shot (<1s per prompt), letting the Flow Agent orchestrate cluster rendering, persistent style instructions, and asset links.
 4. In the **EXACT SAME message**, request their **Cartesian AI Free API Key**:
    > **How to get your Free Cartesian API Key ($0 — No Card Needed):**

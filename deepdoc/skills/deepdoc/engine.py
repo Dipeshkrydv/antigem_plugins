@@ -34,10 +34,13 @@ from core.niches import list_niches, list_visual_styles
 from core.prompt_architect import build_prompt_pack, build_visual_storyboard_template
 from core.render_pipeline import build_master_timeline, execute_render, export_storyboard_preview_html, run_12_gate_qa
 from core.script_agent import run_script_agent
-from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, generate_voiceover, get_voice_provider_status
+from core.trends import get_trending_topics, search_topic_realtime
+from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, format_google_ai_studio_script, generate_voiceover, get_voice_provider_status
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
-STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "photoreal_commercial"]
+STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial"]
+PIPELINE_CHOICES = ["image_plus_video", "image_only"]
+SCENE_GAP_PRESETS = [0.5, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]
 EDITORIAL_MODE_CHOICES = ["auto", "anidoc_cinema", "editorial_25d"]
 CAPTION_STYLE_CHOICES = list(CAPTION_STYLES.keys())
 EMOTION_CHOICES = list(EMOTION_MAP.keys())
@@ -94,6 +97,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
 def cmd_voice(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     script_text = Path(args.script).read_text(encoding="utf-8")
+    in_audio = Path(args.input_audio) if getattr(args, "input_audio", None) else None
     res = generate_voiceover(
         script_text=script_text,
         project_dir=proj,
@@ -102,12 +106,38 @@ def cmd_voice(args: argparse.Namespace) -> int:
         provider=args.provider,
         emotion=getattr(args, "emotion", "neutral"),
         align_mode=getattr(args, "align", "auto"),
+        input_audio=in_audio,
+        trim_silence=not getattr(args, "no_trim_silence", False),
     )
     print(
         f"[voice] OK: provider={res['provider']} model={res.get('provider_model', res['provider'])} "
         f"emotion={res.get('emotion', 'neutral')} align={res.get('alignment_method', 'syllable_weighted')} "
-        f"duration={res['duration_sec']}s words={res['word_count']} audio={res['audio_path']}"
+        f"trim_silence={res.get('trim_silence', True)} duration={res['duration_sec']}s words={res['word_count']} audio={res['audio_path']}"
     )
+    return 0
+
+
+def cmd_trends(args: argparse.Namespace) -> int:
+    if getattr(args, "topic", None):
+        res = search_topic_realtime(args.topic, country=args.geo, limit=args.limit)
+    else:
+        res = get_trending_topics(niche=args.niche, geo=args.geo, limit=args.limit)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_aistudio_script(args: argparse.Namespace) -> int:
+    script_text = Path(args.script).read_text(encoding="utf-8")
+    res = format_google_ai_studio_script(
+        script_text=script_text,
+        style_tone=args.tone,
+        language=args.language,
+    )
+    if getattr(args, "output", None):
+        out_p = Path(args.output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(res["formatted_script"], encoding="utf-8")
+    print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -132,12 +162,17 @@ def cmd_script(args: argparse.Namespace) -> int:
         mode=args.mode,
         language=args.language,
         aspect_ratio=args.aspect,
-        video_ratio=max(0.35, min(0.85, args.video_ratio)),
+        video_ratio=max(0.0, min(0.85, args.video_ratio)),
         vo_words=vo_words,  # type: ignore[arg-type]
         visual_style=args.style,
         video_model=args.video_model,
         visual_storyboard=storyboard,
         editorial_mode=getattr(args, "editorial_mode", "auto"),
+        scene_gap=getattr(args, "scene_gap", None),
+        generation_pipeline=getattr(args, "generation_pipeline", "image_plus_video"),
+        custom_style=getattr(args, "custom_style", "") or "",
+        custom_palette=getattr(args, "custom_palette", "") or "",
+        custom_bg=getattr(args, "custom_bg", "") or "",
     )
     out = proj / "plans" / "script_package.json"
     save_json(out, pkg)
@@ -383,6 +418,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_voice.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_voice.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
     sp_voice.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
+    sp_voice.add_argument("--input-audio", default=None, help="Existing Google AI Studio or custom voiceover MP3/WAV")
+    sp_voice.add_argument("--no-trim-silence", action="store_true", help="Keep original silences (default trims dead-air)")
     sp_voice.set_defaults(func=cmd_voice)
 
     sp_script = sub.add_parser("script")
@@ -390,9 +427,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp_script.add_argument("--script", required=True)
     sp_script.add_argument("--topic", default=None)
     sp_script.add_argument("--niche", default="auto")
-    sp_script.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
+    sp_script.add_argument("--style", default="cinematic_2d")
     sp_script.add_argument("--editorial-mode", default="auto", choices=EDITORIAL_MODE_CHOICES)
     sp_script.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
+    sp_script.add_argument("--generation-pipeline", default="image_plus_video", choices=PIPELINE_CHOICES)
+    sp_script.add_argument("--scene-gap", type=float, default=None, help="Seconds per scene (e.g. 0.5, 1.2, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, or custom)")
+    sp_script.add_argument("--custom-style", default="", help="Custom style/medium description or reference analysis")
+    sp_script.add_argument("--custom-palette", default="", help="Custom color palette description or hexes")
+    sp_script.add_argument("--custom-bg", default="", help="Custom background type/aesthetic direction")
     sp_script.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
     sp_script.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
     sp_script.add_argument("--video-ratio", type=float, default=0.75)
@@ -466,9 +508,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--script", required=True)
     sp_auto.add_argument("--topic", default=None)
     sp_auto.add_argument("--niche", default="auto")
-    sp_auto.add_argument("--style", default="cinematic_2d", choices=STYLE_CHOICES)
+    sp_auto.add_argument("--style", default="cinematic_2d")
     sp_auto.add_argument("--editorial-mode", default="auto", choices=EDITORIAL_MODE_CHOICES)
     sp_auto.add_argument("--mode", default="4s", choices=["3s", "4s", "10s", "15s"])
+    sp_auto.add_argument("--generation-pipeline", default="image_plus_video", choices=PIPELINE_CHOICES)
+    sp_auto.add_argument("--scene-gap", type=float, default=None)
+    sp_auto.add_argument("--custom-style", default="")
+    sp_auto.add_argument("--custom-palette", default="")
+    sp_auto.add_argument("--custom-bg", default="")
     sp_auto.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
     sp_auto.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
     sp_auto.add_argument("--video-ratio", type=float, default=0.75)
@@ -476,6 +523,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--vo-words", default=None)
     sp_auto.add_argument("--storyboard", default=None)
     sp_auto.add_argument("--with-voice", action="store_true")
+    sp_auto.add_argument("--input-audio", default=None)
+    sp_auto.add_argument("--no-trim-silence", action="store_true")
     sp_auto.add_argument("--voice", default="anuj")
     sp_auto.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_auto.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
@@ -509,6 +558,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_vp = sub.add_parser("voice-providers")
     sp_vp.set_defaults(func=cmd_voice_providers)
+
+    sp_tr = sub.add_parser("trends")
+    sp_tr.add_argument("--topic", default=None)
+    sp_tr.add_argument("--niche", default="auto")
+    sp_tr.add_argument("--geo", default="IN")
+    sp_tr.add_argument("--limit", type=int, default=8)
+    sp_tr.set_defaults(func=cmd_trends)
+
+    sp_ai = sub.add_parser("aistudio-script")
+    sp_ai.add_argument("--script", required=True)
+    sp_ai.add_argument("--tone", default="deep")
+    sp_ai.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
+    sp_ai.add_argument("--output", default=None)
+    sp_ai.set_defaults(func=cmd_aistudio_script)
     return p
 
 

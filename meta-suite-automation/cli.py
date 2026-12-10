@@ -1508,7 +1508,7 @@ def cmd_flow_thumbnail(args):
     print("=" * 65)
     try:
         res = deepx_meta.generate_viral_thumbnail(topic=args.topic, aspect_ratio=args.ratio)
-        print(f"✅ Thumbnail generated on Google Flow (🍌 Nano Banana 2.1)!")
+        print(f"✅ Thumbnail generated on Google Flow (🍌 Nano Banana 3)!")
         print(f"   Hook Text: '{res['dominant_hook']}'")
         print(f"   Subtitle:  '{res['subtitle']}'")
         if res.get("thumbnail_path"):
@@ -1904,7 +1904,7 @@ def main_cli():
     p_fd = subparsers.add_parser("flow-design", help="Generate social post designs & photo cards on Google Flow via DeepX")
     p_fd.add_argument("--prompt", type=str, required=True, help="Visual design prompt")
     p_fd.add_argument("--ratio", type=str, default="4:5", choices=["1:1", "4:5", "9:16", "16:9"], help="Aspect ratio (default: 4:5)")
-    p_fd.add_argument("--model", type=str, default="gemini-nano-banana-2.1", help="Image model (default: gemini-nano-banana-2.1)")
+    p_fd.add_argument("--model", type=str, default="gemini-nano-banana-3", help="Image model (default: gemini-nano-banana-3)")
     p_fd.set_defaults(func=cmd_flow_design)
 
     p_ft = subparsers.add_parser("flow-thumbnail", help="Generate viral 3D gradient thumbnail on Google Flow via DeepX (Rule 8)")

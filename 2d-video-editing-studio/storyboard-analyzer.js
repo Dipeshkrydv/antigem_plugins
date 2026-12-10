@@ -386,7 +386,7 @@ export function detectProtagonistEntities(rawInput, protagonistOverride = null) 
   };
 }
 
-// Generate master reference prompt for Imagen 3 / 🍌 Nano Banana 2.1
+// Generate master reference prompt for 🍌 Nano Banana 3 / 2.1
 export function generateMasterReferencePrompt(type, name, description, handle) {
   const tag = `#${handle}_reference`;
   switch (type) {

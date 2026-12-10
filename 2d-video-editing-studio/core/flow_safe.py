@@ -22,7 +22,7 @@ USAGE (from a project folder with ELEMENTS.tsv):
     python core/flow_safe.py --only bg_london ct_rifle
     python core/flow_safe.py --regen bg_london     # throw image away and generate it again
     python core/flow_safe.py --status              # show done / todo / failed without generating
-    python core/flow_safe.py --model "imagen-3"
+    python core/flow_safe.py --model "Nano Banana 3"
 """
 
 import argparse
@@ -464,7 +464,7 @@ def main():
     ap.add_argument("--only", nargs="*", help="generate just these names")
     ap.add_argument("--regen", nargs="*", help="delete these images and generate them again")
     ap.add_argument("--status", action="store_true", help="show done / todo / failed and exit")
-    ap.add_argument("--model", default="imagen-3")
+    ap.add_argument("--model", default="Nano Banana 3")
     ap.add_argument("--project-id", default=None)
     ap.add_argument("--wait", type=int, default=300, help="seconds to wait for images")
     ap.add_argument("--sync", action="store_true", help="wait for each render tile sequentially before submitting the next")
@@ -596,7 +596,7 @@ def main():
         # which shifts on every re-run and made file "3_*.png" of run 1 land on a different asset in run 2).
         stable_idx = {n: i for i, n in enumerate(all_names, 1)}
         sent_at = {}
-        model_slug = "nano-banana-pro" if "pro" in a.model.lower() else ("nano-banana-lite" if "lite" in a.model.lower() else "nano-banana-2")
+        model_slug = "nano-banana-2-lite" if "lite" in a.model.lower() else ("nano-banana-pro" if "pro" in a.model.lower() else ("nano-banana-2.1" if "2.1" in a.model.lower() else "nano-banana-3"))
         for row in pending:
             name = row["name"]
             idx = stable_idx[name]
@@ -724,7 +724,7 @@ def main():
             payload = {
                 "prompt": final_prompt,
                 "aspectRatio": row["aspect"],
-                "model": a.model if a.model in ("imagen-3", "veo-quality") else "imagen-3",
+                "model": a.model if a.model in ("Nano Banana 3", "Nano Banana 2.1", "Nano Banana Pro", "Nano Banana 2 Lite", "Omni Flash 1.2", "Veo 3.1 - Lite") else "Nano Banana 3",
                 "count": 1,
                 "waitForRender": wait_render,
                 "wait_for_render": wait_render,

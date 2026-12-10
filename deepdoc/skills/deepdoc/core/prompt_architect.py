@@ -1,9 +1,9 @@
 """
-Backend Subsystem 3: Creative Director Prompt Engine v3.2 + Anti-Dummy-Error Sanitizer.
+Backend Subsystem 3: Creative Director Prompt Engine v3.4 + Anti-Dummy-Error Sanitizer.
 
 Modeled on the 4-Section Video Prompt Builder framework (Shot-by-Shot Effects Timeline,
 Master Effects Inventory, Effects Density Map, and Three-Act Energy Arc) engineered
-specifically for Google Flow (Omni Flash 1.2, Veo 3.1, Nano Banana 2.1/Pro):
+specifically for Google Flow (Omni Flash 1.2, Veo 3.1 Lite, Nano Banana 3 -> 2.1 -> Pro -> 2 Lite):
 
   1. 100% Voiceover-to-Visual Logical Alignment (`vo_visual_bridge` + concrete visual
      storytelling front-loaded in the first 350 chars where video/image models attend most)
@@ -215,11 +215,24 @@ EFFECT_PALETTE: Dict[str, Dict[str, str]] = {
 }
 
 EMOTION_CUES = [
-    (("panic", "chaos", "crash", "collapse", "shock", "alarm", "raid", "crisis", "gayab", "hila", "बर्बाद", "तबाह"), "urgent dread and high-stakes alarm, tense brows, stark shadowed contrast"),
-    (("secret", "hidden", "raaz", "mystery", "whisper", "midnight", "classified", "spy", "छिपा", "राज", "गुपचुप"), "quiet suspicion and covert tension, guarded glance, nocturnal shadows"),
-    (("rise", "empire", "success", "victory", "crore", "billion", "power", "crown", "king", "जीत", "करोड़", "साम्राज्य"), "controlled ambition and ascending momentum, warm golden rim illumination"),
-    (("betray", "scam", "fraud", "guilty", "arrest", "court", "prison", "fall", "tragedy", "धोखा", "घोटाला", "गिरफ्तार"), "heavy realization and impending downfall, cool desaturated slate shadows"),
-    (("struggle", "humble", "childhood", "dream", "origin", "began", "started", "first", "बचपन", "शुरुआत", "गरीब"), "quiet resilience and grounded determination, warm nostalgic slant light"),
+    (("shock", "shocked", "stunned", "gasp", "unbelievable", "jaw", "sudden", "twist", "चौंका", "हैरान", "दंग", "होश"), "sudden realization and shock, widened alarmed eyes, stiffened upright posture, dramatic key-light pop"),
+    (("angry", "anger", "furious", "rage", "yell", "shout", "slam", "conflict", "गुस्सा", "भड़क", "नाराज़", "चीख"), "intense anger and confrontation, deeply furrowed brows, clenched jaw, leaning forward with tense hand gesture"),
+    (("sad", "grief", "cry", "tears", "lonely", "heartbreak", "loss", "regret", "depressed", "दुखी", "रो", "अकेला", "टूटा", "अफसोस"), "heavy sorrow and quiet defeat, downcast glistening eyes, drooping shoulders, cool desaturated slate tone"),
+    (("panic", "chaos", "crash", "collapse", "alarm", "raid", "crisis", "fear", "scared", "nervous", "gayab", "hila", "बर्बाद", "तबाह", "डर", "घबरा"), "urgent dread and high-stakes alarm, tense brows, guarded posture, stark shadowed contrast"),
+    (("test", "experiment", "try", "challenge", "proof", "check", "analyze", "study", "परीक्षा", "टेस्ट", "जांच", "प्रयोग"), "intense analytical focus, squinting thoughtfully toward the test subject, leaning close over the experiment"),
+    (("grow", "growth", "rise", "empire", "success", "victory", "proud", "smile", "happy", "crore", "billion", "power", "crown", "king", "जीत", "करोड़", "साम्राज्य", "बढ़", "खुश"), "confident upward momentum and breakthrough clarity, alert lifted chin, warm golden rim illumination"),
+    (("secret", "hidden", "raaz", "mystery", "whisper", "midnight", "classified", "spy", "छिपा", "राज", "गुपचुप"), "quiet suspicion and covert tension, sideways guarded glance, nocturnal shadows"),
+    (("betray", "scam", "fraud", "guilty", "arrest", "court", "prison", "fall", "tragedy", "धोखा", "घोटाला", "गिरफ्तार"), "heavy realization and impending downfall, clenched lips, cool desaturated slate shadows"),
+    (("struggle", "humble", "childhood", "dream", "origin", "began", "started", "first", "बचपन", "शुरुआत", "गरीब"), "quiet resilience and grounded determination, steady eyes, warm nostalgic slant light"),
+]
+
+EMOTION_POSE_RULES: List[Tuple[Tuple[str, ...], str]] = [
+    (("shock", "shocked", "stunned", "gasp", "realize", "twist", "चौंका", "हैरान", "दंग"), "widened shocked eyes, raised eyebrows, frozen pause mid-action reacting in disbelief"),
+    (("angry", "anger", "furious", "rage", "argue", "slam", "गुस्सा", "भड़क", "नाराज़"), "tightly furrowed brows, intense glare, squared shoulders, tensed fist or pointed hand"),
+    (("sad", "grief", "cry", "lonely", "fail", "lost", "regret", "दुखी", "रो", "अकेला", "हार"), "downcast heavy eyes, slightly slouched posture, hand resting slowly on table or brow in quiet sorrow"),
+    (("fear", "scared", "panic", "anxious", "nervous", "डर", "घबरा"), "tense watchful eyes glancing sideways, hunched protective stance, stiff fingers"),
+    (("happy", "joy", "proud", "win", "victory", "grow", "growth", "succeed", "खुश", "जीत", "मुस्कान"), "bright engaged eyes, subtle confident smile, upright energetic posture leaning into progress"),
+    (("test", "experiment", "compare", "check", "think", "wonder", "question", "जांच", "टेस्ट", "सोच", "सवाल"), "focused leaning posture, raised analytical eyebrow, hand gesturing toward the visual evidence"),
 ]
 
 # Banned hype / non-visual marketing adjectives (per claude video prompt builder/SKILL.md)
@@ -337,6 +350,12 @@ VISUAL_STORYTELLING_LIBRARY: List[Tuple[Tuple[str, ...], str, str]] = [
     (("car", "highway", "drive", "traffic", "accident", "road", "convoy", "कार", "गाड़ी", "हाईवे", "सड़क", "ट्रैफिक", "हादसा"),
      "wet nocturnal asphalt highway streaked with warm amber taillights and sweeping twin headlights cutting through drifting mist",
      "Translates the vehicle movement or roadside turning point into kinetic visual staging"),
+    (("grow", "growth", "improve", "progress", "habit", "build", "step", "बढ़", "आदत", "तरक्की", "सुधार"),
+     "ascending stone staircase or rising illuminated bar pedestals stretching from dim shadows into warm golden horizon light as the subject climbs step by step",
+     "Physically visualizes steady upward growth and measurable daily progress"),
+    (("test", "experiment", "proof", "trial", "compare", "result", "टेस्ट", "प्रयोग", "सबूत", "रिजल्ट"),
+     "split laboratory-style wooden workbench lit by an overhead spotlight holding two contrasting physical specimens side-by-side under inspection instruments",
+     "Visually demonstrates the comparison/test principle spoken in the voiceover"),
     (("family", "father", "mother", "home", "dinner", "child", "parents", "परिवार", "पिता", "मां", "घर", "बच्चा"),
      "warm lamp-lit domestic courtyard table where simple brass plates sit untouched as family silhouettes exchange worried glances in soft evening light",
      "Grounds the personal family stakes and emotional anchor spoken in the voiceover"),
@@ -445,7 +464,17 @@ def _choose_density_and_effect(
     is_sig = (idx == sig_primary) or (idx == sig_secondary)
 
     if not is_video:
-        return "parallax_glide", "LOW", False
+        if idx == 0:
+            return "speed_ramp_decel", "HIGH", False
+        if idx >= total_beats - 1 or frac >= 0.88:
+            return "clean_breathing_hold", "LOW", False
+        if is_sig:
+            return "light_bloom_entry", "HIGH", True
+        img_cycle = ("parallax_glide", "rack_focus", "clean_breathing_hold", "match_cut_symmetry")
+        chosen = img_cycle[idx % len(img_cycle)]
+        if chosen == prev_effect_key:
+            chosen = img_cycle[(idx + 1) % len(img_cycle)]
+        return chosen, EFFECT_PALETTE[chosen]["density"], False
 
     # Opening impact (Beat 0)
     if idx == 0:
@@ -485,6 +514,27 @@ def _choose_density_and_effect(
     return chosen, EFFECT_PALETTE[chosen]["density"], False
 
 
+_MICRO_ACTION_ANGLES = [
+    "wide framing capturing body weight shift and environment scope",
+    "tight three-quarter framing emphasizing facial micro-reaction",
+    "low-angle perspective highlighting dramatic vertical scale",
+    "over-the-shoulder angle pointing toward the focal evidence",
+    "close hand-level angle isolating tactile prop interaction",
+    "side profile silhouette balancing subject against background light",
+    "diagonal depth framing cutting from foreground object to face",
+    "eye-level direct composition centered on emotional shift",
+]
+
+_FALLBACK_STAGING_VERBS = [
+    "striding forward with determined coat sway and purposeful eye line",
+    "pausing beside an illuminated surface while studying a revealing detail",
+    "leaning tensely forward with braced hands reacting to unfolding events",
+    "turning sharply over the shoulder as contrasting light sweeps the room",
+    "holding still in watchful tension amid stark foreground shadows",
+    "reaching deliberately toward a key artifact on the worktable",
+]
+
+
 def _infer_vo_matched_scene(
     narration: str,
     shot_type: str,
@@ -493,17 +543,24 @@ def _infer_vo_matched_scene(
     beat_idx: int,
     recently_used_scenes: List[str],
     char_handle: Optional[str] = None,
+    context_narration: str = "",
 ) -> Tuple[str, str, str, str, bool]:
     """
-    Translate a beat's narration into a concrete, logically explained visual scene
-    (scene_action, vo_visual_bridge, mood, atmo_cue, used_generic_fallback) without
-    ever leaking raw narration strings or Devanagari into Google Flow prompts.
+    Translate a beat's narration (plus surrounding sentence context for rapid cuts)
+    into a concrete, logically explained visual scene with distinct pose, facial
+    expression, background props, and zero raw narration / Devanagari leakage.
     """
-    low = narration.lower()
+    low = f"{narration} {context_narration}".lower().strip()
     mood = "focused investigative poise, grounded documentary tension"
     for keywords, cue in EMOTION_CUES:
         if any(k in low for k in keywords):
             mood = cue
+            break
+
+    pose_cue = "grounded purposeful body posture, natural expressive eyes focused clearly on the core action"
+    for p_keys, p_desc in EMOTION_POSE_RULES:
+        if any(k in low for k in p_keys):
+            pose_cue = p_desc
             break
 
     atmo_cue = "directional period atmospheric depth with crisp shadow separation"
@@ -523,31 +580,33 @@ def _infer_vo_matched_scene(
     pick = fresh[0] if fresh else (matched[0] if matched else None)
 
     subj_prefix = f"{char_handle} " if char_handle else ""
+    angle_note = _MICRO_ACTION_ANGLES[beat_idx % len(_MICRO_ACTION_ANGLES)]
     used_fallback = False
     if pick:
         base_scene, bridge = pick
         if char_handle and shot_type in ("medium_action", "facial_closeup", "portrait_office", "ots_interaction", "dutch_tension"):
-            scene = f"{subj_prefix}centered in active physical storytelling beside {base_scene}"
+            scene = f"{subj_prefix}in {angle_note} beside {base_scene}"
         else:
-            scene = base_scene
+            scene = f"{base_scene} framed via {angle_note}"
     else:
         used_fallback = True
         niche_props = [p.strip() for p in niche_bible.get("environment_props", "").split(",") if p.strip()]
         anchor = niche_props[beat_idx % len(niche_props)] if niche_props else "period architectural surroundings"
-        # Pure English visual staging (NEVER dump raw narration or Devanagari into Flow!)
         if any(k in low for k in ("walk", "step", "enter", "arrived", "left", "चल", "निकला", "पहुंच", "आया")):
-            action_verb = "striding purposefully across the frame with natural arm swing and coat sway"
+            action_verb = "striding purposefully across the frame with natural arm swing"
         elif any(k in low for k in ("look", "watch", "saw", "notice", "realize", "देख", "नज़र", "समझ")):
-            action_verb = "pausing beside the threshold with a sharp observant glance toward the focal clue"
+            action_verb = "pausing beside the threshold with a sharp observant glance"
         elif any(k in low for k in ("sign", "write", "read", "check", "open", "लिख", "पढ़", "खोल", "साइन")):
-            action_verb = "leaning closely over the lamp-lit table examining crisp physical documents with deliberate hand gestures"
+            action_verb = "leaning closely over the lamp-lit table examining crisp documents"
         else:
-            action_verb = "standing grounded in mid-motion with expressive posture and clear visual tension"
+            action_verb = _FALLBACK_STAGING_VERBS[beat_idx % len(_FALLBACK_STAGING_VERBS)]
         if char_handle:
-            scene = f"{char_handle} {action_verb} amid {anchor}, concrete foreground-to-background storytelling depth"
+            scene = f"{char_handle} {action_verb} ({pose_cue}; {angle_note}) near {anchor}"
         else:
-            scene = f"layered documentary establishing frame anchored on {anchor}, crisp foreground silhouettes and atmospheric light pools"
-        bridge = f"Grounds the beat in concrete physical staging around {anchor} (author bespoke visual_storyboard.json for custom metaphor)"
+            scene = f"layered documentary plate anchored on {anchor} using {angle_note}"
+        bridge = f"Grounds the beat in concrete physical staging around {anchor} with expressive visual storytelling"
+    if pick and char_handle:
+        scene = f"{scene}; character pose & expression: {pose_cue}"
 
     if shot_type in ("facial_closeup", "portrait_office", "ots_interaction"):
         if lip_sync:
@@ -701,7 +760,14 @@ def sanitize_prompt_anti_dummy_error(
 
     budget = max(1050, 2200 - len(suffix) - len(lip_clause))
     if len(head) > budget:
-        for opt_sec in (r"\.\s*Transition:\s*[^.]*", r"\.\s*Atmosphere:\s*[^.]*"):
+        for opt_sec in (
+            r"\.\s*Depth Layers:\s*[^.]*",
+            r"\.\s*Transition:\s*[^.]*",
+            r"\.\s*Atmosphere:\s*[^.]*",
+            r"\.\s*Optical Effect:\s*[^.]*",
+            r"\.\s*Living 0s->mid->end choreography:\s*[^.]*",
+            r"\.\s*VO-to-Visual:\s*[^.]*",
+        ):
             if len(head) <= budget:
                 break
             reduced = re.sub(opt_sec, "", head, count=1).strip()
@@ -913,6 +979,10 @@ def build_prompt_pack(
         if bespoke_bridge.startswith("[EXPLAIN IN 1 LINE"):
             bespoke_bridge = ""
 
+        raw_beats = script_pkg.get("beats", [])
+        win_start = max(0, idx - 2)
+        win_end = min(len(raw_beats), idx + 3)
+        ctx_narr = " ".join(str(raw_beats[k].get("narration") or "") for k in range(win_start, win_end) if k != idx)
         inferred_action, inferred_bridge, mood, atmo_cue, used_fallback = _infer_vo_matched_scene(
             beat["narration"],
             shot_type,
@@ -921,6 +991,7 @@ def build_prompt_pack(
             beat_idx=idx,
             recently_used_scenes=recent_scenes[-3:],
             char_handle=f"@{char_refs[0]}" if has_char else None,
+            context_narration=ctx_narr,
         )
 
         if bespoke_action:
@@ -986,6 +1057,7 @@ def build_prompt_pack(
             else ""
         )
         short_region = loc["region_era"].split("(")[0].strip()
+        short_props = ", ".join(p.strip() for p in str(loc.get("props") or "").split(",")[:3] if p.strip())
         sig_clause = " SIGNATURE HERO SHOT: maximize visual clarity and composition contrast." if is_signature else ""
         effect_visual_clause = eff_meta["visual_cue"] if not sb_b.get("effect_stack") else effect_stack
 
@@ -998,11 +1070,11 @@ def build_prompt_pack(
                 f"{style_lock_compact}{style_ref_tag}. "
                 f"{char_clause}"
                 f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
-                f"Living 0s->mid->end choreography: {timing_arc}. "
-                f"Camera & Lens: {camera_behavior}. "
-                f"Optical Effect: {effect_visual_clause}. "
-                f"Lighting: {loc['lighting']}; {atmo_cue}. "
                 f"{palette_lock_prompt}. "
+                f"Camera & Lens: {camera_behavior}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}. "
+                f"Living 0s->mid->end choreography: {timing_arc}. "
+                f"Optical Effect: {effect_visual_clause}. "
                 f"Atmosphere: {mood}.{scene_anchor_clause} "
                 f"Transition: {transition_exit} "
                 f"— {STRICT_NEGATIVE_GUARDS}"
@@ -1011,14 +1083,14 @@ def build_prompt_pack(
             raw_prompt = (
                 f"{beat['prompt_tag']} [IMAGE|{mode}|{shot_type.upper()}|{style_key.upper()}] "
                 f"{action}.{sig_clause} "
+                f"VO-to-Visual: {vo_visual_bridge}. "
                 f"{style_lock_compact}{style_ref_tag}. "
                 f"{char_clause}"
-                f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
-                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
-                f"Depth Layers: {staging['layers']} ({style_profile['composition_cue']}). "
-                f"Lighting: {loc['lighting']}; {atmo_cue}. "
+                f"Location {loc_ref_tag}({loc['name']}; key props: {short_props}). "
                 f"{palette_lock_prompt}. "
-                f"Atmosphere: {mood}.{scene_anchor_clause} "
+                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}; Mood: {mood}. "
+                f"Depth Layers: {staging['layers']}.{scene_anchor_clause} "
                 f"— {STRICT_NEGATIVE_GUARDS}"
             )
         raw_fallback = raw_prompt.replace(char_clause, safe_char_clause) if char_clause else raw_prompt
@@ -1138,7 +1210,7 @@ def build_prompt_pack(
             if len(tj) < 4:
                 continue
             sim = len(ti & tj) / max(1, len(ti | tj))
-            if sim >= 0.80:
+            if sim >= 0.85:
                 duplicate_pairs.append([bi, bj])
 
     ref_beats = [p for p in prompts if not p["no_references"] and p["scene_refs"]]

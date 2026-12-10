@@ -293,7 +293,7 @@ async def fb_thumbnail_prompt(
 ) -> Dict[str, Any]:
     """
     Craft a hyper-detailed, creative Master Art Direction prompt for generating a viral video/reel/post thumbnail
-    using an AI Image Model (Nano Banana Pro / `image-generator` / Google Flow / Imagen 3).
+    using an AI Image Model (Nano Banana 3 / `image-generator` / Google Flow).
     STRICT MANDATE: NEVER use Python (PIL, Pillow, OpenCV, ThumbnailEngine, or FreeMediaEngine) to generate thumbnails!
     """
     return FacebookSEO.generate_thumbnail_prompt(

@@ -1,8 +1,9 @@
 // Flow workflows adapted from the Chrome flow_mcp bridge. All page work uses the shared WebView APIs.
 import { analyzeAndBreakdownScript, setLocalAssetIndex } from './storyboard-analyzer.js';
-import { IMAGE_MODELS, VIDEO_MODELS } from './flow-client.js';
+import { IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN } from './flow-client.js';
 import { remodifyPromptForSafety } from './deepx-agent.js';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const WORKFLOW_QUOTA_RE=/\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|returned error \[?8\b)\b|Flow model unavailable:/i;
 const handleOf=value=>String(value||'').replace(/^[@#]/,'').trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,'_');
 const safeName=value=>String(value||'output').replace(/[\\/:*?"<>|]/g,'_').replace(/^\.+/,'').slice(0,120)||'output';
 export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,awaitJobs,snapshot}) {
@@ -40,11 +41,19 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
     }));
   }
   const imageModel=value=>{
-    const model=String(value||'Nano Banana 2.1').replace(/^🍌\s*/,'');
-    if(['imagen-3','NARWHAL'].includes(model))return 'Nano Banana 2.1';
-    if(!IMAGE_MODELS.includes(model))throw new Error('Unsupported image model: '+model);return model;
+    const raw=String(value||'Nano Banana 3').replace(/^🍌\s*/,'').trim();
+    const low=raw.toLowerCase();
+    if(['imagen-3','narwhal','imagen 3','beluga_thinking_med','nano-banana-3','nano banana 3','banana-3','nb3'].includes(low))return 'Nano Banana 3';
+    if(['nano-banana-pro','nano banana pro','banana-pro','nb-pro','gem_pix_2'].includes(low))return 'Nano Banana Pro';
+    if(['nano-banana-2.1','nano banana 2.1','nano-banana-2','nano banana','beluga'].includes(low))return 'Nano Banana 2.1';
+    if(['nano-banana-2-lite','nano banana 2 lite','nano banana 2','harbor_seal'].includes(low))return 'Nano Banana 2 Lite';
+    if(!IMAGE_MODELS.includes(raw))throw new Error('Unsupported image model: '+raw);return raw;
   };
-  const videoModel=value=>({ 'omni-flash-1.2':'Omni Flash 1.2','omni-1.2-flash':'Omni Flash 1.2','omni-flash':'Omni Flash 1.2','omni flash 1.2':'Omni Flash 1.2','veo-omni':'Omni 1.1 Flash','omni-flash-1.1':'Omni 1.1 Flash','omni-1.1-flash':'Omni 1.1 Flash','veo-quality':'Veo 3.1 - Quality','veo-lite':'Veo 3.1 - Lite','veo-fast':'Veo 3.1 - Fast' }[value]||value||'Omni Flash 1.2');
+  const videoModel=value=>{
+    const key=String(value||'').trim().toLowerCase();
+    if(key.includes('lite')||key.includes('fast'))return 'Veo 3.1 - Lite';
+    return 'Omni Flash 1.2';
+  };
   function generation(args,video) {
     const model=video?videoModel(args.model):imageModel(args.model);
     const duration=args.duration??(model==='Omni Flash 1.2'?10:8);
@@ -54,8 +63,22 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
   }
   async function childGeneration(args,video,parent,budget) {
     if(budget&&(!Number.isFinite(budget.limit)||budget.limit<0))throw new Error('max_credits must be non-negative');
-    const request=generation(args,video);const child=enqueue(normalize({...request,budget},video));
-    try{return await settle(child,parent);}catch(error){error.flow_job_id=child.job_id;throw error;}
+    const request=generation(args,video);
+    const tried=new Set();
+    let activeModel=request.model;
+    while(true){
+      tried.add(activeModel);
+      const child=enqueue(normalize({...request,model:activeModel,budget},video));
+      try{return await settle(child,parent);}
+      catch(error){
+        error.flow_job_id=child.job_id;
+        const canCascade=!video&&args.auto_fallback_model!==false&&WORKFLOW_QUOTA_RE.test(error?.message||'');
+        const nextModel=canCascade?IMAGE_QUOTA_CHAIN.find(m=>!tried.has(m)):null;
+        if(!nextModel)throw error;
+        parent.stage=`${activeModel} fallback -> switching to ${nextModel}`;
+        activeModel=nextModel;
+      }
+    }
   }
   async function registerCharacter(name,id,projectId,extra={}) {
     const handle=handleOf(name);if(!handle)throw new Error('character_name is required');

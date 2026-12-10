@@ -9,7 +9,7 @@ Crafts algorithm-optimized Facebook posts, photos, videos, and reels:
   5. 3-6 targeted `#Hashtags` (`hashtags`)
 - AI Image Model Thumbnail Prompt Generator (`generate_thumbnail_prompt`):
   STRICT LAW: NEVER use Python (PIL, Pillow, OpenCV, ThumbnailEngine, FreeMediaEngine) to generate thumbnails!
-  ONLY use the AI Image Model (`image-generator` subagent, Google Flow Nano Banana Pro, Imagen 3, or `meigen`).
+  ONLY use the AI Image Model (`image-generator` subagent, Google Flow `Nano Banana 3`, or `meigen`).
 """
 
 import re
@@ -234,7 +234,8 @@ class FacebookSEO:
             for t in hashtags:
                 clean = str(t or "").strip()
                 if clean:
-                    tag = clean if clean.startswith("#") else f"#{re.sub(r'[^\w\u0900-\u097F]', '', clean)}"
+                    cleaned_tag = re.sub(r'[^\w\u0900-\u097F]', '', clean)
+                    tag = clean if clean.startswith("#") else f"#{cleaned_tag}"
                     if len(tag) > 1:
                         provided_tags.append(tag)
 
@@ -335,12 +336,12 @@ class FacebookSEO:
             "strict_generation_law": (
                 "STRICT MANDATE: NEVER use Python (PIL, Pillow, OpenCV, ThumbnailEngine, or FreeMediaEngine) "
                 "to draw or generate thumbnails. Pass `ai_image_model_prompt` directly to your AI Image Model "
-                "(`image-generator` subagent, Google Flow Nano Banana Pro `flow_generate_image` / `deepx_generate_image`, "
+                "(`image-generator` subagent, Google Flow Nano Banana 3 `deepx_generate` / `flow_generate_image`, "
                 "or `meigen` `generate_image`) and pass the saved image path as `thumbnail_path`."
             ),
             "recommended_tools": [
                 "invoke_subagent(TypeName='image-generator', Prompt=ai_image_model_prompt)",
-                "flow_generate_image / deepx_generate_image (Google Flow Nano Banana Pro)",
+                "deepx_generate / flow_generate_image (Google Flow Nano Banana 3 -> 2.1 -> Pro -> 2 Lite)",
                 "meigen generate_image"
             ]
         }

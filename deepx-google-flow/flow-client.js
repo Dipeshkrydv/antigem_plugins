@@ -1,7 +1,15 @@
 import { RPC, HELPER_VERSION } from './constants.js';
-export const IMAGE_MODELS = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-export const VIDEO_MODELS = ['Omni Flash 1.2', 'Omni 1.1 Flash', 'Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality'];
-const IMAGE_KEYS = { 'Nano Banana 2.1': 'BELUGA', 'Nano Banana Pro': 'GEM_PIX_2', 'Nano Banana 2 Lite': 'HARBOR_SEAL' };
+export const IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+export const LIVE_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+export const IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+export const VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
+export const LIVE_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
+const IMAGE_KEYS = {
+  'Nano Banana 3': 'BELUGA_THINKING_MED',
+  'Nano Banana 2.1': 'BELUGA',
+  'Nano Banana Pro': 'GEM_PIX_2',
+  'Nano Banana 2 Lite': 'HARBOR_SEAL'
+};
 const IMAGE_ASPECTS = { '1:1':1, '9:16':2, '16:9':3, '3:4':4, '4:3':5 };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const DOWNLOAD_CONCURRENCY = 8;
@@ -257,18 +265,19 @@ export class FlowClient {
         for (const candidate of candidateModels) {
           if ((await this.js(tabId, `s.menuClick(${quoted(candidate)})`))?.ok) { clickedModel = candidate; break; }
         }
-        // Dynamic fallback: if Flow renamed the requested model label, pick the best live offered option instead of hard-failing
+        // Dynamic fallback: if Flow renamed the requested model label, pick in priority order unless auto_fallback_model=false
         if (!clickedModel) {
           const offered = (await this.js(tabId, 's.menuItems()').catch(() => [])) || [];
-          const preferred = req.video
+          const pickExact = !req.video && IMAGE_QUOTA_CHAIN.includes(req.model) && !offered.some(o => candidateModels.some(m => matches(o, m)));
+          const preferred = pickExact ? null : (req.video
             ? (offered.find(o => /omni.*1\.2/i.test(o)) || offered.find(o => /omni/i.test(o) && !/leaving/i.test(o)) || offered.find(o => /veo.*lite/i.test(o)) || offered[0])
-            : (offered.find(o => /nano banana 2\.1|nano banana/i.test(o) && !/pro/i.test(o)) || offered.find(o => /nano banana|imagen/i.test(o)) || offered[0]);
+            : (offered.find(o => /nano banana 3/i.test(o)) || offered.find(o => /nano banana 2\.1/i.test(o)) || offered.find(o => /nano banana pro/i.test(o)) || offered.find(o => /nano banana|imagen/i.test(o)) || offered[0]));
           if (preferred && (await this.js(tabId, `s.menuClick(${quoted(preferred)})`))?.ok) {
             clickedModel = preferred;
             candidateModels.push(preferred);
           } else {
             await this.js(tabId, 's.escape()').catch(() => {});
-            if (!curModel) throw new Error('Flow model unavailable: ' + req.model);
+            if (pickExact || !curModel) throw new Error('Flow model unavailable: ' + req.model);
           }
         }
         if (clickedModel) {

@@ -1,11 +1,11 @@
 ---
 name: retro-8bit-arcade-style
-description: "Generates nostalgic 8-bit and 16-bit retro arcade video game intro cinematics and pixel art animations on Google Flow (Veo 3.1 & Imagen 3, DeepX v1.2.6). Inspired by mughaldev0/8-bit-retro-intro-video-prompt. Use for 8-bit, 16-bit, pixel art, arcade game intro, chiptune aesthetics, or retro gaming visuals."
+description: "Generates nostalgic 8-bit and 16-bit retro arcade video game intro cinematics and pixel art animations on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite & Nano Banana 3, DeepX v1.2.8). Inspired by mughaldev0/8-bit-retro-intro-video-prompt. Use for 8-bit, 16-bit, pixel art, arcade game intro, chiptune aesthetics, or retro gaming visuals."
 ---
 
 # 8-Bit & 16-Bit Retro Arcade Video Prompt Engine
 
-> **DeepX Google Flow Studio plugin (v1.2.6):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
+> **DeepX Google Flow Studio plugin (v1.2.8):** write prompts with this skill, then generate with `deepx_generate`. Ask the user *Agent Mode or Standard mode (without Agent)?* first. Agent Mode auto-splits >24 prompts into parts of ≤24; Standard mode cleanly exits Agent Mode automatically and auto-switches to Agent Mode on Google 'unusual activity' blocks.
 
 Based on the prompt engineering methodologies from `mughaldev0/8-bit-retro-intro-video-prompt`.
 

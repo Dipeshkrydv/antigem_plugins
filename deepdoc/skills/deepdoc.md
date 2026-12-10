@@ -1,29 +1,33 @@
 ---
 name: deepdoc
 description: Documentary and commercial video production with reference-locked visuals and a shared human-language project intake. Route image-model-only documentaries and short or long stories to the companion image-story-director skill.
-version: 2.3.0
+version: 2.4.0
 ---
 
-# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.3.0)
+# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.4.0)
 
 **DeepDoc** is a standalone AntiGem video-production skill and Python backend (`skills/deepdoc/engine.py`).
-- **Primary Focus (~75%) — Multi-Niche Documentaries (`45s` to `30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Science/Tech, and Business across `cinematic_2d`, `vox_collage`, `noir_dossier`, and `minimal_editorial` visual presets.
+- **Primary Focus — Multi-Niche Documentaries & Stories (`45s` to `30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Science/Tech, and Business across `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_commercial`, and custom reference styles, supporting BOTH `Image-Only` (`0.5s` recommended / `1.2s–4.5s` / Custom scene gaps) AND `Image + Video` pipelines.
 - **Additional Mode — Brand Commercials & Service/Product Ads (`30s–90s`)**: High-converting photorealistic or hybrid `9:16` + `16:9` dual-master ads combining client site/product footage with Google Flow scenes, contoured transparent logo bugs, Whisper-synced frosted glass karaoke captions (`Baloo 2 ExtraBold` / `Montserrat`), trust badges, clickable-style phone CTA bars, and clean End Cards (see `COMMERCIAL_ADS.md`).
 
 ## Project intake and workflow routing
 
-Read `deepdoc/PROJECT_INTAKE.md` first. Reuse the conversation, user guide, supplied files, and project's `project_state.json`. Confirm a complete brief through a short working summary and proceed. Ask only missing essentials once: project/title, topic, sources, reference images and visual style, caption style, duration, aspect ratio, language and voice. Use human language, never ask again for a choice already supplied for this project, and save changes without restarting intake.
+Read `deepdoc/PROJECT_INTAKE.md` first. Ask ONLY missing questions in one clean sequence (never double-ask, and persist all confirmed choices in `project_state.json`):
+1. Style + Color Palette + Background + Optional Reference Image + Generation Pipeline (`Image-Only` vs `Image + Video`)
+2. Topic (use real-time `engine.py trends` to search trending ideas or custom topics) or pasted Script
+3. Duration + Aspect Ratio + Language
+4. Voiceover Preference (`Google AI Studio` -> generate script with Audio Style Direction + inline expressive cues and recommend silence removal; OR Cartesia/Edge/ElevenLabs/custom audio)
+5. Google Flow Execution Mode (`Agent Mode` recommended vs `Standard Mode`)
+6. Scene Gap (`0.5s` recommended, `1.2s`, `1.5s`, `2.0s`, `2.5s`, `3.0s`, `3.5s`, `4.0s`, `4.5s`, or Custom)
 
-Analyze reference style, colors, texture, lighting, framing, and identity deeply. Use the original image files as real generation references on every relevant scene; preserve their palette over generic presets. Read the shared guide for the continuity and attachment contract.
-
-For documentaries, short stories, or long stories made using an image model only, use the separate `image-story-director` skill (`image-story-director/SKILL.md`). Its image-only workflow does not use the mixed-video pipeline below. For existing Flow productions, check login/options before generation and ask Agent versus Standard only once per project if unanswered. Reuse that decision across batches and restarts.
+For image-model-only documentaries and short/long stories, either follow `deepdoc/engine.py --generation-pipeline image_only --scene-gap <sec>` or route to `image-story-director` (`image-story-director/SKILL.md`). Always generate Google Flow assets through **`extension_deepx-google-flow` MCP tools** (`deepx_check_login`, `deepx_model_status`, `deepx_generate`, `deepx_job_status`) with orderly **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`** quota fallback and `Omni Flash 1.2` / `Veo 3.1 - Lite`.
 
 ## Documentary Autopilot Architecture (Main Workflow)
 
 - **Character, Environment & Keyframe-First Reference Locking**:
-  - Pass 1 generates & registers recurring `CHAR_01..N` turnaround sheets (`Nano Banana Pro`) and `LOC_01..N` establishing location plates, saving `plans/flow_references.json`.
-  - Pass 2 (Standard Mode) chains `[CHAR_XX, LOC_XX]` + `[sceneAnchorMediaId]` into both Smooth V-Zoom stills and `hero_video` opening keyframes (`media/keyframes/`).
-  - Pass 3 animates every `hero_video` from its locked start frame (`VIDEO_START` via `Omni 1.2 Flash` / `Omni 1.1 Flash` / `Veo 3.1`) so live motion and stills never drift off-model. Agent Mode splits into contiguous reference-locked parts (`<=24` items).
+  - Pass 1 generates & registers recurring `STYLE_REF_01`, `CHAR_01..N` turnaround sheets (`Nano Banana 3` default -> `2.1` -> `Pro` -> `2 Lite` quota fallback) and `LOC_01..N` establishing location plates, saving `plans/flow_references.json`.
+  - Pass 2 (Standard Mode) chains `[STYLE_REF_01, CHAR_XX, LOC_XX]` into VO-matched scene stills and `hero_video` opening keyframes (`media/keyframes/`), detailing exact character emotion, facial expression, pose, background location, and required props per voiceover beat.
+  - Pass 3 animates every `hero_video` from its locked start frame (`VIDEO_START` via `Omni Flash 1.2` / `Veo 3.1 - Lite`) so live motion and stills never drift off-model. Agent Mode splits into contiguous reference-locked parts (`<=24` items).
 - **Silky 30fps Optical Motion & Mixed `xfade` Scene Transitions**:
   - Quintic smootherstep Smooth V-Zoom (`2.8x` at 1080p) on stills, optical `framerate=fps=30` linear frame-blending + `1.85x` `zoompan` micro-push on video clips, and chunked `xfade` transitions (`smoothleft`, `smoothright`, `fade`, `dissolve`, `wiperight`, `wipeleft`, `smoothup`, `hblur`, `fadeblack`, `zoomin`, `circleopen` + crisp clean cuts) with `0.00s` A/V drift.
 - **Professional Typography, 2.5D Cutouts & Low-SFX Sidechain Audio**:

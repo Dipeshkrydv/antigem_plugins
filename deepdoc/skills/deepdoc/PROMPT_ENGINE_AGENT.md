@@ -2,7 +2,7 @@
 
 Before prompt authoring, read `PROJECT_INTAKE.md` and the project's reference analysis and continuity bible. Derive style/palette from supplied images rather than overwriting them with a niche preset. Verify real attachments for each scene. For still-image-only production, follow `../image-story-director/SKILL.md` and its still-frame prompt contract instead of importing video choreography.
 
-> Modeled on the 4-Section Shot-by-Shot Video Prompt Builder framework (Shot-by-Shot Effects Timeline, Master Effects Inventory, Effects Density Map, and Three-Act Energy Arc) engineered specifically for 2D/2.5D animated documentaries on **Google Flow** (`Nano Banana 2.1/Pro` keyframes + `Omni Flash 1.2` / `Veo 3.1` start-frame locked video).
+> Modeled on the 4-Section Shot-by-Shot Video Prompt Builder framework (Shot-by-Shot Effects Timeline, Master Effects Inventory, Effects Density Map, and Three-Act Energy Arc) engineered specifically for 2D/2.5D animated documentaries on **Google Flow** (`Nano Banana 3 -> 2.1 -> Pro -> 2 Lite` keyframes/scenes + `Omni Flash 1.2` / `Veo 3.1 - Lite` start-frame locked video).
 
 ---
 
@@ -38,8 +38,8 @@ Write like a **director's technical shot notes**, never like a marketing brief:
 
 ### Rule 3 — Separate Pass-2 Keyframe Still Craft vs. Pass-3 Living Video Choreography
 Because the pipeline enforces **100% Keyframe-First Start-Frame Video Lock**:
-- **Pass-2 Keyframe (`Nano Banana 2.1`)** paints the **exact opening visual composition**: 3-layer foreground/midground/background depth, exact character pose/wardrobe/expression (`@CHAR_XX`), exact room architecture (`@LOC_XX`), uniform crisp black-ink cel shading (`@STYLE_REF_01`), lighting direction, and **ZERO text/letters/numbers**.
-- **Pass-3 Video (`Omni Flash 1.2` / `Veo 3.1` from `start_frame`)** directs the **0s -> mid -> end full-body motion arc** from that locked opening frame: walking stride, hand interaction with props, torso turn, fabric/rain/smoke physics, named optical effect, camera move, and exit transition logic.
+- **Pass-2 Keyframe (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`)** paints the **exact opening visual composition** matching every word of the voiceover: explicit character emotion & facial expression, distinct body pose & props, 3-layer foreground/midground/background depth (`@CHAR_XX`), exact room architecture (`@LOC_XX`), consistent style (`@STYLE_REF_01`), lighting direction, and **ZERO text/letters/numbers**.
+- **Pass-3 Video (`Omni Flash 1.2` / `Veo 3.1 - Lite` from `start_frame`)** directs the **0s -> mid -> end full-body motion arc** from that locked opening frame: walking stride, hand interaction with props, torso turn, fabric/rain/smoke physics, named optical effect, camera move, and exit transition logic.
 - **Never leak raw Devanagari/Hindi narration or quoted speech** into a Flow prompt — always translate into pure English visual direction so Flow never hallucinates gibberish text.
 
 ### Rule 4 — Contrast-Driven Effects Density & Signature Visual Moments

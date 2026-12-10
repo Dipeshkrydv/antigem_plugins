@@ -1,8 +1,8 @@
 {
   "name": "deepx-google-flow",
   "displayName": "DeepX Google Flow Studio (DeepX MCP)",
-  "version": "1.2.7",
-  "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.7): the complete DeepX Flow extension as an AntiGem MCP plugin — no side panel. Instant 11ms fast-path execution, full Google Flow Agent panel recognition, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching; Agent Mode auto-splits big batches into ≤24-item parts pasted back-to-back with 100% autopilot approvals; Standard mode runs on AntiGem's native Flow engine and auto-switches to Agent Mode when Google shows an unusual-activity / extension block. Includes storyboard analyzer, characters, references, scene chaining, upscale, downloads and all deepx_* / flow_* tools. Google Flow Nov 2026 update — Agent panel detection, prompt box spark switch, quick answers with auto side panel, and semantic project asset search (exact + similar results).",
+  "version": "1.2.8",
+  "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generates images & videos on Google Flow via AntiGem MCP. Dec 2026 UI & model sync: Nano Banana 3 flagship default with 4-tier quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 - Lite, Flow Agent panel & Settings trigger isolation, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching, auto-approvals, storyboard analyzer, characters, references, scene chaining, upscale & UI diagnostics.",
   "logo": "assets/logo.png",
   "icon": "icon.png",
   "author": {
@@ -29,5 +29,5 @@
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "repository": "https://github.com/Dipeshkrydv/antigem_plugins",
   "license": "MIT",
-  "toolCount": 94
+  "toolCount": 98
 }

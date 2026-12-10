@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Production YouTube Automation & Master SEO Engine (v2.0.2): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.7.",
+  "description": "Production YouTube Automation & Master SEO Engine (v2.0.3): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.8.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -329,7 +329,7 @@
             "type": "boolean"
           },
           "model": {
-            "default": "Nano Banana 2.1",
+            "default": "Nano Banana 3",
             "type": "string"
           },
           "no_text": {
@@ -976,7 +976,7 @@
       "name": "yt_thumbnail_ab_prompts"
     },
     {
-      "description": "PROMPT-ONLY: Search the bundled open-source MeiGen Trending Prompts dataset (1,309 curated prompts with full prompt text, likes, views, model, categories, and reference preview URL). Use strictly for prompt lookup/engineering — NEVER use MeiGen to generate images or videos; render via DeepX Google Flow Standard Mode.",
+      "description": "PROMPT-ONLY: Search the bundled open-source MeiGen Trending Prompts dataset (1,309 curated prompts with full prompt text, likes, views, model, categories, and reference preview URL). Use strictly for prompt lookup/engineering \u2014 NEVER use MeiGen to generate images or videos; render via DeepX Google Flow Standard Mode.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1022,7 +1022,7 @@
       "name": "yt_meigen_library_search"
     },
     {
-      "description": "PROMPT-ONLY: Generate deterministic prompt batches from a 5.18M+ combinatorial MeiGen-Blueprint design space (100,000+ unique design prompts cleanly indexed by offset/count, zero web scraping). Use strictly for prompting only — pass prompts into DeepX Google Flow Standard Mode (NEVER call MeiGen generate_image/generate_video).",
+      "description": "PROMPT-ONLY: Generate deterministic prompt batches from a 5.18M+ combinatorial MeiGen-Blueprint design space (100,000+ unique design prompts cleanly indexed by offset/count, zero web scraping). Use strictly for prompting only \u2014 pass prompts into DeepX Google Flow Standard Mode (NEVER call MeiGen generate_image/generate_video).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1821,7 +1821,7 @@
       "name": "deepx_yt_status"
     },
     {
-      "description": "Generate 1 or an A/B batch (ab_count: 2-4) of high-CTR YouTube thumbnails (16:9 Long Video or 9:16 Shorts) using MeiGen-Blueprint prompting only and built-in DeepX Google Flow Standard Mode (Nano Banana 2.1/Pro; never Agent Mode, never MeiGen image generation). Poll deepx_job_status and pass files[0].path as thumbnail_path.",
+      "description": "Generate 1 or an A/B batch (ab_count: 2-4) of high-CTR YouTube thumbnails (16:9 Long Video or 9:16 Shorts) using MeiGen-Blueprint prompting only and built-in DeepX Google Flow Standard Mode (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite; never Agent Mode, never MeiGen image generation). Poll deepx_job_status and pass files[0].path as thumbnail_path.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1892,7 +1892,7 @@
             "type": "string"
           },
           "model": {
-            "default": "Nano Banana 2.1",
+            "default": "Nano Banana 3",
             "type": "string"
           },
           "no_text": {
@@ -2284,6 +2284,76 @@
         "type": "object"
       },
       "name": "flow_list_media"
+    },
+    {
+      "name": "deepx_model_status",
+      "description": "Return current live Google Flow models (Nano Banana 3 default, Omni Flash 1.2, Veo 3.1 Lite) and recommended quota fallback model.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Optional exhausted/current model name to compute next fallback."
+          },
+          "exhausted_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional list of already exhausted models."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "flow_report_quota_and_fallback",
+      "description": "Report an exhausted image model quota hit and compute the next live fallback model (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Model that hit quota (e.g. 'Nano Banana 3')."
+          },
+          "exhausted_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Models already tried/exhausted in this session."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "flow_get_ui_diagnostics",
+      "description": "Inspect live Google Flow DOM controls, viewport profile (desktop / mobile / desktop-in-phone), quota notices, and submit button readiness.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "highlight": {
+            "type": "boolean",
+            "description": "Briefly highlight Add (+), Prompt Box, and Generate buttons on screen."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "flow_highlight_controls",
+      "description": "Visually highlight the Google Flow Add (+), Prompt Box, and Generate buttons for 3 seconds and return viewport + control bounds diagnostics.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "description": "Highlight duration in ms (800-8000, default 3000)."
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ],
   "name": "YouTube Automation",
@@ -2299,6 +2369,6 @@
   ],
   "skills": "skills",
   "tool_count": 45,
-  "version": "2.0.2",
+  "version": "2.0.3",
   "worker": "worker.js"
 }

@@ -1,5 +1,5 @@
 /**
- * AntiGem WebView MCP Service Worker for Meta Suite Page Management (v2.9.6)
+ * AntiGem WebView MCP Service Worker for Meta Suite Page Management (v2.9.8)
  * Built on the Facebook Automation precision engine + Meta Suite layer (managed Page routing,
  * queue manager, viral SEO, algorithm audit, trend radar, DeepX Google Flow media).
  *
@@ -32,11 +32,11 @@
 importScripts("deepx-bundle.js");
 importScripts("meta-bs.js");
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "meta-suite-automation", version: "2.9.7" });
-const DEEPX_TOOLS = new Set(["deepx_generate", "deepx_job_status", "deepx_check_login", "deepx_status", "deepx_cancel_job", "deepx_get_options", "deepx_flow_agent_status", "deepx_flow_agent_toggle", "deepx_flow_agent_configure", "deepx_flow_agent_set_instructions", "deepx_flow_agent_approve_all", "deepx_flow_agent_batch_queue", "deepx_upscale_media", "deepx_download_media", "deepx_upload_asset", "flow_get_last_media", "flow_get_media", "flow_list_media"]);
+DEEPX.configureDeepX({ pluginId: "meta-suite-automation", version: "2.9.8" });
+const DEEPX_TOOLS = new Set(["deepx_generate", "deepx_job_status", "deepx_check_login", "deepx_status", "deepx_cancel_job", "deepx_get_options", "deepx_flow_agent_status", "deepx_flow_agent_toggle", "deepx_flow_agent_configure", "deepx_flow_agent_set_instructions", "deepx_flow_agent_approve_all", "deepx_flow_agent_batch_queue", "deepx_upscale_media", "deepx_download_media", "deepx_upload_asset", "deepx_model_status", "flow_report_quota_and_fallback", "flow_get_ui_diagnostics", "flow_highlight_controls", "flow_get_last_media", "flow_get_media", "flow_list_media"]);
 
 const PLUGIN_ID = "meta-suite-automation";
-const PLUGIN_VERSION = "2.9.7";
+const PLUGIN_VERSION = "2.9.8";
 const FB_HOME_URL = "https://www.facebook.com/";
 const FB_REELS_CREATE_URL = "https://www.facebook.com/reels/create";
 const FB_STORIES_CREATE_URL = "https://www.facebook.com/stories/create";
@@ -4556,10 +4556,10 @@ function buildAiImageModelThumbnailPrompt(args = {}) {
     aspect_ratio: aspectRatio,
     ai_image_model_prompt: aiImageModelPrompt,
     strict_generation_law:
-      "STRICT MANDATE: NEVER use Python (PIL, Pillow, OpenCV, ThumbnailEngine, or FreeMediaEngine) to draw or generate thumbnails. Pass `ai_image_model_prompt` directly to your AI Image Model (`image-generator` subagent, Google Flow Nano Banana Pro `flow_generate_image` / `deepx_generate_image`, or `meigen` `generate_image`) and pass the saved image path as `thumbnail_path`.",
+      "STRICT MANDATE: NEVER use Python (PIL, Pillow, OpenCV, ThumbnailEngine, or FreeMediaEngine) to draw or generate thumbnails. Pass `ai_image_model_prompt` directly to your AI Image Model (`image-generator` subagent, Google Flow Nano Banana 3 `deepx_generate` / `flow_generate_image`, or `meigen` `generate_image`) and pass the saved image path as `thumbnail_path`.",
     recommended_tools: [
       "invoke_subagent(TypeName='image-generator', Prompt=ai_image_model_prompt)",
-      "flow_generate_image / deepx_generate_image (Google Flow Nano Banana Pro)",
+      "deepx_generate / flow_generate_image (Google Flow Nano Banana 3 -> 2.1 -> Pro -> 2 Lite)",
       "meigen generate_image"
     ]
   };
@@ -4907,8 +4907,8 @@ async function trendSearch(args = {}) {
 }
 
 // ---- Google Flow media through the built-in DeepX engine
-const META_IMAGE_MODEL = v => { const s = String(v || "").toLowerCase(); return s.includes("pro") ? "Nano Banana Pro" : s.includes("lite") ? "Nano Banana 2 Lite" : "Nano Banana 2.1"; };
-const META_VIDEO_MODEL = v => { const s = String(v || "").toLowerCase(); return s.includes("quality") ? "Veo 3.1 - Quality" : s.includes("fast") ? "Veo 3.1 - Fast" : s.includes("lite") ? "Veo 3.1 - Lite" : (s.includes("1.1") || s === "veo-omni") ? "Omni 1.1 Flash" : "Omni Flash 1.2"; };
+const META_IMAGE_MODEL = v => { const s = String(v || "").toLowerCase(); if (!s || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(s)) return "Nano Banana 3"; if (s.includes("pro") && !s.includes("project")) return "Nano Banana Pro"; if (s.includes("2.1") || s === "nano banana" || s === "nano-banana-2" || s.includes("beluga")) return "Nano Banana 2.1"; if (s.includes("lite") || s.includes("harbor")) return "Nano Banana 2 Lite"; return "Nano Banana 3"; };
+const META_VIDEO_MODEL = v => { const s = String(v || "").toLowerCase(); return (s.includes("lite") || s.includes("fast")) ? "Veo 3.1 - Lite" : "Omni Flash 1.2"; };
 const META_IMAGE_ASPECT = v => ({ "4:5": "3:4", "2:3": "3:4", "1.91:1": "16:9", "16:9": "16:9", "9:16": "9:16", "1:1": "1:1", "3:4": "3:4", "4:3": "4:3" }[String(v || "").trim()] || "1:1");
 function deepxNext(res) {
   if (res && res.job_id && !res.action_required) res.next_step = "Poll deepx_job_status {job_id, wait_seconds:30} until done, then pass files[0].path to fb_publish media_paths / thumbnail_path or fb_publish_reel video_path.";

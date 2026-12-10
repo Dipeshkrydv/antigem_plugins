@@ -34,8 +34,87 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 VOICE_PROVIDERS: Tuple[str, ...] = (
-    "auto", "cartesia", "elevenlabs", "gemini", "google", "openai", "edge", "macos"
+    "auto", "cartesia", "elevenlabs", "gemini", "google", "openai", "edge", "macos", "custom_audio"
 )
+
+_EXPRESSION_CUE_RULES: List[Tuple[Tuple[str, ...], str]] = [
+    (("shock", "stunned", "unbelievable", "secret", "hidden", "actually", "truth", "सच", "राज", "हैरान", "चौंका", "असली"), "[shocked disbelief]"),
+    (("angry", "furious", "scam", "fraud", "betray", "trap", "रुको", "धोखा", "गुस्सा", "भड़क", "जाल"), "[sharp tense urgency]"),
+    (("sad", "lost", "ruin", "destroy", "grief", "cry", "fail", "दुखी", "बर्बाद", "डूब", "हार", "अकेला"), "[heavy sombre tone]"),
+    (("imagine", "think", "question", "why", "what if", "क्यों", "सोचो", "सवाल", "क्या"), "[deep intrigued curiosity]"),
+    (("grow", "growth", "win", "rise", "million", "billion", "crore", "power", "जीत", "करोड़", "ताकत", "बढ़"), "[rising confident emphasis]"),
+]
+
+
+def strip_expression_tags(text: str) -> str:
+    """Remove Google AI Studio style headers and inline bracketed expression cues for clean alignment."""
+    lines = []
+    for ln in str(text or "").splitlines():
+        if re.match(r"^\s*(?:Audio\s+Style\s+Direction|Style\s+Direction|Speaker\s+Style)\s*:", ln, re.IGNORECASE):
+            continue
+        lines.append(ln)
+    body = " ".join(lines)
+    body = re.sub(r"\[[^\]]{1,48}\]", " ", body)
+    return re.sub(r"\s+", " ", body).strip()
+
+
+def format_google_ai_studio_script(
+    script_text: str,
+    style_tone: str = "deep",
+    language: str = "hinglish",
+) -> Dict[str, Any]:
+    """
+    Format raw script into Google AI Studio expressive narration with:
+      - High-depth Audio Style Direction header
+      - Contextual inline emotional expression & pause cues on every beat/sentence
+      - Recommended silence removal tip for crisp pacing
+    """
+    clean_spoken = strip_expression_tags(script_text)
+    if str(style_tone or "deep").lower() in ("deep", "dramatic", "noir", "mystery"):
+        style_header = (
+            "Audio Style Direction: Deep, gravelly-warm baritone documentary narrator speaking "
+            f"in natural {language}. Pacing starts with slow magnetic intrigue, builds intense crisp contrast "
+            "during reversals, drops to an intimate near-whisper on secrets, and swells with authoritative depth on revelations."
+        )
+    else:
+        style_header = (
+            f"Audio Style Direction: Expressive, warm, articulate storyteller speaking in natural {language} "
+            "with crisp emotional contrast, lively emphasis on key words, and natural breathing rhythm."
+        )
+
+    raw_sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", clean_spoken) if s.strip()]
+    if not raw_sentences:
+        raw_sentences = [clean_spoken]
+
+    tagged_lines: List[str] = []
+    tag_count = 0
+    for idx, sent in enumerate(raw_sentences):
+        low = sent.lower()
+        chosen_tag = "[deep engaging tone]" if idx == 0 else ""
+        for kws, tag in _EXPRESSION_CUE_RULES:
+            if any(k in low for k in kws):
+                chosen_tag = tag
+                break
+        if not chosen_tag:
+            chosen_tag = "[warm authoritative cadence]" if idx % 2 == 0 else "[steady intrigued reflection]"
+        pause = " [short dramatic pause]" if (idx < len(raw_sentences) - 1 and (sent.endswith("?") or "..." in sent or idx % 3 == 0)) else ""
+        tagged_lines.append(f"{chosen_tag} {sent}{pause}".strip())
+        tag_count += 1 + (1 if pause else 0)
+
+    formatted_script = f"{style_header}\n\n" + "\n\n".join(tagged_lines)
+    return {
+        "schema": "video-project-aistudio-script/v1",
+        "style_tone": style_tone,
+        "language": language,
+        "style_header": style_header,
+        "formatted_script": formatted_script,
+        "clean_spoken_script": clean_spoken,
+        "tag_count": tag_count,
+        "silence_removal_suggestion": (
+            "Recommended: enable silence removal on the generated Google AI Studio audio "
+            "(`silenceremove` is automatic unless `--no-trim-silence` is passed) so dead-air pauses never slow scene flow."
+        ),
+    }
 
 CARTESIA_VOICES: Dict[str, Dict[str, str]] = {
     "anuj": {"id": "7e8cb11d-37af-476b-ab8f-25da99b18644", "lang": "hi", "desc": "Hindi/Hinglish documentary narrator"},
@@ -832,15 +911,19 @@ def generate_voiceover(
     provider: str = "auto",
     emotion: str = "neutral",
     align_mode: str = "auto",
+    input_audio: Optional[Path] = None,
+    trim_silence: bool = True,
 ) -> Dict[str, Any]:
     """
     Synthesize neural VO (Cartesia / ElevenLabs / Google AI Studio Gemini TTS / OpenAI / edge-tts / macOS)
-    with dead-air trim + precision word-match alignment (`plans/vo_words.json`).
+    OR ingest pre-generated Google AI Studio / custom audio (`input_audio`),
+    with optional silence removal (`trim_silence`) + precision word-match alignment (`plans/vo_words.json`).
     """
     out_mp3 = project_dir / "media" / "audio" / "voiceover.mp3"
     vo_words_path = project_dir / "plans" / "vo_words.json"
     vo_words_path.parent.mkdir(parents=True, exist_ok=True)
 
+    clean_spoken = strip_expression_tags(script_text) or script_text
     prov_req = (provider or "auto").strip().lower()
     if prov_req in ("google", "google_ai_studio", "aistudio"):
         prov_req = "gemini"
@@ -856,9 +939,27 @@ def generate_voiceover(
     provider_words: Optional[List[Dict[str, Any]]] = None
     hint_spans: List[Tuple[float, float]] = []
 
+    if input_audio is not None:
+        src_audio = Path(input_audio).expanduser().resolve()
+        if not src_audio.exists():
+            raise FileNotFoundError(f"Input voiceover audio not found: {src_audio}")
+        out_mp3.parent.mkdir(parents=True, exist_ok=True)
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if ffmpeg_bin and src_audio != out_mp3:
+            subprocess.run(
+                [ffmpeg_bin, "-y", "-i", str(src_audio), "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+        elif src_audio != out_mp3:
+            shutil.copy2(src_audio, out_mp3)
+        used_provider = "custom_audio"
+        used_model = src_audio.name
+
     if not used_provider and prov_req in ("auto", "cartesia") and cartesia_key:
         try:
-            ok, used_model = _synthesize_cartesia(script_text, out_mp3, voice, lang_code, emotion, cartesia_key)
+            ok, used_model = _synthesize_cartesia(clean_spoken, out_mp3, voice, lang_code, emotion, cartesia_key)
             if ok:
                 used_provider = "cartesia"
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -869,7 +970,7 @@ def generate_voiceover(
 
     if not used_provider and prov_req in ("auto", "elevenlabs") and eleven_key:
         try:
-            ok, used_model, provider_words = _synthesize_elevenlabs(script_text, out_mp3, voice, emotion, eleven_key)
+            ok, used_model, provider_words = _synthesize_elevenlabs(clean_spoken, out_mp3, voice, emotion, eleven_key)
             if ok:
                 used_provider = "elevenlabs"
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -880,7 +981,8 @@ def generate_voiceover(
 
     if not used_provider and prov_req in ("auto", "gemini") and gemini_key:
         try:
-            ok, used_model = _synthesize_gemini(script_text, out_mp3, voice, gemini_key)
+            tts_text = script_text if "[" in script_text else format_google_ai_studio_script(clean_spoken, language=language)["formatted_script"]
+            ok, used_model = _synthesize_gemini(tts_text, out_mp3, voice, gemini_key)
             if ok:
                 used_provider = "gemini_tts"
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -891,7 +993,7 @@ def generate_voiceover(
 
     if not used_provider and prov_req in ("auto", "openai") and openai_key:
         try:
-            ok, used_model = _synthesize_openai(script_text, out_mp3, voice, emotion, openai_key)
+            ok, used_model = _synthesize_openai(clean_spoken, out_mp3, voice, emotion, openai_key)
             if ok:
                 used_provider = "openai_tts"
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -901,17 +1003,17 @@ def generate_voiceover(
         raise RuntimeError("OPENAI_API_KEY environment variable is required when --provider openai is set.")
 
     if not used_provider and prov_req in ("auto", "edge"):
-        ok, hint_spans = _synthesize_edge(script_text, out_mp3, language)
+        ok, hint_spans = _synthesize_edge(clean_spoken, out_mp3, language)
         if ok:
             used_provider = "edge_tts"
             used_model = EDGE_VOICES.get(language, EDGE_VOICES["english"])
 
     if not used_provider:
-        used_provider = _synthesize_macos_or_silence(script_text, out_mp3, language)
+        used_provider = _synthesize_macos_or_silence(clean_spoken, out_mp3, language)
         used_model = used_provider
 
     lead_trim = 0.0
-    if used_provider != "timed_silence_placeholder":
+    if trim_silence and used_provider != "timed_silence_placeholder":
         dur, lead_trim = _trim_dead_air_inplace(out_mp3)
     else:
         dur = probe_audio_duration(out_mp3)
@@ -929,19 +1031,20 @@ def generate_voiceover(
         align_used = "elevenlabs_char_timestamps"
     else:
         words, align_used = align_words_to_audio(
-            script_text, out_mp3, dur, align_mode=align_mode, hint_spans=hint_spans or None
+            clean_spoken, out_mp3, dur, align_mode=align_mode, hint_spans=hint_spans or None
         )
 
     vo_words_path.write_text(json.dumps(words, indent=2, ensure_ascii=False), encoding="utf-8")
 
     return {
-        "schema": "deepdoc-voiceover/v3",
+        "schema": "video-project-voiceover/v3",
         "provider": used_provider,
         "provider_model": used_model or used_provider,
         "alignment_method": align_used,
         "emotion": emotion,
         "language": language,
         "voice": voice,
+        "trim_silence": bool(trim_silence),
         "audio_path": str(out_mp3),
         "vo_words_path": str(vo_words_path),
         "duration_sec": round(dur, 3),

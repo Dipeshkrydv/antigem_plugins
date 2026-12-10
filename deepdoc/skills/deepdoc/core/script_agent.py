@@ -476,8 +476,14 @@ def slice_words_zero_loss(words: List[str], target_words: int) -> List[List[str]
     chunks: List[List[str]] = []
     n = len(words)
     i = 0
-    min_w = max(2, int(round(target_words * 0.78)))
-    max_w = max(min_w + 1, int(round(target_words * 1.22)))
+    if target_words <= 1:
+        while i < n:
+            take = 2 if (i + 1 < n and len(words[i]) <= 2 and len(words[i + 1]) <= 3) else 1
+            chunks.append(words[i : i + take])
+            i += take
+        return chunks
+    min_w = max(1, int(round(target_words * 0.72)))
+    max_w = max(min_w + 1, int(round(target_words * 1.28)))
 
     while i < n:
         remaining = n - i
@@ -503,12 +509,12 @@ def slice_words_zero_loss(words: List[str], target_words: int) -> List[List[str]
 
 
 def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], clip_sec: float) -> List[List[str]]:
-    """Slice words using real VO word timestamps so beats align to COMPLETE spoken thoughts/clauses within [0.68*clip_sec, 1.38*clip_sec]."""
+    """Slice words using real VO word timestamps so beats align to COMPLETE spoken thoughts/clauses within [0.65*clip_sec, 1.38*clip_sec]."""
     chunks: List[List[str]] = []
     n = len(words)
     i = 0
-    min_d = clip_sec * 0.68
-    max_d = clip_sec * 1.38
+    min_d = max(0.30, clip_sec * 0.65)
+    max_d = max(min_d + 0.15, clip_sec * 1.38)
     total_end = float(vo_words[min(n, len(vo_words)) - 1].get("end", clip_sec))
 
     while i < n:
@@ -762,6 +768,10 @@ def detect_evidence_cutout(
         if is_anidoc_clean:
             if date_hit:
                 return make_card("era_title", clean_act.upper(), date_hit.group(0).strip().upper(), "", "anidoc_era_title", position="center")
+            if act_num == 3:
+                return make_card("corner_tag", "", clean_act.upper(), "", "anidoc_corner_tag", position="bottom_left")
+            if act_num == 5:
+                return make_card("spotlight_insight", f"ACT 0{act_num}", clean_act.upper(), "", "particle_highlight", position="bottom_center")
             return make_card("era_title", f"CHAPTER 0{act_num}", clean_act.upper(), "", "anidoc_era_title", position="center")
         return make_card("chapter_opener", f"CHAPTER 0{act_num}", clean_act.upper(), "", "chapter_card", position="top_left")
 
@@ -872,6 +882,11 @@ def run_script_agent(
     video_model: Optional[str] = None,
     visual_storyboard: Optional[Dict[str, Any]] = None,
     editorial_mode: str = "auto",
+    scene_gap: Optional[float] = None,
+    generation_pipeline: str = "image_plus_video",
+    custom_style: str = "",
+    custom_palette: str = "",
+    custom_bg: str = "",
 ) -> Dict[str, Any]:
     """Full Script & Story Production Agent: returns structured Story Bible + Zero-Loss Beat Ledger."""
     if mode not in MODE_SPECS:
@@ -887,10 +902,31 @@ def run_script_agent(
         if isinstance(sb_b, dict) and sb_b.get("beat_index") is not None:
             sb_beats_by_idx[int(sb_b["beat_index"])] = sb_b
 
+    resolved_pipeline = str(generation_pipeline or sb.get("generation_pipeline") or "image_plus_video").strip().lower()
+    is_image_only = resolved_pipeline in ("image_only", "image_to_image", "images_only", "image") or float(video_ratio) <= 0.0
+    if is_image_only:
+        resolved_pipeline = "image_only"
+        video_ratio = 0.0
+    else:
+        resolved_pipeline = "image_plus_video"
+
+    eff_gap = scene_gap if (scene_gap is not None and float(scene_gap) > 0) else (float(sb.get("scene_gap")) if sb.get("scene_gap") else None)
+
     resolved_niche = detect_niche(f"{topic} {script_text}", niche)
     niche_bible = get_niche_bible(resolved_niche)
     style_key = resolve_visual_style(visual_style)
-    style_profile = get_visual_style(style_key)
+    style_profile = get_visual_style(
+        style_key,
+        custom_style=custom_style or str(sb.get("custom_style") or ""),
+        custom_palette=custom_palette or str(sb.get("custom_palette") or ""),
+        custom_bg=custom_bg or str(sb.get("custom_bg") or ""),
+    )
+    if custom_palette or sb.get("custom_palette"):
+        pal = dict(niche_bible.get("color_palette_bible") or {})
+        cp = str(custom_palette or sb.get("custom_palette") or "").strip()
+        pal["palette_id"] = "PALETTE_USER_CUSTOM"
+        pal["palette_lock_prompt"] = f"Unified Palette [PALETTE_USER_CUSTOM]: {cp}"
+        niche_bible = {**niche_bible, "color_palette_bible": pal, "color_grade": cp}
     req_editorial = str(sb.get("editorial_mode") or editorial_mode or "auto").strip().lower()
     if req_editorial not in ("anidoc_cinema", "editorial_25d"):
         resolved_editorial = "anidoc_cinema" if resolved_niche in ("biography", "history", "crime", "geopolitics") else "editorial_25d"
@@ -907,16 +943,16 @@ def run_script_agent(
 
     spec = MODE_SPECS[mode]
     preferred_video_model = video_model or spec["video_model"]
-    clip_sec = float(spec["sec"])
+    clip_sec = float(eff_gap) if eff_gap is not None else float(spec["sec"])
     wpm = WPM_BY_LANG[language]
     if vo_words and len(vo_words) >= len(raw_words):
         vo_span = max(1.0, float(vo_words[len(raw_words) - 1].get("end", clip_sec)) - float(vo_words[0].get("start", 0.0)))
         wpm = round((len(raw_words) / vo_span) * 60.0, 1)
         word_slices = slice_words_time_synced(raw_words, vo_words, clip_sec)
+        target_words = max(1, int(round((wpm / 60.0) * clip_sec)))
     else:
-        target_words = max(4, int(round((wpm / 60.0) * clip_sec)))
+        target_words = max(1 if eff_gap is not None and eff_gap < 2.0 else 4, int(round((wpm / 60.0) * clip_sec)))
         word_slices = slice_words_zero_loss(raw_words, target_words)
-    target_words = max(4, int(round((wpm / 60.0) * clip_sec)))
     total_beats = len(word_slices)
 
     beats: List[Dict[str, Any]] = []
@@ -969,22 +1005,24 @@ def run_script_agent(
             pacing_energy = "steady_build"
             pace_mult = 1.00
 
+        min_beat_dur = max(0.35, round(clip_sec * 0.72, 3)) if clip_sec < 2.0 else 1.5
         if vo_words and word_cursor < len(vo_words):
             start_sec = float(vo_words[word_cursor].get("start", cursor_sec))
             end_idx = min(len(vo_words) - 1, word_cursor + len(w_slice) - 1)
             end_sec = float(vo_words[end_idx].get("end", start_sec + clip_sec))
-            duration_sec = max(1.5, round(end_sec - start_sec, 3))
+            duration_sec = max(min_beat_dur, round(end_sec - start_sec, 3))
         else:
             start_sec = round(cursor_sec, 3)
             ratio = max(0.82, min(1.18, (len(w_slice) / max(1, target_words)) * pace_mult))
             duration_sec = round(max(clip_sec * 0.74, min(clip_sec * 1.30, clip_sec * ratio)), 3)
             end_sec = round(start_sec + duration_sec, 3)
 
-        # Strict Repeating Hybrid Cadence: 3 Video Scenes -> 1 Natural Animated Image Scene -> Repeat (75% Video / 25% Image)
-        # Honors explicit storyboard media_role when provided; never puts lip-sync dialogue on an image beat.
+        # Hybrid Cadence OR Image-Only Mode (Image-Only keeps 100% consistent character scenes via Flow Image model)
         sb_role = str(sb_beat.get("media_role") or "").strip().lower()
         target_v_per_i = 3 if video_ratio >= 0.70 else (2 if video_ratio >= 0.58 else 1)
-        if sb_role in ("hero_video", "vzoom_image") and not (dialogue and sb_role == "vzoom_image"):
+        if is_image_only:
+            wants_video = False
+        elif sb_role in ("hero_video", "vzoom_image") and not (dialogue and sb_role == "vzoom_image"):
             wants_video = (sb_role == "hero_video")
         elif dialogue:
             wants_video = True
@@ -1004,7 +1042,7 @@ def run_script_agent(
         else:
             image_streak += 1
             videos_since_image = 0
-            deepx_model = "Nano Banana 2.1"
+            deepx_model = "Nano Banana 3"
             ext = "png"
             if mode in ("10s", "15s"):
                 motion_profile = "subbeat_punch_zoom" if prev_vzoom_motion != "subbeat_punch_zoom" else "parallax_pan_lr"
@@ -1197,6 +1235,13 @@ def run_script_agent(
         "region_lock": region,
         "era_lock": era,
         "mode": mode,
+        "generation_pipeline": resolved_pipeline,
+        "scene_gap": clip_sec,
+        "image_model_default": "Nano Banana 3",
+        "image_model_fallback_chain": ["Nano Banana 3", "Nano Banana 2.1", "Nano Banana Pro", "Nano Banana 2 Lite"],
+        "custom_style": custom_style or "",
+        "custom_palette": custom_palette or "",
+        "custom_bg": custom_bg or "",
         "language": language,
         "wpm_calibrated": wpm,
         "aspect_ratio": aspect_ratio,

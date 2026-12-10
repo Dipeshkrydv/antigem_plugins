@@ -31,16 +31,24 @@ const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
-const HELPER_VERSION = 33;
+const HELPER_VERSION = 34;
 
 return { RPC, HELPER_VERSION };
 })();
 __m['flow-client'] = (function () {
 'use strict';
 const { RPC, HELPER_VERSION } = __m['constants'];
-const IMAGE_MODELS = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-const VIDEO_MODELS = ['Omni Flash 1.2', 'Omni 1.1 Flash', 'Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality'];
-const IMAGE_KEYS = { 'Nano Banana 2.1': 'BELUGA', 'Nano Banana Pro': 'GEM_PIX_2', 'Nano Banana 2 Lite': 'HARBOR_SEAL' };
+const IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+const LIVE_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+const IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+const VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
+const LIVE_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
+const IMAGE_KEYS = {
+  'Nano Banana 3': 'BELUGA_THINKING_MED',
+  'Nano Banana 2.1': 'BELUGA',
+  'Nano Banana Pro': 'GEM_PIX_2',
+  'Nano Banana 2 Lite': 'HARBOR_SEAL'
+};
 const IMAGE_ASPECTS = { '1:1':1, '9:16':2, '16:9':3, '3:4':4, '4:3':5 };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const DOWNLOAD_CONCURRENCY = 8;
@@ -296,18 +304,19 @@ class FlowClient {
         for (const candidate of candidateModels) {
           if ((await this.js(tabId, `s.menuClick(${quoted(candidate)})`))?.ok) { clickedModel = candidate; break; }
         }
-        // Dynamic fallback: if Flow renamed the requested model label, pick the best live offered option instead of hard-failing
+        // Dynamic fallback: if Flow renamed the requested model label, pick in priority order unless auto_fallback_model=false
         if (!clickedModel) {
           const offered = (await this.js(tabId, 's.menuItems()').catch(() => [])) || [];
-          const preferred = req.video
+          const pickExact = !req.video && IMAGE_QUOTA_CHAIN.includes(req.model) && !offered.some(o => candidateModels.some(m => matches(o, m)));
+          const preferred = pickExact ? null : (req.video
             ? (offered.find(o => /omni.*1\.2/i.test(o)) || offered.find(o => /omni/i.test(o) && !/leaving/i.test(o)) || offered.find(o => /veo.*lite/i.test(o)) || offered[0])
-            : (offered.find(o => /nano banana 2\.1|nano banana/i.test(o) && !/pro/i.test(o)) || offered.find(o => /nano banana|imagen/i.test(o)) || offered[0]);
+            : (offered.find(o => /nano banana 3/i.test(o)) || offered.find(o => /nano banana 2\.1/i.test(o)) || offered.find(o => /nano banana pro/i.test(o)) || offered.find(o => /nano banana|imagen/i.test(o)) || offered[0]));
           if (preferred && (await this.js(tabId, `s.menuClick(${quoted(preferred)})`))?.ok) {
             clickedModel = preferred;
             candidateModels.push(preferred);
           } else {
             await this.js(tabId, 's.escape()').catch(() => {});
-            if (!curModel) throw new Error('Flow model unavailable: ' + req.model);
+            if (pickExact || !curModel) throw new Error('Flow model unavailable: ' + req.model);
           }
         }
         if (clickedModel) {
@@ -594,7 +603,7 @@ class FlowClient {
   }
 }
 
-return { IMAGE_MODELS, VIDEO_MODELS, DOWNLOAD_CONCURRENCY, FlowClient };
+return { IMAGE_MODELS, LIVE_IMAGE_MODELS, IMAGE_QUOTA_CHAIN, VIDEO_MODELS, LIVE_VIDEO_MODELS, DOWNLOAD_CONCURRENCY, FlowClient };
 })();
 __m['storyboard-analyzer'] = (function () {
 'use strict';
@@ -986,7 +995,7 @@ function detectProtagonistEntities(rawInput, protagonistOverride = null) {
   };
 }
 
-// Generate master reference prompt for Imagen 3 / 🍌 Nano Banana 2.1
+// Generate master reference prompt for 🍌 Nano Banana 3 / 2.1
 function generateMasterReferencePrompt(type, name, description, handle) {
   const tag = `#${handle}_reference`;
   switch (type) {
@@ -1339,7 +1348,7 @@ __m['deepx-agent'] = (function () {
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 const AGENT_MAX_PER_PART = 24;
-const AGENT_PAGE_VERSION = 18;
+const AGENT_PAGE_VERSION = 19;
 const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -1412,26 +1421,22 @@ const isBlockError = text => BLOCK_RE.test(String(text || ''));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clampPart = n => Math.max(1, Math.min(AGENT_MAX_PER_PART, Math.floor(Number(n) || AGENT_MAX_PER_PART)));
 
-const AGENT_IMAGE_MODELS = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite', 'Imagen 3'];
-const AGENT_VIDEO_MODELS = ['Omni Flash 1.2', 'Omni 1.1 Flash', 'Veo 3.1 - Quality', 'Veo 3.1 - Fast', 'Veo 3.1 - Lite'];
+const AGENT_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+const AGENT_IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+const AGENT_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
 
 function agentImageModel(value) {
   const v = String(value || '').replace(/^🍌\s*/, '').trim().toLowerCase();
-  if (!v || v.includes('2.1') || v === 'nano banana' || v === 'nano-banana-2' || v === 'imagen-3' || v === 'narwhal') return 'Nano Banana 2.1';
-  if (v.includes('pro')) return 'Nano Banana Pro';
-  if (v.includes('lite') || v === 'nano banana 2') return 'Nano Banana 2 Lite';
-  if (v.includes('imagen')) return 'Imagen 3';
+  if (!v || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(v)) return 'Nano Banana 3';
+  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(v) || (v.includes('pro') && !v.includes('project'))) return 'Nano Banana Pro';
+  if (v.includes('2.1') || v === 'nano banana' || v === 'nano-banana-2' || v === 'beluga') return 'Nano Banana 2.1';
+  if (v.includes('lite') || v === 'nano banana 2' || v === 'harbor_seal') return 'Nano Banana 2 Lite';
   return String(value).replace(/^🍌\s*/, '');
 }
 function agentVideoModel(value) {
   const v = String(value || '').trim().toLowerCase();
-  if (!v || v.includes('1.2') || v === 'omni-flash-1.2') return 'Omni Flash 1.2';
-  if (v.includes('1.1') || v === 'veo-omni') return 'Omni 1.1 Flash';
-  if (v.includes('omni')) return 'Omni Flash 1.2';
-  if (v.includes('quality')) return 'Veo 3.1 - Quality';
-  if (v.includes('fast')) return 'Veo 3.1 - Fast';
-  if (v.includes('lite')) return 'Veo 3.1 - Lite';
-  return String(value);
+  if (v.includes('lite') || v.includes('fast')) return 'Veo 3.1 - Lite';
+  return 'Omni Flash 1.2';
 }
 
 /** Split a free-text bulk request ("100 images of cars", "1 to 1000 numbers") into numbered items. */
@@ -1921,15 +1926,16 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
   };
 }
 
-return { AGENT_MAX_PER_PART, AGENT_PAGE_VERSION, AGENT_DOWNLOAD_CONCURRENCY, remodifyPromptForSafety, formatOrderlyFilename, DEFAULT_MASTER_AGENT_INSTRUCTIONS, isBlockError, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS, agentImageModel, agentVideoModel, expandBulkRequest, buildAgentParts, assignMediaToItems, createDeepXAgent };
+return { AGENT_MAX_PER_PART, AGENT_PAGE_VERSION, AGENT_DOWNLOAD_CONCURRENCY, remodifyPromptForSafety, formatOrderlyFilename, DEFAULT_MASTER_AGENT_INSTRUCTIONS, isBlockError, AGENT_IMAGE_MODELS, AGENT_IMAGE_QUOTA_CHAIN, AGENT_VIDEO_MODELS, agentImageModel, agentVideoModel, expandBulkRequest, buildAgentParts, assignMediaToItems, createDeepXAgent };
 })();
 __m['flow-workflows'] = (function () {
 'use strict';
 // Flow workflows adapted from the Chrome flow_mcp bridge. All page work uses the shared WebView APIs.
 const { analyzeAndBreakdownScript, setLocalAssetIndex } = __m['storyboard-analyzer'];
-const { IMAGE_MODELS, VIDEO_MODELS } = __m['flow-client'];
+const { IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN } = __m['flow-client'];
 const { remodifyPromptForSafety } = __m['deepx-agent'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const WORKFLOW_QUOTA_RE=/\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|returned error \[?8\b)\b|Flow model unavailable:/i;
 const handleOf=value=>String(value||'').replace(/^[@#]/,'').trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,'_');
 const safeName=value=>String(value||'output').replace(/[\\/:*?"<>|]/g,'_').replace(/^\.+/,'').slice(0,120)||'output';
 function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,awaitJobs,snapshot}) {
@@ -1967,11 +1973,19 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
     }));
   }
   const imageModel=value=>{
-    const model=String(value||'Nano Banana 2.1').replace(/^🍌\s*/,'');
-    if(['imagen-3','NARWHAL'].includes(model))return 'Nano Banana 2.1';
-    if(!IMAGE_MODELS.includes(model))throw new Error('Unsupported image model: '+model);return model;
+    const raw=String(value||'Nano Banana 3').replace(/^🍌\s*/,'').trim();
+    const low=raw.toLowerCase();
+    if(['imagen-3','narwhal','imagen 3','beluga_thinking_med','nano-banana-3','nano banana 3','banana-3','nb3'].includes(low))return 'Nano Banana 3';
+    if(['nano-banana-pro','nano banana pro','banana-pro','nb-pro','gem_pix_2'].includes(low))return 'Nano Banana Pro';
+    if(['nano-banana-2.1','nano banana 2.1','nano-banana-2','nano banana','beluga'].includes(low))return 'Nano Banana 2.1';
+    if(['nano-banana-2-lite','nano banana 2 lite','nano banana 2','harbor_seal'].includes(low))return 'Nano Banana 2 Lite';
+    if(!IMAGE_MODELS.includes(raw))throw new Error('Unsupported image model: '+raw);return raw;
   };
-  const videoModel=value=>({ 'omni-flash-1.2':'Omni Flash 1.2','omni-1.2-flash':'Omni Flash 1.2','omni-flash':'Omni Flash 1.2','omni flash 1.2':'Omni Flash 1.2','veo-omni':'Omni 1.1 Flash','omni-flash-1.1':'Omni 1.1 Flash','omni-1.1-flash':'Omni 1.1 Flash','veo-quality':'Veo 3.1 - Quality','veo-lite':'Veo 3.1 - Lite','veo-fast':'Veo 3.1 - Fast' }[value]||value||'Omni Flash 1.2');
+  const videoModel=value=>{
+    const key=String(value||'').trim().toLowerCase();
+    if(key.includes('lite')||key.includes('fast'))return 'Veo 3.1 - Lite';
+    return 'Omni Flash 1.2';
+  };
   function generation(args,video) {
     const model=video?videoModel(args.model):imageModel(args.model);
     const duration=args.duration??(model==='Omni Flash 1.2'?10:8);
@@ -1981,8 +1995,22 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
   }
   async function childGeneration(args,video,parent,budget) {
     if(budget&&(!Number.isFinite(budget.limit)||budget.limit<0))throw new Error('max_credits must be non-negative');
-    const request=generation(args,video);const child=enqueue(normalize({...request,budget},video));
-    try{return await settle(child,parent);}catch(error){error.flow_job_id=child.job_id;throw error;}
+    const request=generation(args,video);
+    const tried=new Set();
+    let activeModel=request.model;
+    while(true){
+      tried.add(activeModel);
+      const child=enqueue(normalize({...request,model:activeModel,budget},video));
+      try{return await settle(child,parent);}
+      catch(error){
+        error.flow_job_id=child.job_id;
+        const canCascade=!video&&args.auto_fallback_model!==false&&WORKFLOW_QUOTA_RE.test(error?.message||'');
+        const nextModel=canCascade?IMAGE_QUOTA_CHAIN.find(m=>!tried.has(m)):null;
+        if(!nextModel)throw error;
+        parent.stage=`${activeModel} fallback -> switching to ${nextModel}`;
+        activeModel=nextModel;
+      }
+    }
   }
   async function registerCharacter(name,id,projectId,extra={}) {
     const handle=handleOf(name);if(!handle)throw new Error('character_name is required');
@@ -2183,16 +2211,16 @@ return { createFlowWorkflows };
 })();
 __m['deepx-knowledge'] = (function () {
 'use strict';
-// DeepX Knowledge Base for Google Flow (Omni Flash 1.2, Veo 3.1 Lite & Nano Banana) - updated Nov 21 2026
+// DeepX Knowledge Base for Google Flow (Nano Banana 3, Omni Flash 1.2, Veo 3.1 Lite) - updated Dec 9 2026
 
 const FLOW_OPTIONS = {
-  // Source: Google Flow help "Learn about Google Flow models" + "Manage your credits" (checked Nov 21 2026).
+  // Active Google Flow Dec 2026 models only.
   videoModels: [
     {
       id: "omni-flash-1.2",
-      name: "⚡ Omni Flash 1.2 (Default since Nov 5 2026)",
+      name: "⚡ Omni Flash 1.2 (Default)",
       status: "current",
-      description: "Default Flow video model. Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p. Clips 3-15s (10s on the free plan). Only model that can extend videos (Omni Extend, 3-10s per extension, Google AI Plus/Pro/Ultra, web only).",
+      description: "Default Flow video model. Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p (also 1080p). Clips 3-15s (10s on free plan). Supports Omni Extend (3-10s), Ingredients, Frames, and @Voice.",
       durations: [3, 5, 8, 10, 15],
       aspectRatios: ["16:9", "9:16"],
       canExtend: true
@@ -2201,38 +2229,8 @@ const FLOW_OPTIONS = {
       id: "veo-lite",
       name: "Veo 3.1 Lite",
       status: "current",
-      description: "Fast, low-cost Veo model: 10 credits per generation (5 on Ultra). No extend support (Veo Extend retired Nov 5 2026).",
+      description: "Fast, low-cost Veo model: 10 credits per generation (5 on Ultra), 4s/6s/8s clips at 720p/1080p.",
       durations: [4, 6, 8],
-      aspectRatios: ["16:9", "9:16"],
-      canExtend: false
-    },
-    {
-      id: "veo-quality",
-      name: "Veo 3.1 Quality (retiring Dec 5 2026)",
-      status: "retiring",
-      retiresOn: "2026-12-05",
-      description: "Retires Dec 5 2026. Use Omni Flash 1.2 for new work.",
-      durations: [4, 6, 8],
-      aspectRatios: ["16:9", "9:16"],
-      canExtend: false
-    },
-    {
-      id: "veo-fast",
-      name: "Veo 3.1 Fast (retiring Dec 5 2026)",
-      status: "retiring",
-      retiresOn: "2026-12-05",
-      description: "Retires Dec 5 2026. Use Veo 3.1 Lite or Omni Flash 1.2.",
-      durations: [4, 6, 8],
-      aspectRatios: ["16:9", "9:16"],
-      canExtend: false
-    },
-    {
-      id: "veo-omni",
-      name: "Omni Flash 1.1 (retiring Dec 5 2026)",
-      status: "retiring",
-      retiresOn: "2026-12-05",
-      description: "Previous Omni Flash. Retires Dec 5 2026; DeepX maps unversioned 'omni' requests to Omni Flash 1.2.",
-      durations: [4, 6, 8, 10],
       aspectRatios: ["16:9", "9:16"],
       canExtend: false
     }
@@ -2240,38 +2238,41 @@ const FLOW_OPTIONS = {
 
   imageModels: [
     {
+      id: "🍌 Nano Banana 3",
+      internalKey: "BANANA_3",
+      name: "🍌 Nano Banana 3 (Default)",
+      status: "current",
+      description: "Flagship model launched Dec 8 2026. Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated @Style, editable SVG/PNG outputs, and hover object/layer Edit/Extract. Free: 20/day (1K). Plus/Pro: 150/day (1K), 75/day (2K). Ultra: 600/day (1K), 300/day (2K). Auto-falls back in order: Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite.",
+      outputsPerPrompt: [1, 2, 4],
+      resolutions: ["1K", "2K"],
+      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+    },
+    {
       id: "🍌 Nano Banana 2.1",
-      internalKey: "BANANA_2_1",
-      name: "🍌 Nano Banana 2.1 (Ultra Real)",
-      description: "Hyper-realistic flagship image generator with photorealistic skin textures, lighting, and cinematic grading.",
+      internalKey: "BELUGA",
+      name: "🍌 Nano Banana 2.1 (Quota Fallback #1)",
+      status: "current",
+      description: "High-detail model; first automatic fallback when Nano Banana 3 hits daily quota.",
       outputsPerPrompt: [1, 2, 4],
       aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
     },
     {
       id: "🍌 Nano Banana Pro",
-      internalKey: "BANANA_PRO",
-      name: "🍌 Nano Banana Pro",
-      description: "Professional creative studio model with high dynamic range and fine artistic styling.",
+      internalKey: "GEM_PIX_2",
+      name: "🍌 Nano Banana Pro (Quota Fallback #2)",
+      status: "current",
+      description: "Pro-tier image model; second automatic fallback when Nano Banana 3 & 2.1 hit quota.",
       outputsPerPrompt: [1, 2, 4],
       aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
     },
     {
       id: "🍌 Nano Banana 2 Lite",
       internalKey: "HARBOR_SEAL",
-      name: "🍌 Nano Banana 2 Lite (free default)",
+      name: "🍌 Nano Banana 2 Lite (Free / Quota Fallback #3)",
       status: "current",
-      description: "Default image model available at no charge. Fastest and cheapest.",
+      description: "Fastest low-cost model and final automatic fallback when Nano Banana 3 / 2.1 / Pro quota limits are reached.",
       outputsPerPrompt: [1, 2, 4],
       aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
-    },
-    {
-      id: "imagen-3",
-      internalKey: "NARWHAL",
-      name: "Imagen 3 (legacy, not in Flow's Nov 2026 model list)",
-      status: "legacy",
-      description: "Legacy model alias; routed to Nano Banana 2.1 in Standard Mode.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4", "2:3", "3:2"]
     }
   ],
 
@@ -2348,17 +2349,19 @@ const FLOW_OPTIONS = {
 };
 
 function getDeepXKnowledgeMarkdown() {
-  return `# DeepX Knowledge Base: Google Flow (Omni Flash 1.2, Veo 3.1 Lite & Nano Banana)
+  return `# DeepX Knowledge Base: Google Flow (Nano Banana 3, Omni Flash 1.2 & Veo 3.1 Lite)
 
-## Available Video Models (Nov 2026)
-- **omni-flash-1.2** (Omni Flash 1.2, default since Nov 5 2026): Multimodal video + audio, 3–15s (10s on free plan). Only model supporting video extension (**Omni Extend**, 3–10s per extension, Google AI Plus/Pro/Ultra, web only).
-- **veo-lite** (Veo 3.1 Lite): Ultra-fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s. Does NOT support Extend.
-- **veo-quality / veo-fast / omni-flash-1.1**: Retiring Dec 5 2026 — prefer Omni Flash 1.2 or Veo 3.1 Lite for new work.
+## Active Video Models (Dec 2026)
+- **omni-flash-1.2** (Omni Flash 1.2, default): Multimodal video + audio, 3–15s (10s on free plan), 360p (1 credit/s) / 720p (3 credits/s) / 1080p, \`@Voice\`, Ingredients & Frames. Only model supporting video extension (**Omni Extend**, 3–10s per extension, Google AI Plus/Pro/Ultra, web only).
+- **veo-lite** (Veo 3.1 Lite): Fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s at 720p/1080p.
 
-## Image Generation
-- **Nano Banana 2 Lite**: Default free image model (0 credits).
-- **Nano Banana 2.1**: Standard flagship model (ultrareal details, 1x to 4x outputs).
-- **Nano Banana Pro**: Pro / Ultra studio model.
+## Image Generation & Quota Fallback Chain (Dec 8 2026)
+- **Nano Banana 3** *(Default since Dec 8 2026)*: Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated \`@Style\`, editable SVG/transparent PNG, hover object/layer Edit/Extract. Free 20/day (1K); Plus/Pro 150/day (1K), 75/day (2K); Ultra 600/day (1K), 300/day (2K).
+- **Automatic Quota Fallback**: \`Nano Banana 3\` -> \`Nano Banana 2.1\` -> \`Nano Banana Pro\` -> \`Nano Banana 2 Lite\`.
+
+## Dec 8 2026 UI & Mobile Fixes
+- Standard upload supports \`Add (+)\` / \`Add ingredients\` -> \`Upload media\` / \`Images\` inside Angular Material overlay portals (\`[role="menu"]\`, \`[role="listbox"]\`, \`[role="dialog"]\`, \`.cdk-overlay-container\`) with icon-stripped labels, dynamic \`<input type="file">\` capture, and \`DragEvent\` fallback.
+- Prompt / Generate automation supports centered full-screen Flow Agent layout, excludes Nano Banana 3 tile hover edit/extract bars, and handles desktop, mobile (\`<=640px\`), and desktop-in-phone touch viewports with center-scrolled buttons and pointer+mouse+click dispatch.
 
 ## Video & Image Modes
 1. **textToVideo**: Text prompt -> video.
@@ -2370,10 +2373,10 @@ function getDeepXKnowledgeMarkdown() {
 
 ## Character Generation & Studio (@mentions)
 DeepX directly automates Google Flow's native Character Studio (\`/project/<id>/character\`):
-- **deepx_generate_character**: Takes \`character_name\` and \`prompt\` to generate character candidate cards in Flow's Character Studio using \`🍌 Nano Banana 2.1\` or \`Imagen 3\`, assign the official character handle (e.g. \`rohan_student\`), and save the character into the project library.
+- **deepx_generate_character**: Takes \`character_name\` and \`prompt\` to generate character candidate cards in Flow's Character Studio using \`🍌 Nano Banana 3\` or \`🍌 Nano Banana 2.1\`, assign the official character handle (e.g. \`rohan_student\`), and save the character into the project library.
 - **deepx_upload_character**: Uploads a local image file and registers it as a named character (supports \`auto_attach\`).
 - **Reference in Prompts**: Once saved, reference characters using \`@character_name\` in subsequent image and video prompts (e.g. \`"@rohan_student studying at night with desk lamp"\`). DeepX automatically binds the character asset during generation.
-- **Safe Mode Routing**: When generating character images or portraits, always use \`mode: "textToImage"\` and image models (\`🍌 Nano Banana 2.1\` or \`Nano Banana 2 Lite\`). DeepX guards against accidental video generation.
+- **Safe Mode Routing**: When generating character images or portraits, always use \`mode: "textToImage"\` and image models (\`🍌 Nano Banana 3\`, \`🍌 Nano Banana 2.1\`, \`🍌 Nano Banana Pro\`, or \`Nano Banana 2 Lite\`). DeepX guards against accidental video generation.
 
 ## Storytelling Concatenation (isConcat)
 When \`isConcat: true\` is used during \`deepx_batch_generate\`, DeepX captures the ending frame of video \`N\` and supplies it as the \`start_frame\` (or Ingredients frame + preserved user references) for video \`N+1\`, ensuring seamless continuity across scenes.
@@ -2381,12 +2384,10 @@ When \`isConcat: true\` is used during \`deepx_batch_generate\`, DeepX captures 
 ## Google Flow Agent Mode Policy, Credit Economics & Autopilot Architecture
 Google Flow Agent Mode allows users to submit complete multi-scene concepts and storyboards in a single shot. DeepX gives you 100% autonomous autopilot control over the Agent:
 
-### 1. Credit Economics & Model Costs (Google help pages, Nov 2026)
-- **⚡ Omni Flash 1.2 (default since Nov 5 2026)**: Per-second billing, **3 credits/s at 720p**, **1 credit/s at 360p**. Clips 3–15s (10s on free plan). Omni Extend: 3–10s per extension at the same per-second rate, paid plans only.
-- **Veo 3.1 Lite**: **10 credits** per generation (**5** on Ultra). No extend.
-- **Veo 3.1 Fast, Veo 3.1 Quality, Omni Flash 1.1**: Retire **Dec 5 2026**. Do not pick them for new work.
-- **Veo Extend**: Retired **Nov 5 2026**. Extending requires Omni Flash 1.2 + Google AI Plus/Pro/Ultra. For older Veo clips, use \`flow_extract_frame\` + \`flow_generate_video\` with \`start_frame\`.
-- **🍌 Nano Banana 2 Lite**: Default free image model. **🍌 Nano Banana 2.1**: Standard model. **🍌 Nano Banana Pro**: Default for Ultra.
+### 1. Credit Economics & Model Costs (Google Flow Dec 2026)
+- **⚡ Omni Flash 1.2 (default)**: Per-second billing, **3 credits/s at 720p**, **1 credit/s at 360p**. Clips 3–15s (10s on free plan). Supports Omni Extend (3–10s per extension, paid plans only) or \`flow_extract_frame\` + \`flow_generate_video\` with \`start_frame\`.
+- **Veo 3.1 Lite**: **10 credits** per generation (**5** on Ultra), 4s/6s/8s clips.
+- **🍌 Nano Banana 3**: Default flagship image model (auto quota fallback -> \`🍌 Nano Banana 2.1\` -> \`🍌 Nano Banana Pro\` -> \`🍌 Nano Banana 2 Lite\`).
 - Image cost scales with outputs (\`x1\` is cheapest/fastest). Daily free allowance: 50 credits/day. Plus 200/month, Pro 1,000, Ultra 10,000 / 25,000.
 
 ### 2. Autopilot Mode & Zero-Approval Policy
@@ -2400,7 +2401,7 @@ DeepX eliminates these pauses with a 2-tier defense:
 ### 3. Media Type & Model Selection in Agent Mode
 Agent Mode is not limited to a single model. DeepX allows programmatic control over:
 - **Video generation** section: default orientation (landscape/portrait), number of outputs, video model (Omni Flash 1.2 or Veo 3.1 Lite).
-- **Image generation** section: default aspect ratio, number of outputs, image model (🍌 Nano Banana 2.1, 🍌 Nano Banana Pro, 🍌 Nano Banana 2 Lite).
+- **Image generation** section: default aspect ratio, number of outputs, image model (🍌 Nano Banana 3, 🍌 Nano Banana 2.1, 🍌 Nano Banana Pro, 🍌 Nano Banana 2 Lite).
 - Configure via \`deepx_flow_agent_configure\`.
 
 ### Agent UI locations (Google help "Use the Google Flow Agent", Nov 2026)
@@ -2477,7 +2478,7 @@ Flow Agent supports persistent project guidelines:
 When a user pastes ANY raw input (rough prompt, full story, bullet points, Hindi / multilingual script, or commercial brief):
 - **deepx_analyze_and_breakdown_script**: Automatically decomposes raw text into an advanced cinematic multi-scene storyboard (#scene_01, #scene_02).
 - **Universal Entity Isolation**: Detects vehicles (@tesla_roadster), animals (@golden_tiger), characters (@samurai_kaito, @rohan), and hero products (@auraring).
-- **Master Reference Ingestion**: Generates master reference prompts for Imagen 3 / 🍌 Nano Banana 2.1 or uploads local assets from \`assets/\`.
+- **Master Reference Ingestion**: Generates master reference prompts for 🍌 Nano Banana 3 / 🍌 Nano Banana 2.1 or uploads local assets from \`assets/\`.
 - **Autonomous Production**: Feeds the resulting script to \`deepx_rapid_storyboard_autopilot\` for instant back-to-back video rendering, terminal frame grabbing, reference binding, and auto-download.
 `;
 }
@@ -2491,43 +2492,57 @@ __m['deepx-core'] = (function () {
 // trusted Android touch, request guard, job polling). Agent Mode is the DeepX engine
 // (deepx-agent.js / deepx-agent-page.js). When Google Flow rejects standard generation with
 // an "unusual activity / extension / captcha" block, prompts are re-sent through Agent Mode.
-const { FlowClient, IMAGE_MODELS, VIDEO_MODELS } = __m['flow-client'];
+const { FlowClient, IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN } = __m['flow-client'];
 const { RPC } = __m['constants'];
 const { createFlowWorkflows } = __m['flow-workflows'];
 const { getDeepXKnowledgeMarkdown } = __m['deepx-knowledge'];
 const { analyzeAndBreakdownScript, detectProtagonistEntities, setLocalAssetIndex } = __m['storyboard-analyzer'];
-const { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, remodifyPromptForSafety, DEFAULT_MASTER_AGENT_INSTRUCTIONS, AGENT_MAX_PER_PART, agentImageModel, agentVideoModel, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS } = __m['deepx-agent'];
+const { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, remodifyPromptForSafety, formatOrderlyFilename, DEFAULT_MASTER_AGENT_INSTRUCTIONS, AGENT_MAX_PER_PART, agentImageModel, agentVideoModel, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS } = __m['deepx-agent'];
 // Shared by every plugin that embeds DeepX (deepx-google-flow, 2d-video-editing-studio, facebook-automation).
 let PLUGIN_ID = "deepx-google-flow";
-let PLUGIN_VERSION = "1.2.6";
+let PLUGIN_VERSION = "1.2.8";
 function configureDeepX({ pluginId, version } = {}) { if (pluginId) PLUGIN_ID = pluginId; if (version) PLUGIN_VERSION = version; }
 
 const MODEL_ALIASES = {
-  'imagen-3': 'Nano Banana 2.1',
-  'imagen3': 'Nano Banana 2.1',
+  'gemini-nano-banana-3': 'Nano Banana 3',
+  'nano-banana-3': 'Nano Banana 3',
+  'nano banana 3': 'Nano Banana 3',
+  'banana-3': 'Nano Banana 3',
+  'nb3': 'Nano Banana 3',
+  'beluga_thinking_med': 'Nano Banana 3',
+  'gemini-nano-banana-2.1': 'Nano Banana 2.1',
+  'beluga': 'Nano Banana 2.1',
+  'imagen-3': 'Nano Banana 3',
+  'imagen3': 'Nano Banana 3',
+  'imagen 3': 'Nano Banana 3',
+  'narwhal': 'Nano Banana 3',
   'nano-banana-2': 'Nano Banana 2.1',
   'nano-banana-2.1': 'Nano Banana 2.1',
   'nano banana 2': 'Nano Banana 2.1',
   'nano-banana-pro': 'Nano Banana Pro',
   'nano banana pro': 'Nano Banana Pro',
+  'nb-pro': 'Nano Banana Pro',
+  'gem_pix_2': 'Nano Banana Pro',
   'nano-banana-lite': 'Nano Banana 2 Lite',
   'nano-banana-2-lite': 'Nano Banana 2 Lite',
   'nano banana 2 lite': 'Nano Banana 2 Lite',
+  'harbor_seal': 'Nano Banana 2 Lite',
   'omni-flash-1.2': 'Omni Flash 1.2',
   'omni-1.2-flash': 'Omni Flash 1.2',
   'omni flash 1.2': 'Omni Flash 1.2',
   'omni-flash': 'Omni Flash 1.2',
   'omni flash': 'Omni Flash 1.2',
-  'omni-flash-1.1': 'Omni 1.1 Flash',
-  'omni-1.1-flash': 'Omni 1.1 Flash',
-  'omni 1.1 flash': 'Omni 1.1 Flash',
-  'veo-omni': 'Omni 1.1 Flash',
-  'veo-3.1-fast': 'Veo 3.1 - Fast',
-  'veo-fast': 'Veo 3.1 - Fast',
+  'macaron_cookie': 'Omni Flash 1.2',
+  'omni-flash-1.1': 'Omni Flash 1.2',
+  'omni-1.1-flash': 'Omni Flash 1.2',
+  'omni 1.1 flash': 'Omni Flash 1.2',
+  'veo-omni': 'Omni Flash 1.2',
+  'veo-3.1-fast': 'Veo 3.1 - Lite',
+  'veo-fast': 'Veo 3.1 - Lite',
   'veo-3.1-lite': 'Veo 3.1 - Lite',
   'veo-lite': 'Veo 3.1 - Lite',
-  'veo-3.1-quality': 'Veo 3.1 - Quality',
-  'veo-quality': 'Veo 3.1 - Quality'
+  'veo-3.1-quality': 'Omni Flash 1.2',
+  'veo-quality': 'Omni Flash 1.2'
 };
 
 const VALID_VIDEO_RESOLUTIONS = new Set(['360p', '720p', '1080p', '2k', '4k', 'high', 'medium', 'low']);
@@ -2561,14 +2576,12 @@ function request(args, video) {
   const count = args.count ?? 1; if(!Number.isInteger(count)||count<1||count>4)throw new Error('count must be 1–4; use items for different prompts');
   const references = args.references || []; if(!Array.isArray(references)||references.some(x=>typeof x!=='string'||!x.trim()))throw new Error('references must contain image ids or paths');
   if(args.end_frame&&!args.start_frame)throw new Error('end_frame requires start_frame'); if(video&&references.length&&args.start_frame)throw new Error('Use ingredients or start/end frames, not both');
-  if(video&&references.length&&model.includes('Quality'))throw new Error('Veo Quality does not support ingredients');
   const defaultDur = model === 'Omni Flash 1.2' ? 10 : 8;
   const duration = args.duration != null ? Number(args.duration) : defaultDur;
   const resolution = normResolution(args.resolution);
   if (video && !VALID_VIDEO_RESOLUTIONS.has(String(resolution).toLowerCase())) throw new Error('Unsupported video resolution: ' + resolution);
   if (video && model === 'Omni Flash 1.2' && (!Number.isInteger(duration) || duration < 3 || duration > 15)) throw new Error('Omni Flash 1.2 supports 3–15 seconds');
-  if (video && model === 'Omni 1.1 Flash' && ![4, 5, 6, 8, 10].includes(duration)) throw new Error('Omni 1.1 Flash supports 4, 5, 6, 8, or 10 seconds');
-  if (video && !model.includes('Omni') && ![4, 5, 6, 8].includes(duration)) throw new Error('Veo generation supports 4, 6, or 8 seconds');
+  if (video && !model.includes('Omni') && ![4, 5, 6, 8].includes(duration)) throw new Error('Veo 3.1 Lite supports 4, 6, or 8 seconds');
   if(args.seed!=null)throw new Error('seed cannot be selected by the current Flow website UI');
   return {...args,prompt,video,model,aspect,count,references,duration,resolution};
 }
@@ -2713,9 +2726,29 @@ async function collectItems(args) {
   return { items: [] };
 }
 
-const STD_IMAGE = v => { const s = String(v || '').replace(/^🍌\s*/, '').toLowerCase(); if (s.includes('pro')) return 'Nano Banana Pro'; if (s.includes('lite') || s === 'nano banana 2') return 'Nano Banana 2 Lite'; return 'Nano Banana 2.1'; };
-const STD_VIDEO = v => { const s = String(v || '').toLowerCase(); if (s.includes('quality')) return 'Veo 3.1 - Quality'; if (s.includes('fast')) return 'Veo 3.1 - Fast'; if (s.includes('lite')) return 'Veo 3.1 - Lite'; if (s.includes('1.1') || s === 'veo-omni') return 'Omni 1.1 Flash'; return 'Omni Flash 1.2'; };
+const STD_IMAGE = v => {
+  const s = String(v || '').replace(/^🍌\s*/, '').trim().toLowerCase();
+  if (!s || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(s)) return 'Nano Banana 3';
+  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(s) || (s.includes('pro') && !s.includes('project'))) return 'Nano Banana Pro';
+  if (s.includes('2.1') || s === 'nano banana' || s === 'nano-banana-2' || s === 'beluga') return 'Nano Banana 2.1';
+  if (s.includes('lite') || s === 'nano banana 2' || s === 'harbor_seal') return 'Nano Banana 2 Lite';
+  return 'Nano Banana 3';
+};
+const STD_VIDEO = v => {
+  const s = String(v || '').trim().toLowerCase();
+  if (s.includes('lite') || s.includes('fast')) return 'Veo 3.1 - Lite';
+  return 'Omni Flash 1.2';
+};
 const SAFETY_ERR_RE = /safety|policy|violat|prohibited|sensitive|inappropriate|guideline|harmful|nsfw|content moderation|prompt.*(?:flag|reject)/i;
+const QUOTA_ERR_RE = /\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|returned error \[?8\b)\b/i;
+const nextQuotaFallbackModel = (current, exhaustedSet) => {
+  const idx = IMAGE_QUOTA_CHAIN.indexOf(current);
+  const start = idx >= 0 ? idx + 1 : 0;
+  for (let k = start; k < IMAGE_QUOTA_CHAIN.length; k++) {
+    if (!exhaustedSet?.has(IMAGE_QUOTA_CHAIN[k])) return IMAGE_QUOTA_CHAIN[k];
+  }
+  return null;
+};
 
 function standardRequest(args, prompt, media) {
   const video = media === 'video';
@@ -2864,6 +2897,10 @@ function runStandard(args, items, media) {
     await client.begin(tabId);
     let blockReason = null;
     const children = [];
+    const exhaustedModels = new Set();
+    let activeImageModel = media === 'image' ? STD_IMAGE(args.image_model || args.model) : null;
+    parent.active_image_model = activeImageModel;
+    parent.model_fallbacks = [];
     // First block: stop every prompt that has not been sent yet; the switch happens once in-flight ones settle.
     const onBlock = reason => {
       if (blockReason || !parent.auto_fallback) return;
@@ -2880,16 +2917,63 @@ function runStandard(args, items, media) {
       parent.scenes[i].media_ids = c.media_ids || [];
       parent.scenes[i].files = orderlyFiles;
     };
+    const isQuotaFailure = async (errMsg) => {
+      if (QUOTA_ERR_RE.test(errMsg || '')) return true;
+      return !!(await client.js(tabId, 's.detectQuotaNotice?.().quota_hit').catch(() => false));
+    };
+    const isModelUnavailable = (errMsg) => /Flow model unavailable:/i.test(errMsg || '');
+    const runQuotaCascade = async (i, failedModel, origErr) => {
+      if (media !== 'image' || parent.abort.signal.aborted || args.auto_fallback_model === false) return { handled: false };
+      exhaustedModels.add(failedModel);
+      let nextModel = nextQuotaFallbackModel(failedModel, exhaustedModels);
+      while (nextModel && !parent.abort.signal.aborted) {
+        activeImageModel = nextModel;
+        parent.active_image_model = activeImageModel;
+        parent.model_fallbacks.push({ scene: i + 1, from: failedModel, to: nextModel, reason: String(origErr || 'quota').slice(0, 160) });
+        parent.scenes[i].stage = `switching from ${failedModel} -> ${nextModel}`;
+        parent.stage = `switching from ${failedModel} -> ${nextModel}`;
+        const fbReq = standardRequest({ ...args, image_model: nextModel, model: nextModel }, items[i], media);
+        const fc = enqueue(fbReq);
+        children[i] = fc;
+        parent.child_job_ids.push(fc.job_id);
+        parent.scenes[i].job_id = fc.job_id;
+        await fc.completion.catch(() => {});
+        if (fc.status === 'done') {
+          parent.scenes[i].quota_fallback = nextModel;
+          parent.scenes[i].error = null;
+          await attachDone(fc, i);
+          return { handled: true };
+        }
+        parent.scenes[i].error = fc.error || origErr;
+        const canContinue = (await isQuotaFailure(fc.error)) || isModelUnavailable(fc.error);
+        if (!canContinue && await looksBlocked(fc.error, tabId, mark)) {
+          onBlock(fc.error);
+          return { handled: true };
+        }
+        if (!canContinue) return { handled: false };
+        exhaustedModels.add(nextModel);
+        failedModel = nextModel;
+        nextModel = nextQuotaFallbackModel(nextModel, exhaustedModels);
+      }
+      return { handled: false };
+    };
     try {
       const donePromises = reqs.map((r, i) => {
         if (parent.abort.signal.aborted) return Promise.resolve();
-        const c = enqueue(r); children[i] = c; parent.child_job_ids.push(c.job_id); parent.scenes[i].job_id = c.job_id;
+        const initialReq = (media === 'image' && activeImageModel && exhaustedModels.size > 0 && r.model !== activeImageModel)
+          ? standardRequest({ ...args, image_model: activeImageModel, model: activeImageModel }, items[i], media)
+          : r;
+        const c = enqueue(initialReq); children[i] = c; parent.child_job_ids.push(c.job_id); parent.scenes[i].job_id = c.job_id;
         return c.completion.then(async () => {
           if (c.status === 'done') {
             await attachDone(c, i);
           } else if (c.status === 'failed') {
+            parent.scenes[i].error = c.error;
+            if (media === 'image' && ((await isQuotaFailure(c.error)) || isModelUnavailable(c.error))) {
+              const fb = await runQuotaCascade(i, initialReq.model, c.error);
+              if (fb.handled) return;
+            }
             if (await looksBlocked(c.error, tabId, mark)) {
-              parent.scenes[i].error = c.error;
               onBlock(c.error);
               return;
             }
@@ -2897,7 +2981,7 @@ function runStandard(args, items, media) {
               const safePrompt = remodifyPromptForSafety(items[i]);
               if (safePrompt && safePrompt !== items[i]) {
                 parent.scenes[i].stage = 'retrying with safety-healed prompt';
-                const retryReq = standardRequest(args, safePrompt, media);
+                const retryReq = standardRequest({ ...args, ...(activeImageModel ? { image_model: activeImageModel, model: activeImageModel } : {}) }, safePrompt, media);
                 const rc = enqueue(retryReq);
                 children[i] = rc;
                 parent.child_job_ids.push(rc.job_id);
@@ -2913,7 +2997,6 @@ function runStandard(args, items, media) {
                 return;
               }
             }
-            parent.scenes[i].error = c.error;
           }
         }).catch(() => {});
       });
@@ -3153,10 +3236,42 @@ async function execute(tool, args = {}) {
     case 'deepx_reload_tab': { const tabId = await client.tab(); await chrome.tabs.reload(tabId); client.readyTab = null; return { reloaded: true, tabId }; }
     case 'deepx_doctor': {
       const out = { plugin: PLUGIN_ID, version: PLUGIN_VERSION, apis: { antigem: !!chrome.antigem, automation: !!chrome.antigem?.automation, scripting: !!chrome.scripting, debugger: !!chrome.debugger } };
-      try { const tabId = await client.tab(); out.tab_id = tabId; out.ui = await client.js(tabId, 's.ui()'); out.agent = await agent.page(tabId, 'status'); out.block_notices = (await agent.blockScan(tabId, { texts: [] }))?.all || []; } catch (e) { out.error = e.message; }
+      try {
+        const tabId = await client.tab();
+        out.tab_id = tabId;
+        out.ui = await client.js(tabId, 's.ui()');
+        out.viewport = await client.js(tabId, 's.viewportProfile?.()').catch(() => null);
+        out.quota_notice = await client.js(tabId, 's.detectQuotaNotice?.()').catch(() => null);
+        out.agent = await agent.page(tabId, 'status');
+        out.block_notices = (await agent.blockScan(tabId, { texts: [] }))?.all || [];
+      } catch (e) { out.error = e.message; }
       out.standard_mode_blocked_recently = recentlyBlocked() ? lastBlock : null;
       out.jobs = { total: jobs.size, running: [...jobs.values()].filter(j => j.status === 'running').map(j => ({ job_id: j.job_id, kind: j.kind || j.type, stage: j.stage })) };
       return out;
+    }
+    case 'flow_get_ui_diagnostics':
+    case 'flow_highlight_controls': {
+      const tabId = await client.tab();
+      const highlight = tool === 'flow_highlight_controls' || args.highlight === true;
+      const diag = await client.js(tabId, '({ ui: s.ui(), viewport: s.viewportProfile?.(), quota: s.detectQuotaNotice?.(), submit: s.submitInfo?.() })').catch(e => ({ error: e.message }));
+      const agentDiag = highlight ? await agent.page(tabId, 'highlightControls', Number(args.duration_ms) || 3000).catch(() => null) : await agent.page(tabId, 'status').catch(() => null);
+      return { plugin: PLUGIN_ID, version: PLUGIN_VERSION, tab_id: tabId, ...diag, agent: agentDiag };
+    }
+    case 'flow_report_quota_and_fallback':
+    case 'deepx_model_status': {
+      const current = args.model ? STD_IMAGE(args.model) : null;
+      const exhausted = new Set((args.exhausted_models || []).map(STD_IMAGE));
+      if (current) exhausted.add(current);
+      const next = current ? IMAGE_QUOTA_CHAIN.find(m => !exhausted.has(m)) || null : IMAGE_QUOTA_CHAIN[0];
+      return {
+        current_date_utc: new Date().toISOString(),
+        default_image_model: 'Nano Banana 3',
+        default_video_model: 'Omni Flash 1.2',
+        image_models: IMAGE_MODELS,
+        video_models: ['Omni Flash 1.2', 'Veo 3.1 - Lite'],
+        quota_fallback_chain: IMAGE_QUOTA_CHAIN,
+        recommended_next_model: next
+      };
     }
     case 'deepx_get_master_instructions': return { title: 'DeepX Master Autopilot Director', instructions: DEFAULT_MASTER_AGENT_INSTRUCTIONS };
     case 'deepx_detect_entities': return detectProtagonistEntities(args.raw_input || args.script_text || '', args.protagonist_override || null);

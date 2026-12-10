@@ -1,35 +1,38 @@
 # GOOGLE FLOW & DEEPX MCP PIPELINE (DEEPDOC WORKFLOW)
 
-Every tool name, parameter key, model name, and execution rule below uses the `deepx-google-flow` MCP (`deepx_*` / `flow_*` tools). **Never guess or invent tool names.**
+Every tool name, parameter key, model name, and execution rule below invokes the **`extension_deepx-google-flow`** AntiGem MCP server via `call_mcp_tool` (`deepx_*` / `flow_*` tools). **Never guess or invent tool names, and never tell users to open Flow manually.**
 
 ---
 
-## 1. Verified Google Flow Model Registry
+## 1. Verified Google Flow Model Registry & Quota Fallback
 
 | Category | Exact Verified Model Name | Duration / Resolution | Best DeepDoc Role |
 | :--- | :--- | :--- | :--- |
-| **Image Model (Default)** | `Nano Banana 2.1` | `16:9` / `9:16` | High-detail 2D/2.5D keyframes for Smooth V-Zoom beats, maps, documents, environment anchors |
-| **Image Model (Hero/Thumb)** | `Nano Banana Pro` | `16:9` / `9:16` | Permanent Character Bible turnaround sheets (`CHAR_01..N`) & high-CTR YouTube thumbnails |
-| **Image Model (Fast)** | `Nano Banana 2 Lite` | `16:9` / `9:16` | Rapid storyboard drafts & exploratory concept tests |
-| **Video Model (Primary)** | `Omni Flash 1.2` | `3s` / `4s` / `10s` / `15s`, `360p` / `720p` | **Primary DeepDoc video engine** — fast, crisp, exact 3s–15s documentary scenes & photorealistic commercial ad clips (with Extend) |
-| **Video Model (Low-Cost B-Roll)** | `Veo 3.1 - Lite` | `4s` / `6s` / `8s`, `720p` | Low-cost ambient motion B-roll (clouds, traffic, water, lights). *Note: Omni 1.1 Flash & Veo 3.1 Fast/Quality retire Dec 5 2026.* |
+| **Image Model (Default)** | `Nano Banana 3` | `16:9` / `9:16` / `1:1` / `4:3` / `3:4` | **Flagship default** for `STYLE_REF_01`, `CHAR_XX` / `LOC_XX` masters, `Image-Only` scenes, and Smooth V-Zoom keyframes |
+| **Image Quota Fallback #1** | `Nano Banana 2.1` | `16:9` / `9:16` | Automatic first quota fallback if `Nano Banana 3` hits daily/rate quota |
+| **Image Quota Fallback #2** | `Nano Banana Pro` | `16:9` / `9:16` | Automatic second quota fallback (`GEM_PIX_2`) |
+| **Image Quota Fallback #3** | `Nano Banana 2 Lite` | `16:9` / `9:16` | Fast low-cost / final free quota fallback (`HARBOR_SEAL`) |
+| **Video Model (Primary)** | `Omni Flash 1.2` | `3s`–`15s`, `360p` / `720p` / `1080p` | **Primary DeepDoc video engine** (ingredients, start/end frames, Omni Extend) |
+| **Video Model (Low-Cost B-Roll)** | `Veo 3.1 - Lite` | `4s` / `6s` / `8s`, `720p` / `1080p` | Low-cost ambient motion B-roll |
+
+**Orderly Automatic Quota Cascade**: `Nano Banana 3` -> `Nano Banana 2.1` -> `Nano Banana Pro` -> `Nano Banana 2 Lite` (pass `auto_fallback_model: true` and query `deepx_model_status` / `flow_report_quota_and_fallback`).
 
 ---
 
-## 2. Exact Verified MCP Tool Mapping (End-to-End Stage Order)
+## 2. Exact Verified MCP Tool Mapping (`extension_deepx-google-flow`)
 
-### Step A — Check Login & Active Options
+### Step A — Check Login & Model Status
 ```json
-// Tool: deepx_check_login
+// Tool: deepx_check_login (extension_deepx-google-flow)
 {}
 
-// Tool: deepx_get_options
+// Tool: deepx_model_status (extension_deepx-google-flow)
 {}
 ```
 - If `logged_in: false` → stop immediately and tell the user to sign in once inside the AntiGem Google Flow browser tab.
 
-### Step B — Lock Permanent Character Bible (`CHAR_01..N`)
-Use `deepx_auto_character_pipeline` to generate all recurring character turnaround sheets (`Nano Banana Pro`) and register them in the Google Flow project library:
+### Step B — Lock Permanent Character & Location Bible (`CHAR_01..N`, `LOC_01..N`)
+Use `deepx_auto_character_pipeline` / `deepx_generate` (`Nano Banana 3`) to generate all recurring character turnaround sheets and location plates and register them in the Google Flow project library:
 ```json
 // Tool: deepx_auto_character_pipeline
 {
@@ -64,7 +67,8 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
   "generation_mode": "agent",
   "media_type": "video",
   "video_model": "Omni Flash 1.2",
-  "image_model": "Nano Banana 2.1",
+  "image_model": "Nano Banana 3",
+  "auto_fallback_model": true,
   "aspect_ratio": "16:9",
   "duration": "4s",
   "max_per_part": 24,
@@ -84,7 +88,7 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
 - Direct Agent Mode controls if manual tuning is needed:
   - `deepx_flow_agent_status`
   - `deepx_flow_agent_toggle` (`{ "active": true }`)
-  - `deepx_flow_agent_configure` (`{ "autopilot": true, "media_type": "video", "video_model": "Omni 1.1 Flash", "image_model": "Nano Banana 2.1", "aspect_ratio": "16:9", "quality": "720p" }`)
+  - `deepx_flow_agent_configure` (`{ "autopilot": true, "media_type": "video", "video_model": "Omni Flash 1.2", "image_model": "Nano Banana 3", "aspect_ratio": "16:9", "quality": "720p" }`)
   - `deepx_flow_agent_batch_queue`
 
 #### Option 2: Standard Mode (`generation_mode: "standard"`, Exact Per-Beat Control)
@@ -93,7 +97,8 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
 {
   "generation_mode": "standard",
   "media_type": "image",
-  "image_model": "Nano Banana 2.1",
+  "image_model": "Nano Banana 3",
+  "auto_fallback_model": true,
   "aspect_ratio": "16:9",
   "count": 1,
   "references": ["STYLE_REF_01", "CHAR_01", "LOC_01"],
@@ -110,8 +115,8 @@ After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parame
 
 ### Step D — Seamless 10s / 15s Continuous Scene Chaining & Extension
 When Clip Duration Mode is `10s` or `15s`:
-- **`10s` mode**: Generate directly with `Omni 1.1 Flash` (`duration: "10s"`), OR generate an `8s` `Veo 3.1 - Fast` clip and trim/extend cleanly.
-- **`15s` mode**: Generate Segment A (`8s`), extract the exact final frame, and chain Segment B (`8s`) seamlessly, then trim final combined clip to exact `15.0s`:
+- **`10s` mode**: Generate directly with `Omni Flash 1.2` (`duration: "10s"`).
+- **`15s` mode**: Generate directly with `Omni Flash 1.2` (`duration: "15s"`), OR chain Segment A (`8s`) + Segment B (`8s`) cleanly:
 ```json
 // 1. Extract exact last frame and upload to Flow library
 // Tool: deepx_extract_last_frame
@@ -127,7 +132,7 @@ When Clip Duration Mode is `10s` or `15s`:
   "next_prompt": "#014_scene_014_part2 Close-up reaction of CHAR_02 realizing the missing 500 crore entry...",
   "aspect_ratio": "16:9",
   "duration": "8s",
-  "model": "Omni 1.1 Flash",
+  "model": "Omni Flash 1.2",
   "reference_assets": ["CHAR_02"],
   "project_id": "<flow_project_id>"
 }
@@ -159,7 +164,7 @@ When Clip Duration Mode is `10s` or `15s`:
 ## 3. Two-Pass Hybrid Batch Optimization (12–30 Min Documentaries)
 
 For a 20-minute documentary in `4s` mode (`300` beats = `165` video beats + `135` V-Zoom image beats):
-1. **Pass 1 — Character & Location Anchors** (`4–10` images via `Nano Banana Pro` in Standard Mode).
-2. **Pass 2 — V-Zoom Image Keyframes** (`135` images via `Nano Banana 2.1` in Agent Mode → `6` parts of `<=24`, completes in ~8–12 min).
-3. **Pass 3 — Hero Video Clips** (`165` clips via `Omni 1.1 Flash` `4s` in Agent Mode → `7` parts of `<=24`, zero-padded `#001_scene_001` tags preserve exact timeline order when merged back with Pass 2).
-4. **Pass 4 — Thumbnails** (`3–5` `16:9` hero concepts via `Nano Banana Pro` with locked `CHAR_01` reference).
+1. **Pass 1 — Style, Character & Location Anchors** (`4–10` images via `Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite` in Standard Mode).
+2. **Pass 2 — V-Zoom Image Keyframes / Image-Only Scenes** (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`, ref-locked to `[STYLE_REF_01, CHAR_XX, LOC_XX]`).
+3. **Pass 3 — Hero Video Clips** (`Omni Flash 1.2` `3s–15s` / `Veo 3.1 - Lite` start-frame locked clips, zero-padded `#001_scene_001` tags preserve exact timeline order).
+4. **Pass 4 — Thumbnails** (`3–5` `16:9` hero concepts via `Nano Banana 3` with locked `CHAR_01` reference).

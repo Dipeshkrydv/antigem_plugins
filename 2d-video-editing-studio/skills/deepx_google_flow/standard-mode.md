@@ -4,10 +4,10 @@
 AntiGem's native Google Flow engine: if Agent Mode (spark switch, Agent pill, or expanded Agent side panel) was active, it closes the panel, flips Agent off, invalidates stale settings caches, and waits for the main Standard prompt box and `Settings trigger` before proceeding. It then configures image/video mode, model, aspect, output count, duration and resolution, attaches references or start/end frames, pastes the prompt into the main composer (never the Agent side panel), taps Send with a trusted touch, verifies the outgoing request with a guard, and collects media IDs and files (`~/flow-media/flow_<id>.jpg|mp4`).
 
 Limits: ≤500 prompts per call; `count` 1–4 outputs per prompt.
-- Image models: Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.
-- Video models: Omni Flash 1.2 (default, 3–15 s, 360p/720p/1080p, Omni Extend supported), Veo 3.1 - Lite (4/6/8 s, 720p/1080p); legacy retiring Dec 5, 2026: Omni 1.1 Flash (4/5/6/8/10 s), Veo 3.1 - Fast/Quality (4/6/8 s).
+- Image models: Nano Banana 3 (default; automatic quota fallback `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`), Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.
+- Video models: Omni Flash 1.2 (default, 3–15 s, 360p/720p/1080p, Omni Extend supported), Veo 3.1 - Lite (4/6/8 s, 720p/1080p).
 - Video ratio: 16:9 or 9:16.
-- Features: `@mention` auto-reference attachment, orderly `download_folder` / `filename` saves, 3-tier paste fallback, fast missed-tap recovery (`dom_click` → `Enter`), and `remodifyPromptForSafety` safety auto-healing.
+- Features (v1.2.8): sync Chrome scripting bridge fixes, `@mention` auto-reference attachment, hardened `Add (+)` -> `Upload media` overlay portal + `MutationObserver` + `DragEvent` fallback, center-scrolled buttons on mobile/desktop-in-phone viewports, orderly `download_folder` / `filename` saves, 3-tier paste fallback, missed-tap recovery, and `remodifyPromptForSafety` safety auto-healing.
 - `dry_run:true` prepares everything and blocks the request before it is sent (no credits spent).
 
 ## Block detection → Agent Mode

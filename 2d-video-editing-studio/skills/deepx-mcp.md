@@ -1,6 +1,6 @@
 ---
 name: deepx-mcp
-description: "DeepX Google Flow Studio & DeepX MCP (v1.2.6): generate images and videos on Google Flow from chat with zero setup. Supports instant 11ms MCP tool execution, Google Flow Agent panel recognition, smooth & fast Standard Mode + reliable bidirectional Agent <-> Standard mode switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly. Agent Mode splits >24 prompts into parts of ≤24 pasted back-to-back with 100% autopilot and preserves references/characters. Standard mode automatically exits Agent Mode, preserves @mention references & safety-heals prompts, saves orderly files to download_folder, and auto-switches to Agent Mode on Google 'unusual activity / extension' errors. Use for any image, video, storyboard, bulk batch, character, reference, asset search, upscale or 'DeepX' / 'Google Flow' / 'deepx mcp' / 'deepx-mcp' / 'Nano Banana' / 'Veo' / 'Omni' request."
+description: "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generate images and videos on Google Flow from chat with zero setup. Supports instant 11ms MCP tool execution, Google Flow Agent panel recognition, smooth & fast Standard Mode + reliable bidirectional Agent <-> Standard mode switching, and 100% user script fidelity. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly. Agent Mode splits >24 prompts into parts of ≤24 pasted back-to-back with 100% autopilot and preserves references/characters. Standard mode automatically exits Agent Mode, preserves @mention references & safety-heals prompts, saves orderly files to download_folder, and auto-switches to Agent Mode on Google 'unusual activity / extension' errors. Use for any image, video, storyboard, bulk batch, character, reference, asset search, upscale or 'DeepX' / 'Google Flow' / 'deepx mcp' / 'deepx-mcp' / 'Nano Banana' / 'Veo' / 'Omni' request."
 version: 1.2.6
 ---
 
@@ -34,7 +34,7 @@ Rules:
 | Script / storyboard with blank-line scenes | `deepx_generate {script_text, generation_mode, media_type:"video"}` |
 | Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `deepx_analyze_and_breakdown_script` first if the user wants to review scenes |
 | Video settings | `media_type:"video"`, `video_model` (default `"Omni Flash 1.2"`, or `"Veo 3.1 - Lite"`), `duration` (`3–15`s for Omni 1.2), `resolution` (`"360p"`/`"720p"`/`"1080p"`), `aspect_ratio:"9:16"` for Shorts/Reels |
-| Image settings | `image_model` (`"Nano Banana 2.1"` default, `"Nano Banana Pro"`, `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
+| Image settings | `image_model` (`"Nano Banana 3"` default, `"Nano Banana Pro"`, `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
 | Consistent characters | Mention `@handles` in prompts (auto-attached in Standard too); Standard & Agent: `references:[...]`, `hero_references:[...]`, `character_names:[...]`, `style_lock` |
 | Orderly folder export | Pass `download_folder:"deepx_renders/my_proj"` (or `filename` for single items) in either Standard or Agent Mode |
 
@@ -44,7 +44,7 @@ Rules:
 - Returns a job: `total_parts`, `parts[]` (status per part), `approvals`, `media_ids` (new media in the project). Big jobs take minutes: keep polling `deepx_job_status`.
 Details: read `agent-mode.md` in this skill's folder.
 
-## ⚡ 2b. Speed & reliability (v1.2.6 — Standard Mode overhaul + bidirectional Agent ↔ Standard switching)
+## ⚡ 2b. Speed & reliability (v1.2.8 — Standard Mode overhaul + bidirectional Agent ↔ Standard switching)
 - **Smooth, fast Standard Mode**: `page-helpers.js` v25 + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s `flow-duration-slider` driving (fixing off-by-3 offset), 3-tier paste fallback, fast chip clearing, 1.8s missed-tap recovery (`dom_click` → `Enter`), automatic `@mention` reference attachment, orderly `download_folder` saving, and `remodifyPromptForSafety` safety retry.
 - **Reliable Agent ↔ Standard mode switching**: `deepx_flow_agent_toggle {active:true|false}` and Standard mode's automatic `ensureStandardMode` handle the Nov 2026 spark switch, expanded Agent side panels (`flow-agent-side-panel` / `.agent-panel-animation-container`), and legacy Agent pills. Switching back to Standard closes expanded Agent side panels, flips off the spark switch/pill, invalidates stale settings caches, waits cleanly for the Standard prompt box and `Settings trigger`, and excludes `button.settings-trigger-button` from Agent settings.
 - **Preserved Agent Mode references**: `references`, `hero_references`, and `character_names` resolve/attach and lock cleanly into Agent Mode batches (as well as `2d-video-editing-studio` `r.ref` scenes and `flow_chain_scene`).

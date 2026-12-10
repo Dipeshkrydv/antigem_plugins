@@ -20,7 +20,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
      - Call `deepx_analyze_and_breakdown_script` to segment the story into a cohesive multi-scene video storyboard (`#scene_01`, `#scene_02`, etc.) anchored strictly to the user's data.
      - Automatically detect all protagonist and recurring entities directly from the user's text and assign clean standardized handles.
      - Seamlessly weave `@mention` tags into each broken-down scene prompt so Google Flow automatically binds the reference cards into `<flow-ingredient-bar>`.
-     - Ingest local asset references from `assets/` or generate master reference keyframes/cards via Imagen 3 / 🍌 Nano Banana 2.1 before rendering videos.
+     - Ingest local asset references from `assets/` or generate master reference keyframes/cards via 🍌 Nano Banana 3 (fallback: `Nano Banana 2.1` -> `Nano Banana 2 Lite`) before rendering videos.
 
 2. **Compulsory Protagonist Auto-Detection & Universal Reference Locking (FLAGSHIP CORE)**:
    - Consistent protagonist appearance across all video scenes and reference images is DeepX's primary feature and is **STRICTLY COMPULSORY**.
@@ -28,7 +28,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - **Automatic Action**:
      - Auto-detect the protagonist entity from the user's script/concept.
      - If local images exist in `assets/` or workspace (`photo_*.jpg`), upload them via `deepx_upload_character` or `deepx_upload_asset` under the protagonist name.
-     - If no local images exist, generate the hero portrait/reference first via `deepx_generate_character` or `deepx_generate_image` (with `imagen-3` / `🍌 Nano Banana 2.1` and `wait_for_render: true`), waiting for 100% tile completion before proceeding to video scenes.
+     - If no local images exist, generate the hero portrait/reference first via `deepx_generate_character` or `deepx_generate_image` (with `Nano Banana 3` — auto-fallback `2.1 -> Pro -> 2 Lite`, and `wait_for_render: true`), waiting for 100% tile completion before proceeding to video scenes.
      - **Always lock this reference card** into every video and image generation using `deepx_attach_references_batch`, `@protagonist_name` in prompt text, or `hero_references` parameter.
    - **The ONLY Exception**:
      - ONLY omit reference locking if the user explicitly writes: *"do not take reference character"*, *"no reference image"*, *"generate without reference"*, or *"text-only prompt"*.
@@ -49,8 +49,8 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - Default intelligently to:
      - **Aspect Ratio**: `16:9` (commercial / cinematic) or `9:16` (shorts / reels if specified).
      - **Quality**: `1080p` (cinematic full HD default), `720p` (fast preview), `2k`, or `4k` (ultra HD).
-     - **Video Model**: `veo-omni` (10s) or `veo-quality` (8s).
-     - **Image Model**: `imagen-3` or `🍌 Nano Banana 2.1`.
+     - **Video Model**: `Omni Flash 1.2` (default, 3–15s) or `Veo 3.1 - Lite` (4/6/8s).
+     - **Image Model**: `Nano Banana 3` (default; auto-fallback `Nano Banana 2.1` -> `Nano Banana 2 Lite`).
    - Immediately execute reference generation or scene production.
 
 5. **Zero Connection / Status Latency (Built-in AntiGem Worker)**:
@@ -59,7 +59,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - NEVER run `node -e` test scripts.
    - Call `deepx_status` once (or `deepx_check_login`) to verify Google Flow is signed in and ready (<10ms).
 
-6. **Bidirectional Mode Toggle & Readiness Protocol (v1.2.6)**:
+6. **Bidirectional Mode Toggle & Readiness Protocol (v1.2.8)**:
    - **Check Mode**: Call `deepx_flow_agent_status` / `flow_agent_status` (`active`, `control: "spark_switch" | "agent_pill" | "agent_panel"`, `standard_trigger`, `sub_editor`, `in_project`).
    - **Switch Mode**: Call `deepx_flow_agent_toggle {active: true}` for Agent Mode or `deepx_flow_agent_toggle {active: false}` for Standard Mode. Expanded Agent side panels are closed before toggling off, stale settings caches are invalidated, and Standard `Settings trigger` + main prompt box readiness are awaited cleanly without page reloads.
    - **Standard Auto-Exit**: Running `deepx_generate {generation_mode: "standard"}` or any `flow_generate_*` / `flow_batch_generate` tool automatically exits Agent Mode (`ensureStandardMode`) before configuring settings or inserting prompts.
@@ -92,16 +92,16 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - `flow_agent_toggle` / `deepx_flow_agent_toggle`: 1-Click Toggle between Google Flow Agent Mode (`active:true`) and Standard Mode (`active:false`), closing expanded Agent side panels, restoring the Standard composer (`Settings trigger`), and invalidating stale caches.
    - `flow_agent_open_chat` / `deepx_flow_agent_open_chat`: Open the full Agent chat (clicks "Use side panel" / "Read more" on the quick answer above the prompt box).
    - `flow_search_assets` / `deepx_search_assets`: Search project assets by name, prompt, or a description of what they look like. Returns `exact` matches first, then Flow's `similar` results (color, subject, mood).
-   - `flow_agent_configure` / `deepx_flow_agent_configure`: Sets confirmation policy ('Confirm before generating: Never' for zero-interruption autonomous generation), default video model (Omni Flash 1.2, Veo 3.1 Quality, etc.), default image model (🍌 Nano Banana 2.1, etc.), and canvas aspect ratio directly inside Google Flow Agent settings.
+   - `flow_agent_configure` / `deepx_flow_agent_configure`: Sets confirmation policy ('Confirm before generating: Never' for zero-interruption autonomous generation), default video model (`Omni Flash 1.2`, `Veo 3.1 - Lite`), default image model (`🍌 Nano Banana 3`, `🍌 Nano Banana 2.1`, `🍌 Nano Banana 2 Lite`), and canvas aspect ratio directly inside Google Flow Agent settings.
    - `flow_agent_set_instructions` / `deepx_flow_agent_set_instructions`: Injects persistent directorial rules, style guidelines, and character directives directly into Flow Agent ('article_spark' panel) so the agent maintains visual consistency across all autonomous scenes.
    - `flow_agent_approve_all` / `deepx_flow_agent_approve_all`: Instantly approves any pending credit confirmation card in Google Flow Agent ('Always approve in project' or 'Approve') for zero-interruption execution.
    - `flow_agent_batch_queue` / `deepx_flow_agent_batch_queue`: Autonomously shards large bulk generation requests (e.g. 1 to 1000 items, or multi-scene storyboards >24 scenes) into sequential batches of up to 24 items, dispatches them back-to-back, and auto-approves all credit prompts on 100% Autopilot.
 
 10. **Google Flow Agent Mode 100% Autopilot & Zero-Approval Mandate**:
    - **Autopilot Policy**: Google Flow Agent Mode must NEVER halt or pause for credit approval cards (*"Would you like me to kick off this 1 video generation, costing X credits?"*). DeepX automatically sets 'Confirm before generating: Never' in Flow Agent settings, and maintains an active 400ms background watcher to immediately click 'Always approve in project' or 'Approve' on any stray confirmation card.
-   - **Model & Media Type Freedom**: In Agent Mode, users can select between Video and Image modes, and pick any model (Omni Flash 1.2 with 15s audio, Veo 3.1 Quality, Veo 3.1 Lite, 🍌 Nano Banana 2.1, 🍌 Nano Banana Pro, Imagen 3).
+   - **Model & Media Type Freedom**: In Agent Mode, users can select between Video and Image modes, and pick any active model (`Omni Flash 1.2` with 3–15s audio, `Veo 3.1 - Lite`, `🍌 Nano Banana 3`, `🍌 Nano Banana 2.1`, `🍌 Nano Banana 2 Lite`).
    - **Persistent Custom Instructions**: Directorial rules (e.g. 2D Documentary Realism, Chiaroscuro Lighting, Zero AI Morphing, Die-Cut Contours) are injected into the Agent's persistent instructions panel via `article_spark` and remain active throughout the entire project session.
-   - **Lifecycle Management**: Cleanly toggle between Flow Agent Mode and Standard prompt mode using `flow_agent_toggle {active:true|false}` without page reloads (v1.2.6 handles spark switch + expanded side panel exit + Standard `Settings trigger` readiness + cache invalidation).
+   - **Lifecycle Management**: Cleanly toggle between Flow Agent Mode and Standard prompt mode using `flow_agent_toggle {active:true|false}` without page reloads (v1.2.8 handles spark switch + expanded side panel exit + Standard `Settings trigger` readiness + cache invalidation).
 
 11. **Google Flow Agent 24-Item Hard Ceiling & 1-to-1000 Auto-Chunking Architecture**:
    - **Platform Guard**: Google Flow Agent enforces a strict server-side ceiling: *"I can only generate up to 24 items per request. Please specify a smaller count (up to 24) or let me know which specific numbers you'd like to create first."*

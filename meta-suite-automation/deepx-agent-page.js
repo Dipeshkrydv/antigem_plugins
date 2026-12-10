@@ -13,7 +13,7 @@
 //       Video generation: default orientation, number of outputs, video model
 //   References .......... bottom of prompt box -> "Add" (or drag assets into the prompt box)
 (function () {
-  var VERSION = 18; // v18: dynamic model fallback if Flow renames labels, boundary-safe ratio & dropdown matching
+  var VERSION = 19; // v19: Dec 10 2026 UI (flow-agent-panel, flow-creative-agent-prompt-box, Agent settings) + Nano Banana 3 -> 2.1 -> Pro -> 2 Lite + diagnostics & quota notice
   if (window.__deepxAgent && window.__deepxAgent.v === VERSION) return;
 
   var BLOCK_RE = /unusual (?:activity|traffic|behaviou?r|request|usage)|suspicious (?:activity|traffic|request)|automated (?:queries|requests|traffic|software|access)|(?:browser )?extensions? (?:is|are|may be|might be)? ?(?:interfering|blocking|not (?:allowed|supported))|unsupported (?:browser|extension)|disable (?:your |any )?(?:browser )?extensions?|verify (?:that )?(?:you(?:'|’)re|you are) (?:a )?human|not a robot|re-?captcha|captcha (?:failed|required|verification)|couldn(?:'|’)t verify|PUBLIC_ERROR_UNUSUAL|UNUSUAL_ACTIVITY|PERMISSION_DENIED|request (?:was )?blocked by google/i;
@@ -45,7 +45,7 @@
     if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
     var r = el.getBoundingClientRect();
     if (r.height >= 12) {
-      var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
+      var host = el.closest && el.closest('flow-rich-text-editor, flow-prompt-box, flow-base-prompt-box, flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-panel-prompt-box');
       if (host && shown(host)) return true;
     }
     return false;
@@ -96,11 +96,11 @@
     for (var i = 0; i < ics.length; i++) out += ' ' + norm(ics[i].textContent);
     return out.toLowerCase();
   }
-  var SIDE_PANEL_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"]';
-  var PROMPT_ROOT_SEL = '.agent-panel-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box';
-  var MAIN_PROMPT_ROOT_SEL = 'flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box';
+  var SIDE_PANEL_SEL = '.agent-panel-animation-container, .agent-panel-wrapper, flow-agent-panel, flow-agent-side-panel, flow-agent-chat, .agent-side-panel, [class*="agent-side-panel"]';
+  var PROMPT_ROOT_SEL = '.agent-panel-prompt-box, flow-creative-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box';
+  var MAIN_PROMPT_ROOT_SEL = 'flow-prompt-box, flow-base-prompt-box, flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box';
   function isPromptBoxHost(el) {
-    return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
+    return !!(el && el.matches && el.matches('.agent-panel-prompt-box, flow-creative-agent-prompt-box, flow-prompt-box, flow-base-prompt-box, flow-agent-prompt-box, .agent-prompt-box, div.prompt-box, [class*="prompt-box"]'));
   }
   function isPanelSlideOut(el) {
     return !!(el && ((el.classList && el.classList.contains('agent-panel-slide-out')) || (el.closest && el.closest('.agent-panel-slide-out'))));
@@ -313,13 +313,13 @@
     if (sel === 'true' || hostSel === 'true' || cls.indexOf('agent-mode-chip-checked') >= 0 || /(^|\s)(active|selected)(\s|$)/.test(cls) || cls.indexOf('mat-mdc-tab-active') >= 0) return true;
     if (sel === 'false' || hostSel === 'false' || dataState === 'off' || dataState === 'unchecked') return false;
     // Help page: "the prompt box changes when Agent is on" -> the Agent-only controls appear.
-    return !!(instructionsButton() || expandButton() || firstShown('flow-agent-prompt-box, .agent-prompt-box'));
+    return !!(instructionsButton() || expandButton() || firstShown('flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-prompt-box'));
   }
   function agentActive() {
     if (isAgentPanelOpen()) return true;
     var p = agentPill();
     if (p) return pillActive(p);
-    return !!(instructionsButton() || firstShown('flow-agent-prompt-box, .agent-prompt-box'));
+    return !!(instructionsButton() || firstShown('flow-creative-agent-prompt-box, flow-agent-prompt-box, .agent-prompt-box'));
   }
   function standardTriggerShown() {
     return !!firstShown("button.settings-trigger-button, button[aria-label='Settings trigger']");
@@ -460,11 +460,12 @@
     if (tm.indexOf('quality') >= 0) return txt.indexOf('quality') >= 0;
     if (tm.indexOf('lite') >= 0 && tmCompact.indexOf('banana') < 0) return txt.indexOf('lite') >= 0 && txtCompact.indexOf('banana') < 0;
     if (tm.indexOf('fast') >= 0) return txt.indexOf('fast') >= 0;
-    if (tm.indexOf('2.1') >= 0) return txt.indexOf('2.1') >= 0;
+    if (/\b3\b|banana\s*3|nb3|beluga_thinking_med/.test(tm)) return /\b3\b|banana\s*3/.test(txt);
+    if (tm.indexOf('2.1') >= 0 || tm.indexOf('beluga') >= 0) return txt.indexOf('2.1') >= 0;
     if (tm.indexOf('pro') >= 0 && tm.indexOf('project') < 0) return txt.indexOf('pro') >= 0 && txt.indexOf('project') < 0;
-    if (tmCompact.indexOf('banana') >= 0 && (tm.indexOf('lite') >= 0 || /\bbanana\s*2\b/.test(tm)) && tm.indexOf('2.1') < 0) return (txt.indexOf('banana 2') >= 0 || txt.indexOf('lite') >= 0) && txt.indexOf('2.1') < 0;
-    if (tmCompact.indexOf('nanobanana') >= 0 || tmCompact.indexOf('banana') >= 0) return txtCompact.indexOf('banana') >= 0 && (txt.indexOf('2.1') >= 0 || txtCompact.indexOf('nanobanana') >= 0);
-    if (tm.indexOf('imagen') >= 0 || tm.indexOf('narwhal') >= 0) return txt.indexOf('imagen') >= 0 || txt.indexOf('narwhal') >= 0;
+    if (tmCompact.indexOf('banana') >= 0 && (tm.indexOf('lite') >= 0 || /\bbanana\s*2\b/.test(tm)) && tm.indexOf('2.1') < 0) return (txt.indexOf('banana 2') >= 0 || txt.indexOf('lite') >= 0) && txt.indexOf('2.1') < 0 && !/\b3\b/.test(txt);
+    if (tmCompact.indexOf('nanobanana') >= 0 || tmCompact.indexOf('banana') >= 0) return txtCompact.indexOf('banana') >= 0 && (/\b3\b/.test(txt) || txt.indexOf('2.1') >= 0 || txtCompact.indexOf('nanobanana') >= 0);
+    if (tm.indexOf('imagen') >= 0 || tm.indexOf('narwhal') >= 0) return txt.indexOf('imagen') >= 0 || txt.indexOf('narwhal') >= 0 || /\b3\b/.test(txt);
     return tm.split(/\s+/).filter(function (w) { return w.length > 2; }).some(function (w) { return txt.indexOf(w) >= 0; });
   }
   // Settings: "At the bottom of your project's prompt box, select Settings" (icon labelled "Options").
@@ -473,7 +474,9 @@
     return !!(b.matches && b.matches('button.settings-trigger-button, [aria-label="Settings trigger"]'));
   }
   function settingsButton() {
-    var roots = uniqueRoots([promptRoot(), mainPromptRoot()]);
+    var direct = firstShown("button[aria-label='Agent settings'], button[aria-label*='agent settings' i]");
+    if (direct && !isStandardSettingsTrigger(direct)) return direct;
+    var roots = uniqueRoots([promptRoot(), mainPromptRoot(), openSidePanelEl()]);
     for (var r = 0; r < roots.length; r++) {
       var list = roots[r].querySelectorAll("button, [role='button'], mat-chip, mat-chip-option");
       var byIcon = null;
@@ -484,14 +487,14 @@
         if (/^(settings|options|agent settings|agent options|prompt settings)$/i.test(aria) || /^(settings|options|agent settings|agent options|prompt settings)$/i.test(vis)) {
           return b;
         }
-        if (!byIcon && /^(tune|settings|more_vert|page_info)$/.test(ic) && !/instruction/i.test(aria + ' ' + vis)) {
+        if (!byIcon && /^(tune|settings|settings_2|more_vert|page_info)$/.test(ic) && !/instruction/i.test(aria + ' ' + vis)) {
           byIcon = b;
         }
       }
       if (byIcon) return byIcon;
     }
     return Array.prototype.slice.call(document.querySelectorAll('button.agent-action-button')).find(function (x) {
-      return shown(x) && !isStandardSettingsTrigger(x) && /tune|settings/.test(iconText(x));
+      return shown(x) && !isStandardSettingsTrigger(x) && /tune|settings|settings_2/.test(iconText(x));
     }) || null;
   }
   function settingsPanel() {
@@ -1421,6 +1424,18 @@
     return { blocked: fresh.length > 0, texts: fresh.slice(0, 5), all: now.slice(0, 5) };
   }
   function isBlockText(t) { return BLOCK_RE.test(String(t || '')); }
+  var QUOTA_RE = /\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|exhausted|try a different model|switch.*model|returned error \[?8\b)\b/i;
+  function detectQuotaNotice() {
+    var nodes = document.querySelectorAll(NOTICE_SEL + ', flow-agent-chat-message, flow-agent-message, .agent-message-container');
+    for (var i = 0; i < nodes.length && i < 80; i++) {
+      var n = nodes[i];
+      if (!n) continue;
+      var t = norm(n.innerText || n.textContent || '');
+      if (!t || t.length > 700) continue;
+      if (QUOTA_RE.test(t)) return { quota_hit: true, text: t.slice(0, 300) };
+    }
+    return { quota_hit: false, text: null };
+  }
 
   // ---------- Project asset search (Nov 2026: exact matches first, then "Similar results") ----------
   function rawSearchInput() {
@@ -1548,8 +1563,40 @@
     return r;
   }
 
+  function viewportProfile() {
+    var w = window.innerWidth || document.documentElement.clientWidth || 0;
+    var h = window.innerHeight || document.documentElement.clientHeight || 0;
+    var coarse = !!(window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches));
+    var hasTouch = coarse || ('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0);
+    return { kind: w <= 640 ? 'mobile' : (hasTouch && w >= 720 ? 'desktop-in-phone' : 'desktop'), width: w, height: h, touch: hasTouch, dpr: window.devicePixelRatio || 1 };
+  }
+  function highlightControls(durationMs) {
+    var ms = Math.max(800, Math.min(8000, Number(durationMs) || 3000));
+    var box = promptBox(false);
+    var gen = submitButton(false);
+    var add = Array.prototype.slice.call(document.querySelectorAll('button, [role="button"]')).find(function (b) {
+      if (!shown(b)) return false;
+      var ar = (b.getAttribute('aria-label') || '').toLowerCase();
+      var ic = iconText(b).trim();
+      return /add media|add ingredient|^add$/i.test(ar) || /^add(_circle|_photo_alternate)?$/.test(ic);
+    }) || null;
+    var items = [[add, '#F59E0B', 'Add (+)'], [box, '#3B82F6', 'Prompt Box'], [gen, '#10B981', 'Generate']];
+    var highlighted = [];
+    items.forEach(function (entry) {
+      var el = entry[0], color = entry[1], label = entry[2];
+      if (!el) return;
+      highlighted.push({ label: label, rect: el.getBoundingClientRect() });
+      var prev = el.style.outline, prevOff = el.style.outlineOffset;
+      el.style.outline = '3px solid ' + color;
+      el.style.outlineOffset = '2px';
+      setTimeout(function () { el.style.outline = prev; el.style.outlineOffset = prevOff; }, ms);
+    });
+    return { viewport: viewportProfile(), found: highlighted.map(function (h) { return h.label; }), controls: highlighted };
+  }
+
   window.__deepxAgent = {
     v: VERSION, invoke: invoke, poll: poll,
+    viewportProfile: viewportProfile, highlightControls: highlightControls, detectQuotaNotice: detectQuotaNotice,
     status: status, setAgent: setAgent, configure: configure, syncInstructions: syncInstructions,
     approve: approve, fillPrompt: fillPrompt, submitPoint: submitPoint, clickSubmit: clickSubmit,
     pressEnter: pressEnter, busy: busy, blockMark: blockMark, blockScan: blockScan, isBlockText: isBlockText,

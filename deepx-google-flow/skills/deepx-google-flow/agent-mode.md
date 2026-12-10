@@ -5,7 +5,7 @@
 2. Turn the Agent on: flip the **spark switch inside the prompt box, next to the generate button** (Flow Nov 2026 UI; older canvases use the **Agent** pill). Open Agent settings: **Confirm before generating: Never** (100% autopilot), default image/video model, aspect ratio, quality. Save, close.
 3. Sync custom instructions (`article_spark` panel). Default: *DeepX Master Autopilot Director* (no questions, every item now, zero style drift, @handle identity lock, faithful prompts). Override with `custom_instructions`.
 4. Build parts of **≤24 items** (`max_per_part`, hard cap 24, Google Flow Agent's per-request limit):
-   - prompt list → `[Image k/N] <prompt>` lines, 24 per part, with a header like `Generate all 24 images at once using Nano Banana 2.1 in 9:16 ratio (Part 2 of 5, items 25 to 48 of 100)`.
+   - prompt list → `[Image k/N] <prompt>` lines, 24 per part, with a header like `Generate all 24 images at once using Nano Banana 3 in 9:16 ratio (Part 2 of 5, items 25 to 48 of 100)`.
    - bulk text (`100 images of X`, `1 to 1000 …`, `total_count`, `range_start/range_end`) → numbered ranges per part.
 5. For each part: close any Settings/Instructions panel → instant verified paste → trusted Android touch on Send (falls back to a DOM click, then Enter, each checked in ~1.5 s) → confirm the agent started → wait until idle. Meanwhile it auto-clicks "Always approve in project" / "Approve", picks the matching multiple-choice option, and answers text questions such as "I can only generate up to 24…".
 6. As soon as a part is idle, its new images are matched to that part's prompts and **downloaded in parallel (8 at a time) while the next part is already generating** (1.2 s gap). Names are ordered and zero-padded: `001_scene_001.png` … `100_scene_100.png` in `~/flow-media/`.
@@ -20,11 +20,11 @@ Per-part wait limit: 480 s for images, 900 s for videos (`part_timeout_sec`). On
 - `deepx_flow_agent_batch_queue {prompt_or_storyboard, range_start, range_end | total_count, media_type}`: 1 to 5000 items.
 - `deepx_flow_agent_configure`, `deepx_flow_agent_set_instructions`, `deepx_flow_agent_toggle`, `deepx_flow_agent_status`, `deepx_flow_agent_approve_all`. Every tool also has a `flow_agent_*` alias.
 
-## Models in Agent settings
-Images: Nano Banana 2.1 (default), Nano Banana Pro, Nano Banana 2 Lite, Imagen 3.
-Videos: Omni Flash 1.2 (default, 15 s with audio), Omni 1.1 Flash, Veo 3.1 - Quality, Veo 3.1 - Fast, Veo 3.1 - Lite.
+## Models in Agent settings (Dec 2026)
+Images: Nano Banana 3 (default; auto quota fallback -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.
+Videos: Omni Flash 1.2 (default, 3–15 s with audio, Omni Extend), Veo 3.1 - Lite (4/6/8 s).
 
-## Google Flow Nov 2026 Agent update + v1.2.6 Mode Switch
+## Google Flow Dec 2026 Agent update + v1.2.8 Mode Switch
 - **Spark switch**: the Agent lives in the prompt box. `deepx_flow_agent_status` reports `control: "spark_switch"` (new UI) or `"agent_pill"` (old UI), plus `standard_trigger`, `sub_editor`, and `in_project`.
 - **Reliable Agent ↔ Standard switching & References**: `deepx_flow_agent_toggle {active:true|false}` serializes toggles on the Flow tab, closes expanded Agent side panels (`flow-agent-side-panel` / `.agent-panel-animation-container`) before turning off the spark switch/pill, invalidates Standard settings caches, and waits cleanly for Standard `Settings trigger` / prompt box readiness when switching back. `references`, `hero_references`, `character_names`, and `download_folder` are preserved end-to-end in Agent Mode. Agent `configure` strictly ignores `button.settings-trigger-button`.
 - **Quick answers above the prompt box**: short Agent replies appear right above the prompt box with **Read more** / **Use side panel**. When an approval or question is waiting there, DeepX opens the side panel once and handles it. `deepx_flow_agent_open_chat` opens the full chat on demand; `deepx_flow_agent_status` returns the latest quick answer as `compact_reply`.

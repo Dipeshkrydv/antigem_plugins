@@ -365,7 +365,7 @@ async def fb_thumbnail_prompt(
 ) -> Dict[str, Any]:
     """
     Craft a hyper-detailed, creative Master Art Direction prompt for generating a viral video/reel/post thumbnail
-    using an AI Image Model (Nano Banana Pro / `image-generator` / Google Flow / Imagen 3).
+    using an AI Image Model (Nano Banana 3 / `image-generator` / Google Flow).
     STRICT MANDATE: NEVER use Python (PIL, Pillow, OpenCV, ThumbnailEngine, or FreeMediaEngine) to generate thumbnails!
     """
     return FacebookSEO.generate_thumbnail_prompt(
@@ -479,9 +479,9 @@ async def deepx_meta_status() -> Dict[str, Any]:
 async def deepx_meta_generate_design(
     prompt: str,
     aspect_ratio: str = "4:5",
-    model: str = "gemini-nano-banana-2.1"
+    model: str = "gemini-nano-banana-3"
 ) -> Dict[str, Any]:
-    """Generate high-converting social designs and photo cards on Google Flow via DeepX (🍌 Nano Banana 2.1)."""
+    """Generate high-converting social designs and photo cards on Google Flow via DeepX (🍌 Nano Banana 3 -> 2.1 -> Pro -> 2 Lite)."""
     return deepx_meta.generate_image(prompt=prompt, aspect_ratio=aspect_ratio, model=model)
 
 
@@ -502,9 +502,9 @@ async def deepx_meta_generate_video(
     prompt: str,
     duration: int = 10,
     aspect_ratio: str = "9:16",
-    model: str = "veo-3.1-lite"
+    model: str = "omni-flash-1.2"
 ) -> Dict[str, Any]:
-    """Generate vertical Reels or video ads on Google Flow via Veo 3.1 & DeepX."""
+    """Generate vertical Reels or video ads on Google Flow via Omni Flash 1.2 / Veo 3.1 Lite & DeepX."""
     return deepx_meta.generate_video(prompt=prompt, duration=duration, aspect_ratio=aspect_ratio, model=model)
 
 

@@ -1,12 +1,18 @@
-# DeepX Google Flow Studio (AntiGem plugin) — v1.2.6
+# DeepX Google Flow Studio (AntiGem plugin) — v1.2.8
+
+## What's new in v1.2.8 (Dec 10, 2026 Live Flow UI, Sync Bridge & 4-Step Quota Cascade)
+- **Sync AntiGem `executeScript` Bridge + Live Dec 10 Flow UI Fixes**: Updated `page-helpers.js` (v28) and `deepx-agent-page.js` (v19) to target `button[aria-label="Select model family"]` directly (preventing `Aspect ratio` `aria-haspopup="menu"` collisions), support `[role="menuitemradio"]` aspect-ratio menus and open settings popovers, detect `flow-agent-panel` / `flow-creative-agent-prompt-box` / `button[aria-label="Agent settings"]`, and handle `macaron_cookie` in `Omni Flash 1.2` duration matching.
+- **Complete 4-Model Quota Cascade**: `Nano Banana 3` -> `Nano Banana 2.1` -> `Nano Banana Pro` -> `Nano Banana 2 Lite`, gracefully skipping unavailable tier entries on free/tier-restricted accounts.
+
+## What's new in v1.2.7 (Dec 5–8, 2026 UI, Model & Quota Fallback Updates)
+- **Nano Banana 3 + Automatic Quota Fallback**: `Nano Banana 3` (launched Dec 8, 2026) is the default flagship image model (20/day 1K free; 150/day Plus/Pro; 600/day Ultra). Standard mode detects daily/rate quota hits via error text + DOM snackbar/alert scan (`detectQuotaNotice()`) and automatically cascades `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`.
+- **Active Video Models (Post-Dec 5, 2026)**: Only **`Omni Flash 1.2`** (3–15s, 360p/720p/1080p, Omni Extend) and **`Veo 3.1 - Lite`** (4s/6s/8s, 720p/1080p) are active; legacy aliases map automatically without cluttering UIs or schemas.
+- **Hardened Upload & Generate + UI Diagnostics**: `page-helpers.js` + `FlowClient` + `deepx-agent-page.js` strip `<mat-icon>` ligatures, resolve `Add (+)` -> `Upload media` / `Images` / `From device` across Angular Material overlay portals (`[role="menu"]`, `[role="listbox"]`, `.cdk-overlay-container`), capture dynamic `<input type="file">` via `MutationObserver` + prototype hook + `DragEvent` drop fallback, harden Agent `Approve & generate` / `Generate` / SVG submit detection, center-scroll buttons past mobile keyboards (`desktop` / `mobile` / `desktop-in-phone`), and add `deepx_model_status`, `flow_report_quota_and_fallback`, `flow_get_ui_diagnostics`, and `flow_highlight_controls`.
 
 ## What's new in v1.2.6 (Standard Mode Overhaul & Nov 2026 Model Alignment)
-- **Standard Mode speed & reliability**: `page-helpers.js` v25 + `deepx-agent-page.js` v12 + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s duration slider control, 3-tier paste fallback, chip clearing fallback, 1.8s missed-tap recovery (`dom_click` → `Enter`), `@mention` auto-reference attachment, orderly `download_folder` file output, and `remodifyPromptForSafety` safety retry.
+- **Standard Mode speed & reliability**: `page-helpers.js` + `deepx-agent-page.js` + `FlowClient` add modern toggle/icon-ratio selectors, 3–15s duration slider control, 3-tier paste fallback, chip clearing fallback, 1.8s missed-tap recovery (`dom_click` → `Enter`), `@mention` auto-reference attachment, orderly `download_folder` file output, and `remodifyPromptForSafety` safety retry.
 - **Nov 2026 Flow alignment**: `Omni Flash 1.2` default, `Omni Extend` rule in `flow_extend_video` (`Veo Extend` retired Nov 5, 2026), reference preservation in Agent Mode & `flow_chain_scene`, `asset_name`/`auto_attach` on uploads, and `hindi_2d_documentary` `style_preset`.
-
-## What's new in v1.2.6 (Bidirectional Agent ↔ Standard Mode Switching)
 - **Reliable Agent ↔ Standard switching**: `deepx-agent-page.js` + `page-helpers.js` + `FlowClient.ensureStandardMode` detect spark switches, legacy Agent pills, and expanded Agent side panels accurately; close side panels before turning Agent off; invalidate stale settings caches; exclude Standard `Settings trigger` from Agent settings; and serialize interactive `deepx_flow_agent_*` calls.
-- **v1.2.4 engine**: Instant verified paste, ~1.5s send confirmation, and parallel order-preserving downloads (`8` concurrent).
 
 ## What's new in v1.2.0 (Google Flow Nov 2026 update)
 - **Agent spark switch**: Agent Mode now flips Flow's new spark switch inside the prompt box (next to the generate button). The old Agent pill still works.
@@ -28,11 +34,11 @@ The DeepX Google Flow Chrome extension, rebuilt as an AntiGem MCP plugin. There 
 | **Background jobs** | Each AntiGem MCP call has a 180-second limit, so long work runs as jobs. Poll them with `deepx_job_status` and cancel with `deepx_cancel_job`. |
 
 ## Everything from DeepX, kept
-- Models: Nano Banana 2.1 / Pro / 2 Lite / Imagen 3, Omni Flash 1.2 / Omni 1.1 Flash / Veo 3.1 Quality / Fast / Lite.
+- Models: Nano Banana 3 (default) / Nano Banana 2.1 / Nano Banana Pro / Nano Banana 2 Lite, Omni Flash 1.2 (default) / Veo 3.1 Lite (legacy retired models auto-upgraded).
 - Agent Mode tools: status, toggle, 100% autopilot settings ("Confirm before generating: Never"), persistent custom instructions (DeepX Master Autopilot Director), approve-all, dispatch, 1–5000-item batch queue.
 - Storyboard analyzer: newest DeepX version, with Hindi 2D documentary preset and Devanagari scene markers. Also entity/@handle detection and master reference prompts.
 - Characters (generate / upload / rename / list / pipeline), references (upload / attach / batch attach), scene chaining via last frame, combine videos, GIF, upscale, edit / extend, downloads, project management.
-- All 23 original `deepx_*` tool names, plus the native `flow_*` engine tools (94 tools in total).
+- All `deepx_*` tool names, plus the native `flow_*` engine tools (98 tools in total).
 - Skills: `deepx-google-flow` (main playbook with detail files), `hindi-2d-spy-documentary`, `retro-8bit-arcade-style`, `gemini-storyboard-director`, `matanyone-video-matting`.
 
 ## Architecture

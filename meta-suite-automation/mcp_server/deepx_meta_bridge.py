@@ -76,9 +76,9 @@ class DeepXMetaBridge:
                 "stage": r.get("stage"), "saved_path": path, "files": files, "mode": r.get("mode") or r.get("mode_used"),
                 "error": r.get("error")}
 
-    def generate_image(self, prompt: str, aspect_ratio: str = "4:5", model: str = "gemini-nano-banana-2.1",
+    def generate_image(self, prompt: str, aspect_ratio: str = "4:5", model: str = "gemini-nano-banana-3",
                        count: int = 1, wait_for_render: bool = True, generation_mode: Optional[str] = None) -> Dict[str, Any]:
-        """Social designs & photo cards on Google Flow (Nano Banana) through the built-in DeepX engine."""
+        """Social designs & photo cards on Google Flow (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite) through the built-in DeepX engine."""
         return self._run("deepx_meta_generate_design", {"prompt": prompt, "aspect_ratio": aspect_ratio, "model": model},
                          generation_mode, wait_for_render)
 
@@ -94,9 +94,9 @@ class DeepXMetaBridge:
         r["thumbnail_path"] = r.get("saved_path")
         return r
 
-    def generate_video(self, prompt: str, model: str = "veo-3.1-lite", duration: int = 10, aspect_ratio: str = "9:16",
+    def generate_video(self, prompt: str, model: str = "omni-flash-1.2", duration: int = 10, aspect_ratio: str = "9:16",
                        wait_for_render: bool = True, generation_mode: Optional[str] = None) -> Dict[str, Any]:
-        """Video reels/scenes on Google Flow (Veo 3.1 / Omni) through the built-in DeepX engine."""
+        """Video reels/scenes on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite) through the built-in DeepX engine."""
         return self._run("deepx_meta_generate_video", {"prompt": prompt, "model": model, "duration": duration,
                                                         "aspect_ratio": aspect_ratio}, generation_mode, wait_for_render)
 
@@ -126,7 +126,7 @@ class DeepXMetaBridge:
         if post_type in ("reel", "video"):
             video_res = self.generate_video(
                 prompt=f"Cinematic high-retention reel visual for: {topic}. 8K volumetric lighting, dramatic motion.",
-                model="veo-3.1-lite",
+                model="omni-flash-1.2",
                 aspect_ratio="9:16"
             )
             media_path = video_res.get("saved_path")
@@ -136,7 +136,7 @@ class DeepXMetaBridge:
             img_res = self.generate_image(
                 prompt=f"High-impact social media post design: {topic}. Clean typography layout, tactile textures, agency visual.",
                 aspect_ratio=ratio,
-                model="gemini-nano-banana-2.1"
+                model="gemini-nano-banana-3"
             )
             media_path = img_res.get("saved_path")
 

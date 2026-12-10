@@ -1,21 +1,29 @@
 # 🎬 Deepesh Autonomous Studios & AntiGem Plugins Repository
 
 [![AntiGem Compatible](https://img.shields.io/badge/AntiGem-Plugins_Ready-brightgreen.svg)](https://github.com/Dipeshkrydv/2d-video-editing-skill)
-[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.7_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
-[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.7-blue.svg)](./facebook-automation)
-[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.7-purple.svg)](./meta-suite-automation)
-[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.7_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
-[![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v1.1.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
-[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.2-red.svg)](./youtube-automation)
+[![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.8_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
+[![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.8-blue.svg)](./facebook-automation)
+[![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.8-purple.svg)](./meta-suite-automation)
+[![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.8_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
+[![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v2.4.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
+[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.3-red.svg)](./youtube-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v1.1.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads)**, **2D Video Editing Studio (v3.5.7)**, **Facebook Automation & SEO Studio (v1.8.7)**, **Meta Suite Page Management (v2.9.7)**, **DeepX Google Flow Studio (v1.2.7)**, and **YouTube Automation (v2.0.2)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v2.4.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads + Image Story Director)**, **2D Video Editing Studio (v3.5.8)**, **Facebook Automation & SEO Studio (v1.8.8)**, **Meta Suite Page Management (v2.9.8)**, **DeepX Google Flow Studio (v1.2.8)**, and **YouTube Automation (v2.0.3)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. Android Phone Upload Engine + Dec 2026 Google Flow UI Update (`youtube-automation v2.0.2`, `meta-suite-automation v2.9.7`, `facebook-automation v1.8.7`, `deepx-google-flow v1.2.7`, `2d-video-editing-studio v3.5.7`)
+### NEW. DeepX Google Flow (`v1.2.8`) + DeepDoc (`v2.4.0`) + Suite Model & MCP Sync (`2D Studio v3.5.8`, `Meta v2.9.8`, `FB v1.8.8`, `YT v2.0.3`)
+- **DeepX Google Flow Dec 2026 UI & 4-Model Quota Cascade (`page-helpers.js v34`, `deepx-agent-page.js v19`, `deepx-core.js`, `flow-client.js`, `deepx-bundle.js`)**:
+  - Upgrades default image model to **`Nano Banana 3`** with automatic orderly quota cascade **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`** (`auto_fallback_model: true`), active video models **`Omni Flash 1.2`** & **`Veo 3.1 - Lite`**, and `macaron_cookie` handling.
+  - Fixes Dec 10 Flow UI selector collisions (`button[aria-label="Select model family"]` vs `Aspect ratio`, `[role="menuitemradio"]`, `settingsPane` exclusion in `menu()`, `flow-agent-panel`, `flow-creative-agent-prompt-box`, header `Agent settings`), plus `deepx_model_status`, `flow_report_quota_and_fallback`, `flow_get_ui_diagnostics`, and `flow_highlight_controls`.
+  - Migrates `facebook-automation/mcp_server/deepx_meta_bridge.py` away from legacy port `8792` directly to AntiGem's built-in MCP endpoint (`127.0.0.1:8865/mcp?extension=facebook-automation`).
+- **DeepDoc `v2.4.0` Intake, Real-Time Trends, Google AI Studio & Flexible Scene-Gap Engine (`deepdoc/skills/deepdoc/engine.py`)**:
+  - Adds non-repeating **6-question intake** (`PROJECT_INTAKE.md`), real-time multi-source **Trends Engine** (`core/trends.py` — Google Trends RSS, Google News RSS, X Trends, Reddit RSS, Wikipedia via `engine.py trends`), **`pixel_8bit`** + `--custom-style` / `--custom-palette` / `--custom-bg`, **Google AI Studio expressive script formatter** (`engine.py aistudio-script` + automatic `silenceremove` audio ingest via `--input-audio`), and **Image-Only sequential mode** (`--generation-pipeline image_only --scene-gap <0.5|1.2..4.5|custom>`) with VO-matched emotion, pose, expression, location, and props across every prompt via `extension_deepx-google-flow` MCP.
+
+### PREV. Android Phone Upload Engine + Dec 2026 Google Flow UI Update (`youtube-automation v2.0.2`, `meta-suite-automation v2.9.7`, `facebook-automation v1.8.7`, `deepx-google-flow v1.2.7`, `2d-video-editing-studio v3.5.7`)
 - **Bulletproof Android Phone Uploads (YouTube Studio, Meta Business Suite & Facebook)**:
   - Added Tier 1 **CDP `DOM.setFileInputFiles`** with automatic `files[0].size > 0` verification for any video/thumbnail/SRT size (zero base64 RAM crash, no Android OS file picker popup).
   - Fixed YouTube Studio upload dialog scoping (`findUploadDialogScope()` checks open `ytcp-uploads-dialog` before open `tp-yt-paper-dialog`), removed silent fake-successes, added exact-target `composedPath()` touch verification (`ytArmTapProbe`), pill + blocker pass-through (`ytWithBlockerPass`), mobile `"Continue to Studio"` auto-dismissal, and `?d=ud` direct upload fallback.

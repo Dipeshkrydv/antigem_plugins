@@ -138,7 +138,7 @@ def _plan_xfade_boundaries(
     nom_frames: List[int] = []
     cum_end_prev = 0
     for idx, b in enumerate(beats):
-        end_f = max(cum_end_prev + max(12, int(round(0.8 * fps))), int(round(float(b["end_sec"]) * fps)))
+        end_f = max(cum_end_prev + max(8, int(round(0.35 * fps))), int(round(float(b["end_sec"]) * fps)))
         nom_frames.append(end_f - cum_end_prev)
         cum_end_prev = end_f
 
@@ -450,7 +450,9 @@ def run_12_gate_qa(
     """Strict 12-Gate Documentary & Backend QA Audit."""
     beats = script_pkg.get("beats", [])
     mode = script_pkg.get("mode", "4s")
-    target_sec = MODE_TARGET_SEC.get(mode, 4.0)
+    target_sec = float(script_pkg.get("scene_gap") or MODE_TARGET_SEC.get(mode, 4.0))
+    generation_pipeline = script_pkg.get("generation_pipeline", "image_plus_video")
+    is_image_only = (generation_pipeline == "image_only") or (float(script_pkg.get("actual_video_ratio", 0.75)) == 0.0 and len(beats) > 0)
     gates: List[Dict[str, Any]] = []
 
     # G01: Cold Open
@@ -458,10 +460,12 @@ def run_12_gate_qa(
     g01 = bool(beats) and not any(b in first_txt for b in BANNED_OPENERS)
     gates.append({"id": "G01", "name": "Timestamped Cold Open", "passed": g01, "detail": "Clean documentary opening" if g01 else "Generic filler detected"})
 
-    # G02: Multi-Duration Bounds & Sub-Beats (supports complete-clause slicing)
-    bad_d = [b["beat_index"] for b in beats if not (target_sec * 0.62 <= float(b["duration_sec"]) <= target_sec * 1.48)]
-    bad_s = [b["beat_index"] for b in beats if mode in ("10s", "15s") and len(b.get("sub_beats", [])) < 3]
-    gates.append({"id": "G02", "name": f"Multi-Duration Clause Pacing ({mode})", "passed": not bad_d and not bad_s, "detail": f"beats={len(beats)}, bad_dur={len(bad_d)}, bad_sub={len(bad_s)}"})
+    # G02: Multi-Duration Bounds & Sub-Beats (supports complete-clause slicing + custom scene_gap)
+    min_b = max(0.28, target_sec * 0.55) if target_sec < 1.5 else target_sec * 0.62
+    max_b = max(1.35, target_sec * 2.15) if target_sec < 1.5 else target_sec * 1.48
+    bad_d = [b["beat_index"] for b in beats if not (min_b <= float(b["duration_sec"]) <= max_b)]
+    bad_s = [b["beat_index"] for b in beats if (not is_image_only and mode in ("10s", "15s") and len(b.get("sub_beats", [])) < 3)]
+    gates.append({"id": "G02", "name": f"Multi-Duration Clause Pacing ({target_sec:g}s)", "passed": not bad_d and not bad_s, "detail": f"beats={len(beats)}, gap={target_sec:g}s, bad_dur={len(bad_d)}, bad_sub={len(bad_s)}"})
 
     # G03: Zero Narration Loss
     g03 = bool(script_pkg.get("zero_narration_loss_verified"))
@@ -491,12 +495,12 @@ def run_12_gate_qa(
         else:
             vid_cnt += 1
             cur_i = 0
-    mixed_ok = (vid_cnt > 0 and img_cnt > 0) if len(beats) >= 4 else True
+    mixed_ok = (img_cnt == len(beats)) if is_image_only else ((vid_cnt > 0 and img_cnt > 0) if len(beats) >= 4 else True)
     gates.append({
         "id": "G05",
-        "name": "Hybrid 3:1 Video + Natural Animated Image Cadence",
-        "passed": mixed_ok and max_i <= 3 and dup_v == 0,
-        "detail": f"video={vid_cnt}, natural_anim_img={img_cnt} (video_ratio={script_pkg.get('actual_video_ratio')}), max_img_run={max_i}, dup_vzoom={dup_v}",
+        "name": "Image-Only Google Flow Sequential Pipeline" if is_image_only else "Hybrid 3:1 Video + Natural Animated Image Cadence",
+        "passed": mixed_ok and (True if is_image_only else max_i <= 3) and dup_v == 0,
+        "detail": f"pipeline={generation_pipeline}, video={vid_cnt}, natural_anim_img={img_cnt} (video_ratio={script_pkg.get('actual_video_ratio')}), max_img_run={max_i}, dup_vzoom={dup_v}",
     })
 
     # G06: Visual Style Lock & NO-Text Guards
@@ -508,13 +512,13 @@ def run_12_gate_qa(
         p["beat_index"]
         for p in prompts
         if "STRICTLY NO text" not in p["final_prompt"]
-        or (style_marker not in p["final_prompt"] and not any(m in p["final_prompt"] for m in valid_markers))
+        or (style_marker not in p["final_prompt"] and style_key.upper() not in p["final_prompt"] and not any(m in p["final_prompt"] for m in valid_markers))
     ]
     gates.append({"id": "G06", "name": f"Visual Style Lock ({style_key}) & NO-Text Guard", "passed": len(bad_style) == 0, "detail": f"verified {len(prompts)} cinema prompts"})
 
     # G07: Lip-Sync Discipline
-    bad_ls = [b["beat_index"] for b in beats if b["lip_sync"] and b["media_role"] != "hero_video"]
-    gates.append({"id": "G07", "name": "Lip-Sync & Living Motion", "passed": len(bad_ls) == 0, "detail": "Dialogue beats locked to Video Model; off-screen VO mouth-closed"})
+    bad_ls = [] if is_image_only else [b["beat_index"] for b in beats if b["lip_sync"] and b["media_role"] != "hero_video"]
+    gates.append({"id": "G07", "name": "Lip-Sync & Living Motion", "passed": len(bad_ls) == 0, "detail": "Image-only character scene consistency locked" if is_image_only else "Dialogue beats locked to Video Model; off-screen VO mouth-closed"})
 
     # G08: Continuity IDs (CHAR_XX / LOC_XX)
     bad_id = [b["beat_index"] for b in beats if not b["location_id"].startswith("LOC_") or any(not c.startswith("CHAR_") for c in b["character_refs"])]

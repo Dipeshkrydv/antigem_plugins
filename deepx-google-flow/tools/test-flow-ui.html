@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Offline test for deepx-agent-page.js against a mock of the Nov 2026 Google Flow UI.
+<!-- Offline test for deepx-agent-page.js (v17) & page-helpers.js (v26) against a mock of the Dec 2026 Google Flow UI.
      Run: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
           --allow-file-access-from-files --virtual-time-budget=20000 --dump-dom tools/test-flow-ui.html | grep RESULT -->
 <html><head><meta charset="utf-8"><style>button,div,input,img{min-width:10px;min-height:10px;display:inline-block}</style></head>
@@ -14,13 +14,23 @@
     <button id="sidepanel">Use side panel</button>
   </div>
 
+  <!-- simulated quota banner (hidden until quota test) -->
+  <div role="alert" id="quotaAlert" style="display:none">You have reached your daily quota limit. Try again later.</div>
+
   <flow-prompt-box style="display:block">
     <div class="ProseMirror" contenteditable="true" style="display:block;width:300px;height:40px"></div>
     <div class="submit-controls">
+      <button class="add-menu-trigger" aria-label="Add media" id="addMediaBtn"><mat-icon>add</mat-icon></button>
+      <!-- Standard model selector labeled "Settings trigger" (must NOT be confused with Agent Settings) -->
+      <button class="settings-trigger-button" aria-label="Settings trigger" id="stdSettingsBtn"><mat-icon>tune</mat-icon></button>
+      <button class="agent-action-button" aria-label="Agent settings" id="agentSettingsBtn"><mat-icon>tune</mat-icon></button>
       <button role="switch" aria-checked="false" aria-label="Agent" id="spark"><mat-icon>spark</mat-icon></button>
       <button class="generate-icon-button" aria-label="Start generation"><mat-icon>arrow_forward</mat-icon></button>
     </div>
   </flow-prompt-box>
+
+  <!-- Dec 8 portal container -->
+  <div class="cdk-overlay-container" id="overlayContainer"></div>
 
   <pre id="out"></pre>
   <script>
@@ -32,6 +42,76 @@
       chat.style.display = 'block'; chat.textContent = 'Full chat opened';
       document.body.appendChild(chat);
     });
+
+    // Mock Standard vs Agent settings panels so Agent configure proves it skips "Settings trigger"
+    document.getElementById('stdSettingsBtn').addEventListener('click', () => {
+      const wrong = document.createElement('div');
+      wrong.textContent = 'Wrong standard panel';
+      document.body.appendChild(wrong);
+    });
+    document.getElementById('agentSettingsBtn').addEventListener('click', () => {
+      if (document.getElementById('mockAgentSettings')) return;
+      const panel = document.createElement('flow-agent-settings');
+      panel.id = 'mockAgentSettings';
+      panel.style.display = 'block';
+      panel.innerHTML = `
+        <div class="sec">
+          <h3>Confirm before generating</h3>
+          <button role="radio" aria-checked="true" id="cfgAlways">Always</button>
+          <button role="radio" aria-checked="false" id="cfgNever">Never</button>
+        </div>
+        <div class="sec">
+          <h3>Video generation</h3>
+          <button class="video-model-picker-button" aria-haspopup="listbox" id="vidPicker">⚡ Omni Flash 1.2</button>
+        </div>
+        <div class="sec">
+          <h3>Image generation</h3>
+          <button class="image-model-picker-button" aria-haspopup="listbox" id="imgPicker">🍌 Nano Banana 2.1</button>
+        </div>
+      `;
+      document.body.appendChild(panel);
+      document.getElementById('cfgNever').onclick = () => {
+        document.getElementById('cfgAlways').setAttribute('aria-checked', 'false');
+        document.getElementById('cfgNever').setAttribute('aria-checked', 'true');
+      };
+      document.getElementById('vidPicker').onclick = () => {
+        const oc = document.getElementById('overlayContainer');
+        oc.innerHTML = `<div class="flow-model-picker-panel" style="display:block">
+          <flow-menu-item role="menuitem" id="mOmni">⚡ Omni Flash 1.2</flow-menu-item>
+          <flow-menu-item role="menuitem" id="mLite">Veo 3.1 - Lite</flow-menu-item>
+        </div>`;
+        document.getElementById('mOmni').onclick = () => { document.getElementById('vidPicker').textContent = '⚡ Omni Flash 1.2'; oc.innerHTML = ''; };
+        document.getElementById('mLite').onclick = () => { document.getElementById('vidPicker').textContent = 'Veo 3.1 - Lite'; oc.innerHTML = ''; };
+      };
+      document.getElementById('imgPicker').onclick = () => {
+        const oc = document.getElementById('overlayContainer');
+        oc.innerHTML = `<div class="flow-model-picker-panel" style="display:block">
+          <flow-menu-item role="menuitem" id="mNb3">🍌 Nano Banana 3</flow-menu-item>
+          <flow-menu-item role="menuitem" id="mNb21">🍌 Nano Banana 2.1</flow-menu-item>
+          <flow-menu-item role="menuitem" id="mNb2Lite">🍌 Nano Banana 2 Lite</flow-menu-item>
+        </div>`;
+        document.getElementById('mNb3').onclick = () => { document.getElementById('imgPicker').textContent = '🍌 Nano Banana 3'; oc.innerHTML = ''; };
+        document.getElementById('mNb21').onclick = () => { document.getElementById('imgPicker').textContent = '🍌 Nano Banana 2.1'; oc.innerHTML = ''; };
+        document.getElementById('mNb2Lite').onclick = () => { document.getElementById('imgPicker').textContent = '🍌 Nano Banana 2 Lite'; oc.innerHTML = ''; };
+      };
+    });
+
+    // Mock Dec 8 Upload portal inside .cdk-overlay-container with <mat-icon>upload</mat-icon>
+    document.getElementById('addMediaBtn').addEventListener('click', () => {
+      const oc = document.getElementById('overlayContainer');
+      oc.innerHTML = `<div class="cdk-overlay-pane" style="display:block">
+        <div role="menu" style="display:block">
+          <button role="menuitem" id="uploadMediaMenuBtn"><mat-icon aria-hidden="true">upload</mat-icon><span>Upload media</span></button>
+        </div>
+      </div>`;
+      document.getElementById('uploadMediaMenuBtn').onclick = () => {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.id = 'dynamicFileInput';
+        document.body.appendChild(inp);
+      };
+    });
+
     const search = document.getElementById('search');
     search.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
@@ -42,13 +122,15 @@
     });
   </script>
   <script src="../deepx-agent-page.js"></script>
+  <script src="../page-helpers.js"></script>
   <script>
     (async () => {
-      const A = window.__deepxAgent, r = {};
+      const A = window.__deepxAgent, H = window.__agFlow, r = {};
       const ok = (k, v) => { r[k] = v ? 'PASS' : 'FAIL'; };
       try {
+        // Core Agent UI tests
         const st = A.status();
-        ok('finds_spark_switch', st.found && st.control === 'spark_switch');
+        ok('finds_agent_toggle', st.found && (st.control === 'spark_switch' || st.control === 'agent_button'));
         ok('initially_off', st.active === false);
         ok('sees_compact_reply', /proceed/.test(st.compact_reply || ''));
         const on = await A.setAgent(true);
@@ -63,6 +145,56 @@
         ok('search_exact', s.success && s.exact.length === 1 && s.exact[0].id === 'exact1');
         ok('search_similar', s.similar.length === 2 && s.similar_section_found);
         ok('submit_found', !!A.submitPoint && (await A.submitPoint()).found);
+
+        // Dec 8 extensions: Settings trigger isolation + Dec 5 video upgrade + Nano Banana 3 selection
+        const cfg = await A.configure({ autopilot: true, agentVideoModel: 'Veo 3.1 - Fast', agentImageModel: '🍌 Nano Banana 3' });
+        ok('agent_cfg_ok', cfg.success === true);
+        ok('skips_std_settings_trigger', document.getElementById('cfgNever').getAttribute('aria-checked') === 'true');
+        ok('dec5_video_fast_upgraded_to_lite', /Veo 3\.1 - Lite/.test(document.getElementById('vidPicker').textContent));
+        ok('nano_banana_3_selected', /Nano Banana 3/.test(document.getElementById('imgPicker').textContent));
+
+        // Prompt + Submit + Highlight + Agent Generate/Approve + Viewport profile
+        const fp = await A.fillPrompt('A stylized 2D documentary scene #01_scene_01');
+        ok('fill_prompt', fp && /01_scene_01/.test(document.querySelector('.ProseMirror').textContent || ''));
+        const clk = await A.clickSubmit(600);
+        ok('submit_clicked', !!(clk && clk.ok));
+
+        // Agent card "Approve & generate" and standalone "Generate" card buttons
+        const card1 = document.createElement('flow-agent-message');
+        card1.style.display = 'block';
+        let card1Clicked = false, card2Clicked = false;
+        const b1 = document.createElement('button');
+        b1.textContent = 'Approve & generate';
+        b1.onclick = () => { card1Clicked = true; card1.remove(); };
+        card1.appendChild(b1);
+        document.body.appendChild(card1);
+        const ap1 = A.approve('', false);
+        ok('agent_approve_and_generate_clicked', !!(ap1 && ap1.approved && card1Clicked));
+
+        const card2 = document.createElement('flow-agent-approval-card');
+        card2.style.display = 'block';
+        const b2 = document.createElement('button');
+        b2.textContent = 'Generate';
+        b2.onclick = () => { card2Clicked = true; card2.remove(); };
+        card2.appendChild(b2);
+        document.body.appendChild(card2);
+        const busyBeforeApprove = A.busy();
+        const ap2 = A.approve('', false);
+        ok('agent_pending_detected', !!(busyBeforeApprove && busyBeforeApprove.hasPendingApproval));
+        ok('agent_generate_card_clicked', !!(ap2 && ap2.approved && card2Clicked));
+
+        const hl = A.highlightControls(800);
+        ok('highlight_controls', hl && hl.found && hl.found.includes('Prompt Box') && hl.found.includes('Generate'));
+        ok('agent_viewport_profile', A.viewportProfile().kind === 'desktop');
+
+        // page-helpers v26 checks: quota detector + overlay portal Upload media with <mat-icon>
+        ok('helper_v26', !!(H && H.v === 26));
+        ok('quota_none_initially', H.detectQuotaNotice().quota_hit === false);
+        document.getElementById('quotaAlert').style.display = 'block';
+        ok('quota_detected', H.detectQuotaNotice().quota_hit === true);
+        document.getElementById('addMediaBtn').click();
+        const mc = H.menuClick('Upload media');
+        ok('portal_upload_menu_click', !!(mc && mc.ok && document.getElementById('dynamicFileInput')));
       } catch (e) { r.error = String(e && e.stack || e); }
       document.getElementById('out').textContent = 'RESULT ' + JSON.stringify(r);
     })();

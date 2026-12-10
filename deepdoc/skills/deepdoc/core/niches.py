@@ -492,6 +492,38 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
         ],
         "qa_marker": "architectural ink and gouache",
     },
+    "pixel_8bit": {
+        "display_name": "8-Bit / 16-Bit Pixel Art Documentary Storytelling",
+        "style_lock": (
+            "crisp handcrafted 16-bit / 8-bit pixel art documentary illustration with clean sharp pixel grid alignment, "
+            "expressive pixel sprite characters with consistent silhouette and outfit colors, layered dithering sky & environment "
+            "backdrops, subtle retro pixel shading, and disciplined high-contrast pixel palette (strictly crisp pixel art — "
+            "NEVER blurry anti-aliased scaling, NEVER photorealistic film, NEVER 3D CGI)"
+        ),
+        "turnaround_style": (
+            "crisp 16-bit pixel art character sprite sheet with sharp pixel-aligned outlines, consistent proportions, "
+            "multi-angle clean pixel shading (strictly pixel art matching STYLE_REF_01 — NEVER smooth 3D or live-action)"
+        ),
+        "environment_style": (
+            "crisp 16-bit pixel art side-scrolling documentary environment plate with clean pixel tilework, layered "
+            "parallax buildings/landscape, and atmospheric pixel sky dithering (strictly crisp pixel art matching STYLE_REF_01)"
+        ),
+        "style_anchor_cue": (
+            "Master 16-Bit Pixel Art Style Anchor: razor-sharp pixel grid contours, layered parallax sprites, expressive "
+            "pixel poses, and retro atmospheric lighting"
+        ),
+        "composition_cue": "pixel-art diorama foreground-midground-background staging with clear silhouette separation and clean negative space",
+        "cutout_designs": [
+            "anidoc_corner_tag",
+            "anidoc_floating_name",
+            "stat_callout",
+            "growth_chart",
+            "timeline_milestone",
+            "comparison_card",
+            "quote_highlight",
+        ],
+        "qa_marker": "pixel art",
+    },
     "photoreal_commercial": {
         "display_name": "Photorealistic Commercial & Brand Ad Cinema",
         "style_lock": (
@@ -530,6 +562,13 @@ def resolve_visual_style(style: str = "cinematic_2d") -> str:
         "minimal": "minimal_editorial",
         "editorial": "minimal_editorial",
         "ink": "minimal_editorial",
+        "pixel": "pixel_8bit",
+        "pixel_art": "pixel_8bit",
+        "8bit": "pixel_8bit",
+        "8_bit": "pixel_8bit",
+        "16bit": "pixel_8bit",
+        "retro": "pixel_8bit",
+        "retro_pixel": "pixel_8bit",
         "commercial": "photoreal_commercial",
         "photoreal": "photoreal_commercial",
         "ad": "photoreal_commercial",
@@ -538,9 +577,30 @@ def resolve_visual_style(style: str = "cinematic_2d") -> str:
     return s if s in VISUAL_STYLES else "cinematic_2d"
 
 
-def get_visual_style(style: str = "cinematic_2d") -> Dict[str, Any]:
+def get_visual_style(
+    style: str = "cinematic_2d",
+    custom_style: str = "",
+    custom_palette: str = "",
+    custom_bg: str = "",
+) -> Dict[str, Any]:
     key = resolve_visual_style(style)
-    return {"id": key, **VISUAL_STYLES[key]}
+    base = {"id": key, **VISUAL_STYLES[key]}
+    extra_parts = []
+    if custom_style and str(custom_style).strip():
+        extra_parts.append(f"User Style Spec: {str(custom_style).strip()}")
+        base["display_name"] = f"{base['display_name']} ({str(custom_style).strip()[:40]})"
+    if custom_palette and str(custom_palette).strip():
+        extra_parts.append(f"Mandatory Color Palette: {str(custom_palette).strip()}")
+        base["custom_palette_override"] = str(custom_palette).strip()
+    if custom_bg and str(custom_bg).strip():
+        extra_parts.append(f"Background Direction: {str(custom_bg).strip()}")
+        base["custom_bg_override"] = str(custom_bg).strip()
+    if extra_parts:
+        joined = "; ".join(extra_parts)
+        base["style_lock"] = f"{joined}. Visual Medium: {base['style_lock']}"
+        base["environment_style"] = f"{joined}. {base['environment_style']}"
+        base["style_anchor_cue"] = f"{base['style_anchor_cue']}; {joined}"
+    return base
 
 
 def list_visual_styles() -> List[Dict[str, str]]:

@@ -1,5 +1,5 @@
 ====================================================================
-  DEEPX GOOGLE FLOW STUDIO (v1.0.0): ANTIGEM PLUGIN QUICK START
+  DEEPX GOOGLE FLOW STUDIO (v1.2.8): ANTIGEM PLUGIN QUICK START
 ====================================================================
 1. Install: AntiGem → Settings → Custom AntiGem Plugins → Repositories →
    add  Dipeshkrydv/antigem_plugins  → install "DeepX Google Flow Studio"
