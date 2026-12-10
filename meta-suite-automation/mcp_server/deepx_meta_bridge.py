@@ -3,7 +3,7 @@
 
 The old DeepX Chrome bridge (http://127.0.0.1:8792) is gone. This module calls the Meta Suite AntiGem
 plugin's own MCP tools (plugin host http://127.0.0.1:8865/mcp?extension=meta-suite-automation):
-deepx_meta_status / deepx_meta_generate_design / deepx_meta_generate_thumbnail / deepx_meta_generate_video
+deepx_meta_status / deepx_meta_generate_design / meta_generate_thumbnail / deepx_meta_generate_video
 and polls deepx_job_status. The engine checks the Google Flow login, asks Agent Mode vs Standard
 (pass generation_mode or set DEEPX_GENERATION_MODE), and auto-switches to Agent Mode on
 "unusual activity" blocks.
@@ -90,7 +90,7 @@ class DeepXMetaBridge:
             args["title_hook"] = title_hook
         if subtitle:
             args["subtitle"] = subtitle
-        r = self._run("deepx_meta_generate_thumbnail", args, generation_mode, True)
+        r = self._run("meta_generate_thumbnail", args, generation_mode, True)
         r["thumbnail_path"] = r.get("saved_path")
         return r
 

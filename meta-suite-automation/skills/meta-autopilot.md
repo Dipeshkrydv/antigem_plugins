@@ -36,7 +36,7 @@ The tools enforce this: `fb_publish*` without `publish_now:true` or `schedule_ti
 **🎬 RULE 3: REEL / VIDEO THUMBNAIL: ASK INSTANTLY**
 For every Reel or video, ask in the same single question round as the timing:
 "Thumbnail? Generate with Google Flow (DeepX) / I'll provide the image / No custom thumbnail."
-- Flow → `deepx_meta_generate_thumbnail` (9:16 reel, 16:9 long video), then `thumbnail_path` = files[0].path.
+- Flow → `meta_generate_thumbnail` (9:16 reel, 16:9 long video), then `thumbnail_path` = files[0].path.
 - Provide → use the user's file as `thumbnail_path`.
 - None → `thumbnail_choice: "none"`.
 
@@ -57,7 +57,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 **Hard rules for the agent**
 1. **Never use browser MCP tools (`browser_*`) to post, schedule, or tap anything for this Page.** Call this plugin's tools only.
 2. **Never upload to the Page through facebook.com.** `fb_publish*` / `fb_schedule` already go to Business Suite.
-3. **Assets (thumbnails, post designs, short clips) are made instantly with the built-in DeepX Google Flow engine:** `deepx_meta_generate_thumbnail`, `deepx_meta_generate_design`, `deepx_meta_generate_video` (or `deepx_generate`). Then pass `files[0].path` from `deepx_job_status` as `media_paths` / `thumbnail_path`.
+3. **Assets (thumbnails, post designs, short clips) are made instantly with the built-in DeepX Google Flow engine:** `meta_generate_thumbnail`, `deepx_meta_generate_design`, `deepx_meta_generate_video` (or `deepx_generate`). Then pass `files[0].path` from `deepx_job_status` as `media_paths` / `thumbnail_path`.
 4. Don't think long, and don't probe the page. Call the tool directly; it already knows every Business Suite screen.
 
 **Tool → Business Suite flow**
@@ -76,7 +76,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 **Diagnostics (only when a run fails):** `meta_bs_inspect` and `meta_bs_eval` read the Business Suite screen from inside the plugin.
 
 **Standard production recipe (photo post):** `deepx_meta_generate_design {prompts:[...all designs...]}` (ONE call for all designs, poll `deepx_job_status`; parts download in parallel, files ordered 001_, 002_ …) → `fb_audit_caption` → `fb_publish(post_type: "carousel" | "photo", ...)`.
-**Reel / long video recipe:** video file (or `deepx_meta_generate_video`) → `deepx_meta_generate_thumbnail` (16:9 for long video, 9:16 for reel covers) → `fb_publish_reel(..., thumbnail_path)`.
+**Reel / long video recipe:** video file (or `deepx_meta_generate_video`) → `meta_generate_thumbnail` (16:9 for long video, 9:16 for reel covers) → `fb_publish_reel(..., thumbnail_path)`.
 
 ---
 
@@ -140,7 +140,7 @@ Antigravity operates with authentic, dynamically discovered Facebook Pages:
 | User Says | Auto-Call | Then |
 |---|---|---|
 | "generate image", "make a photo", "design a post", "create visual" | `deepx_meta_generate_design(...)` | Pipe result directly to `fb_publish` |
-| "make thumbnail", "create thumbnail", "thumbnail for this" | `deepx_meta_generate_thumbnail(...)` | Attach as `thumbnail_path` to publish call |
+| "make thumbnail", "create thumbnail", "thumbnail for this" | `meta_generate_thumbnail(...)` | Attach as `thumbnail_path` to publish call |
 | "make video", "promo reel", "generate reel video" | `deepx_meta_generate_video(...)` | Pipe result directly to `fb_publish_reel` |
 | "redesign", "make it more engaging", "edit this photo" | `deepx_meta_generate_design(...)` | Pipe result directly to `fb_publish` |
 

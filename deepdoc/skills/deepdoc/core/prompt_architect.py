@@ -873,7 +873,7 @@ def build_prompt_pack(
     """
     Creative Director Prompt Engine v3.2:
       - Front-loads concrete, logically explained VO-matched scene visuals so Google Flow
-        (Omni Flash 1.2 / Veo 3.1 / Nano Banana 2.1) faithfully depicts every voiceover beat
+        (Omni Flash 1.2 / Veo 3.1 / Nano Banana 3 -> 2.1 -> Pro -> 2 Lite) faithfully depicts every voiceover beat
       - Enforces Seedance / Video-Prompt-Builder structure: named optical effects, exact lenses,
         speed percentages, Exit->Entry transition logic, density contrast (HIGH/MEDIUM/LOW),
         and Signature Visual Effect hero beats

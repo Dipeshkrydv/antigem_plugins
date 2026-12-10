@@ -18,7 +18,7 @@ Per-part wait limit: 480 s for images, 900 s for videos (`part_timeout_sec`). On
 ## Direct agent tools
 - `deepx_flow_agent_dispatch {storyboard_text, media_type, ...}`: same queue engine; for when the user explicitly wants Agent Mode.
 - `deepx_flow_agent_batch_queue {prompt_or_storyboard, range_start, range_end | total_count, media_type}`: 1 to 5000 items.
-- `deepx_flow_agent_configure`, `deepx_flow_agent_set_instructions`, `deepx_flow_agent_toggle`, `deepx_flow_agent_status`, `deepx_flow_agent_approve_all`. Every tool also has a `flow_agent_*` alias.
+- `deepx_flow_agent_configure`, `flow_agent_set_instructions`, `deepx_flow_agent_toggle`, `deepx_flow_agent_status`, `deepx_flow_agent_approve_all`. Every tool also has a `flow_agent_*` alias.
 
 ## Models in Agent settings (Dec 2026)
 Images: Nano Banana 3 (default; auto quota fallback -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite.

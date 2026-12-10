@@ -32,7 +32,7 @@ Rules:
 | A list of prompts (any number: 5, 60, 500…) | `deepx_generate {prompts:[...], generation_mode, media_type}` |
 | "100 images of X" / "1 to 1000 numbers" | `deepx_generate {prompt:"100 images of X", generation_mode}` (auto-expanded), or `total_count` / `range_start`+`range_end` |
 | Script / storyboard with blank-line scenes | `deepx_generate {script_text, generation_mode, media_type:"video"}` |
-| Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `deepx_analyze_and_breakdown_script` first if the user wants to review scenes |
+| Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `flow_analyze_script` first if the user wants to review scenes |
 | Video settings | `media_type:"video"`, `video_model` (default `"Omni Flash 1.2"`, or `"Veo 3.1 - Lite"`), `duration` (`3–15`s for Omni 1.2; `4/6/8`s for Veo 3.1 Lite), `resolution` (`"360p"`/`"720p"`/`"1080p"`), `aspect_ratio:"9:16"` for Shorts/Reels |
 | Image settings | `image_model` (`"Nano Banana 3"` default -> orderly quota fallback `"Nano Banana 2.1"` -> `"Nano Banana Pro"` -> `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
 | Consistent characters | Mention `@handles` in prompts (auto-attached in Standard too); Standard & Agent: `references:[...]`, `hero_references:[...]`, `character_names:[...]`, `style_lock` |

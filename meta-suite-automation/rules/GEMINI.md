@@ -31,7 +31,7 @@ The tools enforce this: `fb_publish*` without `publish_now:true` or `schedule_ti
 **🎬 RULE 3: REEL / VIDEO THUMBNAIL: ASK INSTANTLY**
 For every Reel or video, ask in the same single question round as the timing:
 "Thumbnail? Generate with Google Flow (DeepX) / I'll provide the image / No custom thumbnail."
-- Flow → `deepx_meta_generate_thumbnail` (9:16 reel, 16:9 long video), then `thumbnail_path` = files[0].path.
+- Flow → `meta_generate_thumbnail` (9:16 reel, 16:9 long video), then `thumbnail_path` = files[0].path.
 - Provide → use the user's file as `thumbnail_path`.
 - None → `thumbnail_choice: "none"`.
 
@@ -52,7 +52,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 **Hard rules for the agent**
 1. **Never use browser MCP tools (`browser_*`) to post, schedule, or tap anything for this Page.** Call this plugin's tools only.
 2. **Never upload to the Page through facebook.com.** `fb_publish*` / `fb_schedule` already go to Business Suite.
-3. **Assets (thumbnails, post designs, short clips) are made instantly with the built-in DeepX Google Flow engine:** `deepx_meta_generate_thumbnail`, `deepx_meta_generate_design`, `deepx_meta_generate_video` (or `deepx_generate`). Then pass `files[0].path` from `deepx_job_status` as `media_paths` / `thumbnail_path`.
+3. **Assets (thumbnails, post designs, short clips) are made instantly with the built-in DeepX Google Flow engine:** `meta_generate_thumbnail`, `deepx_meta_generate_design`, `deepx_meta_generate_video` (or `deepx_generate`). Then pass `files[0].path` from `deepx_job_status` as `media_paths` / `thumbnail_path`.
 4. Don't think long, and don't probe the page. Call the tool directly; it already knows every Business Suite screen.
 
 **Tool → Business Suite flow**
@@ -71,7 +71,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 **Diagnostics (only when a run fails):** `meta_bs_inspect` and `meta_bs_eval` read the Business Suite screen from inside the plugin.
 
 **Standard production recipe (photo post):** `deepx_meta_generate_design` (×N, poll `deepx_job_status`) → `fb_audit_caption` → `fb_publish(post_type: "carousel" | "photo", ...)`.
-**Reel / long video recipe:** video file (or `deepx_meta_generate_video`) → `deepx_meta_generate_thumbnail` (16:9 for long video, 9:16 for reel covers) → `fb_publish_reel(..., thumbnail_path)`.
+**Reel / long video recipe:** video file (or `deepx_meta_generate_video`) → `meta_generate_thumbnail` (16:9 for long video, 9:16 for reel covers) → `fb_publish_reel(..., thumbnail_path)`.
 
 ---
 
@@ -112,7 +112,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 
 ## 2. Follow User Intent in Full Autopilot Mode (CRITICAL)
 - Once the user answers what to do, execute their exact request with zero friction:
-  - **Asset & Media Generation**: ALWAYS use the plugin's **built-in DeepX Google Flow engine** (`deepx_meta_generate_design` / `deepx_meta_generate_thumbnail` / `deepx_meta_generate_video`): Google login check → one question *Agent Mode or Standard (without Agent)?* → autopilot (§3). Strictly zero Python PIL / OpenCV rendering.
+  - **Asset & Media Generation**: ALWAYS use the plugin's **built-in DeepX Google Flow engine** (`deepx_meta_generate_design` / `meta_generate_thumbnail` / `deepx_meta_generate_video`): Google login check → one question *Agent Mode or Standard (without Agent)?* → autopilot (§3). Strictly zero Python PIL / OpenCV rendering.
   - **New Trend & Topic Search**: ALWAYS call **`fb_trend_search(keywords=..., sources="all")`** (live Google/YouTube Trends, Reddit, X inside the plugin; virality scores 0-100 + 5-stage blueprints).
   - **Publishing & Scheduling**: Pipe generated assets directly into `fb_publish`, `fb_publish_reel`, `fb_publish_story`, or `fb_schedule` without intermediate pauses or re-asking for confirmation.
 - **Prohibited questions**:
@@ -131,7 +131,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 | Intent | Tool | Then |
 |---|---|---|
 | Design / photo post | `deepx_meta_generate_design(prompt=..., aspect_ratio="4:5" / "1:1" / "9:16")` | `files[0].path` → `fb_publish(media_paths=[...])` |
-| Thumbnail / Reel cover | `deepx_meta_generate_thumbnail(topic=..., title_hook=..., aspect_ratio="16:9" or "9:16")` | `files[0].path` → `thumbnail_path` |
+| Thumbnail / Reel cover | `meta_generate_thumbnail(topic=..., title_hook=..., aspect_ratio="16:9" or "9:16")` | `files[0].path` → `thumbnail_path` |
 | Promo / Reel video | `deepx_meta_generate_video(prompt=..., aspect_ratio="9:16", duration=8)` | `files[0].path` → `fb_publish_reel(video_path=...)` |
 
 **Exact protocol (autopilot):**
@@ -169,7 +169,7 @@ Send `caption_approved: true` only after a "Yes" (or after applying the user's e
 - **Mandatory Title & Hashtags**:
   - Every page post, reel, and video must have a punchy viral **Title** and **3 to 6 targeted `#Hashtags`**.
 - **AI Image Model ONLY for Thumbnails**:
-  - Always use Google Flow (`deepx_meta_generate_thumbnail`) with 3D gradient text, volumetric lighting, and translucent glass cards.
+  - Always use Google Flow (`meta_generate_thumbnail`) with 3D gradient text, volumetric lighting, and translucent glass cards.
 
 ---
 
@@ -193,7 +193,7 @@ Every upload, publication, or scheduling action on Meta Business Suite MUST exec
 
 3. **Step 3 — Content Preparation, Google Flow Media Generation, Python Trend Radar & Anti-Duplicate Check**:
    - Format viral SEO package: punchy Title, formatted multiline description (`\n\n` linebreaks preserved), and 3 to 6 targeted `#Hashtags`.
-   - **For all visual design and video generation, ALWAYS invoke Google Flow** (`deepx_meta_generate_design` / `deepx_meta_generate_thumbnail` / `deepx_meta_generate_video`; Google login check → *Agent Mode or Standard?* → poll `deepx_job_status` → `files[0].path`).
+   - **For all visual design and video generation, ALWAYS invoke Google Flow** (`deepx_meta_generate_design` / `meta_generate_thumbnail` / `deepx_meta_generate_video`; Google login check → *Agent Mode or Standard?* → poll `deepx_job_status` → `files[0].path`).
    - **For new trend discovery, ALWAYS call `fb_trend_search`** (live, inside the plugin).
    - Compute SHA-256 hash of media and text; verify against recent posts to guarantee zero duplicate submissions.
 

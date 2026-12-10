@@ -33,7 +33,7 @@ Standard FFmpeg `zoompan` on a `1920x1080` image snaps crop coordinates to integ
   `z='1.03+0.015*sin(PI*min(on/N,1))'` · `x='(iw-iw/zoom)/2'` · `y='(ih-ih/zoom)/2'`
 
 ### Video Clip Normalization (`hero_video` beats)
-- Normalize all Google Flow clips (`Omni 1.1 Flash` / `Veo 3.1`) to exact frame rate (`fps=24`), exact resolution (`scale=W:H:force_original_aspect_ratio=increase,crop=W:H`), square pixels (`setsar=1`), and exact beat duration (`trim=0:DUR,setpts=PTS-STARTPTS`)—with optional subtle `1.00 → 1.03` micro-push if clip motion is calm.
+- Normalize all Google Flow clips (`Omni Flash 1.2` / `Veo 3.1 - Lite`) to exact frame rate (`fps=24`), exact resolution (`scale=W:H:force_original_aspect_ratio=increase,crop=W:H`), square pixels (`setsar=1`), and exact beat duration (`trim=0:DUR,setpts=PTS-STARTPTS`)—with optional subtle `1.00 → 1.03` micro-push if clip motion is calm.
 
 ---
 

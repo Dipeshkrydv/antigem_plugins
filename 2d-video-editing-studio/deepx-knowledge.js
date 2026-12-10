@@ -207,7 +207,7 @@ Flow Agent supports persistent project guidelines:
 - DeepX opens the Agent instructions modal (\`article_spark\` button -> \`.instructions-container\`).
 - Injects custom directives (e.g. *"2D Documentary Realism, Chiaroscuro Lighting, Zero AI Morphing, Die-Cut Contours"*).
 - Directorial rules persist across all autonomous scene generations within the session.
-- Manage via UI or via \`deepx_flow_agent_set_instructions\`.
+- Manage via UI or via \`flow_set_instructions\`.
 
 ### 5. Character Consistency in Agent Mode
 - **@character Tagging**: Characters saved in Flow's Character Studio are automatically referenced using \`@handle\` (e.g. \`@sam_detective\`, \`@maya\`). Flow Agent binds the corresponding reference card across scenes.
@@ -241,7 +241,7 @@ Flow Agent supports persistent project guidelines:
      - DeepX monitors Flow Agent's state (detects when the \`stop\` button clears and Flow Agent is idle).
      - DeepX automatically dispatches Batch 2 (items 25–48), then Batch 3, etc.
      - Continues seamlessly on 100% Autopilot until all 1000 items are generated!
-  4. **Tools & Access**: Available via UI Side Panel, or programmatically via \`deepx_flow_agent_batch_queue\` / \`flow_agent_batch_queue\`.
+  4. **Tools & Access**: Available via UI Side Panel, or programmatically via \`flow_agent_batch_queue\` / \`flow_agent_batch_queue\`.
 
 ### 8. Interactive Question Auto-Resolver & The 5 Pillars of Scene Consistency
 - **Autonomous Question Handling**: During bulk generation or concept exploration, Google Flow Agent occasionally asks clarifying multiple-choice questions (e.g. *"What subject or topic would you like the 24 images to feature? (o) Numbers 1 to 24 ( ) Stickman Adventures ( ) Abstract Art Styles"* rendered in \`div.choice-container .option-row[role='radio']\`).
@@ -263,9 +263,9 @@ Flow Agent supports persistent project guidelines:
 
 ## Master Creative Director & Script Breakdown Protocol
 When a user pastes ANY raw input (rough prompt, full story, bullet points, Hindi / multilingual script, or commercial brief):
-- **deepx_analyze_and_breakdown_script**: Automatically decomposes raw text into an advanced cinematic multi-scene storyboard (#scene_01, #scene_02).
+- **flow_analyze_script**: Automatically decomposes raw text into an advanced cinematic multi-scene storyboard (#scene_01, #scene_02).
 - **Universal Entity Isolation**: Detects vehicles (@tesla_roadster), animals (@golden_tiger), characters (@samurai_kaito, @rohan), and hero products (@auraring).
 - **Master Reference Ingestion**: Generates master reference prompts for 🍌 Nano Banana 3 / 🍌 Nano Banana 2.1 or uploads local assets from \`assets/\`.
-- **Autonomous Production**: Feeds the resulting script to \`deepx_rapid_storyboard_autopilot\` for instant back-to-back video rendering, terminal frame grabbing, reference binding, and auto-download.
+- **Autonomous Production**: Feeds the resulting script to \`flow_storyboard\` for instant back-to-back video rendering, terminal frame grabbing, reference binding, and auto-download.
 `;
 }

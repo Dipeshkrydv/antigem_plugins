@@ -6,17 +6,17 @@
       "id": "2d-video-editing-studio",
       "name": "2D Video Editing Studio",
       "version": "3.5.8",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.8): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check \u2192 one Agent/Standard question, reliable Agent <-> Standard switching \u2192 autopilot; Agent Mode \u226424 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.8): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
       "icon": "icon.png",
       "logo": "assets/logo.png",
-      "toolCount": 99
+      "toolCount": 91
     },
     {
       "path": "facebook-automation",
       "id": "facebook-automation",
       "name": "Facebook Automation & SEO Studio",
       "version": "1.8.8",
-      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.8): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check \u2192 Agent/Standard question, reliable Agent <-> Standard switching \u2192 autopilot, automatic Agent fallback on unusual-activity blocks).",
+      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.8): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
       "icon": "icon.png",
       "logo": "icon.png",
       "toolCount": 38
@@ -26,7 +26,7 @@
       "id": "meta-suite-automation",
       "name": "Meta Suite Page Management",
       "version": "2.9.8",
-      "description": "Master Autonomous Meta Suite Production Engine (v2.9.8): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check \u2192 Agent/Standard question, reliable Agent <-> Standard switching \u2192 autopilot, automatic Agent fallback on unusual-activity blocks).",
+      "description": "Master Autonomous Meta Suite Production Engine (v2.9.8): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
       "icon": "icon.png",
       "logo": "assets/logo.png",
       "toolCount": 58
@@ -39,12 +39,12 @@
       "description": "DeepX Google Flow Studio & DeepX MCP (v1.2.8): generates images & videos on Google Flow via AntiGem MCP. Dec 2026 UI & model sync: Nano Banana 3 flagship default with 4-tier quota fallback (Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite), active video models Omni Flash 1.2 & Veo 3.1 - Lite, Flow Agent panel & Settings trigger isolation, checks Google login, asks Agent Mode vs Standard mode before every generation, reliable Agent <-> Standard switching, auto-approvals, storyboard analyzer, characters, references, scene chaining, upscale & UI diagnostics.",
       "icon": "icon.png",
       "logo": "assets/logo.png",
-      "toolCount": 98
+      "toolCount": 96
     },
     {
       "path": "deepdoc",
       "id": "deepdoc",
-      "name": "DeepDoc \u00b7 Documentary & Ad Video Studio",
+      "name": "DeepDoc · Documentary & Ad Video Studio",
       "version": "2.4.0",
       "description": "DeepDoc v2.4.0: documentary and commercial video engine plus Image Story Director for still-image-only documentaries and stories. Strict non-repeating 6-question intake, real-time Google/Reddit/X trend search (trends.py), Google AI Studio expressive formatting + silence trim, Nano Banana 3 -> 2.1 -> Pro -> 2 Lite quota cascade & Omni Flash 1.2 via extension_deepx-google-flow MCP, 0.5s-4.5s/Custom scene gaps, custom style/palette/bg + pixel_8bit, reference-locked continuity, and 18-Gate strict QA.",
       "icon": "icon.svg"

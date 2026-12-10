@@ -207,7 +207,7 @@ Flow Agent supports persistent project guidelines:
 - DeepX opens the Agent instructions modal (\`article_spark\` button -> \`.instructions-container\`).
 - Injects custom directives (e.g. *"2D Documentary Realism, Chiaroscuro Lighting, Zero AI Morphing, Die-Cut Contours"*).
 - Directorial rules persist across all autonomous scene generations within the session.
-- Manage via UI or via \`deepx_flow_agent_set_instructions\`.
+- Manage via UI or via \`flow_agent_set_instructions\`.
 
 ### 5. Character Consistency in Agent Mode
 - **@character Tagging**: Characters saved in Flow's Character Studio are automatically referenced using \`@handle\` (e.g. \`@sam_detective\`, \`@maya\`). Flow Agent binds the corresponding reference card across scenes.
@@ -263,7 +263,7 @@ Flow Agent supports persistent project guidelines:
 
 ## Master Creative Director & Script Breakdown Protocol
 When a user pastes ANY raw input (rough prompt, full story, bullet points, Hindi / multilingual script, or commercial brief):
-- **deepx_analyze_and_breakdown_script**: Automatically decomposes raw text into an advanced cinematic multi-scene storyboard (#scene_01, #scene_02).
+- **flow_analyze_script**: Automatically decomposes raw text into an advanced cinematic multi-scene storyboard (#scene_01, #scene_02).
 - **Universal Entity Isolation**: Detects vehicles (@tesla_roadster), animals (@golden_tiger), characters (@samurai_kaito, @rohan), and hero products (@auraring).
 - **Master Reference Ingestion**: Generates master reference prompts for 🍌 Nano Banana 3 / 🍌 Nano Banana 2.1 or uploads local assets from \`assets/\`.
 - **Autonomous Production**: Feeds the resulting script to \`deepx_rapid_storyboard_autopilot\` for instant back-to-back video rendering, terminal frame grabbing, reference binding, and auto-download.

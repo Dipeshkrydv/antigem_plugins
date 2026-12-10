@@ -17,7 +17,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - **Zero Canned Preset Hijacking**: Common nouns (e.g. "car", "phone", "student", "mother", "watch", "shoes") must NEVER be forcibly replaced with canned fictional entities (`@quantum_phone`, `@saraswati_mother`, `@rohan_ca`, etc.). Characters and entities must be derived 100% faithfully from the user's input.
    - When a user pastes ANY raw input (rough prompt, full story, bullet points, Hindi/multilingual script, or commercial brief):
      - Preserve 100% of the user's storyline, character names, dialogues, and plot events.
-     - Call `deepx_analyze_and_breakdown_script` to segment the story into a cohesive multi-scene video storyboard (`#scene_01`, `#scene_02`, etc.) anchored strictly to the user's data.
+     - Call `flow_analyze_script` to segment the story into a cohesive multi-scene video storyboard (`#scene_01`, `#scene_02`, etc.) anchored strictly to the user's data.
      - Automatically detect all protagonist and recurring entities directly from the user's text and assign clean standardized handles.
      - Seamlessly weave `@mention` tags into each broken-down scene prompt so Google Flow automatically binds the reference cards into `<flow-ingredient-bar>`.
      - Ingest local asset references from `assets/` or generate master reference keyframes/cards via 🍌 Nano Banana 3 (fallback: `Nano Banana 2.1` -> `Nano Banana 2 Lite`) before rendering videos.
@@ -80,7 +80,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
      - Total transition time: **< 1.5 seconds**.
 
 9. **Tool Reference**:
-   - `deepx_analyze_and_breakdown_script`: Master Creative Director & Storyboard Architect. Analyzes raw prompts, Hindi/multilingual scripts, stories, or bullet points, isolates protagonist entities, assigns @handles, and formats execution-ready multi-scene storyboards.
+   - `flow_analyze_script`: Master Creative Director & Storyboard Architect. Analyzes raw prompts, Hindi/multilingual scripts, stories, or bullet points, isolates protagonist entities, assigns @handles, and formats execution-ready multi-scene storyboards.
    - `deepx_rapid_storyboard_autopilot`: Single-command complete autonomous multi-scene video production with automatic script analysis, in-memory terminal frame extraction, protagonist reference stacking, and auto-download.
    - `deepx_rapid_batch_dispatch`: Rapidly paste batch prompts with blank-line gaps at 400ms pacing (supports auto-segmentation of raw text).
    - `deepx_auto_character_pipeline`: Automated master character and universal entity pipeline; auto-extracts entities from script if not explicitly provided.
@@ -93,7 +93,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - `flow_agent_open_chat` / `deepx_flow_agent_open_chat`: Open the full Agent chat (clicks "Use side panel" / "Read more" on the quick answer above the prompt box).
    - `flow_search_assets` / `deepx_search_assets`: Search project assets by name, prompt, or a description of what they look like. Returns `exact` matches first, then Flow's `similar` results (color, subject, mood).
    - `flow_agent_configure` / `deepx_flow_agent_configure`: Sets confirmation policy ('Confirm before generating: Never' for zero-interruption autonomous generation), default video model (`Omni Flash 1.2`, `Veo 3.1 - Lite`), default image model (`🍌 Nano Banana 3`, `🍌 Nano Banana 2.1`, `🍌 Nano Banana 2 Lite`), and canvas aspect ratio directly inside Google Flow Agent settings.
-   - `flow_agent_set_instructions` / `deepx_flow_agent_set_instructions`: Injects persistent directorial rules, style guidelines, and character directives directly into Flow Agent ('article_spark' panel) so the agent maintains visual consistency across all autonomous scenes.
+   - `flow_agent_set_instructions`: Injects persistent directorial rules, style guidelines, and character directives directly into Flow Agent ('article_spark' panel) so the agent maintains visual consistency across all autonomous scenes.
    - `flow_agent_approve_all` / `deepx_flow_agent_approve_all`: Instantly approves any pending credit confirmation card in Google Flow Agent ('Always approve in project' or 'Approve') for zero-interruption execution.
    - `flow_agent_batch_queue` / `deepx_flow_agent_batch_queue`: Autonomously shards large bulk generation requests (e.g. 1 to 1000 items, or multi-scene storyboards >24 scenes) into sequential batches of up to 24 items, dispatches them back-to-back, and auto-approves all credit prompts on 100% Autopilot.
 

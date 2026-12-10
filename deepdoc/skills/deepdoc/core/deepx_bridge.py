@@ -73,10 +73,18 @@ def build_deepx_setup_checklist(project_dir: Path, project_id: str, aspect_ratio
         "project_dir": str(project_dir.resolve()),
         "aspect_ratio": aspect_ratio,
         "deepx_version_required": "1.2.8",
+        "mcp_server_priority": ["extension_deepx-google-flow", "deepx-flow"],
+        "deepx_flow_tool_mapping": {
+            "deepx_check_login": "deepx_status",
+            "deepx_generate (image)": "deepx_generate_image / deepx_batch_generate / flow_agent_dispatch",
+            "deepx_generate (video)": "deepx_generate_video / deepx_batch_generate / flow_agent_dispatch",
+            "deepx_job_status": "deepx_check_status",
+            "flow_agent_set_instructions": "flow_agent_set_instructions",
+        },
         "preflight_tool_sequence": [
-            {"step": 1, "tool": "deepx_check_login", "args": {}, "purpose": "Verify Google Flow login session via extension_deepx-google-flow"},
-            {"step": 2, "tool": "deepx_model_status", "args": {}, "purpose": "Confirm Nano Banana 3 -> 2.1 -> Pro -> 2 Lite quota chain & Omni Flash 1.2"},
-            {"step": 3, "tool": "deepx_flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state"},
+            {"step": 1, "tool": "deepx_check_login", "fallback_mcp_tool": "deepx-flow:deepx_status", "args": {}, "purpose": "Verify Google Flow login session via extension_deepx-google-flow (or live deepx-flow MCP fallback)"},
+            {"step": 2, "tool": "deepx_model_status", "fallback_mcp_tool": "deepx-flow:deepx_model_status", "args": {}, "purpose": "Confirm Nano Banana 3 -> 2.1 -> Pro -> 2 Lite quota chain & Omni Flash 1.2"},
+            {"step": 3, "tool": "deepx_flow_agent_status", "fallback_mcp_tool": "deepx-flow:flow_agent_status", "args": {}, "purpose": "Inspect current Google Flow Agent panel state"},
         ],
         "operating_rules": {
             "always_ask_mode_before_batch": True,
@@ -193,7 +201,7 @@ def build_deepx_batch_plan(
 
     all_ref_handles = (["STYLE_REF_01"] if style_anchor_payload else []) + [c["id"] for c in character_bible] + [l["id"] for l in envs]
     style_lock = prompt_pack.get("style_lock", "")
-    palette_bible = prompt_pack.get("color_palette_bible") or script_pkg.get("color_palette_bible") or {}
+    palette_bible = prompt_pack.get("color_palette_bible") or {}
     palette_lock_txt = palette_bible.get("palette_lock_prompt", "")
     has_style_anchor = bool(style_anchor_payload)
 

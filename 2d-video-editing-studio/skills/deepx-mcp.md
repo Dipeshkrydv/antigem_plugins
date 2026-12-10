@@ -32,7 +32,7 @@ Rules:
 | A list of prompts (any number: 5, 60, 500…) | `deepx_generate {prompts:[...], generation_mode, media_type}` |
 | "100 images of X" / "1 to 1000 numbers" | `deepx_generate {prompt:"100 images of X", generation_mode}` (auto-expanded), or `total_count` / `range_start`+`range_end` |
 | Script / storyboard with blank-line scenes | `deepx_generate {script_text, generation_mode, media_type:"video"}` |
-| Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `deepx_analyze_and_breakdown_script` first if the user wants to review scenes |
+| Raw story to break down first | `deepx_generate {script_text, auto_breakdown:true, ...}`, or `flow_analyze_script` first if the user wants to review scenes |
 | Video settings | `media_type:"video"`, `video_model` (default `"Omni Flash 1.2"`, or `"Veo 3.1 - Lite"`), `duration` (`3–15`s for Omni 1.2), `resolution` (`"360p"`/`"720p"`/`"1080p"`), `aspect_ratio:"9:16"` for Shorts/Reels |
 | Image settings | `image_model` (`"Nano Banana 3"` default, `"Nano Banana Pro"`, `"Nano Banana 2 Lite"`), `aspect_ratio`, `count` 1–4 (standard) |
 | Consistent characters | Mention `@handles` in prompts (auto-attached in Standard too); Standard & Agent: `references:[...]`, `hero_references:[...]`, `character_names:[...]`, `style_lock` |
@@ -61,8 +61,8 @@ Details: read `agent-mode.md` in this skill's folder.
 Details: `standard-mode.md`.
 
 ## 🧰 4. Other tools (use only when asked)
-- Characters: `deepx_generate_character`, `deepx_upload_character`, `deepx_list_characters`, `deepx_rename_character`, `deepx_auto_character_pipeline`
-- References & chaining: `deepx_upload_asset`, `deepx_attach_references_batch`, `deepx_auto_chain_scene`, `deepx_extract_last_frame`, `flow_combine_videos`
+- Characters: `deepx_generate_character`, `deepx_upload_character`, `deepx_list_characters`, `deepx_rename_character`, `flow_character_pipeline`
+- References & chaining: `deepx_upload_asset`, `flow_attach_references`, `deepx_auto_chain_scene`, `deepx_extract_last_frame`, `flow_combine_videos`
 - Project & media: `deepx_open_new_project`, `deepx_rename_project`, `flow_list_media`, `flow_get_last_media`, `deepx_download_media` (single, or `media_ids:[...]` for parallel bulk), `deepx_upscale_media`
 - Agent controls: `deepx_flow_agent_status|toggle|configure|set_instructions|approve_all|open_chat|dispatch|batch_queue`
 - Search: `deepx_search_assets` (exact + similar results)

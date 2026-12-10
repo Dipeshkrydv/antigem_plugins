@@ -727,7 +727,7 @@ async function execute(tool, args = {}) {
         agentImageModel: (media !== 'video' || args.image_model) ? (args.image_model || media === 'image' ? agentImageModel(args.image_model) : null) : null
       });
     }
-    case 'flow_agent_set_instructions': case 'deepx_flow_agent_set_instructions': return agent.setInstructions(args.instructions_text || args.text, args.title);
+    case 'flow_set_instructions': case 'flow_agent_set_instructions': case 'deepx_flow_agent_set_instructions': return agent.setInstructions(args.instructions_text || args.text, args.title);
     case 'flow_agent_open_chat': case 'deepx_flow_agent_open_chat': return agent.openChat();
     case 'flow_search_assets': case 'deepx_search_assets': return agent.searchAssets(args.query || args.description || args.text, { projectId: args.project_id, limit: args.limit, waitMs: args.wait_ms, clear: args.clear_after });
     case 'flow_agent_approve_all': case 'deepx_flow_agent_approve_all': return agent.approveAll(args.keywords);
@@ -769,6 +769,7 @@ async function execute(tool, args = {}) {
       const agentDiag = highlight ? await agent.page(tabId, 'highlightControls', Number(args.duration_ms) || 3000).catch(() => null) : await agent.page(tabId, 'status').catch(() => null);
       return { plugin: PLUGIN_ID, version: PLUGIN_VERSION, tab_id: tabId, ...diag, agent: agentDiag };
     }
+    case 'flow_quota_fallback':
     case 'flow_report_quota_and_fallback':
     case 'deepx_model_status': {
       const current = args.model ? STD_IMAGE(args.model) : null;
@@ -785,6 +786,7 @@ async function execute(tool, args = {}) {
         recommended_next_model: next
       };
     }
+    case 'flow_master_instructions':
     case 'deepx_get_master_instructions': return { title: 'DeepX Master Autopilot Director', instructions: DEFAULT_MASTER_AGENT_INSTRUCTIONS };
     case 'deepx_detect_entities': return detectProtagonistEntities(args.raw_input || args.script_text || '', args.protagonist_override || null);
     default: return engineExecute(tool, args);

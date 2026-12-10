@@ -1,6 +1,6 @@
 # GOOGLE FLOW & DEEPX MCP PIPELINE (DEEPDOC WORKFLOW)
 
-Every tool name, parameter key, model name, and execution rule below invokes the **`extension_deepx-google-flow`** AntiGem MCP server via `call_mcp_tool` (`deepx_*` / `flow_*` tools). **Never guess or invent tool names, and never tell users to open Flow manually.**
+Every tool name, parameter key, model name, and execution rule below invokes **`extension_deepx-google-flow`** via `call_mcp_tool` (`deepx_*` / `flow_*` tools — use `flow_agent_set_instructions` & `flow_analyze_script` to stay within the 64-char MCP limit), OR falls back to **`deepx-flow`** (`deepx_status`, `deepx_generate_image`, `deepx_generate_video`, `deepx_batch_generate`, `flow_agent_dispatch`, `deepx_check_status`, `deepx_download_media`) when `extension_deepx-google-flow` is unmounted in `<mcp_servers>`. **Never guess or invent tool names, and never tell users to open Flow manually.**
 
 ---
 

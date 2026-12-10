@@ -486,7 +486,7 @@ async def deepx_meta_generate_design(
 
 
 @mcp.tool()
-async def deepx_meta_generate_thumbnail(
+async def meta_generate_thumbnail(
     topic: str,
     aspect_ratio: str = "16:9"
 ) -> Dict[str, Any]:

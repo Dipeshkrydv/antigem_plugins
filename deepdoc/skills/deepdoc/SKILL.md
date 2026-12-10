@@ -44,7 +44,7 @@ Standalone autonomous documentary and commercial video backend covering **8 univ
 ### UNBREAKABLE v2.1.0 QUALITY LAWS (NEVER VIOLATE)
 - **Law 1 — Creative Prompting Agent & 100% Voiceover-Matched Visual Blueprint (`PROMPT_ENGINE_AGENT.md`)**: NEVER generate media from generic guesses or recycled `"alternate angle #2"` filler. Read `PROMPT_ENGINE_AGENT.md` before authoring `plans/visual_storyboard.json` with REAL `CHAR_01..N` (`identity_anchors` + `parent_ref`), REAL `LOC_01..N` (`parent_ref`), explicit `vo_visual_bridge` (WHY the visual matches the voiceover), concrete `visual_action` (literal scene or sharp physical metaphor — zero hype words, zero Devanagari leaked into Flow prompts), `effect_stack`, alternating `HIGH`/`MEDIUM`/`LOW` `density`, exact `camera_behavior` (lens mm + angle/roll), `timing_arc` (speed % + 0s->mid->end choreography), `transition_exit`, and `is_signature_shot: true` hero beats. `engine.py prompts` exports **`plans/director_prompt_blueprint.md`** (4 mandatory sections) + `plans/prompt_pack.json`, enforced by QA Gates **G13** & **G17**!
 - **Law 2 — STYLE_REF_01 Reference Lock, Character Consistency & `extension_deepx-google-flow` MCP Routing**:
-  - **Mandatory MCP Execution**: ALWAYS drive Google Flow via **`extension_deepx-google-flow`** MCP (`call_mcp_tool`), never by telling users to click Flow manually. Default image model is **`Nano Banana 3`** with automatic orderly quota fallback **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`**; video models are **`Omni Flash 1.2`** / **`Veo 3.1 - Lite`**.
+  - **Mandatory MCP Execution**: ALWAYS drive Google Flow via **`extension_deepx-google-flow`** MCP (`call_mcp_tool`), OR live **`deepx-flow`** MCP fallback (`deepx_status`, `deepx_generate_image`, `deepx_generate_video`, `deepx_batch_generate`, `flow_agent_dispatch`, `deepx_check_status`, `deepx_download_media`) when `extension_deepx-google-flow` is unmounted — never tell users to click Flow manually. Default image model is **`Nano Banana 3`** with automatic orderly quota fallback **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`**; video models are **`Omni Flash 1.2`** / **`Veo 3.1 - Lite`**.
   - **Pass 1A (`STYLE_REF_01`) & Pass 1B (`CHAR_XX`, `LOC_XX`)**: Lock `STYLE_REF_01`, then generate/attach recurring character & location references on every scene. NEVER proceed to Pass 2 if any required `media_id` is missing!
   - **Image-Only OR Exact `3:1` Mixed Cadence**: When `image_only` is chosen, generate consistent sequential scenes every `--scene-gap` seconds (`0.5s` recommended or `1.2s..4.5s`/Custom) mapped tightly to each VO line's emotion, pose, location, and props. When `image_plus_video` is chosen, follow `3:1` (`V, V, V, I -> repeat`, `--video-ratio 0.75`) with Pass 2 Keyframes -> Pass 2.5 `verify-media` -> Pass 3 Start-Frame Locked Video (Gate **G16**).
 - **Law 3 — Need-Based Apple UI / visionOS Motion Graphics & Optical Blur-Focus Typography**:
@@ -61,7 +61,7 @@ Read [PROJECT_INTAKE.md](PROJECT_INTAKE.md) before questions or prompt authoring
 
 Analyze supplied reference images deeply and attach the actual files on every relevant generation. Their identity and style take precedence over generic niche presets. Keep references, palette, and intentional character/object state changes in the project's continuity bible.
 
-For image-model-only documentaries and short/long stories, route to [Image Story Director](../image-story-director/SKILL.md) before running the CLI sequence below. That separate workflow uses still images and its own editorial checks; the existing 3:1 video cadence and video-only QA gates apply only to the existing mixed video workflow. Do not run the existing mixed-video engine as an image-only renderer.
+For image-model-only documentaries (`image_only`), pass `--generation-pipeline image_only --scene-gap <sec> --video-ratio 0.0` (with `0.5s` recommended or `1.2s..4.5s`/Custom); `3:1` mixed video cadence applies when `image_plus_video` is selected (or route standalone still storybooks to [Image Story Director](../image-story-director/SKILL.md) if explicitly requested).
 
 For the existing Flow workflow, check login and options before generation. Obtain Agent/Standard mode once if the user has not already chosen it for this project, then persist and reuse it; explain it in plain language. Never reopen the choice per scene or batch. Keep editing backend, niche detection, reference construction, and scene slicing as internal choices unless requested. Read `COMMERCIAL_ADS.md` for ad-specific requirements; its intake must also reuse existing answers.
 
@@ -108,7 +108,7 @@ python3 engine.py timeline --project projects/my_doc --preset 1080p \
   --caption-style mixed --text-anim mixed --cutout-anim slide_fade_up --transition-mode mixed
 python3 engine.py preview --project projects/my_doc
 
-# 7. Run Strict 12-Gate QA Audit
+# 7. Run Strict 18-Gate QA Audit (G01–G18)
 python3 engine.py qa --project projects/my_doc --strict
 
 # 8A. Parallel 30fps FFmpeg Render (with chunked xfade mixed transitions + ASS caption burn)

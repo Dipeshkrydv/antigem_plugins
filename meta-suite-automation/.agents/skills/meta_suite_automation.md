@@ -26,7 +26,7 @@ result = fb_status()
 | `false` | Call `fb_open_browser()` once → tell user to sign in to Meta Business Suite once → STOP until confirmed |
 
 **EXECUTION RULES ACCORDING TO USER'S RESPONSE:**
-1. **Asset Generation**: ALWAYS use the plugin's **built-in DeepX Google Flow engine** (`deepx_meta_generate_design` / `deepx_meta_generate_thumbnail` / `deepx_meta_generate_video`): Google login check → one question *Agent Mode or Standard (without Agent)?* → autopilot (§3).
+1. **Asset Generation**: ALWAYS use the plugin's **built-in DeepX Google Flow engine** (`deepx_meta_generate_design` / `meta_generate_thumbnail` / `deepx_meta_generate_video`): Google login check → one question *Agent Mode or Standard (without Agent)?* → autopilot (§3).
 2. **New Trend & Topic Search**: ALWAYS call **`fb_trend_search(keywords=..., sources="all", limit=5)`**. It scans Google/YouTube Trends, Reddit and X live inside the plugin and returns virality scores (0-100) and 5-stage blueprints. No Python needed.
 3. **Dispatch & Autopilot**: Once generated, pipe assets directly into `fb_publish`, `fb_publish_reel`, `fb_publish_story`, or `fb_schedule` with zero intermediate confirmation pauses.
 
@@ -115,7 +115,7 @@ fb_publish(
 | Intent | Tool | Then |
 |---|---|---|
 | Design / photo post | `deepx_meta_generate_design(prompt=..., aspect_ratio="4:5" / "1:1" / "9:16")` | `files[0].path` → `fb_publish(media_paths=[...])` |
-| Thumbnail / Reel cover | `deepx_meta_generate_thumbnail(topic=..., title_hook=..., aspect_ratio="16:9" or "9:16")` | `files[0].path` → `thumbnail_path` |
+| Thumbnail / Reel cover | `meta_generate_thumbnail(topic=..., title_hook=..., aspect_ratio="16:9" or "9:16")` | `files[0].path` → `thumbnail_path` |
 | Promo / Reel video | `deepx_meta_generate_video(prompt=..., aspect_ratio="9:16", duration=8)` | `files[0].path` → `fb_publish_reel(video_path=...)` |
 
 **Exact protocol (autopilot):**
@@ -218,7 +218,7 @@ Every publication or scheduling action on Meta Business Suite MUST execute in th
 3. **Step 3 — Content Preparation, Google Flow Media Generation, Python Trend Radar & Anti-Duplicate Check**
    - Structure viral SEO package: Title + multiline description (`\n\n` preserved) + 3 to 6 targeted `#Hashtags`.
    - Verify SHA-256 hash against published content and queued jobs to prevent duplicate uploads.
-   - **For all visual design and video generation, ALWAYS invoke Google Flow** (`deepx_meta_generate_design` / `deepx_meta_generate_thumbnail` / `deepx_meta_generate_video`; Google login check → *Agent Mode or Standard?* → poll `deepx_job_status` → `files[0].path`).
+   - **For all visual design and video generation, ALWAYS invoke Google Flow** (`deepx_meta_generate_design` / `meta_generate_thumbnail` / `deepx_meta_generate_video`; Google login check → *Agent Mode or Standard?* → poll `deepx_job_status` → `files[0].path`).
    - **For new trend discovery, ALWAYS call `fb_trend_search`** (live, inside the plugin).
 
 4. **Step 4 — In-Memory Asset & Custom Thumbnail / Cover Injection**

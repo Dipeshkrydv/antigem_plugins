@@ -33,7 +33,7 @@ importScripts("deepx-bundle.js");
 importScripts("meta-bs.js");
 const DEEPX = self.DeepXFlow;
 DEEPX.configureDeepX({ pluginId: "meta-suite-automation", version: "2.9.8" });
-const DEEPX_TOOLS = new Set(["deepx_generate", "deepx_job_status", "deepx_check_login", "deepx_status", "deepx_cancel_job", "deepx_get_options", "deepx_flow_agent_status", "deepx_flow_agent_toggle", "deepx_flow_agent_configure", "deepx_flow_agent_set_instructions", "deepx_flow_agent_approve_all", "deepx_flow_agent_batch_queue", "deepx_upscale_media", "deepx_download_media", "deepx_upload_asset", "deepx_model_status", "flow_report_quota_and_fallback", "flow_get_ui_diagnostics", "flow_highlight_controls", "flow_get_last_media", "flow_get_media", "flow_list_media"]);
+const DEEPX_TOOLS = new Set(["deepx_generate", "deepx_job_status", "deepx_check_login", "deepx_status", "deepx_cancel_job", "deepx_get_options", "deepx_flow_agent_status", "deepx_flow_agent_toggle", "deepx_flow_agent_configure", "flow_agent_set_instructions", "flow_set_instructions", "deepx_flow_agent_set_instructions", "deepx_flow_agent_approve_all", "deepx_flow_agent_batch_queue", "deepx_upscale_media", "deepx_download_media", "deepx_upload_asset", "deepx_model_status", "flow_quota_fallback", "flow_report_quota_and_fallback", "flow_get_ui_diagnostics", "flow_highlight_controls", "flow_get_last_media", "flow_get_media", "flow_list_media"]);
 
 const PLUGIN_ID = "meta-suite-automation";
 const PLUGIN_VERSION = "2.9.8";
@@ -69,7 +69,7 @@ function bsPreflight({ toolName, items, timingGiven, multi }) {
   if (needChoice.length) ask.push(BS_THUMB_Q(needChoice.length));
   const todo = [];
   for (const it of noThumb) {
-    if (it.thumbnail_choice === "flow") todo.push("Generate the thumbnail now with deepx_meta_generate_thumbnail (aspect_ratio 9:16 for a reel, 16:9 for a long video), poll deepx_job_status, then pass files[0].path as thumbnail_path.");
+    if (it.thumbnail_choice === "flow") todo.push("Generate the thumbnail now with meta_generate_thumbnail (aspect_ratio 9:16 for a reel, 16:9 for a long video), poll deepx_job_status, then pass files[0].path as thumbnail_path.");
     if (it.thumbnail_choice === "manual") ask.push({ id: "thumbnail_file", question: "Send/attach the thumbnail image (or its path) for the video.", options: [] });
   }
   // Caption permission: show the exact final caption(s) and get the user's OK before anything is posted.
@@ -4993,9 +4993,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "fb_trend_search": return await trendSearch(args);
       case "deepx_meta_status": {
         const login = await DEEPX.deepxExecute("deepx_check_login", {});
-        return { engine: "built-in DeepX Google Flow engine", google_flow_logged_in: !!login.logged_in, ...login, modes: ["agent", "standard"], tools: ["deepx_meta_generate_design", "deepx_meta_generate_thumbnail", "deepx_meta_generate_video", "deepx_generate", "deepx_job_status"] };
+        return { engine: "built-in DeepX Google Flow engine", google_flow_logged_in: !!login.logged_in, ...login, modes: ["agent", "standard"], tools: ["deepx_meta_generate_design", "meta_generate_thumbnail", "deepx_meta_generate_video", "deepx_generate", "deepx_job_status"] };
       }
       case "deepx_meta_generate_design": return await metaGenerate("design", args);
+      case "meta_generate_thumbnail":
       case "deepx_meta_generate_thumbnail": return await metaGenerate("thumbnail", args);
       case "deepx_meta_generate_video": return await metaGenerate("video", args);
       case "meta_list_pages": {

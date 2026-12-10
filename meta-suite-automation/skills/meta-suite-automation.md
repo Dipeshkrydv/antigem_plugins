@@ -29,7 +29,7 @@ The result includes `proof` (`confirmed_on_facebook` / `confirmed_in_business_su
 1. **Never use browser MCP tools (`browser_*`)** to post, schedule, or tap anything for the Page. Use this plugin's tools only.
 2. **Never upload to the Page through www.facebook.com.** All upload tools already go to Business Suite.
 3. **Assets come from the built-in DeepX Google Flow engine**, immediately:
-   `deepx_meta_generate_design` (post images), `deepx_meta_generate_thumbnail` (thumbnails/covers), `deepx_meta_generate_video` (clips).
+   `deepx_meta_generate_design` (post images), `meta_generate_thumbnail` (thumbnails/covers), `deepx_meta_generate_video` (clips).
    Poll `deepx_job_status`, then use `files[0].path`.
 4. **Be fast.** Don't deliberate or probe the page; call the tools directly. A photo post takes about 17 s and a Reel about 45–50 s.
 
@@ -47,7 +47,7 @@ Before **any** upload, ask the user everything that is missing, together, in **o
 
 The tools enforce this. If something is missing they return `needs_user_input` with an `ask_user` list (the caption question includes `show_user`, the full caption text to display). Ask those questions as-is, then call the tool again with:
 - timing: `publish_now: true` or `schedule_time_iso` (single post), or `timing` (batch);
-- thumbnail: `thumbnail_path`, or `thumbnail_choice: "none"`. For `"flow"`, first run `deepx_meta_generate_thumbnail` (9:16 for Reels, 16:9 for long videos) and pass its file as `thumbnail_path`;
+- thumbnail: `thumbnail_path`, or `thumbnail_choice: "none"`. For `"flow"`, first run `meta_generate_thumbnail` (9:16 for Reels, 16:9 for long videos) and pass its file as `thumbnail_path`;
 - caption: `caption_approved: true` (after a Yes, or after applying the user's edits).
 
 ---
@@ -98,7 +98,7 @@ The tools enforce this. If something is missing they return `needs_user_input` w
 **Reel / long video**
 1. Get the video (the user's file or `deepx_meta_generate_video`).
 2. Run the permission round (timing + thumbnail + caption).
-3. If the user chose Flow: `deepx_meta_generate_thumbnail` (9:16 or 16:9).
+3. If the user chose Flow: `meta_generate_thumbnail` (9:16 or 16:9).
 4. `fb_publish_reel` with `thumbnail_path`.
 
 **Google Flow generation mode (DeepX v1.2.6):** the DeepX tools ask "Agent Mode or Standard?" once (`ASK_GENERATION_MODE`). Standard mode automatically exits any open Agent Mode (spark switch, Agent pill, or expanded Agent side panel), invalidates stale settings caches, and waits cleanly for the Standard prompt box and `Settings trigger` before configuring/generating — and auto-switches to Agent Mode if Google shows an unusual-activity block. You can also switch explicitly via `deepx_flow_agent_toggle {active:true|false}` (`deepx_flow_agent_status` reports `active`, `control`, and `standard_trigger`).

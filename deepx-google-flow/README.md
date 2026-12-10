@@ -38,7 +38,7 @@ The DeepX Google Flow Chrome extension, rebuilt as an AntiGem MCP plugin. There 
 - Agent Mode tools: status, toggle, 100% autopilot settings ("Confirm before generating: Never"), persistent custom instructions (DeepX Master Autopilot Director), approve-all, dispatch, 1–5000-item batch queue.
 - Storyboard analyzer: newest DeepX version, with Hindi 2D documentary preset and Devanagari scene markers. Also entity/@handle detection and master reference prompts.
 - Characters (generate / upload / rename / list / pipeline), references (upload / attach / batch attach), scene chaining via last frame, combine videos, GIF, upscale, edit / extend, downloads, project management.
-- All `deepx_*` tool names, plus the native `flow_*` engine tools (98 tools in total).
+- All `deepx_*` tool names, plus the native `flow_*` engine tools (96 tools in total).
 - Skills: `deepx-google-flow` (main playbook with detail files), `hindi-2d-spy-documentary`, `retro-8bit-arcade-style`, `gemini-storyboard-director`, `matanyone-video-matting`.
 
 ## Architecture

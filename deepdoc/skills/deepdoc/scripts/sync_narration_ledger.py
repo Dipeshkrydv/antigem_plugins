@@ -337,7 +337,7 @@ def build_ledger(
             media_ext = "mp4"
         else:
             image_streak += 1
-            deepx_model = "Nano Banana 2.1"
+            deepx_model = "Nano Banana 3"
             media_ext = "png"
 
         motion_profile = choose_motion_profile(media_role, shot_type, mode, prev_motion, idx)

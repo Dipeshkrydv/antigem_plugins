@@ -23,7 +23,7 @@ Ask **ONLY the missing questions from these 6 items** in order (using `ask_quest
    - Ask whether they want **Google AI Studio** (deep expressive script format) or another voiceover (Cartesia / ElevenLabs / Edge TTS / custom audio).
    - If **Google AI Studio** is chosen: run `python3 engine.py aistudio-script` so the script has an expressive `Audio Style Direction` header and inline bracketed cues (`[deep engaging tone]`, `[shocked urgency]`, `[short dramatic pause]`), AND explicitly recommend enabling silence removal (`silenceremove`, applied automatically on `--input-audio` unless `--no-trim-silence` is passed).
 5. **Google Flow Mode (`Q5` — Ask ONLY once per project)**:
-   - Choose **Agent Mode (Recommended)** or **Standard Mode**. Always execute via `extension_deepx-google-flow` MCP (`deepx_check_login`, `deepx_model_status`, `deepx_generate`, `deepx_job_status`).
+   - Choose **Agent Mode (Recommended)** or **Standard Mode**. Always execute via `extension_deepx-google-flow` MCP (`deepx_check_login`, `deepx_model_status`, `deepx_generate`, `deepx_job_status`) OR live `deepx-flow` MCP fallback (`deepx_status`, `deepx_generate_image`, `deepx_generate_video`, `flow_agent_dispatch`, `deepx_check_status`) if `extension_deepx-google-flow` is unmounted.
 6. **Scene Gap (`Q6` — Especially for Image-Only)**:
    - Ask the gap between consecutive generated scenes according to the voiceover: **`0.5s` (Recommended)**, `1.2s`, `1.5s`, `2.0s`, `2.5s`, `3.0s`, `3.5s`, `4.0s`, `4.5s`, or Custom. (For example, a 60s VO at `0.5s` gap generates ~120 narration-matched consistent scenes.)
 

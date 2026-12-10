@@ -65,7 +65,7 @@ Antigravity operates with authentic, dynamically discovered Facebook Pages:
 | User Says | Auto-Call | Then |
 |---|---|---|
 | "generate image", "make a photo", "design a post", "create visual" | `deepx_meta_generate_design(...)` | Pipe result directly to `fb_publish` |
-| "make thumbnail", "create thumbnail", "thumbnail for this" | `deepx_meta_generate_thumbnail(...)` | Attach as `thumbnail_path` to publish call |
+| "make thumbnail", "create thumbnail", "thumbnail for this" | `meta_generate_thumbnail(...)` | Attach as `thumbnail_path` to publish call |
 | "make video", "promo reel", "generate reel video" | `deepx_meta_generate_video(...)` | Pipe result directly to `fb_publish_reel` |
 | "redesign", "make it more engaging", "edit this photo" | `deepx_meta_generate_design(...)` | Pipe result directly to `fb_publish` |
 
