@@ -97,21 +97,22 @@ def _ass_font_family_for_role(
     f_root = (assets_root / "fonts") if (assets_root and (assets_root / "fonts").exists()) else _EXT_FONTS_ROOT
     if _has_devanagari(text) or ("₹" in text and not any("a" <= c.lower() <= "z" for c in text)):
         hindi_dir = f_root / "hindi"
-        if role in ("comic", "blur_hero", "blur_kicker") and (hindi_dir / "Baloo2-Bold.ttf").exists():
+        has_kohinoor = Path("/System/Library/Fonts/Kohinoor.ttc").exists()
+        if role in ("minimal_lead_sans", "minimal_lead_serif"):
+            if has_kohinoor:
+                return "Kohinoor Devanagari", None
+            if (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
+                return "Noto Sans Devanagari", hindi_dir
+        if role in ("minimal_hero_serif",):
+            if (hindi_dir / "NotoSerifDevanagari-VF.ttf").exists():
+                return "Noto Serif Devanagari", hindi_dir
+        if role in ("comic", "blur_hero", "blur_kicker", "minimal_hero_human", "minimal") and (hindi_dir / "Baloo2-Bold.ttf").exists():
             return "Baloo 2", hindi_dir
-        if role == "minimal_lead_sans" and (hindi_dir / "Baloo2-Bold.ttf").exists():
-            return "Baloo 2", hindi_dir
-        if role == "minimal_lead_serif" and (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
-            return "Noto Sans Devanagari", hindi_dir
-        if role == "minimal_hero_serif" and (hindi_dir / "NotoSerifDevanagari-VF.ttf").exists():
-            return "Noto Serif Devanagari", hindi_dir
-        if role in ("minimal_hero_cond", "minimal") and (hindi_dir / "Khand-Bold.ttf").exists():
-            return "Khand", hindi_dir
-        if role == "minimal_hero_geo" and (hindi_dir / "YatraOne-Regular.ttf").exists():
-            return "Yatra One", hindi_dir
+        if has_kohinoor:
+            return "Kohinoor Devanagari", None
         if (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
             return "Noto Sans Devanagari", hindi_dir
-        return ("Kohinoor Devanagari" if Path("/System/Library/Fonts/Kohinoor.ttc").exists() else "Noto Sans Devanagari"), None
+        return "Noto Sans Devanagari", None
     eng_dir = f_root / "english"
     if role == "comic" and (f_root / "Kalam-Bold.ttf").exists():
         return "Kalam", f_root
@@ -119,16 +120,14 @@ def _ass_font_family_for_role(
         return "Montserrat", eng_dir
     if role == "blur_kicker" and (eng_dir / "Manrope-Bold.ttf").exists():
         return "Manrope", eng_dir
-    if role == "minimal_lead_sans" and (eng_dir / "Metropolis-Bold.otf").exists():
-        return "Metropolis", eng_dir
-    if role == "minimal_lead_serif" and (eng_dir / "NotoSerif-Regular.ttf").exists():
-        return "Noto Serif", eng_dir
+    if role in ("minimal_lead_sans", "minimal_hero_human") and Path("/System/Library/Fonts/Avenir Next.ttc").exists():
+        return "Avenir Next", None
+    if role in ("minimal_lead_serif", "minimal_hero_serif") and Path("/System/Library/Fonts/Supplemental/Georgia.ttf").exists():
+        return "Georgia", None
     if role == "minimal_hero_serif" and (eng_dir / "PlayfairDisplay-Bold.ttf").exists():
         return "Playfair Display", eng_dir
-    if role == "minimal_hero_cond" and (eng_dir / "Anton-Regular.ttf").exists():
-        return "Anton", eng_dir
-    if role == "minimal_hero_geo" and (eng_dir / "Aquawax-Black.ttf").exists():
-        return "Aquawax", eng_dir
+    if role in ("minimal_lead_sans", "minimal_hero_human") and (eng_dir / "Metropolis-Bold.otf").exists():
+        return "Metropolis", eng_dir
     return ("Helvetica Neue" if Path("/System/Library/Fonts/HelveticaNeue.ttc").exists() else "Arial"), None
 
 
@@ -238,17 +237,17 @@ def pick_real_typography_font(
     roots = [r for r in (assets_root / "fonts" if assets_root else None, _EXT_FONTS_ROOT, Path.home() / "Library" / "Fonts") if r]
     is_dev = _has_devanagari(text) or ("₹" in text and not any("a" <= c.lower() <= "z" for c in text))
 
+    # Candidates may be relative string paths or (absolute/relative path, ttc_index) pairs
     if is_dev:
         role_files = {
             "comic": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf", "Kalam-Bold.ttf"],
             "blur_hero": ["hindi/Baloo2-ExtraBold.ttf", "hindi/Khand-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
             "blur_kicker": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
-            "minimal_lead_sans": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
-            "minimal_lead_serif": ["hindi/NotoSansDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf"],
-            "minimal_hero_serif": ["hindi/NotoSerifDevanagari-VF.ttf", "hindi/Khand-Bold.ttf"],
-            "minimal_hero_cond": ["hindi/Khand-Bold.ttf", "hindi/Baloo2-ExtraBold.ttf"],
-            "minimal_hero_geo": ["hindi/YatraOne-Regular.ttf", "hindi/Baloo2-ExtraBold.ttf"],
-            "minimal": ["hindi/Khand-Bold.ttf", "hindi/NotoSerifDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf"],
+            "minimal_lead_sans": [("/System/Library/Fonts/Kohinoor.ttc", 1), "hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
+            "minimal_lead_serif": [("/System/Library/Fonts/Kohinoor.ttc", 0), "hindi/NotoSansDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf"],
+            "minimal_hero_human": ["hindi/Baloo2-Bold.ttf", ("/System/Library/Fonts/Kohinoor.ttc", 3), "hindi/NotoSansDevanagari-VF.ttf"],
+            "minimal_hero_serif": ["hindi/NotoSerifDevanagari-VF.ttf", "hindi/Baloo2-ExtraBold.ttf"],
+            "minimal": ["hindi/Baloo2-Bold.ttf", ("/System/Library/Fonts/Kohinoor.ttc", 2), "hindi/NotoSerifDevanagari-VF.ttf"],
         }
         names = role_files.get(role, ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"])
     else:
@@ -259,35 +258,61 @@ def pick_real_typography_font(
         elif role == "blur_kicker":
             names = ["english/Manrope-Bold.ttf", "english/Metropolis-Bold.otf", "english/Montserrat-Bold.ttf"]
         elif role == "minimal_lead_sans":
-            names = ["english/Metropolis-Bold.otf", "english/SpaceMono-Bold.ttf"]
+            names = [("/System/Library/Fonts/Avenir Next.ttc", 5), ("/System/Library/Fonts/HelveticaNeue.ttc", 10), "english/Metropolis-Bold.otf"]
         elif role == "minimal_lead_serif":
-            names = ["english/Merriweather-Bold.ttf", "english/NotoSerif-Regular.ttf", "english/Lora-Bold.ttf"]
+            names = [
+                ("/System/Library/Fonts/Supplemental/Georgia Italic.ttf", 0),
+                ("/System/Library/Fonts/Avenir Next.ttc", 6),
+                ("/System/Library/Fonts/Supplemental/Baskerville.ttc", 2),
+                "english/Merriweather-Bold.ttf",
+                "english/Lora-Bold.ttf",
+            ]
+        elif role == "minimal_hero_human":
+            names = [
+                ("/System/Library/Fonts/Avenir Next.ttc", 2),
+                ("/System/Library/Fonts/Avenir Next.ttc", 0),
+                ("/System/Library/Fonts/Optima.ttc", 1),
+                "english/Metropolis-Bold.otf",
+            ]
         elif role == "minimal_hero_serif":
-            names = ["english/PlayfairDisplay-Bold.ttf", "english/Lora-Bold.ttf"]
-        elif role == "minimal_hero_cond":
-            names = ["english/Anton-Regular.ttf", "english/Metropolis-Bold.otf"]
-        elif role == "minimal_hero_geo":
-            names = ["english/Aquawax-Black.ttf", "english/Metropolis-Bold.otf"]
+            names = [
+                ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
+                ("/System/Library/Fonts/Supplemental/Baskerville.ttc", 4),
+                "english/PlayfairDisplay-Bold.ttf",
+                "english/Lora-Bold.ttf",
+            ]
         elif role == "minimal":
             if visual_style == "pixel_8bit":
                 names = ["english/SpaceMono-Bold.ttf", "english/Metropolis-Bold.otf"]
-            elif visual_style in ("noir_dossier", "minimal_editorial", "painterly_2d"):
-                names = ["english/PlayfairDisplay-Bold.ttf", "english/Lora-Bold.ttf", "Kalam-Bold.ttf"]
             else:
-                names = ["english/PlayfairDisplay-Bold.ttf", "english/Metropolis-Bold.otf", "english/Lora-Bold.ttf"]
+                names = [
+                    ("/System/Library/Fonts/Avenir Next.ttc", 2),
+                    ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
+                    "english/PlayfairDisplay-Bold.ttf",
+                    "english/Metropolis-Bold.otf",
+                ]
         else:
-            names = ["english/Metropolis-Bold.otf", "english/Manrope-Bold.ttf"]
+            names = [("/System/Library/Fonts/Avenir Next.ttc", 2), "english/Metropolis-Bold.otf"]
 
-    for rel in names:
-        base_name = Path(rel).name
+    for item in names:
+        rel, face_idx = item if isinstance(item, tuple) else (item, 0)
+        p_obj = Path(rel)
+        if p_obj.is_absolute():
+            if p_obj.exists():
+                try:
+                    return ImageFont.truetype(str(p_obj), size=max(10, int(size)), index=face_idx)
+                except Exception:
+                    continue
+            continue
+        base_name = p_obj.name
         for r in roots:
             for cand in (r / rel, r / base_name):
                 if cand.exists():
                     try:
-                        return ImageFont.truetype(str(cand), size=max(10, int(size)))
+                        return ImageFont.truetype(str(cand), size=max(10, int(size)), index=face_idx)
                     except Exception:
                         continue
-    return _resolve_pil_font(size=size, text=text, bold=(role != "blur_kicker"))
+    return _resolve_pil_font(size=size, text=text, bold=(role not in ("blur_kicker", "minimal_lead_sans", "minimal_lead_serif")))
 
 
 # ---------------------------------------------------------------------------
@@ -338,6 +363,8 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
         "safe_top_pos": "top_right",
         "tail_dir": "bl",
         "zone_luma": {},
+        "center_zone_clutter": {},
+        "center_zone_luma": {},
     }
     thumb = _load_scene_pil_thumbnail(scene_path)
     if thumb is None:
@@ -404,6 +431,24 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
 
         safe_pos = min(zone_clutter, key=lambda k: zone_clutter[k])
         safe_top_pos = min(("top_left", "top_right"), key=lambda k: zone_clutter[k])
+
+        center_zones = {
+            "top_center": (int(h * 0.04), int(h * 0.20), int(w * 0.25), int(w * 0.75)),
+            "mid_top": (int(h * 0.18), int(h * 0.36), int(w * 0.30), int(w * 0.70)),
+            "middle": (int(h * 0.36), int(h * 0.56), int(w * 0.30), int(w * 0.70)),
+            "mid_bottom": (int(h * 0.62), int(h * 0.80), int(w * 0.24), int(w * 0.76)),
+            "bottom_center": (int(h * 0.80), int(h * 0.94), int(w * 0.22), int(w * 0.78)),
+        }
+        center_zone_clutter: Dict[str, float] = {}
+        center_zone_luma: Dict[str, float] = {}
+        for cz_name, (y0, y1, x0, x1) in center_zones.items():
+            patch_e = edges[y0:y1, x0:x1]
+            patch_l = luma[y0:y1, x0:x1]
+            # Weight high-percentile edges on middle/mid_top so portrait eyes/faces never get covered
+            p85 = float(np.percentile(patch_e, 85)) if patch_e.size else 0.0
+            center_zone_clutter[cz_name] = round(float(np.mean(patch_e)) + 0.35 * float(np.std(patch_l)) + 0.25 * p85, 4)
+            center_zone_luma[cz_name] = round(float(np.mean(patch_l)), 3)
+
         # Choose bubble tail direction pointing from safe_pos back toward subject focal point
         box_on_right = "right" in safe_pos
         box_high = "top" in safe_pos
@@ -424,6 +469,8 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
             "safe_top_pos": safe_top_pos,
             "tail_dir": tail_dir,
             "zone_luma": {k: round(v, 3) for k, v in zone_luma.items()},
+            "center_zone_clutter": center_zone_clutter,
+            "center_zone_luma": center_zone_luma,
         }
     except Exception:
         return default
@@ -771,8 +818,8 @@ def _render_minimal_pin_frames(
     beat_index: int = 1,
 ) -> None:
     """
-    Pure, clean editorial scene typography with contrasting font pairings & golden size hierarchy.
-    Strictly zero underlines, zero dots, zero corner brackets, and zero opaque boxes.
+    Natural, simple, film-grade transparent scene typography with balanced ~1:1.5 font proportions
+    and soft humanist/editorial pairings (Avenir Next, Georgia Italic, Kohinoor Devanagari, Baloo 2).
     """
     n_frames = max(12, int(round(clip_duration * fps)))
     main_raw = re.sub(r"\s+", " ", (title or "").strip())
@@ -780,64 +827,72 @@ def _render_minimal_pin_frames(
     scale = total_w / 460.0
     variant = abs(int(beat_index)) % 3
 
-    # Professional font pairing presets: (lead_role, hero_role, hero_size_px, size_ratio, lead_tracking)
+    # Balanced ~1 : 1.5 typographic hierarchy (warm, legible, natural proportions — zero tiny specks)
     pairings = [
-        ("minimal_lead_sans", "minimal_hero_serif", 50, 0.41, 2.2),
-        ("minimal_lead_serif", "minimal_hero_cond", 54, 0.39, 1.4),
-        ("minimal_lead_serif", "minimal_hero_geo", 48, 0.43, 1.8),
+        ("minimal_lead_sans", "minimal_hero_human", 38, 0.68, 0.6),
+        ("minimal_lead_serif", "minimal_hero_human", 38, 0.70, 0.4),
+        ("minimal_lead_sans", "minimal_hero_serif", 39, 0.66, 0.6),
     ]
     lead_role, hero_role, base_hero_px, ratio_sub, track_px = pairings[variant]
     if visual_style == "pixel_8bit":
         lead_role, hero_role = "minimal_lead_sans", "minimal"
 
-    m_sz = max(32, int(round(base_hero_px * scale)))
-    s_sz = max(14, int(round(m_sz * ratio_sub)))
+    # When single phrase has >= 3 words and no explicit subtitle, naturally split across balanced 2 lines
+    if not sub_raw and len(main_raw.split()) >= 4:
+        lines_2 = _wrap_balanced_lines(main_raw, max_lines=2)
+        if len(lines_2) == 2:
+            sub_raw, main_raw = lines_2[0], lines_2[1]
 
-    pos = scene_ctx.get("safe_pos", "top_right")
-    z_luma = (scene_ctx.get("zone_luma") or {}).get(pos, scene_ctx.get("avg_luma", 0.5))
-    light_zone = z_luma >= 0.54
+    single_boost = 1.0 if sub_raw else 1.12
+    m_sz = max(29, int(round(base_hero_px * single_boost * scale)))
+    s_sz = max(20, int(round(m_sz * ratio_sub)))
+
+    pos = scene_ctx.get("safe_pos", "mid_bottom")
+    z_luma = (
+        (scene_ctx.get("center_zone_luma") or {}).get(pos)
+        or (scene_ctx.get("zone_luma") or {}).get(pos, scene_ctx.get("avg_luma", 0.5))
+    )
+    light_zone = z_luma >= 0.56
 
     ink = scene_ctx.get("ink_color", (24, 26, 32))
-    ac_rgb = hex_to_rgb(accent_hex)
-    gold_rgb = (253, 224, 71)
-    # Use clean hierarchy contrast between setup line and hero display line matched to scene light
+    warm_gold = (253, 224, 96)
+    warm_ivory = (252, 250, 245)
     if light_zone:
-        lead_rgba = (min(78, ink[0] + 24), min(78, ink[1] + 24), min(86, ink[2] + 24), 232)
+        lead_rgba = (min(74, ink[0] + 22), min(74, ink[1] + 22), min(82, ink[2] + 22), 235)
         hero_rgba = (*ink, 250)
-        halo_rgba = (255, 252, 245, 118)
+        halo_rgba = (255, 253, 248, 128)
     else:
-        lead_rgba = (244, 246, 250, 232) if variant != 2 else (*gold_rgb, 240)
-        hero_rgba = (*gold_rgb, 252) if variant == 0 else (255, 255, 255, 252)
-        halo_rgba = (6, 10, 18, 178)
+        lead_rgba = (*warm_ivory, 232)
+        hero_rgba = (*warm_gold, 252) if (sub_raw and variant in (0, 2)) else (255, 255, 255, 252)
+        halo_rgba = (6, 10, 18, 182)
 
-    pad_x = int(round(26 * scale))
-    max_mw = max(100, total_w - pad_x * 2)
+    pad_x = int(round(22 * scale))
+    max_mw = max(110, total_w - pad_x * 2)
 
-    m_disp = main_raw.upper() if (variant == 1 and not _has_devanagari(main_raw) and len(main_raw) <= 22) else main_raw
     m_img = _render_shaped_text_rgba(
-        m_disp, m_sz, role=hero_role, visual_style=visual_style, fill_rgba=hero_rgba, assets_root=assets_root
+        main_raw, m_sz, role=hero_role, visual_style=visual_style, fill_rgba=hero_rgba, assets_root=assets_root
     )
     if m_img.width > max_mw:
         sc = max_mw / float(m_img.width)
         m_img = m_img.resize((max(4, int(round(m_img.width * sc))), max(4, int(round(m_img.height * sc)))), Image.Resampling.LANCZOS)
 
-    right_align = "right" in pos
-    mw, mh = m_img.width, m_img.height
-    mx = (total_w - pad_x - mw) if right_align else pad_x
-
     s_img: Optional["Image.Image"] = None
     if sub_raw:
-        s_txt_disp = sub_raw.upper() if not _has_devanagari(sub_raw) else sub_raw
-        s_track = (track_px * scale) if not _has_devanagari(s_txt_disp) else 0.0
+        s_track = (track_px * scale) if not _has_devanagari(sub_raw) else 0.0
         s_img = _render_shaped_text_rgba(
-            s_txt_disp, s_sz, role=lead_role, visual_style=visual_style,
+            sub_raw, s_sz, role=lead_role, visual_style=visual_style,
             fill_rgba=lead_rgba, assets_root=assets_root, tracking=s_track,
         )
         if s_img.width > max_mw:
             sc = max_mw / float(s_img.width)
             s_img = s_img.resize((max(4, int(round(s_img.width * sc))), max(4, int(round(s_img.height * sc)))), Image.Resampling.LANCZOS)
 
-    line_gap = max(5, int(round(m_sz * 0.16)))
+    is_centered = ("center" in pos) or (pos in ("middle", "mid_top", "mid_bottom"))
+    right_align = ("right" in pos) and not is_centered
+    mw, mh = m_img.width, m_img.height
+    mx = ((total_w - mw) // 2) if is_centered else ((total_w - pad_x - mw) if right_align else pad_x)
+
+    line_gap = max(6, int(round(m_sz * 0.20)))
     stack_h = mh + ((s_img.height + line_gap) if s_img is not None else 0)
     top_y = max(8, (total_h - stack_h) // 2)
     sy = top_y
@@ -845,16 +900,16 @@ def _render_minimal_pin_frames(
 
     main_base = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
     main_base.paste(m_img, (mx, my), m_img)
-    main_contact = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 1, 2, (halo_rgba[0], halo_rgba[1], halo_rgba[2], min(220, halo_rgba[3] + 20)))
-    main_ambient = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 4 if not light_zone else 2, 11, halo_rgba)
+    main_contact = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 2, 3, (halo_rgba[0], halo_rgba[1], halo_rgba[2], min(225, halo_rgba[3] + 18)))
+    main_ambient = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 5 if not light_zone else 2, 12, halo_rgba)
     main_layer = Image.alpha_composite(Image.alpha_composite(main_ambient, main_contact), main_base)
 
     sub_layer: Optional["Image.Image"] = None
     if s_img is not None:
-        sx = (total_w - pad_x - s_img.width) if right_align else pad_x
+        sx = ((total_w - s_img.width) // 2) if is_centered else ((total_w - pad_x - s_img.width) if right_align else pad_x)
         sb = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
         sb.paste(s_img, (sx, sy), s_img)
-        s_halo = _draw_soft_shadow_from_alpha(sb.split()[3], 0, 2, 7, halo_rgba)
+        s_halo = _draw_soft_shadow_from_alpha(sb.split()[3], 0, 2, 9, halo_rgba)
         sub_layer = Image.alpha_composite(s_halo, sb)
 
     exit_dur = min(0.24, clip_duration * 0.16)
@@ -880,9 +935,9 @@ def _render_minimal_pin_frames(
                         s_cur = sh_s
                     canvas = Image.alpha_composite(canvas, s_cur)
 
-            pm = manim_rush_from((t_s - 0.07) / 0.30)
+            pm = manim_rush_from((t_s - 0.06) / 0.28)
             if pm > 0.02:
-                dy = int(round((1.0 - pm) * 13.0 * scale))
+                dy = int(round((1.0 - pm) * 12.0 * scale))
                 m_cur = _apply_alpha_scale(main_layer, pm * fade_out)
                 if dy != 0:
                     shf = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
@@ -1184,9 +1239,27 @@ def build_scene_native_mg_spec(
         }
 
     if design in ("minimal_type_pin", "creative_callout_transparent"):
-        card_w = max(340, int(round(width * (0.66 if is_vert else 0.44))))
-        card_h = max(150, int(round(210 * scale)))
-        pos = cutout.get("position") or scene_ctx.get("safe_top_pos") or scene_ctx.get("safe_pos", "top_right")
+        card_w = max(380, int(round(width * (0.86 if is_vert else 0.62))))
+        card_h = max(145, int(round(195 * scale)))
+        # Rotate naturally across middle, middle-top, middle-bottom, and bottom caption spot
+        cz = scene_ctx.get("center_zone_clutter") or {}
+        cycle_slots = ("mid_bottom", "top_center", "bottom_center", "middle", "mid_top")
+        rot = abs(int(beat_index)) % len(cycle_slots)
+        rotated = cycle_slots[rot:] + cycle_slots[:rot]
+        pos = str(cutout.get("position") or "").strip()
+        if not pos:
+            if cz:
+                min_c = min(cz.values())
+                # Avoid placing over high-clutter portrait face regions ("middle" / "mid_top")
+                for cand_z in rotated:
+                    if cand_z in ("middle", "mid_top") and cz.get(cand_z, 1.0) > min_c * 1.15:
+                        continue
+                    pos = cand_z
+                    break
+                if not pos:
+                    pos = min(cz, key=lambda k: cz[k])
+            else:
+                pos = rotated[0]
         _render_minimal_pin_frames(
             output_mov=mov_path,
             total_w=card_w,
@@ -1202,8 +1275,26 @@ def build_scene_native_mg_spec(
             beat_index=beat_index,
         )
         margin = int(round(44 * scale))
-        tx = margin if "left" in pos else max(margin, width - card_w - margin)
-        ty = margin if "top" in pos else int(round((height - card_h) * 0.42))
+        if "left" in pos:
+            tx = margin
+        elif "right" in pos:
+            tx = max(margin, width - card_w - margin)
+        else:
+            tx = max(0, (width - card_w) // 2)
+        if pos == "top_center":
+            ty = max(16, int(round(height * 0.05)))
+        elif pos == "mid_top":
+            ty = max(24, int(round(height * 0.19)))
+        elif pos == "middle":
+            ty = max(0, (height - card_h) // 2)
+        elif pos == "mid_bottom":
+            ty = max(0, int(round((height - card_h) * 0.74)))
+        elif pos == "bottom_center":
+            ty = max(0, int(round(height - card_h - max(18, height * 0.055))))
+        elif "top" in pos:
+            ty = margin
+        else:
+            ty = max(0, int(round((height - card_h) * 0.72)))
         return {
             "beat_index": beat_index,
             "type": cutout.get("type", "scene_typography"),
