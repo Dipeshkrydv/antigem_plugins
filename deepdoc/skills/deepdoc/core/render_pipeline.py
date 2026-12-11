@@ -801,7 +801,14 @@ run_18_gate_qa = run_12_gate_qa
 
 def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path] = None) -> Optional[str]:
     filters: List[str] = []
-    fonts_dir = (assets_root / "fonts") if (assets_root and (assets_root / "fonts").exists()) else None
+    fonts_dir: Optional[Path] = None
+    if assets_root:
+        try:
+            cand_fonts = assets_root / "fonts"
+            if cand_fonts.exists():
+                fonts_dir = cand_fonts
+        except OSError:
+            fonts_dir = None
     fonts_suffix = f":fontsdir='{_escape_ffmpeg_filter_path(fonts_dir)}'" if fonts_dir else ""
 
     kin = timeline.get("kinetic_overlays") or {}

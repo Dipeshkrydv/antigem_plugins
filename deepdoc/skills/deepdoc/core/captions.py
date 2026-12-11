@@ -257,16 +257,17 @@ def _measure_text_width(text: str, font_sz: int, font_name: str, style_key: str)
                 Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"),
             ])
         for fp in candidates:
-            if fp.exists():
-                try:
-                    font = ImageFont.truetype(str(fp), size=font_sz)
-                    # libass renders Devanagari slightly tighter than PIL unshaped advance
-                    raw_w = float(font.getlength(text))
-                    if _has_devanagari(text):
-                        raw_w *= 0.84
-                    return max(40, int(round(raw_w)))
-                except Exception:
-                    break
+            try:
+                if not fp.exists():
+                    continue
+                font = ImageFont.truetype(str(fp), size=font_sz)
+                # libass renders Devanagari slightly tighter than PIL unshaped advance
+                raw_w = float(font.getlength(text))
+                if _has_devanagari(text):
+                    raw_w *= 0.84
+                return max(40, int(round(raw_w)))
+            except Exception:
+                continue
     if _has_devanagari(text):
         char_factor = 0.44
     else:

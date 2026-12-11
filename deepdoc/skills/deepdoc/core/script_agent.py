@@ -67,6 +67,38 @@ SHOT_ROTATION = [
 
 PORTRAIT_SHOTS = {"facial_closeup", "portrait_office"}
 
+CAMERA_TRACKING_16X9_SHOTS = [
+    "pan_wide",
+    "push_in",
+    "ots",
+    "whip_pan",
+    "side_tracking",
+    "scurve_tracking",
+    "low_angle",
+    "pov",
+    "push_out",
+    "reverse_tracking",
+    "two_shot",
+    "crane_out",
+]
+
+SHOT_TO_TRACKING_VZOOM: Dict[str, str] = {
+    "pan_wide": "track_pan_lr",
+    "push_in": "track_push_in",
+    "ots": "track_ots_drift",
+    "whip_pan": "track_whip_pan",
+    "side_tracking": "track_side_dolly",
+    "scurve_tracking": "track_scurve_glide",
+    "low_angle": "track_low_angle_tilt",
+    "pov": "track_pov_forward",
+    "push_out": "track_push_out",
+    "reverse_tracking": "track_reverse_dolly",
+    "two_shot": "track_twoshot_breathe",
+    "crane_out": "track_crane_out",
+}
+
+TRACKING_VZOOM_ROTATION = list(SHOT_TO_TRACKING_VZOOM.values())
+
 VZOOM_ROTATION = [
     "vzoom_in_smooth",
     "parallax_pan_lr",
@@ -595,8 +627,56 @@ def _smart_title_excerpt(raw_title: str, limit: int = 28) -> str:
     return (cut if len(cut) >= 8 else s[:limit]).upper()
 
 
-def choose_shot_type(text: str, idx: int, portrait_streak: int) -> str:
+def choose_shot_type(
+    text: str,
+    idx: int,
+    portrait_streak: int,
+    aspect_ratio: str = "9:16",
+    prev_shot: Optional[str] = None,
+    total_beats: int = 0,
+) -> str:
     low = text.lower()
+    is_widescreen = str(aspect_ratio).strip() == "16:9"
+    if is_widescreen:
+        if idx == 0:
+            cand = "pan_wide"
+        elif total_beats >= 5 and idx >= total_beats - 1:
+            cand = "crane_out"
+        elif is_dialogue_beat(text):
+            cand = "ots" if idx % 2 == 0 else "two_shot"
+        elif any(k in low for k in ("map", "border", "country", "route", "region", "नक्शा", "सरहद")) and idx % 2 == 1:
+            cand = "illustrated_map"
+        elif any(k in low for k in ("reach", "phone", "hand", "screen", "scroll", "touch", "first step", "your own", "हाथ", "फोन", "स्क्रीन", "आप")):
+            cand = "pov" if idx % 2 == 0 else "side_tracking"
+        elif any(k in low for k in ("walk", "run", "chase", "street", "road", "path", "stride", "rush", "travel", "भाग", "चल", "रास्ता", "सड़क")):
+            cand = "side_tracking" if idx % 2 == 0 else "reverse_tracking"
+        elif any(k in low for k in ("loop", "habit", "corridor", "alley", "maze", "spiral", "curve", "pattern", "cycle", "लूप", "गली", "आदत", "चक्कर")):
+            cand = "scurve_tracking"
+        elif any(k in low for k in ("alarm", "shock", "panic", "sudden", "snap", "crash", "collapse", "flash", "झटका", "अलार्म", "अचानक", "धोखा")):
+            cand = "whip_pan"
+        elif any(k in low for k in ("stair", "rise", "tower", "power", "empire", "fear", "giant", "king", "institution", "ऊपर", "सीढ़ी", "डर", "बड़ा")):
+            cand = "low_angle"
+        elif any(k in low for k in ("think", "mind", "focus", "decision", "eye", "brain", "idea", "quiet", "दिमाग", "सोच", "आंख", "मनोविज्ञान")):
+            cand = "push_in"
+        elif any(k in low for k in ("two", "between", "friend", "partner", "contrast", "against", "together", "दोनों", "साथ", "सामने")):
+            cand = "two_shot"
+        elif any(k in low for k in ("reveal", "aftermath", "horizon", "world", "freedom", "entire", "future", "दुनिया", "आखिर", "नतीजा")):
+            cand = "push_out" if idx % 2 == 0 else "crane_out"
+        elif any(k in low for k in ("cheque", "receipt", "ledger", "document", "contract", "newspaper", "audit", "रसीद", "पर्ची")):
+            cand = "object_insert"
+        else:
+            cand = CAMERA_TRACKING_16X9_SHOTS[idx % len(CAMERA_TRACKING_16X9_SHOTS)]
+
+        if portrait_streak >= 2 and cand in (PORTRAIT_SHOTS | {"push_in"}):
+            cand = "side_tracking" if idx % 2 == 0 else "scurve_tracking"
+        if cand == prev_shot:
+            rot = CAMERA_TRACKING_16X9_SHOTS
+            pos_i = rot.index(cand) if cand in rot else idx
+            cand = rot[(pos_i + 1) % len(rot)]
+            if portrait_streak >= 2 and cand in (PORTRAIT_SHOTS | {"push_in"}):
+                cand = rot[(pos_i + 2) % len(rot)]
+        return cand
+
     if idx == 0:
         cand = "aerial_establishing"
     elif is_dialogue_beat(text):
@@ -1312,9 +1392,16 @@ def run_script_agent(
         progress = idx / max(1, total_beats)
         act_num, act_label = detect_act(progress)
         dialogue = is_dialogue_beat(narration)
-        shot_type = sb_beat.get("camera_shot") or sb_beat.get("shot_type") or choose_shot_type(narration, idx, portrait_streak)
+        shot_type = sb_beat.get("camera_shot") or sb_beat.get("shot_type") or choose_shot_type(
+            narration,
+            idx,
+            portrait_streak,
+            aspect_ratio=aspect_ratio,
+            prev_shot=prev_shot,
+            total_beats=total_beats,
+        )
 
-        if shot_type in PORTRAIT_SHOTS:
+        if shot_type in (PORTRAIT_SHOTS | {"push_in"}):
             portrait_streak += 1
         else:
             portrait_streak = 0
@@ -1364,31 +1451,48 @@ def run_script_agent(
             wants_video = True
 
         media_role = "hero_video" if wants_video else "vzoom_image"
+        is_16_9 = str(aspect_ratio).strip() == "16:9"
         if media_role == "hero_video":
             video_count += 1
             image_streak = 0
             videos_since_image += 1
             deepx_model = "Veo 3.1 - Fast" if (act_num in (0, 5) or dialogue) and preferred_video_model != "Omni Flash 1.2" else preferred_video_model
             ext = "mp4"
-            motion_profile = "natural_video_micro_push" if idx % 3 == 0 else "natural_video_native"
+            if is_16_9 and shot_type in SHOT_TO_TRACKING_VZOOM:
+                motion_profile = SHOT_TO_TRACKING_VZOOM[shot_type]
+            else:
+                motion_profile = "natural_video_micro_push" if idx % 3 == 0 else "natural_video_native"
         else:
             image_streak += 1
             videos_since_image = 0
             deepx_model = "Nano Banana 3"
             ext = "png"
-            if mode in ("10s", "15s"):
-                motion_profile = "subbeat_punch_zoom" if prev_vzoom_motion != "subbeat_punch_zoom" else "parallax_pan_lr"
-            elif shot_type in ("object_insert", "top_down_desk"):
-                motion_profile = "tilt_down_desk"
-            elif shot_type in ("aerial_establishing", "wide_environment", "layered_crowd"):
-                motion_profile = "parallax_pan_lr" if (idx // 4) % 2 == 0 else "parallax_pan_rl"
-            elif shot_type in PORTRAIT_SHOTS or shot_type == "silhouette_metaphor":
-                motion_profile = "vzoom_in_smooth" if (idx // 4) % 2 == 0 else "vzoom_out_reveal"
+            if is_16_9:
+                if shot_type in SHOT_TO_TRACKING_VZOOM:
+                    motion_profile = SHOT_TO_TRACKING_VZOOM[shot_type]
+                elif shot_type in ("object_insert", "top_down_desk"):
+                    motion_profile = "tilt_down_desk"
+                elif shot_type == "illustrated_map":
+                    motion_profile = "track_pan_lr"
+                else:
+                    motion_profile = TRACKING_VZOOM_ROTATION[idx % len(TRACKING_VZOOM_ROTATION)]
+                if motion_profile == prev_vzoom_motion:
+                    mi = TRACKING_VZOOM_ROTATION.index(motion_profile) if motion_profile in TRACKING_VZOOM_ROTATION else idx
+                    motion_profile = TRACKING_VZOOM_ROTATION[(mi + 1) % len(TRACKING_VZOOM_ROTATION)]
             else:
-                motion_profile = VZOOM_ROTATION[(idx // 4) % len(VZOOM_ROTATION)]
-            if motion_profile == prev_vzoom_motion:
-                mi = VZOOM_ROTATION.index(motion_profile) if motion_profile in VZOOM_ROTATION else 0
-                motion_profile = VZOOM_ROTATION[(mi + 1) % len(VZOOM_ROTATION)]
+                if mode in ("10s", "15s"):
+                    motion_profile = "subbeat_punch_zoom" if prev_vzoom_motion != "subbeat_punch_zoom" else "parallax_pan_lr"
+                elif shot_type in ("object_insert", "top_down_desk"):
+                    motion_profile = "tilt_down_desk"
+                elif shot_type in ("aerial_establishing", "wide_environment", "layered_crowd"):
+                    motion_profile = "parallax_pan_lr" if (idx // 4) % 2 == 0 else "parallax_pan_rl"
+                elif shot_type in PORTRAIT_SHOTS or shot_type == "silhouette_metaphor":
+                    motion_profile = "vzoom_in_smooth" if (idx // 4) % 2 == 0 else "vzoom_out_reveal"
+                else:
+                    motion_profile = VZOOM_ROTATION[(idx // 4) % len(VZOOM_ROTATION)]
+                if motion_profile == prev_vzoom_motion:
+                    mi = VZOOM_ROTATION.index(motion_profile) if motion_profile in VZOOM_ROTATION else 0
+                    motion_profile = VZOOM_ROTATION[(mi + 1) % len(VZOOM_ROTATION)]
             prev_vzoom_motion = motion_profile
         prev_motion = motion_profile
 
@@ -1463,13 +1567,13 @@ def run_script_agent(
             transition_hint = "fade_in"
         elif act_changed:
             transition_hint = "dip_to_black" if act_num in (1, 4, 5) else "hblur"
-        elif shot_type == "whip_transition" or (
+        elif shot_type in ("whip_transition", "whip_pan") or (
             pacing_energy == "high_hook" and idx > 0 and shot_type in ("medium_action", "dutch_tension")
         ):
             transition_hint = "smooth_left" if idx % 2 == 0 else "smooth_right"
-        elif shot_type == "match_cut_detail" or (
-            prev_shot in ("aerial_establishing", "wide_environment")
-            and shot_type in ("object_insert", "top_down_desk", "facial_closeup")
+        elif shot_type in ("match_cut_detail", "push_in") or (
+            prev_shot in ("aerial_establishing", "wide_environment", "pan_wide")
+            and shot_type in ("object_insert", "top_down_desk", "facial_closeup", "push_in", "ots")
         ) or (pacing_energy == "climax_surge" and idx % 2 == 1):
             transition_hint = "zoom_in" if idx % 2 == 0 else "match_cut"
         elif pacing_energy == "breathing_hold":

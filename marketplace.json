@@ -114,8 +114,8 @@
       "name": "deepdoc",
       "source": "./deepdoc",
       "displayName": "DeepDoc · Documentary & Ad Video Studio",
-      "description": "DeepDoc v2.5.3: documentary and commercial video engine with smart art-director auto-upgrade (thought_bubble think boxes, optical blur_type_card, and frosted film callouts whenever bare floating text clashes with busy/portrait scenes), librosa onset dynamics, natural humanist/editorial font pairings, Whisper cross-script DP sync, and 18-Gate strict QA.",
-      "version": "2.5.3",
+      "description": "DeepDoc v2.5.4: documentary and commercial video engine with 16:9 12-shot camera tracking choreography (Pan/PushIn/OTS/WhipPan/SideTracking/SCurveTracking/LowAngle/POV/PushOut/ReverseTracking/TwoShot/CraneOut), subject-adjacent bubble placement inside active 16:9 scenes, smart art-director clutter auto-upgrade, librosa onset dynamics, Whisper DP sync, and 18-Gate strict QA.",
+      "version": "2.5.4",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"

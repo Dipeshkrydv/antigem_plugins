@@ -145,6 +145,117 @@ LENS_AND_STAGING: Dict[str, Dict[str, str]] = {
         "speed_video": "crisp accelerating push-in into the match-cut seam",
         "transition_exit": "geometric match-cut on the centered circular object directly into the next shot's matching shape",
     },
+    "pan_wide": {
+        "lens": "24mm wide widescreen lens, expansive horizontal street and architectural corridor with deep perspective",
+        "layers": "foreground dark lampposts or shop awnings sliding smoothly across frame edge, midground full-body subject walking along horizontal avenue, background layered distant buildings",
+        "camera_video": "smooth continuous horizontal lateral pan tracking steadily left-to-right across the wide corridor",
+        "camera_image": "full-bleed 16:9 widescreen establishing composition with horizontal panning lane and layered parallax depth",
+        "speed_video": "100% steady fluid tracking glide matching walking rhythm",
+        "transition_exit": "glides past a foreground streetlamp or pillar into the tighter reaction shot",
+    },
+    "push_in": {
+        "lens": "50mm-to-85mm cinema portrait lens, crisp eye-line catchlights and layered background falloff",
+        "layers": "foreground clean air margin, midground expressive upper-torso subject centered in natural posture, background softly layered street cafes and windows",
+        "camera_video": "steady forward dolly push-in closing smoothly toward the subject's eyes while background subtly blurs",
+        "camera_image": "balanced 16:9 widescreen portrait-depth frame anchored on clear eyes built for smooth forward dolly push-in",
+        "speed_video": "measured ~75% expressive forward glide underscoring psychological turn",
+        "transition_exit": "locks onto the subject's eye focus before cutting cleanly into the listener's view",
+    },
+    "ots": {
+        "lens": "50mm cinema lens, classic 16:9 over-the-shoulder two-plane spatial dialogue framing",
+        "layers": "foreground soft-focus listener shoulder anchored on left third, midground facing expressive speaker on right third, background sunlit street depth and park greenery",
+        "camera_video": "gentle Steadicam breathing drift behind the foreground shoulder tracking slowly toward the facing speaker",
+        "camera_image": "16:9 over-the-shoulder two-plane composition framing listener foreground silhouette against active midground reaction",
+        "speed_video": "100% calm conversational tracking hold",
+        "transition_exit": "carries eye-line momentum smoothly across the axis into a dynamic reaction swing",
+    },
+    "whip_pan": {
+        "lens": "28mm kinetic cinema lens, crisp central posture with clean horizontal whip-pan air room",
+        "layers": "foreground dynamic gesture or lifted arm, midground startled or expressive reaction across open frame width, background crisp receding facades",
+        "camera_video": "brisk horizontal whip-pan tracking swing snapping cleanly onto the startled subject's expression",
+        "camera_image": "energetic 16:9 horizontal reaction composition with open whip-pan lead space and directional posture momentum",
+        "speed_video": "fast whip entry decelerating cleanly to 100% sharp emotional lock",
+        "transition_exit": "whip-swings laterally across the frame into the lateral chase or movement shot",
+    },
+    "side_tracking": {
+        "lens": "35mm widescreen tracking lens, continuous parallel lateral runway parallel to storefront facades",
+        "layers": "foreground passing awnings or wrought-iron posts, midground lateral side-profile figure striding briskly left-to-right, background richly detailed shopfronts",
+        "camera_video": "continuous parallel side-tracking dolly moving briskly left-to-right matching the subject's lateral pace",
+        "camera_image": "16:9 lateral side-profile tracking composition along continuous storefront facades with distinct foreground-to-background parallax lanes",
+        "speed_video": "100% energetic parallel dolly tracking stride",
+        "transition_exit": "tracks seamlessly past an architectural edge into a winding alley glide",
+    },
+    "scurve_tracking": {
+        "lens": "28mm Steadicam corridor lens, deep sinuous S-curve leading lines winding through cobblestone walls",
+        "layers": "foreground curved curb stones, midground winding S-shaped cobblestone alley/corridor drawing the eye forward, background warm sunlit arch around the bend",
+        "camera_video": "fluid S-curve Steadicam tracking glide flowing smoothly forward around the winding street bend",
+        "camera_image": "16:9 winding S-curve architectural alley composition guiding depth smoothly around bending walls for forward tracking",
+        "speed_video": "smooth continuous curved Steadicam glide (~90% tempo)",
+        "transition_exit": "rounds the alley bend cleanly to tilt upward at steep stairs ahead",
+    },
+    "low_angle": {
+        "lens": "24mm wide worm's-eye low-angle lens looking ~30 degrees upward past stone steps",
+        "layers": "foreground ascending stone steps at bottom edge, midground towering figures poised near top balustrade, background dramatic backlit facades and sky",
+        "camera_video": "slow upward low-angle tracking crane climbing smoothly along the stone staircase toward elevated subjects",
+        "camera_image": "dramatic 16:9 low-angle upward perspective looking past wide stone steps toward elevated figures and bright sky",
+        "speed_video": "deliberate upward ascent (~80% weight) building vertical scale",
+        "transition_exit": "crests the top step cleanly into first-person forward movement",
+    },
+    "pov": {
+        "lens": "24mm subjective first-person eye-level lens capturing active foreground hands along a park pathway",
+        "layers": "foreground dark silhouetted hands/coat sleeves entering from bottom-left and bottom-right corners reaching forward, midground focal path or departing figure, background trees and fountain light",
+        "camera_video": "natural eye-level handheld POV tracking walk gliding smoothly forward past reaching foreground hands",
+        "camera_image": "16:9 subjective first-person POV composition with foreground sleeves/hands reaching down a sunlit pathway toward focal subject",
+        "speed_video": "100% immersive forward first-person tracking momentum",
+        "transition_exit": "reaches forward cleanly to widen into a revealing plaza confrontation",
+    },
+    "push_out": {
+        "lens": "35mm reveal cinema lens opening wide from intimate center interaction onto surrounding plaza",
+        "layers": "foreground central standing confrontation or reflective couple near lower center, midground fountain rim and square paving, background broad sky and civic facade",
+        "camera_video": "measured backward tracking pull-out revealing the surrounding plaza architecture and spatial distance",
+        "camera_image": "16:9 central confrontation framed with generous perimeter architecture designed for smooth camera pull-out reveal",
+        "speed_video": "100% calm revealing backward glide",
+        "transition_exit": "pulls steadily wider into an axial reverse-tracking boulevard lead",
+    },
+    "reverse_tracking": {
+        "lens": "35mm front-facing Steadicam tracking lens gliding backward ahead of advancing subject",
+        "layers": "foreground clear pathway space ahead of stepping feet, midground front-facing subject(s) walking toward lens, background symmetrical boulevard trees and receding street",
+        "camera_video": "smooth reverse-tracking Steadicam glide rolling straight backward while staying ahead of the walking subject",
+        "camera_image": "symmetrical 16:9 receding tree-lined boulevard framing advancing subject head-on for backward lead tracking",
+        "speed_video": "100% steady front-facing reverse Steadicam pace",
+        "transition_exit": "glides smoothly back into an intimate balanced two-shot dialogue pause",
+    },
+    "two_shot": {
+        "lens": "50mm balanced horizontal widescreen two-shot lens holding dual character profiles on thirds",
+        "layers": "foreground soft leaves or ambient rim edges, midground two characters positioned across left and right thirds in expressive connection, background luminous airy sky/interior",
+        "camera_video": "subtle floating horizontal dolly arc keeping both characters balanced in quiet conversational equilibrium",
+        "camera_image": "balanced 16:9 widescreen two-shot holding clean horizontal eye-line tension across atmospheric negative space",
+        "speed_video": "calm ~85% intimate conversational float",
+        "transition_exit": "drifts softly outward into an elevated crane reveal overlooking the whole horizon",
+    },
+    "crane_out": {
+        "lens": "24mm sweeping elevated crane lens overlooking riverside promenade and distant city skyline",
+        "layers": "foreground overhanging blossoms or architectural canopy framing top edge, midground subject(s) resting on bench or terrace overlook, background winding river, bridges, and misty cityscape",
+        "camera_video": "graceful elevated crane ascent gliding upward and outward beneath foreground canopy to unveil the sweeping skyline",
+        "camera_image": "expansive 16:9 elevated vista anchored by foreground canopy blossoms, bench overlooking winding river, bridges, and horizon",
+        "speed_video": "smooth sweeping ~80% orchestral crane ascent",
+        "transition_exit": "ascends gently into reflective atmospheric resolution and clean fade",
+    },
+}
+
+TRACKING_ANGLE_NOTES: Dict[str, str] = {
+    "pan_wide": "wide 16:9 lateral panning corridor across layered street architecture",
+    "push_in": "forward dolly push-in composition anchored cleanly on expressive eyes",
+    "ots": "over-the-shoulder two-plane dialogue angle past foreground listener onto speaker",
+    "whip_pan": "dynamic horizontal whip-pan reaction composition across open wide lead room",
+    "side_tracking": "parallel lateral side-tracking profile moving briskly left-to-right along facades",
+    "scurve_tracking": "curved winding S-shape street tracking perspective with deep vanishing lines",
+    "low_angle": "dramatic low-angle upward vantage ascending stone steps toward towering figures",
+    "pov": "subjective first-person POV framing with foreground arms reaching forward along the path",
+    "push_out": "central confrontation staged inside broad civic square for backward camera pull-out reveal",
+    "reverse_tracking": "front-facing reverse-tracking boulevard angle ahead of walking figure",
+    "two_shot": "balanced 16:9 widescreen two-shot across left and right thirds",
+    "crane_out": "elevated crane overlook ascending past foreground blossoms above river and bridges",
 }
 
 # ---------------------------------------------------------------------------
@@ -575,7 +686,7 @@ def _choose_density_and_effect(
             return "time_slice_clone", "HIGH", True
         return "light_bloom_entry", "HIGH", True
 
-    if shot_type == "whip_transition":
+    if shot_type in ("whip_transition", "whip_pan"):
         return "whip_pan_exit", "HIGH", False
     if shot_type == "dutch_tension":
         return "dutch_roll", "HIGH", False
@@ -583,7 +694,11 @@ def _choose_density_and_effect(
         return "match_cut_symmetry", "MEDIUM", False
     if shot_type in ("object_insert", "top_down_desk"):
         return "rack_focus", "MEDIUM", False
-    if shot_type in ("facial_closeup", "portrait_office", "ots_interaction"):
+    if shot_type in ("push_out", "crane_out", "reverse_tracking", "two_shot"):
+        return "clean_breathing_hold" if idx % 2 == 0 else "parallax_glide", "LOW", False
+    if shot_type in ("pan_wide", "side_tracking", "scurve_tracking", "low_angle", "pov"):
+        return "parallax_glide" if idx % 2 == 0 else "rack_focus", ("LOW" if idx % 2 == 0 else "MEDIUM"), False
+    if shot_type in ("facial_closeup", "portrait_office", "ots_interaction", "push_in", "ots"):
         # Alternate slow-mo tension vs clean breathing hold
         if prev_effect_key in ("speed_ramp_decel", "whip_pan_exit", "dutch_roll", "light_bloom_entry"):
             return "clean_breathing_hold", "LOW", False
@@ -673,16 +788,22 @@ def _infer_vo_matched_scene(
     pick = (scored[0][2], scored[0][3]) if scored else None
 
     num_cue = _extract_numeric_visual_cue(primary)
-    angle_note = _MICRO_ACTION_ANGLES[beat_idx % len(_MICRO_ACTION_ANGLES)]
+    angle_note = TRACKING_ANGLE_NOTES.get(shot_type) or _MICRO_ACTION_ANGLES[beat_idx % len(_MICRO_ACTION_ANGLES)]
     used_fallback = False
-    is_char_closeup = shot_type in ("medium_action", "facial_closeup", "portrait_office", "ots_interaction", "dutch_tension")
+    is_char_closeup = shot_type in (
+        "medium_action", "facial_closeup", "portrait_office", "ots_interaction", "dutch_tension",
+        "push_in", "ots", "two_shot", "whip_pan", "side_tracking", "reverse_tracking",
+    )
 
-    if pick:
+    if shot_type == "pov" and pick:
+        base_scene, bridge = pick
+        scene = f"first-person POV angle looking past foreground reaching hands across {base_scene}"
+    elif pick:
         base_scene, bridge = pick
         if char_handle and is_char_closeup:
             scene = f"{char_handle} ({pose_cue}) positioned in {angle_note} within {base_scene}"
         elif char_handle:
-            scene = f"{base_scene} ({angle_note}), as {char_handle} watches from the periphery ({pose_cue})"
+            scene = f"{base_scene} ({angle_note}), featuring {char_handle} ({pose_cue})"
         else:
             scene = f"{base_scene} framed via {angle_note}"
     else:
@@ -697,7 +818,9 @@ def _infer_vo_matched_scene(
             action_verb = "leaning closely over the lamp-lit table examining crisp documents"
         else:
             action_verb = _FALLBACK_STAGING_VERBS[beat_idx % len(_FALLBACK_STAGING_VERBS)]
-        if char_handle:
+        if shot_type == "pov":
+            scene = f"first-person POV perspective with foreground sleeves/hands reaching through {angle_note} around {anchor}"
+        elif char_handle:
             scene = f"{char_handle} {action_verb} ({pose_cue}; {angle_note}) around {anchor}"
         else:
             scene = f"layered documentary composition anchored on {anchor} using {angle_note}"
@@ -1004,6 +1127,8 @@ def build_prompt_pack(
     char_by_id = {c["id"]: c for c in script_pkg.get("character_bible", [])}
     loc_by_id = {l["id"]: l for l in script_pkg.get("environment_library", [])}
     mode = script_pkg["mode"]
+    aspect_ratio = str(script_pkg.get("aspect_ratio") or "16:9").strip()
+    is_16_9 = aspect_ratio == "16:9"
 
     sb_by_beat: Dict[int, Dict[str, Any]] = {}
     if isinstance(visual_storyboard, dict):
@@ -1133,14 +1258,24 @@ def build_prompt_pack(
         is_signature = bool(sb_b.get("is_signature_shot")) if ("is_signature_shot" in sb_b) else auto_sig
         shot_title = str(sb_b.get("shot_title") or _short_shot_title(beat["narration"], shot_type, idx)).strip()
         closeup_motion = "subtle hand/finger interaction on key prop, slight shoulder lean, and gentle paper or rim-light shimmer"
-        default_motion = closeup_motion if shot_type in ("facial_closeup", "portrait_office", "object_insert", "top_down_desk", "ots_interaction", "match_cut_detail") else AMBIENT_VIDEO_MOTION[idx % len(AMBIENT_VIDEO_MOTION)].replace("Full-body movement: ", "")
-        camera_behavior = str(sb_b.get("camera_behavior") or f"{staging['lens']}; {staging['camera_video'] if is_video else staging['camera_image']}").strip()
+        default_motion = closeup_motion if shot_type in ("facial_closeup", "portrait_office", "object_insert", "top_down_desk", "ots_interaction", "match_cut_detail", "push_in", "ots", "two_shot") else AMBIENT_VIDEO_MOTION[idx % len(AMBIENT_VIDEO_MOTION)].replace("Full-body movement: ", "")
+        cam_track_prefix = "16:9 camera tracking — " if is_16_9 else ""
+        if sb_b.get("camera_behavior"):
+            camera_behavior = str(sb_b.get("camera_behavior")).strip()
+        elif is_video:
+            camera_behavior = f"{staging['lens']}; {cam_track_prefix}{staging['camera_video']}".strip()
+        else:
+            camera_behavior = f"{staging['lens']}; {staging['camera_image']}; {cam_track_prefix}{staging['camera_video']}".strip()
         timing_arc = str(
             sb_b.get("timing_arc")
             or (
                 f"{default_motion} ({staging['speed_video']})"
                 if is_video
-                else "Clean still keyframe with uncluttered lower third for smooth 2.5D Steadicam parallax"
+                else (
+                    f"16:9 camera tracking keyframe staged for {staging['camera_video']}"
+                    if is_16_9
+                    else "Clean still keyframe with uncluttered lower third for smooth 2.5D Steadicam parallax"
+                )
             )
         ).strip()
         transition_exit = str(sb_b.get("transition_exit") or staging["transition_exit"]).strip()
@@ -1193,13 +1328,18 @@ def build_prompt_pack(
                 f"— {style_neg_guards}"
             )
         else:
+            img_cam_clause = (
+                f"Camera & Lens: {staging['lens']}; 16:9 camera tracking — {staging['camera_image']}. "
+                if is_16_9
+                else f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+            )
             raw_prompt = (
                 f"{beat['prompt_tag']} "
                 f"{action}.{sig_clause} "
                 f"Visual Intent: {vo_visual_bridge}. "
                 f"{char_clause}"
                 f"Setting {loc_ref_tag}({loc_desc}; props: {short_props}). "
-                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                f"{img_cam_clause}"
                 f"Lighting: {loc['lighting']}; {atmo_cue}; {mood}. "
                 f"Depth: {staging['layers']}. {compact_palette_clause}. "
                 f"{style_lock_compact}, {style_ref_suffix}.{scene_anchor_clause} "
@@ -1220,12 +1360,17 @@ def build_prompt_pack(
         keyframe_prompt = None
         if is_video:
             expected_keyframe = f"{beat['beat_index']:03d}_scene_{beat['beat_index']:03d}_kf.png"
+            kf_cam_clause = (
+                f"Camera & Lens: {staging['lens']}; 16:9 camera tracking — {staging['camera_image']}. "
+                if is_16_9
+                else f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+            )
             raw_kf = (
                 f"#{beat['beat_index']:03d}_keyframe_{beat['beat_index']:03d} "
                 f"Opening frame: {action}.{sig_clause} "
                 f"{char_clause}"
                 f"Setting {loc_ref_tag}({loc_desc}). "
-                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                f"{kf_cam_clause}"
                 f"Lighting: {loc['lighting']}; {atmo_cue}. "
                 f"Depth: {staging['layers']}. {compact_palette_clause}. "
                 f"{style_lock_compact}, {style_ref_suffix}.{scene_anchor_clause} "

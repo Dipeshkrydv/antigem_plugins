@@ -1024,7 +1024,59 @@ def build_smooth_vzoom_filter(
     # Dignified, natural cinema zoom travel (7.5%-9.5%, never frantic slideshow zoom!)
     z_travel = round(0.082 + travel_boost, 3)
 
-    if profile == "vzoom_out_reveal":
+    if profile == "track_pan_lr":
+        z_expr = f"1.105+0.020*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.10+0.80*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.52-0.04*sin(PI*{p_norm}))"
+    elif profile == "track_push_in":
+        z_expr = f"1.015+{round(0.095 + travel_boost, 3)}*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.04*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.44-0.04*{ease})"
+    elif profile == "track_ots_drift":
+        z_expr = f"1.045+0.062*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.42+0.24*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.46-0.03*sin(PI*{p_norm}))"
+    elif profile == "track_whip_pan":
+        whip_t = f"(1-pow(1-{p_norm},3.2))"
+        z_expr = f"1.125-0.055*{whip_t}"
+        x_expr = f"(iw-iw/zoom)*(0.08+0.78*{whip_t})"
+        y_expr = "(ih-ih/zoom)*0.48"
+    elif profile == "track_side_dolly":
+        z_expr = f"1.115+0.018*sin(PI*{p_norm})"
+        x_expr = f"(iw-iw/zoom)*(0.08+0.84*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.50-0.03*sin(2*PI*{p_norm}))"
+    elif profile == "track_scurve_glide":
+        z_expr = f"1.022+{round(0.102 + travel_boost, 3)}*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.34*sin(2*PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.60-0.22*{ease})"
+    elif profile == "track_low_angle_tilt":
+        z_expr = f"1.080+0.042*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.05*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.84-0.64*{ease})"
+    elif profile == "track_pov_forward":
+        z_expr = f"1.018+{round(0.098 + travel_boost, 3)}*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.08*sin(2*PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.50+0.10*sin(4*PI*{p_norm}))"
+    elif profile == "track_push_out":
+        z_start = round(1.122 + max(0.0, travel_boost), 3)
+        z_expr = f"{z_start}-0.104*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50-0.06*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.48+0.04*{ease})"
+    elif profile == "track_reverse_dolly":
+        z_start = round(1.132 + max(0.0, travel_boost), 3)
+        z_expr = f"{z_start}-0.114*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.05*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.44+0.08*{ease})"
+    elif profile == "track_twoshot_breathe":
+        z_expr = f"1.055+0.030*sin(PI*{p_norm})"
+        x_expr = f"(iw-iw/zoom)*(0.40+0.20*{ease})"
+        y_expr = f"(ih-ih/zoom)*(0.46+0.02*sin(PI*{p_norm}))"
+    elif profile == "track_crane_out":
+        z_start = round(1.138 + max(0.0, travel_boost), 3)
+        z_expr = f"{z_start}-0.118*{ease}"
+        x_expr = f"(iw-iw/zoom)*(0.50-0.10*sin(PI*{p_norm}))"
+        y_expr = f"(ih-ih/zoom)*(0.72-0.48*{ease})"
+    elif profile == "vzoom_out_reveal":
         z_start = round(1.095 + max(0.0, travel_boost), 3)
         z_expr = f"{z_start}-{z_travel}*{ease}"
         x_expr = f"(iw-iw/zoom)*(0.50-0.08*sin(PI*{p_norm}))"
@@ -1141,7 +1193,7 @@ def build_smooth_video_filter(
 
     wants_push = (
         padded_tail
-        or motion_profile == "natural_video_micro_push"
+        or motion_profile in ("natural_video_micro_push", "track_push_in", "track_whip_pan")
         or transition_hint in ("match_cut", "zoom_in", "exposure_flash")
         or pacing_energy in ("high_hook", "climax_surge")
     )

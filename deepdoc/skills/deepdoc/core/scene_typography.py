@@ -92,44 +92,53 @@ def manim_there_and_back(t: float) -> float:
 # Real Font Resolution (Scene-Native Typefaces per Mood & Visual Style)
 # ---------------------------------------------------------------------------
 
+def _safe_exists(path: Optional[Path]) -> bool:
+    if path is None:
+        return False
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
 def _ass_font_family_for_role(
     text: str, role: str, visual_style: str, assets_root: Optional[Path] = None
 ) -> Tuple[str, Optional[Path]]:
-    f_root = (assets_root / "fonts") if (assets_root and (assets_root / "fonts").exists()) else _EXT_FONTS_ROOT
+    f_root = (assets_root / "fonts") if (assets_root and _safe_exists(assets_root / "fonts")) else _EXT_FONTS_ROOT
     if _has_devanagari(text) or ("₹" in text and not any("a" <= c.lower() <= "z" for c in text)):
         hindi_dir = f_root / "hindi"
-        has_kohinoor = Path("/System/Library/Fonts/Kohinoor.ttc").exists()
+        has_kohinoor = _safe_exists(Path("/System/Library/Fonts/Kohinoor.ttc"))
         if role in ("minimal_lead_sans", "minimal_lead_serif"):
             if has_kohinoor:
                 return "Kohinoor Devanagari", None
-            if (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
+            if _safe_exists(hindi_dir / "NotoSansDevanagari-VF.ttf"):
                 return "Noto Sans Devanagari", hindi_dir
         if role in ("minimal_hero_serif",):
-            if (hindi_dir / "NotoSerifDevanagari-VF.ttf").exists():
+            if _safe_exists(hindi_dir / "NotoSerifDevanagari-VF.ttf"):
                 return "Noto Serif Devanagari", hindi_dir
-        if role in ("comic", "blur_hero", "blur_kicker", "minimal_hero_human", "minimal") and (hindi_dir / "Baloo2-Bold.ttf").exists():
+        if role in ("comic", "blur_hero", "blur_kicker", "minimal_hero_human", "minimal") and _safe_exists(hindi_dir / "Baloo2-Bold.ttf"):
             return "Baloo 2", hindi_dir
         if has_kohinoor:
             return "Kohinoor Devanagari", None
-        if (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
+        if _safe_exists(hindi_dir / "NotoSansDevanagari-VF.ttf"):
             return "Noto Sans Devanagari", hindi_dir
         return "Noto Sans Devanagari", None
     eng_dir = f_root / "english"
-    if role == "comic" and (f_root / "Kalam-Bold.ttf").exists():
+    if role == "comic" and _safe_exists(f_root / "Kalam-Bold.ttf"):
         return "Kalam", f_root
-    if role == "blur_hero" and (eng_dir / "Montserrat-Bold.ttf").exists():
+    if role == "blur_hero" and _safe_exists(eng_dir / "Montserrat-Bold.ttf"):
         return "Montserrat", eng_dir
-    if role == "blur_kicker" and (eng_dir / "Manrope-Bold.ttf").exists():
+    if role == "blur_kicker" and _safe_exists(eng_dir / "Manrope-Bold.ttf"):
         return "Manrope", eng_dir
-    if role in ("minimal_lead_sans", "minimal_hero_human") and Path("/System/Library/Fonts/Avenir Next.ttc").exists():
+    if role in ("minimal_lead_sans", "minimal_hero_human") and _safe_exists(Path("/System/Library/Fonts/Avenir Next.ttc")):
         return "Avenir Next", None
-    if role in ("minimal_lead_serif", "minimal_hero_serif") and Path("/System/Library/Fonts/Supplemental/Georgia.ttf").exists():
+    if role in ("minimal_lead_serif", "minimal_hero_serif") and _safe_exists(Path("/System/Library/Fonts/Supplemental/Georgia.ttf")):
         return "Georgia", None
-    if role == "minimal_hero_serif" and (eng_dir / "PlayfairDisplay-Bold.ttf").exists():
+    if role == "minimal_hero_serif" and _safe_exists(eng_dir / "PlayfairDisplay-Bold.ttf"):
         return "Playfair Display", eng_dir
-    if role in ("minimal_lead_sans", "minimal_hero_human") and (eng_dir / "Metropolis-Bold.otf").exists():
+    if role in ("minimal_lead_sans", "minimal_hero_human") and _safe_exists(eng_dir / "Metropolis-Bold.otf"):
         return "Metropolis", eng_dir
-    return ("Helvetica Neue" if Path("/System/Library/Fonts/HelveticaNeue.ttc").exists() else "Arial"), None
+    return ("Helvetica Neue" if _safe_exists(Path("/System/Library/Fonts/HelveticaNeue.ttc")) else "Arial"), None
 
 
 def _render_shaped_text_rgba(
@@ -299,16 +308,16 @@ def pick_real_typography_font(
         rel, face_idx = item if isinstance(item, tuple) else (item, 0)
         p_obj = Path(rel)
         if p_obj.is_absolute():
-            if p_obj.exists():
+            if _safe_exists(p_obj):
                 try:
                     return ImageFont.truetype(str(p_obj), size=max(10, int(size)), index=face_idx)
                 except Exception:
-                    continue
+                    pass
             continue
         base_name = p_obj.name
         for r in roots:
             for cand in (r / rel, r / base_name):
-                if cand.exists():
+                if _safe_exists(cand):
                     try:
                         return ImageFont.truetype(str(cand), size=max(10, int(size)), index=face_idx)
                     except Exception:
@@ -363,6 +372,10 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
         "safe_pos": "top_right",
         "safe_top_pos": "top_right",
         "tail_dir": "bl",
+        "cx_norm": 0.50,
+        "cy_norm": 0.40,
+        "active_x0_norm": 0.0,
+        "active_x1_norm": 1.0,
         "zone_luma": {},
         "corner_min_clutter": 0.25,
         "center_zone_clutter": {},
@@ -425,11 +438,65 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
             zone_clutter[z_name] = float(np.mean(patch_e)) + 0.35 * float(np.std(patch_l))
             zone_luma[z_name] = float(np.mean(patch_l))
 
-        # Character / focal energy center of gravity (edges weighted toward center-lower half)
-        yy, xx = np.mgrid[0:h, 0:w]
-        weights = edges + 0.02
-        cx_norm = float(np.sum(xx * weights) / (np.sum(weights) * max(1, w)))
-        cy_norm = float(np.sum(yy * weights) / (np.sum(weights) * max(1, h)))
+        # Detect horizontal pillarbox / blurred sidebar strips on wide stills so overlays stay inside the active scene
+        active_x0_norm = 0.0
+        active_x1_norm = 1.0
+        if w > h * 1.15 and w >= 60:
+            col_p92 = np.percentile(edges, 92, axis=0)
+            mid_sharp = float(np.median(col_p92[int(w * 0.34):int(w * 0.66)])) if int(w * 0.66) > int(w * 0.34) else float(np.median(col_p92))
+            if mid_sharp > 0.02:
+                # Find sharp vertical pillarbox edges or sustained low-detail blurred outer margins
+                thresh = mid_sharp * 0.34
+                left_end = 0
+                for xi in range(0, int(w * 0.42)):
+                    if col_p92[xi] < thresh:
+                        left_end = xi + 1
+                    else:
+                        break
+                right_start = w
+                for xi in range(w - 1, int(w * 0.58), -1):
+                    if col_p92[xi] < thresh:
+                        right_start = xi
+                    else:
+                        break
+                # Confirm true pillarbox pattern (significant sidebars on both outer flanks)
+                if left_end >= int(w * 0.12) and (w - right_start) >= int(w * 0.12) and (right_start - left_end) >= int(w * 0.24):
+                    active_x0_norm = round(left_end / float(w), 4)
+                    active_x1_norm = round(right_start / float(w), 4)
+
+        ax0_px = max(0, min(w - 1, int(round(active_x0_norm * w))))
+        ax1_px = max(ax0_px + 2, min(w, int(round(active_x1_norm * w))))
+
+        # Re-evaluate corner zones inside the active horizontal window
+        if ax0_px > 0 or ax1_px < w:
+            aw_px = max(1, ax1_px - ax0_px)
+            active_zones = {
+                "top_left": (0, int(h * 0.45), ax0_px, ax0_px + int(aw_px * 0.48)),
+                "top_right": (0, int(h * 0.45), ax0_px + int(aw_px * 0.52), ax1_px),
+                "mid_left": (int(h * 0.22), int(h * 0.66), ax0_px, ax0_px + int(aw_px * 0.46)),
+                "mid_right": (int(h * 0.22), int(h * 0.66), ax0_px + int(aw_px * 0.54), ax1_px),
+            }
+            for z_name, (y0, y1, x0, x1) in active_zones.items():
+                patch_e = edges[y0:y1, x0:x1]
+                patch_l = luma[y0:y1, x0:x1]
+                if patch_e.size:
+                    zone_clutter[z_name] = float(np.mean(patch_e)) + 0.35 * float(np.std(patch_l))
+                    zone_luma[z_name] = float(np.mean(patch_l))
+
+        # Character / head focal center of gravity inside active scene upper/mid torso region
+        y_head0, y_head1 = int(h * 0.14), max(int(h * 0.15), int(h * 0.66))
+        yy_h, xx_h = np.mgrid[y_head0:y_head1, ax0_px:ax1_px]
+        sub_edges = edges[y_head0:y_head1, ax0_px:ax1_px]
+        weights = np.power(np.clip(sub_edges, 0.0, 1.0), 1.45) + 0.005
+        w_sum = float(np.sum(weights))
+        if w_sum > 0:
+            cx_norm = float(np.sum(xx_h * weights) / (w_sum * max(1, w)))
+            cy_norm = float(np.sum(yy_h * weights) / (w_sum * max(1, h)))
+        else:
+            cx_norm = (active_x0_norm + active_x1_norm) * 0.5
+            cy_norm = 0.40
+        cx_norm = max(active_x0_norm + 0.05, min(active_x1_norm - 0.05, cx_norm))
+        cy_norm = max(0.18, min(0.68, cy_norm))
 
         safe_pos = min(zone_clutter, key=lambda k: zone_clutter[k])
         safe_top_pos = min(("top_left", "top_right"), key=lambda k: zone_clutter[k])
@@ -455,9 +522,9 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
         box_on_right = "right" in safe_pos
         box_high = "top" in safe_pos
         if box_on_right:
-            tail_h = "l" if cx_norm < 0.70 else "r"
+            tail_h = "l" if cx_norm < (active_x0_norm + active_x1_norm) * 0.58 else "r"
         else:
-            tail_h = "r" if cx_norm > 0.30 else "l"
+            tail_h = "r" if cx_norm > (active_x0_norm + active_x1_norm) * 0.42 else "l"
         tail_v = "b" if (box_high or cy_norm >= 0.45) else "t"
         tail_dir = f"{tail_v}{tail_h}"
 
@@ -470,6 +537,10 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
             "safe_pos": safe_pos,
             "safe_top_pos": safe_top_pos,
             "tail_dir": tail_dir,
+            "cx_norm": round(cx_norm, 4),
+            "cy_norm": round(cy_norm, 4),
+            "active_x0_norm": active_x0_norm,
+            "active_x1_norm": active_x1_norm,
             "zone_luma": {k: round(v, 3) for k, v in zone_luma.items()},
             "corner_min_clutter": round(min(zone_clutter.values()), 4) if zone_clutter else 0.25,
             "center_zone_clutter": center_zone_clutter,
@@ -477,6 +548,80 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
         }
     except Exception:
         return default
+
+
+def _pick_bubble_box_from_image(
+    scene_path: Optional[Path],
+    width: int,
+    height: int,
+    total_w: int,
+    total_h: int,
+    candidates: List[Tuple[int, int, str, bool]],
+    subj_x: float,
+    active_x0_norm: float,
+    active_x1_norm: float,
+    is_pillarboxed: bool,
+) -> Tuple[int, int, str]:
+    """
+    Evaluate exact candidate bubble rectangles directly against the scene image so
+    bubbles never overlap a face/torso when open window/sky space exists next to them.
+    Each candidate is (tx, ty, pos_label, is_high_row).
+    """
+    if not candidates:
+        return 0, 0, "top_right"
+    thumb = _load_scene_pil_thumbnail(scene_path)
+    if thumb is None:
+        return candidates[0][0], candidates[0][1], candidates[0][2]
+    try:
+        import numpy as np  # type: ignore
+
+        arr = np.asarray(thumb, dtype=np.float32)
+        th, tw, _ = arr.shape
+        luma = (0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]) / 255.0
+        avg_luma = float(np.mean(luma))
+        dark_thresh = max(0.08, avg_luma * 0.65) if avg_luma < 0.36 else 0.30
+        gx = np.abs(np.diff(luma, axis=1, prepend=luma[:, :1]))
+        gy = np.abs(np.diff(luma, axis=0, prepend=luma[:1, :]))
+        edges = gx + gy
+
+        ax0_t = active_x0_norm * tw
+        ax1_t = active_x1_norm * tw
+        aw_t = max(4.0, ax1_t - ax0_t)
+        face_band_x0 = ax0_t + aw_t * 0.26
+        face_band_x1 = ax0_t + aw_t * 0.72
+
+        best_score = float("inf")
+        best = (candidates[0][0], candidates[0][1], candidates[0][2])
+        for tx, ty, pos_lbl, is_high in candidates:
+            x0 = max(0, min(tw - 2, int(round((tx / float(max(1, width))) * tw))))
+            y0 = max(0, min(th - 2, int(round((ty / float(max(1, height))) * th))))
+            x1 = max(x0 + 2, min(tw, int(round(((tx + total_w) / float(max(1, width))) * tw))))
+            y1 = max(y0 + 2, min(th, int(round(((ty + total_h) / float(max(1, height))) * th))))
+
+            patch_e = edges[y0:y1, x0:x1]
+            patch_l = luma[y0:y1, x0:x1]
+            e_score = float(np.mean(patch_e)) + 0.38 * float(np.std(patch_l))
+            box_dark = float(np.mean(patch_l < dark_thresh))
+            ty0 = min(th - 1, y1)
+            ty1 = min(th, int(round(th * 0.86)))
+            torso_patch = luma[ty0:ty1, x0:x1] if ty1 > ty0 else patch_l
+            torso_dark = float(np.mean(torso_patch < dark_thresh)) if torso_patch.size else 0.0
+
+            score = e_score + 0.24 * torso_dark + 0.12 * box_dark
+            if is_pillarboxed:
+                ov = max(0.0, min(float(x1), face_band_x1) - max(float(x0), face_band_x0))
+                score += 0.14 * (ov / float(max(1, x1 - x0)))
+            else:
+                bx_mid = tx + total_w * 0.5
+                score += 0.04 * (abs(bx_mid - subj_x) / float(max(1, width)))
+            if not is_high:
+                score += 0.015
+            if score < best_score:
+                best_score = score
+                best = (tx, ty, pos_lbl)
+        return best
+    except Exception:
+        return candidates[0][0], candidates[0][1], candidates[0][2]
 
 
 # ---------------------------------------------------------------------------
@@ -1494,17 +1639,27 @@ def build_scene_native_mg_spec(
 
     # speech_bubble / thought_bubble (Reference Image 1 aesthetic: 2 balanced lines + plump roomy lobes/oval)
     raw_bubble = re.sub(r"\s+", " ", str(cutout.get("headline") or cutout.get("excerpt") or "").strip())
-    font_sz = max(22, int(round(29 * scale)))
+    ax0_norm = float(scene_ctx.get("active_x0_norm", 0.0))
+    ax1_norm = float(scene_ctx.get("active_x1_norm", 1.0))
+    ax0 = max(0, int(round(ax0_norm * width)))
+    ax1 = min(width, max(ax0 + 180, int(round(ax1_norm * width))))
+    active_w = max(200, ax1 - ax0)
+    is_pillarboxed = (not is_vert) and (ax0_norm > 0.08 or ax1_norm < 0.92)
+
+    font_sz = max(20 if is_pillarboxed else 22, int(round((25 if is_pillarboxed else 29) * scale)))
     lines = _wrap_balanced_lines(raw_bubble, max_lines=2)
     measured = [
         _render_shaped_text_rgba(ln, font_sz, role="comic", visual_style=visual_style, fill_rgba=(30, 30, 30, 255), assets_root=assets_root)
         for ln in lines
     ]
-    max_bw = max(260, int(round(width * (0.58 if is_vert else 0.36))))
+    if is_pillarboxed:
+        max_bw = max(210, int(round(active_w * 0.72)))
+    else:
+        max_bw = max(260, int(round(width * (0.58 if is_vert else 0.30))))
     longest_w = max((im.width for im in measured), default=120)
-    if longest_w > max_bw - int(round(88 * scale)):
-        scale_down = (max_bw - int(round(88 * scale))) / float(max(1, longest_w))
-        font_sz = max(18, int(round(font_sz * scale_down)))
+    if longest_w > max_bw - int(round(78 * scale)):
+        scale_down = (max_bw - int(round(78 * scale))) / float(max(1, longest_w))
+        font_sz = max(17, int(round(font_sz * scale_down)))
         measured = [
             _render_shaped_text_rgba(ln, font_sz, role="comic", visual_style=visual_style, fill_rgba=(30, 30, 30, 255), assets_root=assets_root)
             for ln in lines
@@ -1512,17 +1667,91 @@ def build_scene_native_mg_spec(
         longest_w = max((im.width for im in measured), default=120)
 
     sum_lh = sum(im.height for im in measured) + int(round(font_sz * 0.36 * max(0, len(measured) - 1)))
-    bw = max(int(round(210 * scale)), min(max_bw, int(round(longest_w + 92 * scale))))
-    bh = max(int(round(112 * scale)), int(round(sum_lh + 66 * scale)))
+    bw = max(int(round(190 * scale)), min(max_bw, int(round(longest_w + 84 * scale))))
+    bh = max(int(round(104 * scale)), int(round(sum_lh + 62 * scale)))
 
-    pad_x = max(36, int(round(40 * scale)))
-    pad_top = max(52, int(round(56 * scale)))
-    pad_bot = max(56, int(round(58 * scale)))
+    pad_x = max(32, int(round(36 * scale)))
+    pad_top = max(46, int(round(52 * scale)))
+    pad_bot = max(50, int(round(54 * scale)))
     total_w = bw + pad_x * 2
     total_h = bh + pad_top + pad_bot
 
     pos = cutout.get("position") or scene_ctx.get("safe_pos", "top_right")
-    tail_dir = str((cutout.get("extra") or {}).get("tail_dir") or scene_ctx.get("tail_dir", "bl"))
+    margin = int(round(34 * scale))
+    caption_lift = int(round(140 * (height / 1080.0))) if cutout.get("captions_enabled") else 0
+    cx_norm = float(scene_ctx.get("cx_norm", 0.50))
+    cy_norm = float(scene_ctx.get("cy_norm", 0.40))
+    subj_x = cx_norm * width
+    subj_y = cy_norm * height
+
+    if not is_vert and total_w < width * 0.75:
+        # Place bubble beside the speaker/subject head inside the active scene span (never stranded in outer margins/pillarboxes!)
+        gap_x = max(14, int(round(active_w * 0.05)))
+        if is_pillarboxed:
+            inset = max(8, int(round(margin * 0.35)))
+            min_tx = max(margin, ax0 + inset)
+            max_tx = min(width - total_w - margin, ax1 - total_w - inset)
+            if max_tx < min_tx:
+                # Narrow portrait pillarbox: allow slight outer cushion while keeping bubble & tail anchored inside panel
+                min_tx = max(margin, ax0 - int(round(total_w * 0.14)))
+                max_tx = min(width - total_w - margin, ax1 - total_w + int(round(total_w * 0.14)))
+            if max_tx < min_tx:
+                min_tx = max_tx = max(0, (ax0 + ax1 - total_w) // 2)
+            rx = max_tx
+            lx = min_tx
+        else:
+            min_tx = max(margin, ax0 + margin)
+            max_tx = min(width - total_w - margin, ax1 - total_w - margin)
+            if max_tx < min_tx:
+                min_tx = max_tx = max(0, (ax0 + ax1 - total_w) // 2)
+            rx = max(min_tx, min(max_tx, int(round(subj_x + gap_x))))
+            lx = max(min_tx, min(max_tx, int(round(subj_x - gap_x - total_w))))
+
+        max_ty = max(margin, height - total_h - margin - caption_lift)
+        ty_hi = max(margin, min(max_ty, int(round(subj_y - total_h * 1.02))))
+        ty_lo = max(margin, min(max_ty, int(round(subj_y - total_h * 0.72))))
+        cand_list = [
+            (rx, ty_hi, "top_right", True),
+            (lx, ty_hi, "top_left", True),
+            (rx, ty_lo, "top_right", False),
+            (lx, ty_lo, "top_left", False),
+        ]
+        tx, ty, pos = _pick_bubble_box_from_image(
+            scene_path=scene_path,
+            width=width,
+            height=height,
+            total_w=total_w,
+            total_h=total_h,
+            candidates=cand_list,
+            subj_x=subj_x,
+            active_x0_norm=ax0_norm,
+            active_x1_norm=ax1_norm,
+            is_pillarboxed=is_pillarboxed,
+        )
+    else:
+        if "left" in pos:
+            tx = margin
+        elif "right" in pos:
+            tx = max(margin, width - total_w - margin)
+        else:
+            tx = max(margin, (width - total_w) // 2)
+        if "top" in pos:
+            ty = margin
+        elif "bottom" in pos:
+            ty = max(margin, height - total_h - margin - caption_lift)
+        else:
+            ty = max(margin, int(round((height - total_h) * (0.28 if is_vert else 0.34))))
+
+    explicit_tail = (cutout.get("extra") or {}).get("tail_dir")
+    if explicit_tail:
+        tail_dir = str(explicit_tail)
+    else:
+        b_cx = tx + total_w * 0.5
+        b_cy = ty + total_h * 0.5
+        tail_h = "l" if subj_x <= b_cx else "r"
+        tail_v = "b" if subj_y >= (b_cy - total_h * 0.10) else "t"
+        tail_dir = f"{tail_v}{tail_h}"
+
     _render_bubble_mov(
         output_mov=mov_path,
         total_w=total_w,
@@ -1539,21 +1768,6 @@ def build_scene_native_mg_spec(
         visual_style=visual_style,
         assets_root=assets_root,
     )
-
-    margin = int(round(34 * scale))
-    caption_lift = int(round(140 * (height / 1080.0))) if cutout.get("captions_enabled") else 0
-    if "left" in pos:
-        tx = margin
-    elif "right" in pos:
-        tx = max(margin, width - total_w - margin)
-    else:
-        tx = max(margin, (width - total_w) // 2)
-    if "top" in pos:
-        ty = margin
-    elif "bottom" in pos:
-        ty = max(margin, height - total_h - margin - caption_lift)
-    else:
-        ty = max(margin, int(round((height - total_h) * (0.28 if is_vert else 0.34))))
 
     return {
         "beat_index": beat_index,
