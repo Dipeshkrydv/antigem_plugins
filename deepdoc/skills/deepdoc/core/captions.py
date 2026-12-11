@@ -511,7 +511,7 @@ def generate_documentary_captions(
             for g in group
         ]
         covered_designs = {str(ec.get("design") or "") for ec in covered_ecs if ec}
-        if covered_designs & {"blur_type_card", "minimal_type_pin", "creative_callout_transparent"}:
+        if covered_designs & {"blur_type_card", "minimal_type_pin", "creative_callout_transparent", "editorial_frosted_callout"}:
             continue
         if covered_designs & {"speech_bubble", "thought_bubble", "editorial_kpi_transparent"}:
             phrase_toks = {

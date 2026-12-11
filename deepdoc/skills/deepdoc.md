@@ -1,10 +1,10 @@
 ---
 name: deepdoc
 description: Documentary and commercial video production with reference-locked visuals and a shared human-language project intake. Route image-model-only documentaries and short or long stories to the companion image-story-director skill.
-version: 2.5.2
+version: 2.5.3
 ---
 
-# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.5.2)
+# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.5.3)
 
 **DeepDoc** is a standalone AntiGem video-production skill and Python backend (`skills/deepdoc/engine.py`).
 - **Primary Focus — Multi-Niche Documentaries & Stories (`45s` to `30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Science/Tech, and Business across `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_commercial`, and custom reference styles, supporting BOTH `Image-Only` (`0.5s` recommended / `1.2s–4.5s` / Custom scene gaps) AND `Image + Video` pipelines.

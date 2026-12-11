@@ -44,6 +44,7 @@ SCENE_NATIVE_MG_DESIGNS = {
     "minimal_type_pin",
     "creative_callout_transparent",
     "editorial_kpi_transparent",
+    "editorial_frosted_callout",
 }
 
 _EXT_FONTS_ROOT = Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts")
@@ -363,6 +364,7 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
         "safe_top_pos": "top_right",
         "tail_dir": "bl",
         "zone_luma": {},
+        "corner_min_clutter": 0.25,
         "center_zone_clutter": {},
         "center_zone_luma": {},
     }
@@ -469,6 +471,7 @@ def inspect_scene_visual_context(scene_path: Optional[Path], default_bg_hex: str
             "safe_top_pos": safe_top_pos,
             "tail_dir": tail_dir,
             "zone_luma": {k: round(v, 3) for k, v in zone_luma.items()},
+            "corner_min_clutter": round(min(zone_clutter.values()), 4) if zone_clutter else 0.25,
             "center_zone_clutter": center_zone_clutter,
             "center_zone_luma": center_zone_luma,
         }
@@ -1160,6 +1163,87 @@ def _render_bubble_mov(
 # Unified Scene-Native Overlay Spec Builder (called by render_pipeline)
 # ---------------------------------------------------------------------------
 
+def _render_frosted_callout_frames(
+    output_mov: Path,
+    total_w: int,
+    total_h: int,
+    fps: int,
+    clip_duration: float,
+    title: str,
+    subtitle: str,
+    visual_style: str,
+    assets_root: Optional[Path],
+) -> None:
+    """Subtle translucent matte frosted pill for busy scenes where bare text cannot cleanly read."""
+    n_frames = max(12, int(round(clip_duration * fps)))
+    main_raw = re.sub(r"\s+", " ", (title or "").strip())
+    sub_raw = re.sub(r"\s+", " ", (subtitle or "").strip())
+    scale = total_w / 480.0
+    m_sz = max(24, int(round(32 * scale)))
+    s_sz = max(18, int(round(m_sz * 0.72)))
+    max_mw = max(100, int(round(total_w * 0.80)))
+
+    m_img = _render_shaped_text_rgba(
+        main_raw, m_sz, role="minimal_hero_human", visual_style=visual_style, fill_rgba=(255, 255, 255, 250), assets_root=assets_root
+    )
+    if m_img.width > max_mw:
+        sc = max_mw / float(m_img.width)
+        m_img = m_img.resize((max(4, int(round(m_img.width * sc))), max(4, int(round(m_img.height * sc)))), Image.Resampling.LANCZOS)
+
+    s_img: Optional["Image.Image"] = None
+    if sub_raw:
+        s_img = _render_shaped_text_rgba(
+            sub_raw, s_sz, role="minimal_lead_serif", visual_style=visual_style, fill_rgba=(253, 224, 96, 240), assets_root=assets_root
+        )
+        if s_img.width > max_mw:
+            sc = max_mw / float(s_img.width)
+            s_img = s_img.resize((max(4, int(round(s_img.width * sc))), max(4, int(round(s_img.height * sc)))), Image.Resampling.LANCZOS)
+
+    gap = max(5, int(round(m_sz * 0.18)))
+    content_w = max(m_img.width, s_img.width if s_img is not None else 0)
+    content_h = m_img.height + ((s_img.height + gap) if s_img is not None else 0)
+    pad_x = max(24, int(round(32 * scale)))
+    pad_y = max(14, int(round(18 * scale)))
+    pw = min(total_w - 24, content_w + pad_x * 2)
+    ph = min(total_h - 24, content_h + pad_y * 2)
+    bx0 = (total_w - pw) // 2
+    by0 = (total_h - ph) // 2
+    bx1 = bx0 + pw
+    by1 = by0 + ph
+
+    pill_mask = Image.new("L", (total_w, total_h), 0)
+    ImageDraw.Draw(pill_mask).rounded_rectangle([bx0, by0, bx1, by1], radius=min(24, ph // 2), fill=255)
+    sh = _draw_soft_shadow_from_alpha(pill_mask, 0, 5, 14, (6, 8, 14, 110))
+    pill = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(pill)
+    pd.rounded_rectangle([bx0, by0, bx1, by1], radius=min(24, ph // 2), fill=(12, 16, 24, 152), outline=(255, 255, 255, 36), width=1)
+    base = Image.alpha_composite(sh, pill)
+
+    cy = by0 + (ph - content_h) // 2
+    if s_img is not None:
+        base.paste(s_img, ((total_w - s_img.width) // 2, cy), s_img)
+        cy += s_img.height + gap
+    base.paste(m_img, ((total_w - m_img.width) // 2, cy), m_img)
+
+    exit_dur = min(0.24, clip_duration * 0.16)
+    exit_start = max(0.55, clip_duration - exit_dur)
+
+    def _frames():
+        for fi in range(n_frames):
+            t_s = fi / float(fps)
+            fade_out = 1.0 if t_s < exit_start else (1.0 - manim_smooth((t_s - exit_start) / max(0.08, exit_dur)))
+            p_in = manim_rush_from(t_s / 0.28)
+            dy = int(round((1.0 - p_in) * 12.0 * scale))
+            cur = _apply_alpha_scale(base, p_in * fade_out)
+            if dy != 0:
+                shf = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+                shf.paste(cur, (0, dy))
+                cur = shf
+            yield cur
+
+    _encode_frames_qtrle(output_mov, total_w, total_h, fps, _frames())
+
+
 def build_scene_native_mg_spec(
     cutout: Dict[str, Any],
     beat_index: int,
@@ -1198,6 +1282,61 @@ def build_scene_native_mg_spec(
 
     mov_dur = max(0.85, round(clip_duration - enter_st - 0.04, 3))
     exit_end = round(min(clip_duration - 0.03, enter_st + mov_dur), 3)
+
+    # Art-director quality gate: if bare floating typography doesn't fit cleanly over a busy/portrait frame,
+    # upgrade seamlessly to a think text box (thought_bubble), optical blur card (blur_type_card), or frosted film pill.
+    if design in ("minimal_type_pin", "creative_callout_transparent") and not str(cutout.get("position") or "").strip():
+        cz = scene_ctx.get("center_zone_clutter") or {}
+        clean_center_ok = (not cz) or (min(cz.values()) <= 0.105)
+        if not clean_center_ok and scene_ctx.get("has_image"):
+            corner_ok = float(scene_ctx.get("corner_min_clutter", 1.0)) <= 0.088
+            if corner_ok and (abs(int(beat_index)) % 3) in (0, 1):
+                design = "thought_bubble"
+                combined = re.sub(r"\s+", " ", f"{cutout.get('label') or ''} {cutout.get('headline') or cutout.get('excerpt') or ''}".strip())
+                cutout = {**cutout, "design": "thought_bubble", "headline": combined, "label": "", "position": ""}
+            elif (abs(int(beat_index)) % 3) == 2 or not corner_ok:
+                design = "blur_type_card"
+                enter_st = 0.06
+                mov_dur = max(0.85, round(clip_duration - enter_st - 0.04, 3))
+                exit_end = round(min(clip_duration - 0.03, enter_st + mov_dur), 3)
+            else:
+                design = "editorial_frosted_callout"
+
+    if design == "editorial_frosted_callout":
+        card_w = max(380, int(round(width * (0.86 if is_vert else 0.62))))
+        card_h = max(130, int(round(170 * scale)))
+        _render_frosted_callout_frames(
+            output_mov=mov_path,
+            total_w=card_w,
+            total_h=card_h,
+            fps=fps,
+            clip_duration=mov_dur,
+            title=str(cutout.get("headline") or cutout.get("excerpt") or ""),
+            subtitle=str(cutout.get("label") or ""),
+            visual_style=visual_style,
+            assets_root=assets_root,
+        )
+        pos = str(cutout.get("position") or ("bottom_center" if (beat_index % 2 == 1) else "mid_bottom"))
+        tx = max(0, (width - card_w) // 2)
+        ty = max(0, int(round(height - card_h - max(18, height * (0.055 if pos == "bottom_center" else 0.18)))))
+        return {
+            "beat_index": beat_index,
+            "type": cutout.get("type", "scene_typography"),
+            "design": design,
+            "position": pos,
+            "anim": "manim_frosted_pill",
+            "is_animated_video": True,
+            "bg_blur_mode": False,
+            "png_path": str(mov_path),
+            "dimensions": [card_w, card_h],
+            "target_xy": [tx, ty],
+            "x_expr": str(tx),
+            "y_expr": str(ty),
+            "enter_sec": round(enter_st, 3),
+            "exit_sec": exit_end,
+            "card_filter": f"setpts=PTS+{enter_st:.3f}/TB,format=rgba",
+            "overlay_filter": f"overlay=x='{tx}':y='{ty}':enable='between(t,{enter_st:.3f},{exit_end:.3f})':eof_action=pass",
+        }
 
     if design == "blur_type_card":
         card_w = int(round(width * (0.90 if is_vert else 0.80)))

@@ -114,8 +114,8 @@
       "name": "deepdoc",
       "source": "./deepdoc",
       "displayName": "DeepDoc · Documentary & Ad Video Studio",
-      "description": "DeepDoc v2.5.2: documentary and commercial video engine with librosa onset-reactive dynamics, natural humanist/editorial font pairings (Avenir Next, Georgia Italic, Kohinoor Devanagari, Baloo 2) with varied scene-aware placements (middle, middle-top, middle-bottom, bottom-caption) and zero duplicate text, optical blur typography, inked speech/thought bubbles, transparent KPI arcs, Whisper DP sync, and 18-Gate strict QA.",
-      "version": "2.5.2",
+      "description": "DeepDoc v2.5.3: documentary and commercial video engine with smart art-director auto-upgrade (thought_bubble think boxes, optical blur_type_card, and frosted film callouts whenever bare floating text clashes with busy/portrait scenes), librosa onset dynamics, natural humanist/editorial font pairings, Whisper cross-script DP sync, and 18-Gate strict QA.",
+      "version": "2.5.3",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"
