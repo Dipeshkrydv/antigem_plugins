@@ -91,23 +91,44 @@ def manim_there_and_back(t: float) -> float:
 # Real Font Resolution (Scene-Native Typefaces per Mood & Visual Style)
 # ---------------------------------------------------------------------------
 
-def _ass_font_family_for_role(text: str, role: str, visual_style: str) -> Tuple[str, Optional[Path]]:
+def _ass_font_family_for_role(
+    text: str, role: str, visual_style: str, assets_root: Optional[Path] = None
+) -> Tuple[str, Optional[Path]]:
+    f_root = (assets_root / "fonts") if (assets_root and (assets_root / "fonts").exists()) else _EXT_FONTS_ROOT
     if _has_devanagari(text) or ("₹" in text and not any("a" <= c.lower() <= "z" for c in text)):
-        hindi_dir = _EXT_FONTS_ROOT / "hindi"
+        hindi_dir = f_root / "hindi"
         if role in ("comic", "blur_hero", "blur_kicker") and (hindi_dir / "Baloo2-Bold.ttf").exists():
             return "Baloo 2", hindi_dir
-        if role == "minimal" and (hindi_dir / "Khand-Bold.ttf").exists() and visual_style == "vox_collage":
+        if role == "minimal_lead_sans" and (hindi_dir / "Baloo2-Bold.ttf").exists():
+            return "Baloo 2", hindi_dir
+        if role == "minimal_lead_serif" and (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
+            return "Noto Sans Devanagari", hindi_dir
+        if role == "minimal_hero_serif" and (hindi_dir / "NotoSerifDevanagari-VF.ttf").exists():
+            return "Noto Serif Devanagari", hindi_dir
+        if role in ("minimal_hero_cond", "minimal") and (hindi_dir / "Khand-Bold.ttf").exists():
             return "Khand", hindi_dir
+        if role == "minimal_hero_geo" and (hindi_dir / "YatraOne-Regular.ttf").exists():
+            return "Yatra One", hindi_dir
         if (hindi_dir / "NotoSansDevanagari-VF.ttf").exists():
             return "Noto Sans Devanagari", hindi_dir
         return ("Kohinoor Devanagari" if Path("/System/Library/Fonts/Kohinoor.ttc").exists() else "Noto Sans Devanagari"), None
-    eng_dir = _EXT_FONTS_ROOT / "english"
-    if role == "comic" and (_EXT_FONTS_ROOT / "Kalam-Bold.ttf").exists():
-        return "Kalam", _EXT_FONTS_ROOT
+    eng_dir = f_root / "english"
+    if role == "comic" and (f_root / "Kalam-Bold.ttf").exists():
+        return "Kalam", f_root
     if role == "blur_hero" and (eng_dir / "Montserrat-Bold.ttf").exists():
         return "Montserrat", eng_dir
     if role == "blur_kicker" and (eng_dir / "Manrope-Bold.ttf").exists():
         return "Manrope", eng_dir
+    if role == "minimal_lead_sans" and (eng_dir / "Metropolis-Bold.otf").exists():
+        return "Metropolis", eng_dir
+    if role == "minimal_lead_serif" and (eng_dir / "NotoSerif-Regular.ttf").exists():
+        return "Noto Serif", eng_dir
+    if role == "minimal_hero_serif" and (eng_dir / "PlayfairDisplay-Bold.ttf").exists():
+        return "Playfair Display", eng_dir
+    if role == "minimal_hero_cond" and (eng_dir / "Anton-Regular.ttf").exists():
+        return "Anton", eng_dir
+    if role == "minimal_hero_geo" and (eng_dir / "Aquawax-Black.ttf").exists():
+        return "Aquawax", eng_dir
     return ("Helvetica Neue" if Path("/System/Library/Fonts/HelveticaNeue.ttc").exists() else "Arial"), None
 
 
@@ -118,6 +139,7 @@ def _render_shaped_text_rgba(
     visual_style: str,
     fill_rgba: Tuple[int, int, int, int],
     assets_root: Optional[Path] = None,
+    tracking: float = 0.0,
 ) -> "Image.Image":
     """
     Render crisp single-line text into a tightly cropped RGBA Image.
@@ -130,9 +152,10 @@ def _render_shaped_text_rgba(
 
     ffmpeg_bin = shutil.which("ffmpeg")
     if ffmpeg_bin and _has_devanagari(clean) and not HAS_RAQM:
-        font_name, fdir = _ass_font_family_for_role(clean, role, visual_style)
+        font_name, fdir = _ass_font_family_for_role(clean, role, visual_style, assets_root=assets_root)
         ass_sz = int(round(font_size * 1.16))
-        cw = max(240, int(round(len(clean) * ass_sz * 1.25 + 140)))
+        fsp = round(float(tracking), 2)
+        cw = max(240, int(round(len(clean) * ass_sz * 1.35 + 160)))
         ch = max(90, int(round(ass_sz * 2.2 + 40)))
         esc = clean.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
         ass_txt = "\n".join([
@@ -144,7 +167,7 @@ def _render_shaped_text_rgba(
             "",
             "[V4+ Styles]",
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-            f"Style: T,{font_name},{ass_sz},&H00FFFFFF,&H00000000,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,10,10,10,1",
+            f"Style: T,{font_name},{ass_sz},&H00FFFFFF,&H00000000,&H00000000,&H00000000,-1,0,0,0,100,100,{fsp},0,1,0,0,5,10,10,10,1",
             "",
             "[Events]",
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -176,10 +199,17 @@ def _render_shaped_text_rgba(
     font = pick_real_typography_font(font_size, shaped, role=role, visual_style=visual_style, assets_root=assets_root)
     pad = max(10, int(round(font_size * 0.35)))
     probe = ImageDraw.Draw(Image.new("RGBA", (80, 80)))
-    tw = max(8, int(round(probe.textlength(shaped, font=font))))
+    tw = max(8, int(round(probe.textlength(shaped, font=font) + max(0.0, tracking) * len(shaped))))
     th = max(font_size, int(round(font_size * 1.45)))
     canvas = Image.new("RGBA", (tw + pad * 2, th + pad * 2), (0, 0, 0, 0))
-    ImageDraw.Draw(canvas).text((pad, pad), shaped, font=font, fill=fill_rgba)
+    dr = ImageDraw.Draw(canvas)
+    if tracking > 0.2 and not _has_devanagari(shaped):
+        cx = float(pad)
+        for ch_i in shaped:
+            dr.text((cx, pad), ch_i, font=font, fill=fill_rgba)
+            cx += probe.textlength(ch_i, font=font) + tracking
+    else:
+        dr.text((pad, pad), shaped, font=font, fill=fill_rgba)
     bbox = canvas.getbbox()
     return canvas.crop(bbox) if bbox else canvas
 
@@ -213,7 +243,12 @@ def pick_real_typography_font(
             "comic": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf", "Kalam-Bold.ttf"],
             "blur_hero": ["hindi/Baloo2-ExtraBold.ttf", "hindi/Khand-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
             "blur_kicker": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
-            "minimal": ["hindi/Khand-Bold.ttf" if visual_style == "vox_collage" else "hindi/NotoSerifDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
+            "minimal_lead_sans": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
+            "minimal_lead_serif": ["hindi/NotoSansDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf"],
+            "minimal_hero_serif": ["hindi/NotoSerifDevanagari-VF.ttf", "hindi/Khand-Bold.ttf"],
+            "minimal_hero_cond": ["hindi/Khand-Bold.ttf", "hindi/Baloo2-ExtraBold.ttf"],
+            "minimal_hero_geo": ["hindi/YatraOne-Regular.ttf", "hindi/Baloo2-ExtraBold.ttf"],
+            "minimal": ["hindi/Khand-Bold.ttf", "hindi/NotoSerifDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf"],
         }
         names = role_files.get(role, ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"])
     else:
@@ -223,15 +258,25 @@ def pick_real_typography_font(
             names = ["english/Montserrat-Bold.ttf", "english/Aquawax-Black.ttf", "english/Anton-Regular.ttf", "english/Manrope-Bold.ttf"]
         elif role == "blur_kicker":
             names = ["english/Manrope-Bold.ttf", "english/Metropolis-Bold.otf", "english/Montserrat-Bold.ttf"]
+        elif role == "minimal_lead_sans":
+            names = ["english/Metropolis-Bold.otf", "english/SpaceMono-Bold.ttf"]
+        elif role == "minimal_lead_serif":
+            names = ["english/Merriweather-Bold.ttf", "english/NotoSerif-Regular.ttf", "english/Lora-Bold.ttf"]
+        elif role == "minimal_hero_serif":
+            names = ["english/PlayfairDisplay-Bold.ttf", "english/Lora-Bold.ttf"]
+        elif role == "minimal_hero_cond":
+            names = ["english/Anton-Regular.ttf", "english/Metropolis-Bold.otf"]
+        elif role == "minimal_hero_geo":
+            names = ["english/Aquawax-Black.ttf", "english/Metropolis-Bold.otf"]
         elif role == "minimal":
             if visual_style == "pixel_8bit":
-                names = ["english/SpaceMono-Bold.ttf", "english/Montserrat-Bold.ttf"]
+                names = ["english/SpaceMono-Bold.ttf", "english/Metropolis-Bold.otf"]
             elif visual_style in ("noir_dossier", "minimal_editorial", "painterly_2d"):
                 names = ["english/PlayfairDisplay-Bold.ttf", "english/Lora-Bold.ttf", "Kalam-Bold.ttf"]
             else:
-                names = ["english/Montserrat-Bold.ttf", "english/Manrope-Bold.ttf", "english/Lora-Bold.ttf"]
+                names = ["english/PlayfairDisplay-Bold.ttf", "english/Metropolis-Bold.otf", "english/Lora-Bold.ttf"]
         else:
-            names = ["english/Manrope-Bold.ttf", "english/Montserrat-Bold.ttf"]
+            names = ["english/Metropolis-Bold.otf", "english/Manrope-Bold.ttf"]
 
     for rel in names:
         base_name = Path(rel).name
@@ -726,32 +771,52 @@ def _render_minimal_pin_frames(
     beat_index: int = 1,
 ) -> None:
     """
-    Render creative, transparent-canvas scene typography (zero opaque box):
-      - Variant 0: Painterly translucent highlighter swoosh + crisp editorial display
-      - Variant 1: Mixed contrast display + accent dot + tapered calligraphic rule
-      - Variant 2: Airy corner bracket lockup animated with Manim draw-on easing
+    Pure, clean editorial scene typography with contrasting font pairings & golden size hierarchy.
+    Strictly zero underlines, zero dots, zero corner brackets, and zero opaque boxes.
     """
     n_frames = max(12, int(round(clip_duration * fps)))
     main_raw = re.sub(r"\s+", " ", (title or "").strip())
     sub_raw = re.sub(r"\s+", " ", (subtitle or "").strip())
     scale = total_w / 460.0
-    m_sz = max(27, int(round(44 * scale)))
-    s_sz = max(16, int(round(20 * scale)))
     variant = abs(int(beat_index)) % 3
+
+    # Professional font pairing presets: (lead_role, hero_role, hero_size_px, size_ratio, lead_tracking)
+    pairings = [
+        ("minimal_lead_sans", "minimal_hero_serif", 50, 0.41, 2.2),
+        ("minimal_lead_serif", "minimal_hero_cond", 54, 0.39, 1.4),
+        ("minimal_lead_serif", "minimal_hero_geo", 48, 0.43, 1.8),
+    ]
+    lead_role, hero_role, base_hero_px, ratio_sub, track_px = pairings[variant]
+    if visual_style == "pixel_8bit":
+        lead_role, hero_role = "minimal_lead_sans", "minimal"
+
+    m_sz = max(32, int(round(base_hero_px * scale)))
+    s_sz = max(14, int(round(m_sz * ratio_sub)))
 
     pos = scene_ctx.get("safe_pos", "top_right")
     z_luma = (scene_ctx.get("zone_luma") or {}).get(pos, scene_ctx.get("avg_luma", 0.5))
     light_zone = z_luma >= 0.54
 
-    ink = scene_ctx.get("ink_color", (28, 30, 36))
-    text_rgba = (*ink, 246) if light_zone else (248, 250, 252, 248)
-    halo_rgba = (252, 249, 240, 120) if light_zone else (8, 12, 20, 175)
+    ink = scene_ctx.get("ink_color", (24, 26, 32))
     ac_rgb = hex_to_rgb(accent_hex)
-    rule_rgb = (245, 194, 56) if not light_zone else (max(145, ac_rgb[0]), min(135, ac_rgb[1] + 24), max(24, ac_rgb[2]))
+    gold_rgb = (253, 224, 71)
+    # Use clean hierarchy contrast between setup line and hero display line matched to scene light
+    if light_zone:
+        lead_rgba = (min(78, ink[0] + 24), min(78, ink[1] + 24), min(86, ink[2] + 24), 232)
+        hero_rgba = (*ink, 250)
+        halo_rgba = (255, 252, 245, 118)
+    else:
+        lead_rgba = (244, 246, 250, 232) if variant != 2 else (*gold_rgb, 240)
+        hero_rgba = (*gold_rgb, 252) if variant == 0 else (255, 255, 255, 252)
+        halo_rgba = (6, 10, 18, 178)
 
-    pad_x = int(round(30 * scale))
-    max_mw = max(90, total_w - pad_x * 2)
-    m_img = _render_shaped_text_rgba(main_raw, m_sz, role="minimal", visual_style=visual_style, fill_rgba=text_rgba, assets_root=assets_root)
+    pad_x = int(round(26 * scale))
+    max_mw = max(100, total_w - pad_x * 2)
+
+    m_disp = main_raw.upper() if (variant == 1 and not _has_devanagari(main_raw) and len(main_raw) <= 22) else main_raw
+    m_img = _render_shaped_text_rgba(
+        m_disp, m_sz, role=hero_role, visual_style=visual_style, fill_rgba=hero_rgba, assets_root=assets_root
+    )
     if m_img.width > max_mw:
         sc = max_mw / float(m_img.width)
         m_img = m_img.resize((max(4, int(round(m_img.width * sc))), max(4, int(round(m_img.height * sc)))), Image.Resampling.LANCZOS)
@@ -759,52 +824,39 @@ def _render_minimal_pin_frames(
     right_align = "right" in pos
     mw, mh = m_img.width, m_img.height
     mx = (total_w - pad_x - mw) if right_align else pad_x
-    brk_pad_x = int(round(14 * scale))
-    brk_pad_y = int(round(8 * scale))
-    extra_top = (brk_pad_y + int(round(8 * scale))) if (variant == 2 and sub_raw) else 0
-    my = max(int(round(s_sz * 1.9)) + extra_top, int(round((total_h - mh) * 0.48)))
 
-    main_base = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
-    main_base.paste(m_img, (mx, my), m_img)
-    main_halo = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 2 if not light_zone else 0, 9, halo_rgba)
-    main_layer = Image.alpha_composite(main_halo, main_base)
-
-    # Pre-render organic painterly brush swoosh on transparent canvas for variant 0
-    brush_layer: Optional["Image.Image"] = None
-    if variant == 0:
-        b_pad = int(round(12 * scale))
-        bx0 = max(6, mx - b_pad)
-        bx1 = min(total_w - 6, mx + mw + b_pad)
-        by0 = max(6, my + int(round(mh * 0.46)))
-        by1 = min(total_h - 6, my + mh + int(round(5 * scale)))
-        brush_raw = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(brush_raw)
-        # Layered organic tapered marker swipe (semi-translucent, soft edge — zero solid box)
-        bd.rounded_rectangle([bx0, by0, bx1, by1], radius=max(6, (by1 - by0) // 2), fill=(*rule_rgb, 88 if not light_zone else 112))
-        bd.rounded_rectangle([bx0 + int(round(8 * scale)), by0 + 2, max(bx0 + 16, bx1 - int(round(10 * scale))), max(by0 + 6, by1 - 2)], radius=max(4, (by1 - by0) // 3), fill=(*rule_rgb, 62))
-        brush_layer = brush_raw.filter(ImageFilter.GaussianBlur(radius=max(1.2, 2.2 * scale)))
-
-    sub_layer: Optional["Image.Image"] = None
+    s_img: Optional["Image.Image"] = None
     if sub_raw:
         s_txt_disp = sub_raw.upper() if not _has_devanagari(sub_raw) else sub_raw
-        s_img = _render_shaped_text_rgba(s_txt_disp, s_sz, role="blur_kicker", visual_style=visual_style, fill_rgba=(*rule_rgb, 240), assets_root=assets_root)
+        s_track = (track_px * scale) if not _has_devanagari(s_txt_disp) else 0.0
+        s_img = _render_shaped_text_rgba(
+            s_txt_disp, s_sz, role=lead_role, visual_style=visual_style,
+            fill_rgba=lead_rgba, assets_root=assets_root, tracking=s_track,
+        )
         if s_img.width > max_mw:
             sc = max_mw / float(s_img.width)
             s_img = s_img.resize((max(4, int(round(s_img.width * sc))), max(4, int(round(s_img.height * sc)))), Image.Resampling.LANCZOS)
+
+    line_gap = max(5, int(round(m_sz * 0.16)))
+    stack_h = mh + ((s_img.height + line_gap) if s_img is not None else 0)
+    top_y = max(8, (total_h - stack_h) // 2)
+    sy = top_y
+    my = top_y + ((s_img.height + line_gap) if s_img is not None else 0)
+
+    main_base = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+    main_base.paste(m_img, (mx, my), m_img)
+    main_contact = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 1, 2, (halo_rgba[0], halo_rgba[1], halo_rgba[2], min(220, halo_rgba[3] + 20)))
+    main_ambient = _draw_soft_shadow_from_alpha(main_base.split()[3], 0, 4 if not light_zone else 2, 11, halo_rgba)
+    main_layer = Image.alpha_composite(Image.alpha_composite(main_ambient, main_contact), main_base)
+
+    sub_layer: Optional["Image.Image"] = None
+    if s_img is not None:
         sx = (total_w - pad_x - s_img.width) if right_align else pad_x
-        top_clear = (brk_pad_y + int(round(6 * scale))) if variant == 2 else int(round(8 * scale))
-        sy = max(4, my - s_img.height - top_clear)
         sb = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
         sb.paste(s_img, (sx, sy), s_img)
-        s_halo = _draw_soft_shadow_from_alpha(sb.split()[3], 0, 1, 5, halo_rgba)
+        s_halo = _draw_soft_shadow_from_alpha(sb.split()[3], 0, 2, 7, halo_rgba)
         sub_layer = Image.alpha_composite(s_halo, sb)
 
-    line_y = my + mh + max(6, int(round(8 * scale)))
-    line_x0 = mx if not right_align else (total_w - pad_x - mw)
-    line_w = max(44, mw)
-    lw = max(2, int(round(3.0 * scale)))
-    dot_r = max(3, int(round(4.0 * scale)))
-    brk_len = max(14, int(round(18 * scale)))
     exit_dur = min(0.24, clip_duration * 0.16)
     exit_start = max(0.55, clip_duration - exit_dur)
 
@@ -817,58 +869,26 @@ def _render_minimal_pin_frames(
                 yield canvas
                 continue
 
-            if brush_layer is not None:
-                pb = manim_rush_from((t_s - 0.06) / 0.36)
-                if pb > 0.02:
-                    wipe_x = int(round((mx - int(16 * scale)) + (mw + int(32 * scale)) * pb))
-                    b_crop = brush_layer.copy()
-                    mask = Image.new("L", (total_w, total_h), 0)
-                    ImageDraw.Draw(mask).rectangle([0, 0, max(1, wipe_x), total_h], fill=255)
-                    b_masked = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
-                    b_masked.paste(b_crop, (0, 0), mask)
-                    canvas = Image.alpha_composite(canvas, _apply_alpha_scale(b_masked, fade_out))
-
-            pm = manim_rush_from((t_s - 0.08) / 0.32)
-            dy = int(round((1.0 - pm) * 14.0 * scale))
             if sub_layer is not None:
-                ps = manim_rush_from(t_s / 0.25)
+                ps = manim_rush_from(t_s / 0.26)
                 if ps > 0.02:
-                    canvas = Image.alpha_composite(canvas, _apply_alpha_scale(sub_layer, ps * fade_out))
+                    s_dy = int(round((1.0 - ps) * 10.0 * scale))
+                    s_cur = _apply_alpha_scale(sub_layer, ps * fade_out)
+                    if s_dy != 0:
+                        sh_s = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+                        sh_s.paste(s_cur, (0, s_dy))
+                        s_cur = sh_s
+                    canvas = Image.alpha_composite(canvas, s_cur)
 
+            pm = manim_rush_from((t_s - 0.07) / 0.30)
             if pm > 0.02:
+                dy = int(round((1.0 - pm) * 13.0 * scale))
                 m_cur = _apply_alpha_scale(main_layer, pm * fade_out)
                 if dy != 0:
                     shf = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
                     shf.paste(m_cur, (0, dy))
                     m_cur = shf
                 canvas = Image.alpha_composite(canvas, m_cur)
-
-            stroke_p = manim_smooth((t_s - 0.18) / 0.36)
-            if stroke_p > 0.02:
-                dr = ImageDraw.Draw(canvas)
-                a_line = int(round(230 * fade_out))
-                if variant == 1:
-                    # Variant 1: accent dot + clean tapered editorial rule
-                    dx = max(dot_r + 2, line_x0 - dot_r * 3) if not right_align else min(total_w - dot_r - 2, mx + mw + dot_r * 3)
-                    dy_c = my + mh // 2
-                    dr.ellipse([dx - dot_r, dy_c - dot_r, dx + dot_r, dy_c + dot_r], fill=(*rule_rgb, a_line))
-                    cur_x1 = int(round(line_x0 + line_w * stroke_p))
-                    dr.rounded_rectangle([line_x0, line_y, max(line_x0 + 4, cur_x1), line_y + lw], radius=max(1, lw // 2), fill=(*rule_rgb, a_line))
-                elif variant == 2:
-                    # Variant 2: open hairline corner brackets [ ] drawing smoothly outward
-                    bx0_k = max(4, mx - brk_pad_x)
-                    by0_k = max(4, my - brk_pad_y)
-                    bx1_k = min(total_w - 4, mx + mw + brk_pad_x)
-                    by1_k = min(total_h - 4, my + mh + brk_pad_y)
-                    seg = max(3, int(round(brk_len * stroke_p)))
-                    b_col = (*rule_rgb, a_line)
-                    t_lw = max(2, lw)
-                    dr.line([(bx0_k, by0_k + seg), (bx0_k, by0_k), (bx0_k + seg, by0_k)], fill=b_col, width=t_lw)
-                    dr.line([(bx1_k - seg, by1_k), (bx1_k, by1_k), (bx1_k, by1_k - seg)], fill=b_col, width=t_lw)
-                else:
-                    # Variant 0: thin subtle accent stroke below brush highlight
-                    cur_x1 = int(round(line_x0 + line_w * 0.72 * stroke_p))
-                    dr.rounded_rectangle([line_x0, line_y, max(line_x0 + 4, cur_x1), line_y + max(2, lw - 1)], radius=1, fill=(*rule_rgb, int(round(190 * fade_out))))
             yield canvas
 
     _encode_frames_qtrle(output_mov, total_w, total_h, fps, _frames())

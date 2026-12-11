@@ -739,7 +739,7 @@ def _extract_blur_type_pair(text: str) -> Tuple[str, str]:
 
 
 def _extract_minimal_keyword(text: str) -> Tuple[str, str]:
-    """Extract crisp 1-3 word meaningful scene-native typography label (without dangling numerals or fillers)."""
+    """Extract clean editorial typography pairing (subtle lead cue + bold 1-3 word focal phrase)."""
     m = METRIC_REGEX.search(text)
     if m:
         return "", m.group(0).strip()
@@ -749,12 +749,14 @@ def _extract_minimal_keyword(text: str) -> Tuple[str, str]:
         words = words[1:]
     _num_words = {"एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "सात", "आठ", "नौ", "दस", "सौ", "हजार", "लाख", "करोड़", "one", "two", "three", "four", "five", "six", "ten", "hundred", "thousand"}
     _unit_words = {"हजार", "लाख", "करोड़", "रुपये", "साल", "दिन", "घंटे", "बार", "मिनट", "लोग", "week", "weeks", "year", "years", "month", "months", "day", "days", "hour", "hours", "minute", "minutes", "dollars", "times"}
+    _lead_cues = {"costs", "cost", "saves", "save", "lose", "loses", "wasted", "waste", "spend", "spends", "only", "just", "over", "under", "सीधे", "सिर्फ", "केवल", "पूरे"}
     for i, w in enumerate(words):
         if w.lower() in _num_words and i + 1 < len(words):
             end_i = min(len(words), i + 2)
             while end_i < len(words) and words[end_i].lower() in (_num_words | _unit_words) and (end_i - i) < 3:
                 end_i += 1
-            return "", " ".join(words[i:end_i])
+            lead = words[i - 1] if (i > 0 and words[i - 1].lower() in _lead_cues) else ""
+            return lead, " ".join(words[i:end_i])
     picked = words[:3]
     if len(picked) >= 2 and picked[-1].lower() in _num_words and len(words) > 3:
         picked = words[:4]
