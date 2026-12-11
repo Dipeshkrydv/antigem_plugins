@@ -14,6 +14,7 @@ Works across ALL documentary niches (Finance, Biography, History, Geopolitics, C
 
 from __future__ import annotations
 
+import copy
 import gc
 import math
 import re
@@ -21,6 +22,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .niches import detect_niche, get_niche_bible, get_visual_style, resolve_visual_style
+from .voice_director import _align_tokens_dp, probe_audio_duration, strip_expression_tags
 
 MODE_SPECS: Dict[str, Dict[str, Any]] = {
     "3s": {"sec": 3.0, "sub_beats": 1, "video_model": "Omni Flash 1.2", "flow_duration": "3s", "flow_duration_sec": 3},
@@ -32,8 +34,8 @@ MODE_SPECS: Dict[str, Dict[str, Any]] = {
 WPM_BY_LANG: Dict[str, float] = {
     "hindi": 195.0,
     "hinglish": 195.0,
-    "english": 160.0,
     "nepali": 195.0,
+    "english": 160.0,
 }
 
 ACT_MAP = [
@@ -85,7 +87,7 @@ DATE_REGEX = re.compile(
 )
 
 METRIC_REGEX = re.compile(
-    r"(?:₹|\$|€|£)?\s?\d[\d,\.]*\s*(?:crore|lakh|billion|million|trillion|thousand|percent|%|hours|ghanton|days|din|years|saal|sq\.?\s*ft|km|feet|meters|करोड़|लाख|हज़ार|हजार|मिलियन|बिलियन|साल|प्रतिशत|स्क्वायर\s*फीट)\b"
+    r"(?:₹|\$|€|£)?\s?\d[\d,\.]*\s*(?:%|(?:crore|lakh|billion|million|trillion|thousand|percent|hours|ghanton|days|din|years|saal|sq\.?\s*ft|km|feet|meters|करोड़|लाख|हज़ार|हजार|मिलियन|बिलियन|साल|प्रतिशत|स्क्वायर\s*फीट)\b)"
     r"|(?:₹|\$|€|£)\s?\d[\d,\.]*\s*(?:M|B|K|Cr|L)?\b",
     re.IGNORECASE,
 )
@@ -509,39 +511,53 @@ def slice_words_zero_loss(words: List[str], target_words: int) -> List[List[str]
 
 
 def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], clip_sec: float) -> List[List[str]]:
-    """Slice words using real VO word timestamps so beats align to COMPLETE spoken thoughts/clauses within [0.65*clip_sec, 1.38*clip_sec]."""
+    """Slice words using real VO word timestamps so every visual beat stays within pause-safe G02 bounds."""
     chunks: List[List[str]] = []
     n = len(words)
     i = 0
-    min_d = max(0.30, clip_sec * 0.65)
-    max_d = max(min_d + 0.15, clip_sec * 1.38)
+    min_vis = max(0.32, clip_sec * (0.60 if clip_sec < 1.5 else 0.66))
+    hard_cap = clip_sec * (2.00 if clip_sec < 1.5 else 1.42)
+    max_d = max(min_vis + 0.15, clip_sec * 1.36)
     total_end = float(vo_words[min(n, len(vo_words)) - 1].get("end", clip_sec))
+    prev_cut = 0.0
 
     while i < n:
         start_t = float(vo_words[i].get("start", 0.0)) if i < len(vo_words) else total_end
-        rem_d = total_end - start_t
-        if rem_d <= max_d:
+        rem_d = total_end - prev_cut
+        if rem_d <= hard_cap or i == n - 1:
             chunks.append(words[i:])
             break
-        # If remaining duration fits nicely into 2 balanced beats, split near half to keep last beat >= min_d
-        split_target = rem_d * 0.5 if (max_d < rem_d < (min_d + max_d) and rem_d * 0.5 >= min_d) else clip_sec
+        # Split cleanly near midpoint when 2 beats remain so neither beat drops below min_vis.
+        split_target = rem_d * 0.5 if (hard_cap < rem_d <= (hard_cap * 1.92) and rem_d * 0.5 >= min_vis) else clip_sec
 
-        candidates: List[Tuple[int, float, int]] = []
+        candidates: List[Tuple[int, float, int, float]] = []
+        safe_fallback: Optional[Tuple[float, int, float]] = None
         fallback_end = i + 1
+        end_t0 = float(vo_words[min(i, len(vo_words) - 1)].get("end", start_t + 0.25))
+        nxt_st0 = float(vo_words[i + 1].get("start", end_t0)) if (i + 1) < len(vo_words) else total_end
+        nxt_gap0 = max(0.0, nxt_st0 - end_t0)
+        fallback_cut = (nxt_st0 - min(0.08, nxt_gap0 * 0.35)) if nxt_gap0 >= 0.02 else end_t0
         fallback_diff = 1e9
         for end in range(i + 1, n + 1):
             end_t = float(vo_words[min(end - 1, len(vo_words) - 1)].get("end", start_t + clip_sec))
-            dur = end_t - start_t
-            diff = abs(dur - split_target)
-            if dur <= max_d and diff < fallback_diff:
-                fallback_diff = diff
-                fallback_end = end
-            if min_d <= dur <= max_d:
-                rem_after = total_end - end_t
-                if 0 < rem_after < min_d:
+            next_st = float(vo_words[end].get("start", end_t)) if end < len(vo_words) else total_end
+            next_gap = max(0.0, next_st - end_t)
+            cut_t = (next_st - min(0.08, next_gap * 0.35)) if next_gap >= 0.02 else end_t
+            dur_vis = cut_t - prev_cut
+            diff = abs(dur_vis - split_target)
+            rem_after = total_end - cut_t
+            if dur_vis <= hard_cap:
+                if min_vis <= dur_vis and (rem_after == 0 or rem_after >= min_vis):
+                    if safe_fallback is None or diff < safe_fallback[0]:
+                        safe_fallback = (diff, end, cut_t)
+                if diff < fallback_diff:
+                    fallback_diff = diff
+                    fallback_end = end
+                    fallback_cut = cut_t
+            if min_vis <= dur_vis <= hard_cap:
+                if 0 < rem_after < min_vis:
                     continue
                 w = words[end - 1]
-                next_gap = (float(vo_words[end].get("start", end_t)) - end_t) if end < len(vo_words) else 0.0
                 if w.endswith((".", "!", "?", "।", ";", "—")):
                     punct_rank = 0
                 elif w.endswith((",", ":")) or next_gap >= 0.18:
@@ -550,15 +566,20 @@ def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], cl
                     punct_rank = 2
                 else:
                     punct_rank = 3
-                candidates.append((punct_rank, diff - (0.28 if next_gap >= 0.16 else 0.0), end))
-            elif dur > max_d:
+                candidates.append((punct_rank, diff - (0.28 if next_gap >= 0.16 else 0.0), end, cut_t))
+            elif dur_vis > hard_cap:
                 break
 
         if candidates:
             candidates.sort(key=lambda t: (t[0], t[1]))
             best_end = candidates[0][2]
+            prev_cut = candidates[0][3]
+        elif safe_fallback is not None:
+            best_end = safe_fallback[1]
+            prev_cut = safe_fallback[2]
         else:
             best_end = max(i + 1, fallback_end)
+            prev_cut = fallback_cut
         chunks.append(words[i:best_end])
         i = best_end
         if len(chunks) % 10 == 0:
@@ -640,6 +661,106 @@ def build_continuity_bridge(prev_shot: Optional[str], shot_type: str, act_change
     return f"Seamless editorial match-flow from {prev_shot} into {shot_type} maintaining consistent screen direction and color grade"
 
 
+_LEADING_FILLER_TOKENS = {
+    "इसलिए", "लेकिन", "क्योंकि", "ताकि", "और", "वे", "ये", "यह", "वह", "तो", "पर",
+    "so", "but", "and", "because", "then", "while", "when", "they", "it",
+}
+_BAD_PHRASE_START_TOKENS = _LEADING_FILLER_TOKENS | {
+    "का", "के", "की", "में", "पर", "से", "को", "ने", "भर", "ही", "भी", "तक",
+    "of", "the", "a", "an", "to", "in", "on", "for", "with", "that", "which", "is", "are",
+}
+
+
+def _extract_bubble_phrase(text: str) -> str:
+    """Extract a short natural comic dialogue/thought phrase (2-6 words) focusing on the thought/question."""
+    s = re.sub(r"\s+", " ", text.strip())
+    q = re.search(r'["“]([^"”]{3,48})["”]', s)
+    if q:
+        return q.group(1).strip()
+    clauses = [c.strip() for c in re.split(r"[।.!?]+", s) if c.strip()]
+    clause = next((c for c in clauses if any(k in c.lower() for k in ("?", "सोच", "अलार्म", "दिमाग", "think", "later", "alarm"))), clauses[0] if clauses else s)
+    # Prefer a complete inner clause after natural Hindi/English pivot tokens
+    for sep_re in (r"\s*,\s*", r"\s+(?:ही|तो)\s+", r"\s+(?:that|so|then)\s+"):
+        parts = [p.strip() for p in re.split(sep_re, clause, maxsplit=1) if p.strip()]
+        if len(parts) == 2 and 2 <= len(parts[1].split()) <= 6:
+            right_w = parts[1].split()
+            while len(right_w) > 3 and right_w[0].lower().strip(",;:") in _LEADING_FILLER_TOKENS:
+                right_w = right_w[1:]
+            return " ".join(right_w).rstrip(",;:") + ("?" if "?" in s and not parts[1].endswith("?") else "")
+    words = clause.split()
+    if len(words) <= 6:
+        while len(words) > 3 and words[0].lower().strip(",;:") in _LEADING_FILLER_TOKENS:
+            words = words[1:]
+        out = " ".join(words)
+        return out + ("?" if "?" in s and not out.endswith("?") else "")
+    # Prefer trailing focal phrase without slicing right in front of a case postposition
+    if any(k in clause for k in ("ही ", "तो ", "का ", "is ", "the ")):
+        start_idx = max(0, len(words) - 6)
+        while start_idx < len(words) - 3 and words[start_idx].lower().strip(",;:") in _BAD_PHRASE_START_TOKENS:
+            if start_idx > 0 and words[start_idx].lower().strip(",;:") in ("का", "के", "की", "of") and len(words) - (start_idx - 1) <= 6:
+                start_idx -= 1
+                break
+            start_idx += 1
+        tail = words[start_idx:]
+        return " ".join(tail).rstrip(",;:") + ("?" if "?" in s else "")
+    return " ".join(words[:5]).rstrip(",;:") + ("?" if "?" in s else "...")
+
+
+def _extract_blur_type_pair(text: str) -> Tuple[str, str]:
+    """Split a punchy narration beat into a subtle kicker setup + complete bold hero impact headline (Image-2 look)."""
+    s = re.sub(r'["“”]+', "", re.sub(r"\s+", " ", text.strip())).rstrip("।.!?,;: ")
+    # Split cleanly at natural clause connectors or comma first
+    m_split = re.search(r"(\s*,\s*|\s+(?:ही|तो|लेकिन|जबकि|while|so|then|that)\s+)", s, re.IGNORECASE)
+    if m_split:
+        sep = m_split.group(1)
+        left = s[: m_split.start()].strip()
+        right = s[m_split.end() :].strip()
+        # Keep emphatic particle "ही" on left kicker if natural (e.g., "शून्य कीमत देखते ही")
+        if sep.strip() == "ही" and len(left.split()) <= 4:
+            left = f"{left} ही".strip()
+        r_words = right.split()
+        while len(r_words) > 2 and r_words[0].lower() in _LEADING_FILLER_TOKENS:
+            r_words = r_words[1:]
+        if len(left.split()) >= 2 and len(r_words) >= 2:
+            # Keep full short hero clause (up to 6 words / 34 chars) so trailing nouns are never chopped
+            if len(r_words) <= 6 and len(" ".join(r_words)) <= 34:
+                hero = " ".join(r_words)
+            else:
+                hero = " ".join(r_words[:5])
+            return " ".join(left.split()[-5:]), hero
+    words = s.split()
+    if len(words) <= 3:
+        return "", s
+    split_at = max(2, min(len(words) - 2, len(words) // 2))
+    k_words = words[max(0, split_at - 4) : split_at]
+    h_tail = words[split_at:]
+    hero = " ".join(h_tail) if (len(h_tail) <= 6 and len(" ".join(h_tail)) <= 34) else " ".join(h_tail[:5])
+    return " ".join(k_words), hero
+
+
+def _extract_minimal_keyword(text: str) -> Tuple[str, str]:
+    """Extract crisp 1-3 word meaningful scene-native typography label (without dangling numerals or fillers)."""
+    m = METRIC_REGEX.search(text)
+    if m:
+        return "", m.group(0).strip()
+    words = [re.sub(r"^[(\"'“]+|[.,!?;:।\"'”)\]]+$", "", w) for w in text.split()]
+    words = [w for w in words if len(w) >= 2]
+    while len(words) > 2 and words[0].lower() in _BAD_PHRASE_START_TOKENS:
+        words = words[1:]
+    _num_words = {"एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "सात", "आठ", "नौ", "दस", "सौ", "हजार", "लाख", "करोड़", "one", "two", "three", "four", "five", "six", "ten", "hundred", "thousand"}
+    _unit_words = {"हजार", "लाख", "करोड़", "रुपये", "साल", "दिन", "घंटे", "बार", "मिनट", "लोग", "week", "weeks", "year", "years", "month", "months", "day", "days", "hour", "hours", "minute", "minutes", "dollars", "times"}
+    for i, w in enumerate(words):
+        if w.lower() in _num_words and i + 1 < len(words):
+            end_i = min(len(words), i + 2)
+            while end_i < len(words) and words[end_i].lower() in (_num_words | _unit_words) and (end_i - i) < 3:
+                end_i += 1
+            return "", " ".join(words[i:end_i])
+    picked = words[:3]
+    if len(picked) >= 2 and picked[-1].lower() in _num_words and len(words) > 3:
+        picked = words[:4]
+    return "", " ".join(picked)
+
+
 def detect_evidence_cutout(
     text: str,
     idx: int,
@@ -656,15 +777,18 @@ def detect_evidence_cutout(
     introduced_char: Optional[Dict[str, Any]] = None,
     storyboard_mg: Optional[Dict[str, Any]] = None,
     editorial_mode: str = "editorial_25d",
+    is_image_only: bool = False,
+    visual_style: str = "cinematic_2d",
+    last_design: str = "",
+    blur_count_so_far: int = 0,
 ) -> Optional[Dict[str, Any]]:
     """
-    2.5D Documentary Motion Graphics & Cutout Scheduler (~28%–45% of beats):
-      - Honors explicit LLM-authored `storyboard_mg` first (exact stats, charts, comparisons, lower thirds)
-      - Auto-schedules Chapter Cards on Act shifts, Lower-Third Subject IDs on first character appearance,
-        Stat Callouts & Growth Charts on numbers/compounding, Comparison Cards on contrast beats,
-        Timeline Milestones on dates, and Vox Quote Highlights / Evidence Cutouts on revelations
-      - Rotates designs & positions (`top_right`, `top_left`, `bottom_left`, `top_center`) so every
-        scene feels like a cohesive, broadcast-grade 2.5D animated documentary with zero clutter
+    2.5D Documentary Motion Graphics & Scene-Native Typography Scheduler:
+      - Honors explicit LLM-authored `storyboard_mg` first (exact stats, bubbles, typography, charts)
+      - In `image_only` mode, rotates organically across scene-native speech/thought bubbles,
+        Image-2 optical-blur full typography moments (`blur_type_card`), subtle Manim minimal pins
+        (`minimal_type_pin`), and metric widgets so stills stay engaging without feeling pasted on
+      - Preserves strict variety (zero back-to-back identical designs) and breathing scenic beats
     """
     cutout_cfg = niche_bible["cutout_style"]
     anim_cycle = ("slide_fade_up", "slide_up_slow", "fade_in", "slide_fade_up")
@@ -689,22 +813,27 @@ def detect_evidence_cutout(
         position: Optional[str] = None,
         extra: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        is_scene_adaptive = design in (
+            "speech_bubble", "thought_bubble", "minimal_type_pin",
+            "creative_callout_transparent", "editorial_kpi_transparent",
+        )
         default_pos = (
-            "center" if design == "anidoc_era_title"
-            else ("bottom_left" if design in ("lower_third_subject", "anidoc_corner_tag")
-                  else ("bottom_center" if design == "anidoc_floating_name"
-                        else ("full_frame" if design == "camcorder_hud"
-                              else ("top_left" if design == "chapter_card"
-                                    else ("top_right" if cutout_count_so_far % 2 == 0 else "top_left")))))
+            "center" if design in ("anidoc_era_title", "blur_type_card")
+            else ("" if is_scene_adaptive
+                  else ("bottom_left" if design in ("lower_third_subject", "anidoc_corner_tag")
+                        else ("bottom_center" if design == "anidoc_floating_name"
+                              else ("full_frame" if design == "camcorder_hud"
+                                    else ("top_left" if design == "chapter_card"
+                                          else ("top_right" if cutout_count_so_far % 2 == 0 else "top_left"))))))
         )
         return {
             "type": c_type,
             "design": design,
-            "anim": "fade_in" if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "camcorder_hud") else anim_cycle[cutout_count_so_far % len(anim_cycle)],
+            "anim": "fade_in" if design in ("anidoc_era_title", "anidoc_corner_tag", "anidoc_floating_name", "camcorder_hud", "blur_type_card") else anim_cycle[cutout_count_so_far % len(anim_cycle)],
             "label": label,
             "headline": headline,
             "excerpt": excerpt,
-            "position": position or default_pos,
+            "position": position if position is not None else default_pos,
             "accent_hex": cutout_cfg["accent_hex"],
             "highlight_hex": cutout_cfg["highlight_hex"],
             "card_bg": cutout_cfg["card_bg"],
@@ -720,7 +849,7 @@ def detect_evidence_cutout(
         if storyboard_mg.get("design"):
             return make_card(
                 c_type=storyboard_mg.get("type", "motion_graphic"),
-                label=str(storyboard_mg.get("label") or ("" if str(storyboard_mg.get("design")).startswith("anidoc_") else cutout_cfg["header_label"])),
+                label=str(storyboard_mg.get("label") or ("" if str(storyboard_mg.get("design")).startswith(("anidoc_", "blur_", "speech_", "thought_", "minimal_")) else cutout_cfg["header_label"])),
                 headline=str(storyboard_mg.get("headline") or ""),
                 excerpt=str(storyboard_mg.get("excerpt") or ""),
                 design=str(storyboard_mg.get("design")),
@@ -731,14 +860,19 @@ def detect_evidence_cutout(
     if total_beats < 4:
         return None
     is_anidoc_clean = editorial_mode == "anidoc_cinema"
-    max_graphics = max(2, int(math.floor(total_beats * (0.28 if is_anidoc_clean else 0.32))))
+    max_graphics = max(2, int(math.floor(total_beats * (0.58 if is_image_only else (0.28 if is_anidoc_clean else 0.32)))))
     if cutout_count_so_far >= max_graphics:
         return None
 
-    # Strictly need-based triggers: only add motion graphics when narration has a real metric, calc, contrast, date, or milestone
     low = text.lower()
     metric = METRIC_REGEX.search(text)
     date_hit = DATE_REGEX.search(text) or HINDI_DATE_REGEX.search(text)
+    has_dialogue_or_thought = is_dialogue_beat(text) or ("?" in text) or any(
+        k in low for k in ("soch", "think", "wonder", "later", "alarm", "brain", "mind", "सोच", "दिमाग", "अलार्म", "कहते")
+    )
+    has_impact_turn = ("!" in text) or any(
+        k in low for k in ("so i ", "built", "secret", "truth", "never", "actually", "instead", "varna", "asal mein", "वरना", "असल में", "यहीं से", "तुरंत", "सबसे")
+    )
 
     has_calc = any(
         k in low
@@ -775,16 +909,45 @@ def detect_evidence_cutout(
             return make_card("era_title", f"CHAPTER 0{act_num}", clean_act.upper(), "", "anidoc_era_title", position="center")
         return make_card("chapter_opener", f"CHAPTER 0{act_num}", clean_act.upper(), "", "chapter_card", position="top_left")
 
-    if introduced_char and idx >= 1 and (idx - last_cutout_beat) >= 2:
+    if introduced_char and idx >= 1 and (idx - last_cutout_beat) >= 2 and not (is_image_only and has_dialogue_or_thought):
         c_name = str(introduced_char.get("name") or introduced_char.get("id"))
         c_role = str(introduced_char.get("role") or "Documentary Subject")
-        if c_name.lower() not in ("subject 1", "subject 2", "protagonist / central figure"):
+        _generic_names = {"subject 1", "subject 2", "protagonist / central figure", "investigator / counterpart", "narrator", "speaker"}
+        if c_name.lower() not in _generic_names and not (is_image_only and "subject" in c_role.lower()):
             if is_anidoc_clean:
                 return make_card("subject_id", "", c_name, "", "anidoc_floating_name", position="bottom_center")
             return make_card("subject_id", c_role.upper(), c_name, c_role, "lower_third_subject", position="bottom_left")
 
     if idx == 0 or idx >= total_beats - 1:
+        if is_image_only and idx == total_beats - 1 and blur_count_so_far < max(1, total_beats // 6) and last_design != "blur_type_card":
+            k_txt, h_txt = _extract_blur_type_pair(text)
+            if h_txt:
+                return make_card("typography_focus", k_txt, h_txt, "", "blur_type_card", position="center")
         return None
+
+    if is_image_only:
+        # Organic cadence in image_only mode: allow ~every 2nd beat (skip back-to-back after blur_type_card)
+        beat_gap_req = 2 if last_design == "blur_type_card" else 1
+        if (idx - last_cutout_beat) <= beat_gap_req:
+            return None
+        # Rotate seamlessly between: (1) thought/speech bubbles inside scene, (2) blurred-scene hero typography, (3) minimal scene typography, and metrics
+        max_blur = max(1, int(round(total_beats * 0.18)))
+        if (has_impact_turn or has_revelation or (act_changed and total_beats >= 12)) and blur_count_so_far < max_blur and last_design != "blur_type_card" and idx >= 2:
+            k_txt, h_txt = _extract_blur_type_pair(text)
+            if h_txt:
+                return make_card("typography_focus", k_txt, h_txt, "", "blur_type_card", position="center")
+        if has_dialogue_or_thought and last_design not in ("thought_bubble", "speech_bubble"):
+            b_txt = _extract_bubble_phrase(text)
+            is_spoken = is_dialogue_beat(text)
+            d_kind = "speech_bubble" if is_spoken else "thought_bubble"
+            return make_card("dialogue_bubble", "", b_txt, "", d_kind, position="")
+        if metric and last_design != "editorial_kpi_transparent":
+            return make_card("metric_counter", cutout_cfg["header_label"], metric.group(0).strip(), "", "editorial_kpi_transparent", position="")
+        if last_design != "minimal_type_pin":
+            sub_kw, main_kw = _extract_minimal_keyword(text)
+            if main_kw:
+                return make_card("scene_typography", sub_kw, main_kw, "", "minimal_type_pin", position="")
+
     if (idx - last_cutout_beat) < MIN_CUTOUT_BEAT_GAP or (start_sec - last_cutout_sec) < MIN_CUTOUT_SEC_GAP:
         return None
 
@@ -868,6 +1031,151 @@ def build_sub_beats(duration_sec: float, sub_count: int, shot_type: str) -> List
     ]
 
 
+def _align_vo_words_to_tokens(
+    raw_words: List[str],
+    vo_words: Optional[List[Dict[str, Any]]],
+    total_audio_dur: float = 0.0,
+) -> Optional[List[Dict[str, Any]]]:
+    """Align external vo_words onto exact raw_words sequence (1:1 fast-path or phonetic DP remap)."""
+    if not vo_words or not raw_words:
+        return None
+    if len(vo_words) == len(raw_words):
+        return vo_words
+    asr_tuples: List[Tuple[str, float, float]] = [
+        (str(w.get("word", "")), float(w.get("start", 0.0)), float(w.get("end", 0.0)))
+        for w in vo_words
+        if str(w.get("word", "")).strip()
+    ]
+    if not asr_tuples:
+        return None
+    eff_dur = max(float(total_audio_dur or 0.0), asr_tuples[-1][2])
+    return _align_tokens_dp(raw_words, asr_tuples, eff_dur)
+
+
+def compute_beat_windows_from_slices(
+    word_slices: List[List[str]],
+    aligned_vo_words: List[Dict[str, Any]],
+    total_audio_dur: float = 0.0,
+    min_beat_dur: float = 0.35,
+) -> List[Dict[str, float]]:
+    """
+    Convert word-level spoken timestamps into strictly contiguous visual beat windows.
+    Absorbs natural breath pauses right up to ~80ms before the next beat's first spoken
+    syllable so FFmpeg concat/xfade clips match the audio clock with ZERO cumulative drift.
+    """
+    n_beats = len(word_slices)
+    if n_beats == 0:
+        return []
+
+    spoken_bounds: List[Tuple[float, float]] = []
+    cursor = 0
+    vo_n = len(aligned_vo_words)
+    for w_slice in word_slices:
+        if vo_n == 0:
+            spoken_bounds.append((0.0, 0.0))
+            continue
+        i0 = min(cursor, vo_n - 1)
+        i1 = min(vo_n - 1, cursor + max(1, len(w_slice)) - 1)
+        sp_st = float(aligned_vo_words[i0].get("start", 0.0))
+        sp_en = max(sp_st + 0.05, float(aligned_vo_words[i1].get("end", sp_st + 0.25)))
+        spoken_bounds.append((sp_st, sp_en))
+        cursor += len(w_slice)
+
+    last_sp_en = spoken_bounds[-1][1]
+    final_end = round(max(last_sp_en, float(total_audio_dur or 0.0), min_beat_dur), 3)
+
+    windows: List[Dict[str, float]] = []
+    prev_cut = 0.0
+    for idx in range(n_beats):
+        sp_st, sp_en = spoken_bounds[idx]
+        if idx == n_beats - 1:
+            end_t = max(round(prev_cut + min_beat_dur, 3), final_end)
+        else:
+            nxt_st, _ = spoken_bounds[idx + 1]
+            gap = nxt_st - sp_en
+            if gap >= 0.02:
+                # Hold slightly through decay and cut ~80ms before next beat's vocal attack.
+                lead_in = min(0.08, gap * 0.35)
+                cut_t = nxt_st - lead_in
+            else:
+                cut_t = (sp_en + nxt_st) * 0.5
+            # Leave enough runway for remaining beats while honoring min_beat_dur where safe.
+            rem_reserve = (n_beats - 1 - idx) * min_beat_dur
+            max_safe = max(prev_cut + min_beat_dur, final_end - rem_reserve)
+            end_t = round(max(prev_cut + min_beat_dur, min(cut_t, max_safe)), 3)
+            # Never truncate mid-word inside a clean gap unless rem_reserve prevents it.
+            if gap >= 0.02 and sp_en <= max_safe:
+                end_t = max(end_t, round(min(sp_en + min(0.04, gap * 0.5), nxt_st), 3))
+
+        windows.append(
+            {
+                "start_sec": round(prev_cut, 3),
+                "end_sec": round(end_t, 3),
+                "duration_sec": round(end_t - prev_cut, 3),
+                "spoken_start_sec": round(sp_st, 3),
+                "spoken_end_sec": round(sp_en, 3),
+            }
+        )
+        prev_cut = round(end_t, 3)
+    return windows
+
+
+def sync_script_pkg_to_vo(
+    script_pkg: Dict[str, Any],
+    vo_words: Optional[List[Dict[str, Any]]] = None,
+    vo_audio_dur: float = 0.0,
+) -> Dict[str, Any]:
+    """Return a synchronized copy of script_pkg aligned contiguously to vo_words & actual audio duration."""
+    pkg = copy.deepcopy(script_pkg)
+    beats = pkg.get("beats") or []
+    if not beats:
+        return pkg
+
+    word_slices = [normalize_tokens(b.get("narration", "")) for b in beats]
+    raw_words = [w for s in word_slices for w in s]
+    aligned_vo = _align_vo_words_to_tokens(raw_words, vo_words, total_audio_dur=vo_audio_dur) if raw_words else None
+
+    if aligned_vo:
+        windows = compute_beat_windows_from_slices(word_slices, aligned_vo, total_audio_dur=vo_audio_dur)
+    elif vo_audio_dur > 0.0 and float(beats[-1].get("end_sec", 0.0)) > 0.0:
+        cur_end = float(beats[-1]["end_sec"])
+        scale = vo_audio_dur / cur_end if abs(vo_audio_dur - cur_end) > 0.03 else 1.0
+        windows = []
+        prev_t = 0.0
+        for idx, b in enumerate(beats):
+            end_t = round(vo_audio_dur, 3) if idx == len(beats) - 1 else round(max(prev_t + 0.35, float(b["end_sec"]) * scale), 3)
+            windows.append(
+                {
+                    "start_sec": round(prev_t, 3),
+                    "end_sec": end_t,
+                    "duration_sec": round(end_t - prev_t, 3),
+                    "spoken_start_sec": round(prev_t, 3),
+                    "spoken_end_sec": end_t,
+                }
+            )
+            prev_t = end_t
+    else:
+        return pkg
+
+    for b, win in zip(beats, windows):
+        b["start_sec"] = win["start_sec"]
+        b["end_sec"] = win["end_sec"]
+        b["duration_sec"] = win["duration_sec"]
+        b["spoken_start_sec"] = win["spoken_start_sec"]
+        b["spoken_end_sec"] = win["spoken_end_sec"]
+        if isinstance(b.get("sub_beats"), list) and len(b["sub_beats"]) > 0:
+            sb_cnt = len(b["sub_beats"])
+            each = round(win["duration_sec"] / sb_cnt, 3)
+            for s_idx, sb in enumerate(b["sub_beats"]):
+                sb["offset_sec"] = round(s_idx * each, 3)
+                sb["duration_sec"] = round(win["duration_sec"] - s_idx * each, 3) if s_idx == sb_cnt - 1 else each
+
+    final_dur = round(float(beats[-1]["end_sec"]), 3)
+    pkg["estimated_runtime_sec"] = final_dur
+    pkg["estimated_runtime_min"] = round(final_dur / 60.0, 2)
+    return pkg
+
+
 def run_script_agent(
     script_text: str,
     topic: str = "Untitled Documentary",
@@ -887,6 +1195,7 @@ def run_script_agent(
     custom_style: str = "",
     custom_palette: str = "",
     custom_bg: str = "",
+    vo_duration_sec: float = 0.0,
 ) -> Dict[str, Any]:
     """Full Script & Story Production Agent: returns structured Story Bible + Zero-Loss Beat Ledger."""
     if mode not in MODE_SPECS:
@@ -937,7 +1246,8 @@ def run_script_agent(
     characters = build_character_bible(script_text, resolved_niche, region, era, sb_chars, style_profile=style_profile)
     locations = build_environment_library(script_text, resolved_niche, region, era, style_profile=style_profile, custom_locations=sb_locs)
 
-    raw_words = normalize_tokens(script_text)
+    spoken_script = strip_expression_tags(script_text) or script_text
+    raw_words = normalize_tokens(spoken_script)
     if not raw_words:
         raise ValueError("Script text cannot be empty.")
 
@@ -945,14 +1255,23 @@ def run_script_agent(
     preferred_video_model = video_model or spec["video_model"]
     clip_sec = float(eff_gap) if eff_gap is not None else float(spec["sec"])
     wpm = WPM_BY_LANG[language]
-    if vo_words and len(vo_words) >= len(raw_words):
-        vo_span = max(1.0, float(vo_words[len(raw_words) - 1].get("end", clip_sec)) - float(vo_words[0].get("start", 0.0)))
+    aligned_vo_words = _align_vo_words_to_tokens(raw_words, vo_words, total_audio_dur=vo_duration_sec)
+    if aligned_vo_words and len(aligned_vo_words) == len(raw_words):
+        vo_span = max(
+            1.0,
+            float(aligned_vo_words[-1].get("end", clip_sec)) - float(aligned_vo_words[0].get("start", 0.0)),
+        )
         wpm = round((len(raw_words) / vo_span) * 60.0, 1)
-        word_slices = slice_words_time_synced(raw_words, vo_words, clip_sec)
+        word_slices = slice_words_time_synced(raw_words, aligned_vo_words, clip_sec)
         target_words = max(1, int(round((wpm / 60.0) * clip_sec)))
+        min_vo_dur = max(0.35, round(clip_sec * 0.55, 3)) if clip_sec < 2.0 else 0.90
+        beat_windows = compute_beat_windows_from_slices(
+            word_slices, aligned_vo_words, total_audio_dur=vo_duration_sec, min_beat_dur=min_vo_dur
+        )
     else:
         target_words = max(1 if eff_gap is not None and eff_gap < 2.0 else 4, int(round((wpm / 60.0) * clip_sec)))
         word_slices = slice_words_zero_loss(raw_words, target_words)
+        beat_windows = []
     total_beats = len(word_slices)
 
     beats: List[Dict[str, Any]] = []
@@ -971,6 +1290,8 @@ def run_script_agent(
     last_cutout_beat = -MIN_CUTOUT_BEAT_GAP
     last_cutout_sec = -MIN_CUTOUT_SEC_GAP
     cutout_count = 0
+    last_cutout_design = ""
+    blur_cutout_count = 0
     video_count = 0
     seen_char_ids: set = set()
     char_by_id = {c["id"]: c for c in characters}
@@ -1006,16 +1327,20 @@ def run_script_agent(
             pace_mult = 1.00
 
         min_beat_dur = max(0.35, round(clip_sec * 0.72, 3)) if clip_sec < 2.0 else 1.5
-        if vo_words and word_cursor < len(vo_words):
-            start_sec = float(vo_words[word_cursor].get("start", cursor_sec))
-            end_idx = min(len(vo_words) - 1, word_cursor + len(w_slice) - 1)
-            end_sec = float(vo_words[end_idx].get("end", start_sec + clip_sec))
-            duration_sec = max(min_beat_dur, round(end_sec - start_sec, 3))
+        if beat_windows and idx < len(beat_windows):
+            win = beat_windows[idx]
+            start_sec = win["start_sec"]
+            end_sec = win["end_sec"]
+            duration_sec = win["duration_sec"]
+            spoken_start_sec = win["spoken_start_sec"]
+            spoken_end_sec = win["spoken_end_sec"]
         else:
             start_sec = round(cursor_sec, 3)
             ratio = max(0.82, min(1.18, (len(w_slice) / max(1, target_words)) * pace_mult))
             duration_sec = round(max(clip_sec * 0.74, min(clip_sec * 1.30, clip_sec * ratio)), 3)
             end_sec = round(start_sec + duration_sec, 3)
+            spoken_start_sec = start_sec
+            spoken_end_sec = end_sec
 
         # Hybrid Cadence OR Image-Only Mode (Image-Only keeps 100% consistent character scenes via Flow Image model)
         sb_role = str(sb_beat.get("media_role") or "").strip().lower()
@@ -1108,6 +1433,10 @@ def run_script_agent(
             introduced_char=introduced_char,
             storyboard_mg=sb_beat.get("motion_graphic"),
             editorial_mode=resolved_editorial,
+            is_image_only=is_image_only,
+            visual_style=style_key,
+            last_design=last_cutout_design,
+            blur_count_so_far=blur_cutout_count,
         )
         if cutout and overlay["placement"] != "none":
             # Prefer richer 2.5D motion graphic card over plain drawtext date strap
@@ -1116,6 +1445,9 @@ def run_script_agent(
             last_cutout_beat = idx
             last_cutout_sec = start_sec
             cutout_count += 1
+            last_cutout_design = str(cutout.get("design") or "")
+            if last_cutout_design == "blur_type_card":
+                blur_cutout_count += 1
 
         continuity_bridge = build_continuity_bridge(prev_shot, shot_type, act_changed=act_changed)
         # Mixed documentary transition choreography (smooth dissolves, slides, wipes, blurs, match zoom + punchy clean cuts)
@@ -1185,6 +1517,8 @@ def run_script_agent(
                 "start_sec": start_sec,
                 "end_sec": end_sec,
                 "duration_sec": duration_sec,
+                "spoken_start_sec": spoken_start_sec,
+                "spoken_end_sec": spoken_end_sec,
                 "word_count": len(w_slice),
                 "narration": narration,
                 "visual_direction": sb_beat.get("visual_action") or sb_beat.get("visual_direction") or "",

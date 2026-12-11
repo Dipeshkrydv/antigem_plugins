@@ -147,8 +147,8 @@ EMOTION_MAP: Dict[str, List[str]] = {
 EDGE_VOICES: Dict[str, str] = {
     "hindi": "hi-IN-MadhurNeural",
     "hinglish": "hi-IN-MadhurNeural",
-    "nepali": "ne-NP-SagarNeural",
     "english": "en-US-AndrewMultilingualNeural",
+    "nepali": "ne-NP-SagarNeural",
 }
 
 GEMINI_VOICES: Dict[str, str] = {
@@ -359,37 +359,282 @@ def _token_weights(tokens: List[str]) -> List[float]:
     return weights
 
 
-def _align_tokens_dp(
+_DEV_PHONETIC_MAP: Dict[str, str] = {
+    "अ": "a", "आ": "a", "ा": "a", "ऑ": "o", "ॉ": "o",
+    "इ": "i", "ई": "i", "ि": "i", "ी": "i",
+    "उ": "u", "ऊ": "u", "ु": "u", "ू": "u",
+    "ए": "e", "ऐ": "e", "े": "e", "ै": "e", "ऍ": "e", "ॅ": "e",
+    "ओ": "o", "औ": "o", "ो": "o", "ौ": "o",
+    "ऋ": "ri", "ृ": "ri",
+    "क": "k", "ख": "k", "क़": "k",
+    "ग": "g", "घ": "g", "ग़": "g",
+    "ङ": "n", "च": "c", "छ": "c",
+    "ज": "j", "झ": "j", "ज़": "j", "ञ": "n",
+    "ट": "t", "ठ": "t", "त": "t", "थ": "t",
+    "ड": "d", "ढ": "d", "द": "d", "ध": "d", "ड़": "r", "ढ़": "r",
+    "ण": "n", "न": "n", "ऩ": "n",
+    "प": "p", "फ": "p", "फ़": "p",
+    "ब": "b", "भ": "b", "म": "m",
+    "य": "y", "र": "r", "ऱ": "r", "ल": "l", "ळ": "l", "व": "v",
+    "श": "s", "ष": "s", "स": "s", "ह": "h",
+    "ं": "n", "ँ": "n", "ः": "h", "्": "", "़": "",
+    "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
+    "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
+}
+
+_NUMBER_EQUIV_MAP: Dict[str, str] = {
+    "0": "0", "zero": "0", "shunya": "0", "suny": "0",
+    "1": "1", "ek": "1", "one": "1", "2": "2", "do": "2", "two": "2",
+    "3": "3", "tin": "3", "three": "3", "4": "4", "cr": "4", "four": "4",
+    "5": "5", "pnc": "5", "five": "5", "7": "7", "sat": "7", "seven": "7",
+    "10": "10", "ds": "10", "ten": "10", "80": "80", "asi": "80", "asti": "80",
+    "100": "100", "sau": "100", "su": "100", "hundred": "100",
+    "199": "199", "1000": "1000", "hjr": "1000", "thousand": "1000",
+    "16000": "16000", "sola": "16", "16": "16",
+    "%": "prtst", "prtst": "prtst", "percent": "prtst", "prtisat": "prtst",
+}
+
+
+def _phonetic_skeleton(token: str) -> str:
+    """Normalize Latin/Devanagari tokens to a compact cross-script consonant skeleton for alignment."""
+    raw = str(token or "").strip().lower()
+    raw = re.sub(r"[₹$]", "", raw).replace("%", " percent ")
+    raw = re.sub(r"[,._'\"`!?।|():;\[\]{}<>—–\-/\\]+", "", raw)
+    if not raw:
+        return ""
+    if raw == "सौ":
+        return "100"
+    if raw in _NUMBER_EQUIV_MAP:
+        return _NUMBER_EQUIV_MAP[raw]
+
+    out_chars: List[str] = []
+    i = 0
+    while i < len(raw):
+        ch = raw[i]
+        nxt = raw[i + 1] if i + 1 < len(raw) else ""
+        if ch in ("क", "त", "ज", "श") and nxt == "्" and i + 2 < len(raw):
+            tri = raw[i : i + 3]
+            if tri == "क्ष":
+                out_chars.append("ks")
+                i += 3
+                continue
+            if tri == "त्र":
+                out_chars.append("tr")
+                i += 3
+                continue
+            if tri == "ज्ञ":
+                out_chars.append("gy")
+                i += 3
+                continue
+            if tri == "श्र":
+                out_chars.append("sr")
+                i += 3
+                continue
+        if ch in _DEV_PHONETIC_MAP:
+            out_chars.append(_DEV_PHONETIC_MAP[ch])
+        elif "a" <= ch <= "z" or "0" <= ch <= "9":
+            out_chars.append(ch)
+        i += 1
+
+    text = "".join(out_chars)
+    if not text:
+        return ""
+    text = text.replace("ph", "p").replace("f", "p").replace("w", "v").replace("z", "j").replace("q", "k").replace("x", "ks")
+    text = re.sub(r"c(?=[eiy])", "s", text)
+    text = text.replace("ch", "c").replace("sh", "s").replace("c", "k")
+    text = re.sub(r"([bcdfghjklmnpqrstvwxyz])h", r"\1", text)
+    text = re.sub(r"([a-z])\1+", r"\1", text)
+    if text in _NUMBER_EQUIV_MAP:
+        return _NUMBER_EQUIV_MAP[text]
+    if len(text) <= 2:
+        return text
+    # Preserve initial vowel/char while dropping weak medial vowels so ASR vowel drift aligns cleanly.
+    skel = text[0] + re.sub(r"[aeiou]", "", text[1:])
+    skel = re.sub(r"([a-z])\1+", r"\1", skel)
+    return _NUMBER_EQUIV_MAP.get(skel, skel or text)
+
+
+def _phonetic_sim(a: str, b: str) -> float:
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    if len(a) == 1 and len(b) == 1:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def _infer_whisper_language(language: str, script_text: str) -> Optional[str]:
+    low = str(language or "").strip().lower()
+    if low in ("hi", "hindi", "hinglish"):
+        return "hi"
+    if low in ("en", "english"):
+        return "en"
+    if low in ("es", "spanish"):
+        return "es"
+    if low in ("fr", "french"):
+        return "fr"
+    if low in ("de", "german"):
+        return "de"
+    if low in ("pt", "portuguese"):
+        return "pt"
+    if low in ("ja", "japanese"):
+        return "ja"
+    dev_count = len(re.findall(r"[\u0900-\u097f]", script_text or ""))
+    latin_count = len(re.findall(r"[A-Za-z]", script_text or ""))
+    if dev_count >= max(8, int((dev_count + latin_count) * 0.25)):
+        return "hi"
+    if latin_count >= 12 and dev_count == 0:
+        return "en"
+    return None
+
+
+def _intersect_speech_spans(t_left: float, t_right: float, spans: Optional[List[Tuple[float, float]]]) -> List[Tuple[float, float]]:
+    if not spans or t_right <= t_left:
+        return []
+    clipped: List[Tuple[float, float]] = []
+    for st, en in spans:
+        a = max(t_left, float(st))
+        b = min(t_right, float(en))
+        if b - a >= 0.04:
+            clipped.append((a, b))
+    return clipped
+
+
+def _align_local_gap_dp(
+    ref_skels: List[str],
+    asr_skels: List[str],
+    asr_words: List[Tuple[str, float, float]],
+    i1: int,
+    i2: int,
+    j1: int,
+    j2: int,
+    tokens: List[str],
+    assigned: List[Optional[Tuple[float, float]]],
+) -> int:
+    """Weighted DP supporting 1-1, 1-2 (split ASR compound), and 2-1 (merged ASR tokens) within a gap."""
+    m = i2 - i1
+    n = j2 - j1
+    if m <= 0 or n <= 0:
+        return 0
+    if m * n > 4200:
+        return 0
+
+    neg_inf = -1e9
+    dp = [[neg_inf] * (n + 1) for _ in range(m + 1)]
+    bt: List[List[Optional[Tuple[int, int, str]]]] = [[None] * (n + 1) for _ in range(m + 1)]
+    dp[0][0] = 0.0
+    for i in range(1, m + 1):
+        dp[i][0] = dp[i - 1][0] - 0.12
+        bt[i][0] = (i - 1, 0, "skip_ref")
+    for j in range(1, n + 1):
+        dp[0][j] = dp[0][j - 1] - 0.08
+        bt[0][j] = (0, j - 1, "skip_asr")
+
+    for i in range(1, m + 1):
+        r1 = ref_skels[i1 + i - 1]
+        r2 = (ref_skels[i1 + i - 2] + r1) if i >= 2 else ""
+        for j in range(1, n + 1):
+            a1 = asr_skels[j1 + j - 1]
+            # 1) skip ref / skip asr
+            cand = dp[i - 1][j] - 0.12
+            best = (cand, (i - 1, j, "skip_ref"))
+            cand_a = dp[i][j - 1] - 0.08
+            if cand_a > best[0]:
+                best = (cand_a, (i, j - 1, "skip_asr"))
+            # 2) 1-to-1 match
+            sim11 = _phonetic_sim(r1, a1)
+            if sim11 >= 0.50:
+                score11 = dp[i - 1][j - 1] + (sim11 * 1.4)
+                if score11 > best[0]:
+                    best = (score11, (i - 1, j - 1, "m11"))
+            # 3) 1-to-2 match (script word split into 2 ASR tokens, e.g. मनोविज्ञान -> मनो + विग्यान)
+            if j >= 2:
+                a12 = asr_skels[j1 + j - 2] + a1
+                sim12 = _phonetic_sim(r1, a12)
+                if sim12 >= 0.66:
+                    score12 = dp[i - 1][j - 2] + (sim12 * 1.8)
+                    if score12 > best[0]:
+                        best = (score12, (i - 1, j - 2, "m12"))
+            # 4) 2-to-1 match (2 script words merged into 1 ASR token, e.g. सो + जाता -> सोजाता)
+            if i >= 2:
+                sim21 = _phonetic_sim(r2, a1)
+                if sim21 >= 0.66:
+                    score21 = dp[i - 2][j - 1] + (sim21 * 1.8)
+                    if score21 > best[0]:
+                        best = (score21, (i - 2, j - 1, "m21"))
+            dp[i][j], bt[i][j] = best
+
+    matched = 0
+    ci, cj = m, n
+    while ci > 0 or cj > 0:
+        step = bt[ci][cj]
+        if step is None:
+            break
+        pi, pj, op = step
+        if op == "m11":
+            _, st, en = asr_words[j1 + cj - 1]
+            assigned[i1 + ci - 1] = (st, max(st + 0.05, en))
+            matched += 1
+        elif op == "m12":
+            st = asr_words[j1 + cj - 2][1]
+            en = max(st + 0.08, asr_words[j1 + cj - 1][2])
+            assigned[i1 + ci - 1] = (st, en)
+            matched += 1
+        elif op == "m21":
+            _, st, en = asr_words[j1 + cj - 1]
+            en = max(st + 0.08, en)
+            sub_w = _token_weights(tokens[i1 + ci - 2 : i1 + ci])
+            w_sum = sum(sub_w) or 1.0
+            mid = st + (en - st) * (sub_w[0] / w_sum)
+            assigned[i1 + ci - 2] = (st, max(st + 0.04, mid))
+            assigned[i1 + ci - 1] = (mid, max(mid + 0.04, en))
+            matched += 2
+        ci, cj = pi, pj
+    return matched
+
+
+def _align_tokens_dp_with_stats(
     tokens: List[str],
     asr_words: List[Tuple[str, float, float]],
     total_dur: float,
-) -> List[Dict[str, Any]]:
-    """Align recognized spoken words (text, start, end) onto exact script tokens via SequenceMatcher."""
-    norm = lambda s: re.sub(r"[^\w]", "", s.lower())
-    ref_norm = [norm(t) for t in tokens]
-    asr_norm = [norm(w) for w, _, _ in asr_words]
-    sm = difflib.SequenceMatcher(None, ref_norm, asr_norm, autojunk=False)
+    speech_spans: Optional[List[Tuple[float, float]]] = None,
+) -> Tuple[List[Dict[str, Any]], float]:
+    """Align script tokens against ASR words via cross-script phonetic anchoring + local 1:2/2:1 DP + acoustic gaps."""
+    if not tokens:
+        return [], 0.0
+    ref_skels = [_phonetic_skeleton(t) for t in tokens]
+    asr_skels = [_phonetic_skeleton(w) for w, _, _ in asr_words]
+    sm = difflib.SequenceMatcher(None, ref_skels, asr_skels, autojunk=False)
 
     assigned: List[Optional[Tuple[float, float]]] = [None] * len(tokens)
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
-        if tag == "equal":
-            for k in range(i2 - i1):
-                _, st, en = asr_words[j1 + k]
-                assigned[i1 + k] = (st, max(st + 0.05, en))
-        elif tag == "replace" and j2 > j1 and i2 > i1:
-            span_st = asr_words[j1][1]
-            span_en = max(span_st + 0.08, asr_words[j2 - 1][2])
-            sub_toks = tokens[i1:i2]
-            weights = _token_weights(sub_toks)
-            w_sum = sum(weights) or 1.0
-            cur = span_st
-            for k, wt in enumerate(weights):
-                dur = (wt / w_sum) * (span_en - span_st)
-                en = span_en if k == len(weights) - 1 else (cur + dur)
-                assigned[i1 + k] = (cur, max(cur + 0.04, en))
-                cur = en
+    matched_tokens = 0
+    raw_opcodes = sm.get_opcodes()
+    # Keep multi-token anchors or distinctive content words; demote lonely short function words (e.g. 'k','h','m') into local DP windows so they cannot jump sentences.
+    anchors: List[Tuple[int, int, int, int]] = []
+    for tag, i1, i2, j1, j2 in raw_opcodes:
+        if tag != "equal":
+            continue
+        is_lone_short = (i2 - i1 == 1) and (len(ref_skels[i1]) <= 2)
+        if not is_lone_short:
+            anchors.append((i1, i2, j1, j2))
 
-    # Fill any remaining unmapped (deleted/missed) token gaps smoothly between nearest anchors
+    last_i = 0
+    last_j = 0
+    for i1, i2, j1, j2 in [*anchors, (len(tokens), len(tokens), len(asr_words), len(asr_words))]:
+        if i1 > last_i and j1 > last_j:
+            matched_tokens += _align_local_gap_dp(
+                ref_skels, asr_skels, asr_words, last_i, i1, last_j, j1, tokens, assigned
+            )
+        for k in range(i2 - i1):
+            _, st, en = asr_words[j1 + k]
+            if ref_skels[i1 + k]:
+                matched_tokens += 1
+            assigned[i1 + k] = (st, max(st + 0.05, en))
+        last_i = i2
+        last_j = j2
+
+    # Fill unmapped gaps using acoustic speech intervals inside [t_left, t_right] so breath pauses stay intact.
     n = len(tokens)
     i = 0
     while i < n:
@@ -404,14 +649,28 @@ def _align_tokens_dp(
         t_right = assigned[gap_end][0] if gap_end < n else max(t_left + 0.25, total_dur or t_left + 0.25)
         if t_right <= t_left:
             t_right = t_left + 0.06 * (gap_end - gap_start)
+
         weights = _token_weights(tokens[gap_start:gap_end])
         w_sum = sum(weights) or 1.0
-        cur = t_left
-        for k, wt in enumerate(weights):
-            dur = (wt / w_sum) * (t_right - t_left)
-            en = t_right if k == len(weights) - 1 else (cur + dur)
-            assigned[gap_start + k] = (cur, max(cur + 0.04, en))
-            cur = en
+        sub_spans = _intersect_speech_spans(t_left, t_right, speech_spans)
+        if sub_spans and sum(en - st for st, en in sub_spans) >= max(0.08, 0.10 * (gap_end - gap_start)):
+            total_sub = sum(max(0.04, en - st) for st, en in sub_spans)
+            cum = 0.0
+            for k, wt in enumerate(weights):
+                dur = (wt / w_sum) * total_sub
+                st_off = cum
+                en_off = total_sub if k == len(weights) - 1 else (cum + dur)
+                st = _speech_offset_to_time(st_off, sub_spans)
+                en = _speech_offset_to_time(en_off, sub_spans)
+                assigned[gap_start + k] = (st, max(st + 0.04, en))
+                cum = en_off
+        else:
+            cur = t_left
+            for k, wt in enumerate(weights):
+                dur = (wt / w_sum) * (t_right - t_left)
+                en = t_right if k == len(weights) - 1 else (cur + dur)
+                assigned[gap_start + k] = (cur, max(cur + 0.04, en))
+                cur = en
 
     out: List[Dict[str, Any]] = []
     prev_end = 0.0
@@ -425,53 +684,132 @@ def _align_tokens_dp(
             en = max(st + 0.03, en)
         out.append({"word": tok, "start": round(st, 3), "end": round(en, 3)})
         prev_end = en
-    return out
+    match_ratio = matched_tokens / max(1, len(tokens))
+    return out, match_ratio
 
 
-def _align_whisper(script_text: str, audio_path: Path, total_dur: float = 0.0, local_only: bool = False) -> Optional[Tuple[List[Dict[str, Any]], str]]:
-    """Word-exact ASR match using faster_whisper (or openai-whisper fallback) + SequenceMatcher DP alignment."""
+def _align_tokens_dp(
+    tokens: List[str],
+    asr_words: List[Tuple[str, float, float]],
+    total_dur: float,
+    speech_spans: Optional[List[Tuple[float, float]]] = None,
+) -> List[Dict[str, Any]]:
+    """Align recognized spoken words (text, start, end) onto exact script tokens via phonetic DP alignment."""
+    words, _ = _align_tokens_dp_with_stats(tokens, asr_words, total_dur, speech_spans=speech_spans)
+    return words
+
+
+def _transcribe_faster_whisper(
+    audio_path: Path,
+    model_name: str,
+    lang_code: Optional[str],
+    local_only: bool,
+) -> List[Tuple[str, float, float]]:
+    from faster_whisper import WhisperModel  # type: ignore
+
+    threads = 1
+    try:
+        model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads, local_files_only=True)
+    except Exception:
+        if local_only:
+            return []
+        model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads)
+    kwargs: Dict[str, Any] = {
+        "beam_size": 2,
+        "word_timestamps": True,
+        "condition_on_previous_text": False,
+        "vad_filter": False,
+    }
+    if lang_code:
+        kwargs["language"] = lang_code
+    segs, _ = model.transcribe(str(audio_path), **kwargs)
+    words: List[Tuple[str, float, float]] = []
+    for s in segs:
+        if s.words:
+            for w in s.words:
+                txt = str(w.word).strip()
+                if txt:
+                    words.append((txt, float(w.start), float(w.end)))
+    return words
+
+
+def _align_whisper(
+    script_text: str,
+    audio_path: Path,
+    total_dur: float = 0.0,
+    local_only: bool = False,
+    language: str = "",
+    speech_spans: Optional[List[Tuple[float, float]]] = None,
+) -> Optional[Tuple[List[Dict[str, Any]], str]]:
+    """Word-exact ASR match using best cached faster_whisper/whisper model + phonetic DP alignment."""
     tokens = [t for t in re.split(r"\s+", script_text.strip()) if t]
     if not tokens:
         return [], "none"
 
-    asr_words: List[Tuple[str, float, float]] = []
-    backend_tag = ""
-    try:
-        from faster_whisper import WhisperModel  # type: ignore
+    lang_code = _infer_whisper_language(language, script_text)
+    if speech_spans is None and audio_path.exists():
+        speech_spans = _detect_acoustic_speech_spans(audio_path, total_dur)
 
-        if local_only:
-            model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=min(4, os.cpu_count() or 2), local_files_only=True)
-        else:
-            try:
-                model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=min(4, os.cpu_count() or 2), local_files_only=True)
-            except Exception:
-                model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=min(4, os.cpu_count() or 2))
-        segs, _ = model.transcribe(str(audio_path), beam_size=1, word_timestamps=True)
-        for s in segs:
-            if s.words:
-                for w in s.words:
-                    asr_words.append((str(w.word), float(w.start), float(w.end)))
-        backend_tag = "faster_whisper_dp"
-    except Exception:
-        asr_words = []
+    # Prefer small first: tiny/base hallucinate frequently on Hindi/Hinglish narration.
+    model_order = ("small", "base", "tiny")
+    best_result: Optional[Tuple[List[Dict[str, Any]], str, float]] = None
 
-    if not asr_words and not local_only:
+    for model_name in model_order:
+        try:
+            asr_words = _transcribe_faster_whisper(audio_path, model_name, lang_code, local_only=local_only)
+        except Exception:
+            asr_words = []
+        if len(asr_words) < max(3, len(tokens) // 3):
+            continue
+        aligned, ratio = _align_tokens_dp_with_stats(
+            tokens,
+            asr_words,
+            total_dur or asr_words[-1][2],
+            speech_spans=speech_spans,
+        )
+        cov = (asr_words[-1][2] / max(0.5, total_dur)) if total_dur > 0 else 1.0
+        tag = f"faster_whisper_{model_name}_dp"
+        if ratio >= 0.35 and cov >= 0.72:
+            return aligned, tag
+        if best_result is None or ratio > best_result[2]:
+            best_result = (aligned, tag, ratio)
+
+    if (best_result is None or best_result[2] < 0.25) and not local_only:
         try:
             import whisper  # type: ignore
 
-            m = whisper.load_model("tiny", device="cpu")
-            res = m.transcribe(str(audio_path), word_timestamps=True, fp16=False)
-            for s in res.get("segments", []):
-                for w in s.get("words", []):
-                    asr_words.append((str(w.get("word", "")), float(w.get("start", 0.0)), float(w.get("end", 0.0))))
-            if asr_words:
-                backend_tag = "openai_whisper_dp"
+            for model_name in model_order:
+                try:
+                    m = whisper.load_model(model_name, device="cpu")
+                    res = m.transcribe(
+                        str(audio_path),
+                        language=lang_code,
+                        word_timestamps=True,
+                        fp16=False,
+                        condition_on_previous_text=False,
+                    )
+                    asr_words = [
+                        (str(w.get("word", "")).strip(), float(w.get("start", 0.0)), float(w.get("end", 0.0)))
+                        for s in res.get("segments", [])
+                        for w in s.get("words", [])
+                        if str(w.get("word", "")).strip()
+                    ]
+                    if len(asr_words) >= max(3, len(tokens) // 3):
+                        aligned, ratio = _align_tokens_dp_with_stats(
+                            tokens, asr_words, total_dur or asr_words[-1][2], speech_spans=speech_spans
+                        )
+                        if ratio >= 0.25:
+                            return aligned, f"openai_whisper_{model_name}_dp"
+                        if best_result is None or ratio > best_result[2]:
+                            best_result = (aligned, f"openai_whisper_{model_name}_dp", ratio)
+                except Exception:
+                    continue
         except Exception:
-            asr_words = []
+            pass
 
-    if len(asr_words) < max(3, len(tokens) // 3):
-        return None
-    return _align_tokens_dp(tokens, asr_words, total_dur or asr_words[-1][2]), backend_tag
+    if best_result and best_result[2] >= 0.22:
+        return best_result[0], best_result[1]
+    return None
 
 
 def _speech_offset_to_time(offset: float, spans: List[Tuple[float, float]]) -> float:
@@ -485,25 +823,76 @@ def _speech_offset_to_time(offset: float, spans: List[Tuple[float, float]]) -> f
     return spans[-1][1]
 
 
+def _align_clauses_to_spans(tokens: List[str], spans: List[Tuple[float, float]]) -> List[Dict[str, Any]]:
+    """Map sentence/clause token groups onto matching acoustic speech spans before within-span weighting."""
+    clauses: List[List[str]] = []
+    cur: List[str] = []
+    for tok in tokens:
+        cur.append(tok)
+        if re.search(r"[।.!?]+[\"'\)\]]*$", tok):
+            clauses.append(cur)
+            cur = []
+    if cur:
+        clauses.append(cur)
+
+    # Fallback to proportional global mapping when clause structure doesn't map cleanly to spans.
+    if len(clauses) != len(spans) or len(clauses) <= 1:
+        total_speech = sum(max(0.05, en - st) for st, en in spans) or 0.5
+        weights = _token_weights(tokens)
+        w_sum = sum(weights) or 1.0
+        out: List[Dict[str, Any]] = []
+        cum = 0.0
+        for i, (tok, w) in enumerate(zip(tokens, weights)):
+            word_dur = (w / w_sum) * total_speech
+            st = _speech_offset_to_time(cum, spans)
+            en_off = total_speech if i == len(tokens) - 1 else (cum + word_dur)
+            en = _speech_offset_to_time(en_off, spans)
+            if en <= st:
+                en = st + 0.05
+            out.append({"word": tok, "start": round(st, 3), "end": round(en, 3)})
+            cum = en_off
+        return out
+
+    out = []
+    for clause_toks, (sp_st, sp_en) in zip(clauses, spans):
+        c_weights = _token_weights(clause_toks)
+        c_sum = sum(c_weights) or 1.0
+        c_cur = sp_st
+        for k, (tok, wt) in enumerate(zip(clause_toks, c_weights)):
+            dur = (wt / c_sum) * max(0.05, sp_en - sp_st)
+            en = sp_en if k == len(clause_toks) - 1 else (c_cur + dur)
+            out.append({"word": tok, "start": round(c_cur, 3), "end": round(max(c_cur + 0.04, en), 3)})
+            c_cur = en
+    return out
+
+
 def align_words_to_audio(
     script_text: str,
     audio_path: Path,
     total_duration_sec: float,
     align_mode: str = "auto",
     hint_spans: Optional[List[Tuple[float, float]]] = None,
+    language: str = "",
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """Align exact script tokens using DP Whisper match, WebVTT/acoustic pause spans, or syllable weighting."""
+    """Align exact script tokens using phonetic Whisper DP match, WebVTT/acoustic pause spans, or syllable weighting."""
     tokens = [t for t in re.split(r"\s+", script_text.strip()) if t]
     if not tokens:
         return [], "none"
 
+    spans = _detect_acoustic_speech_spans(audio_path, total_duration_sec) if audio_path.exists() else [(0.0, max(0.5, total_duration_sec))]
     mode = (align_mode or "auto").strip().lower()
     if mode in ("whisper", "match", "auto"):
-        w_res = _align_whisper(script_text, audio_path, total_duration_sec, local_only=(mode == "auto"))
+        w_res = _align_whisper(
+            script_text,
+            audio_path,
+            total_duration_sec,
+            local_only=(mode == "auto"),
+            language=language,
+            speech_spans=spans,
+        )
         if w_res:
             return w_res
 
-    spans = _detect_acoustic_speech_spans(audio_path, total_duration_sec) if audio_path.exists() else [(0.0, max(0.5, total_duration_sec))]
     method_tag = "acoustic_silencedetect" if len(spans) > 1 else "syllable_weighted"
     if len(spans) <= 1 and hint_spans:
         spans = hint_spans
@@ -512,24 +901,129 @@ def align_words_to_audio(
         spans = hint_spans
         method_tag = "tts_vtt_acoustic_hybrid"
 
-    total_speech = sum(max(0.05, en - st) for st, en in spans) or max(0.5, total_duration_sec)
-    weights = _token_weights(tokens)
-    w_sum = sum(weights) or 1.0
+    return _align_clauses_to_spans(tokens, spans), method_tag
 
-    # Map words continuously across ALL real speech spans with zero lost remainder time
-    out: List[Dict[str, Any]] = []
-    cum = 0.0
-    for i, (tok, w) in enumerate(zip(tokens, weights)):
-        word_dur = (w / w_sum) * total_speech
-        st_off = cum
-        en_off = total_speech if i == len(tokens) - 1 else (cum + word_dur)
-        st = _speech_offset_to_time(st_off, spans)
-        en = _speech_offset_to_time(en_off, spans)
-        if en <= st:
-            en = st + 0.05
-        out.append({"word": tok, "start": round(st, 3), "end": round(en, 3)})
-        cum = en_off
-    return out, method_tag
+
+def analyze_audio_dynamics(audio_path: Path, total_duration_sec: float = 0.0) -> Dict[str, Any]:
+    """
+    Extract librosa vocal onset peaks, energy envelope, and speech accent beats from a narration file
+    so kinetic typography, thought bubbles, and camera micro-impulses sync tightly to spoken emphasis.
+    """
+    dur = float(total_duration_sec or 0.0)
+    if dur <= 0.0 and audio_path.exists():
+        dur = probe_audio_duration(audio_path)
+    empty = {
+        "schema": "video-project-audio-dynamics/v1",
+        "engine": "none",
+        "duration_sec": round(dur, 3),
+        "tempo_bpm": 110.0,
+        "onset_peaks_sec": [],
+        "strong_peaks_sec": [],
+        "rms_times_sec": [],
+        "rms_norm": [],
+    }
+    if not audio_path.exists():
+        return empty
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        return empty
+
+    try:
+        import numpy as np  # type: ignore
+
+        sr = 16000
+        proc = subprocess.run(
+            [ffmpeg_bin, "-v", "error", "-i", str(audio_path), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        if proc.returncode != 0 or len(proc.stdout) < 4096:
+            return empty
+        y = np.frombuffer(proc.stdout, dtype=np.float32)
+        if dur <= 0.0:
+            dur = float(len(y)) / float(sr)
+        hop = 512
+
+        try:
+            import librosa  # type: ignore
+
+            onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop, aggregate=np.median)
+            rms = librosa.feature.rms(y=y, frame_length=1024, hop_length=hop)[0]
+            env_min = float(np.min(onset_env)) if len(onset_env) else 0.0
+            env_max = float(np.max(onset_env)) if len(onset_env) else 1.0
+            norm_env = (onset_env - env_min) / max(1e-6, env_max - env_min)
+            peak_frames = librosa.onset.onset_detect(
+                onset_envelope=norm_env,
+                sr=sr,
+                hop_length=hop,
+                normalize=False,
+                pre_max=4,
+                post_max=4,
+                pre_avg=10,
+                post_avg=10,
+                delta=0.14,
+                wait=10,
+                units="frames",
+            )
+            onset_times = [round(float(f) * hop / sr, 3) for f in peak_frames]
+            # Rank top prominent accents spaced >= 1.1s apart for subtle camera focus & kinetic hits.
+            scored = sorted(
+                ((float(norm_env[int(f)]), round(float(f) * hop / sr, 3)) for f in peak_frames if 0 <= int(f) < len(norm_env)),
+                reverse=True,
+            )
+            strong: List[float] = []
+            for _, ts in scored:
+                if all(abs(ts - s) >= 1.10 for s in strong):
+                    strong.append(ts)
+            strong.sort()
+            try:
+                tempo_arr = librosa.feature.tempo(onset_envelope=onset_env, sr=sr, hop_length=hop)
+                tempo_bpm = round(float(np.atleast_1d(tempo_arr)[0]), 1)
+            except Exception:
+                tempo_bpm = 110.0
+            engine_name = "librosa"
+        except Exception:
+            # Pure-numpy RMS & energy-flux fallback (Termux / zero-librosa parity)
+            n_frames = max(1, (len(y) - 1024) // hop + 1)
+            rms_vals = np.array(
+                [float(np.sqrt(np.mean(y[k * hop : k * hop + 1024] ** 2) + 1e-12)) for k in range(n_frames)],
+                dtype=np.float32,
+            )
+            rms = rms_vals
+            diff = np.maximum(0.0, np.diff(rms_vals, prepend=rms_vals[0]))
+            thresh = float(np.percentile(diff, 78)) if len(diff) else 0.0
+            onset_times = []
+            last_t = -1.0
+            for k, val in enumerate(diff):
+                ts = round(k * hop / float(sr), 3)
+                if val >= thresh and val > 1e-4 and (ts - last_t) >= 0.35:
+                    onset_times.append(ts)
+                    last_t = ts
+            strong = []
+            for ts in onset_times:
+                if not strong or (ts - strong[-1]) >= 1.15:
+                    strong.append(ts)
+            tempo_bpm = 110.0
+            engine_name = "numpy_rms_flux"
+
+        rms_max = float(np.max(rms)) if len(rms) else 1.0
+        rms_max = rms_max if rms_max > 1e-9 else 1.0
+        # Downsample RMS envelope cleanly to ~10Hz to keep plans JSON compact.
+        step = max(1, int(round((sr / float(hop)) / 10.0)))
+        rms_times = [round(k * hop / float(sr), 2) for k in range(0, len(rms), step)]
+        rms_norm = [round(min(1.0, float(rms[k]) / rms_max), 3) for k in range(0, len(rms), step)]
+        return {
+            "schema": "video-project-audio-dynamics/v1",
+            "engine": engine_name,
+            "duration_sec": round(dur, 3),
+            "tempo_bpm": tempo_bpm,
+            "onset_peaks_sec": onset_times,
+            "strong_peaks_sec": strong,
+            "rms_times_sec": rms_times,
+            "rms_norm": rms_norm,
+        }
+    except Exception:
+        return empty
 
 
 def _resolve_cartesia_voice_id(voice: str, api_key: str) -> str:
@@ -944,16 +1438,20 @@ def generate_voiceover(
         if not src_audio.exists():
             raise FileNotFoundError(f"Input voiceover audio not found: {src_audio}")
         out_mp3.parent.mkdir(parents=True, exist_ok=True)
+        out_resolved = out_mp3.resolve()
         ffmpeg_bin = shutil.which("ffmpeg")
-        if ffmpeg_bin and src_audio != out_mp3:
-            subprocess.run(
-                [ffmpeg_bin, "-y", "-i", str(src_audio), "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3)],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            )
-        elif src_audio != out_mp3:
-            shutil.copy2(src_audio, out_mp3)
+        if src_audio != out_resolved:
+            if ffmpeg_bin:
+                tmp_mp3 = out_mp3.with_suffix(".tmp.mp3")
+                subprocess.run(
+                    [ffmpeg_bin, "-y", "-i", str(src_audio), "-c:a", "libmp3lame", "-b:a", "192k", str(tmp_mp3)],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                )
+                os.replace(tmp_mp3, out_mp3)
+            else:
+                shutil.copy2(src_audio, out_mp3)
         used_provider = "custom_audio"
         used_model = src_audio.name
 
@@ -1022,25 +1520,36 @@ def generate_voiceover(
         hint_spans = [(max(0.0, st - lead_trim), min(dur, max(0.05, en - lead_trim))) for st, en in hint_spans if en > lead_trim]
 
     if provider_words and align_mode in ("auto", "match"):
-        # Shift ElevenLabs exact char timestamps by leading trim & clamp cleanly to duration
-        words = []
+        # Shift ElevenLabs exact char timestamps by leading trim & map cleanly onto clean_spoken tokens
+        shifted: List[Tuple[str, float, float]] = []
         for w in provider_words:
             st = max(0.0, min(dur - 0.04, round(float(w["start"]) - lead_trim, 3)))
             en = max(st + 0.04, min(dur, round(float(w["end"]) - lead_trim, 3)))
-            words.append({"word": w["word"], "start": st, "end": en})
+            shifted.append((str(w.get("word", "")), st, en))
+        spoken_tokens = [t for t in re.split(r"\s+", clean_spoken.strip()) if t]
+        if len(shifted) == len(spoken_tokens):
+            words = [{"word": tok, "start": st, "end": en} for tok, (_, st, en) in zip(spoken_tokens, shifted)]
+        else:
+            words = _align_tokens_dp(spoken_tokens, shifted, dur)
         align_used = "elevenlabs_char_timestamps"
     else:
         words, align_used = align_words_to_audio(
-            clean_spoken, out_mp3, dur, align_mode=align_mode, hint_spans=hint_spans or None
+            clean_spoken, out_mp3, dur, align_mode=align_mode, hint_spans=hint_spans or None, language=language
         )
 
     vo_words_path.write_text(json.dumps(words, indent=2, ensure_ascii=False), encoding="utf-8")
+    dynamics = analyze_audio_dynamics(out_mp3, total_duration_sec=dur)
+    dynamics_path = project_dir / "plans" / "audio_dynamics.json"
+    dynamics_path.write_text(json.dumps(dynamics, indent=2, ensure_ascii=False), encoding="utf-8")
 
     return {
         "schema": "video-project-voiceover/v3",
         "provider": used_provider,
         "provider_model": used_model or used_provider,
         "alignment_method": align_used,
+        "audio_dynamics_engine": dynamics.get("engine", "none"),
+        "onset_peaks_count": len(dynamics.get("onset_peaks_sec", [])),
+        "audio_dynamics_path": str(dynamics_path),
         "emotion": emotion,
         "language": language,
         "voice": voice,

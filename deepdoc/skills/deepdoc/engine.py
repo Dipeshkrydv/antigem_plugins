@@ -35,7 +35,7 @@ from core.prompt_architect import build_prompt_pack, build_visual_storyboard_tem
 from core.render_pipeline import build_master_timeline, execute_render, export_storyboard_preview_html, run_12_gate_qa
 from core.script_agent import run_script_agent
 from core.trends import get_trending_topics, search_topic_realtime
-from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, format_google_ai_studio_script, generate_voiceover, get_voice_provider_status
+from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, format_google_ai_studio_script, generate_voiceover, get_voice_provider_status, probe_audio_duration
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
 STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial"]
@@ -154,6 +154,8 @@ def cmd_script(args: argparse.Namespace) -> int:
     default_vo_words = proj / "plans" / "vo_words.json"
     vo_words_path = Path(args.vo_words) if args.vo_words else (default_vo_words if default_vo_words.exists() else None)
     vo_words = load_json(vo_words_path) if vo_words_path else None
+    default_vo_audio = proj / "media" / "audio" / "voiceover.mp3"
+    vo_dur_sec = probe_audio_duration(default_vo_audio) if default_vo_audio.exists() else 0.0
     storyboard = _load_optional_storyboard(proj, getattr(args, "storyboard", None))
     pkg = run_script_agent(
         script_text=script_text,
@@ -173,6 +175,7 @@ def cmd_script(args: argparse.Namespace) -> int:
         custom_style=getattr(args, "custom_style", "") or "",
         custom_palette=getattr(args, "custom_palette", "") or "",
         custom_bg=getattr(args, "custom_bg", "") or "",
+        vo_duration_sec=vo_dur_sec,
     )
     out = proj / "plans" / "script_package.json"
     save_json(out, pkg)
@@ -277,6 +280,8 @@ def cmd_timeline(args: argparse.Namespace) -> int:
     vo_words_arg = getattr(args, "vo_words", None)
     vo_words_path = Path(vo_words_arg) if vo_words_arg else (default_vo_words if default_vo_words.exists() else None)
     vo_words = load_json(vo_words_path) if vo_words_path else None
+    default_vo_audio = proj / "media" / "audio" / "voiceover.mp3"
+    vo_dur_sec = probe_audio_duration(default_vo_audio) if default_vo_audio.exists() else 0.0
     cap_style = resolve_caption_style(getattr(args, "caption_style", "cinema_clean"))
     timeline = build_master_timeline(
         script_pkg=pkg,

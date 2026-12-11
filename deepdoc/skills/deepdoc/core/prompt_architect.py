@@ -249,8 +249,34 @@ RECYCLED_FILLER_RE = re.compile(
 STRICT_NEGATIVE_GUARDS = (
     "STRICTLY NO text, NO letters, NO numbers, NO watermarks, NO logos, NO subtitles; "
     "NEVER photorealistic live-action film, NEVER real camera photo, NEVER 3D CGI, "
-    "NEVER soft oil-painting smudge, NEVER split screen, NEVER deformed hands"
+    "NEVER split screen, NEVER deformed hands"
 )
+
+STYLE_NEGATIVE_GUARDS: Dict[str, str] = {
+    "cinematic_2d": STRICT_NEGATIVE_GUARDS + ", NEVER soft oil-painting smudge",
+    "painterly_2d": STRICT_NEGATIVE_GUARDS + ", NEVER harsh digital neon vector glow",
+    "vox_collage": STRICT_NEGATIVE_GUARDS + ", NEVER glossy 3D plastic CGI or live-action video",
+    "noir_dossier": STRICT_NEGATIVE_GUARDS + ", NEVER bright saturated cartoon flat fills",
+    "minimal_editorial": STRICT_NEGATIVE_GUARDS + ", NEVER cluttered photorealistic textures",
+    "pixel_8bit": STRICT_NEGATIVE_GUARDS + ", NEVER blurry anti-aliased paintbrush strokes or vector gradients",
+}
+
+STYLE_REF_CLAUSES: Dict[str, str] = {
+    "cinematic_2d": "anchored to @STYLE_REF_01 for uniform ink outlines, cel tone, and palette",
+    "painterly_2d": "anchored to @STYLE_REF_01 for uniform brushwork, gouache tone, and palette",
+    "vox_collage": "anchored to @STYLE_REF_01 for uniform collage texture, spot accents, and palette",
+    "noir_dossier": "anchored to @STYLE_REF_01 for uniform chiaroscuro contrast, grain, and palette",
+    "minimal_editorial": "anchored to @STYLE_REF_01 for uniform fine linework, wash, and palette",
+    "pixel_8bit": "anchored to @STYLE_REF_01 for uniform 16-bit pixel density and palette",
+}
+
+
+def _style_negative_guards(style_key: str) -> str:
+    return STYLE_NEGATIVE_GUARDS.get(style_key, STRICT_NEGATIVE_GUARDS)
+
+
+def _style_ref_clause(style_key: str) -> str:
+    return STYLE_REF_CLAUSES.get(style_key, STYLE_REF_CLAUSES["cinematic_2d"])
 
 CONFLICTING_CAMERA_PAIRS = [
     ("zoom in", "zoom out"),
@@ -395,7 +421,67 @@ VISUAL_STORYTELLING_LIBRARY: List[Tuple[Tuple[str, ...], str, str]] = [
     (("secret", "whisper", "rumor", "leak", "phone call", "अफवाह", "लीक", "कॉल", "फुसफुसाहट"),
      "shadowed hallway corner where a hand grips a vintage rotary telephone receiver tightly beneath a thin shaft of warm corridor light",
      "Visualizes whispered leaks, covert calls, and spreading rumors from the narration"),
+    (("free", "zero price", "zero cost", "shunya", "muft", "फ्री", "शून्य", "मुफ्त"),
+     "gleaming neon-lit glass showcase pedestal cradling a hollow golden gift box while heavy iron shadow chains coil unseen behind the plinth",
+     "Visualizes the zero-price lure masking hidden long-term hooks described in the voiceover"),
+    (("autopay", "auto-pay", "subscription", "recurring", "deduct", "cut", "silent drain", "ऑटोपे", "सब्सक्रिप्शन", "कट", "पर्ची", "चुपचाप"),
+     "clockwork brass chute sliding endless identical stamped parchment slips silently down into a shadowy ledger vault while a sleeper misses the dial",
+     "Physically demonstrates quiet recurring micro-charges draining unnoticed from an account"),
+    (("cancel", "hidden", "maze", "button", "unsub", "bury", "buried", "कैंसल", "बटन", "छिपा", "स्क्रीन"),
+     "tilted glass display frame where a giant glowing bright-colored latch dominates the foreground while a microscopic latch sits veiled inside nested fogged glass corners",
+     "Translates dark-pattern buried cancel friction into immediate visual spatial hierarchy"),
+    (("alarm", "warning", "alert", "danger", "risk", "threat", "खतरा", "अलार्म", "चेतावनी"),
+     "quiet nocturnal studio console where an amber warning beacon flickers softly dark beside calm sleeping dials while red shadow ripples spread outward",
+     "Depicts dulled mental hazard alarms described in the voiceover without any screen text"),
+    (("reminder", "calendar", "alert", "wake", "timer", "countdown", "रिमाइंडर", "कैलेंडर", "तुरंत", "अलर्ट"),
+     "bright brass alarm bell poised above an open pocket hourglass desk calendar as crisp hand-circled red ink rings mark the cutoff dusk",
+     "Visualizes setting an immediate safeguard reminder before charges lock in"),
+    (("pain", "hurt", "loss", "sting", "regret", "painful", "दर्द", "नुकसान", "चोट"),
+     "tight shadow study of an open ledger snapping shut onto a gloved palm under cold crimson rim light, jolting the posture upright",
+     "Converts psychological pain-of-paying into a crisp physical flinch metaphor"),
+    (("micro", "tiny", "small", "penny", "coin", "dropped", "माइक्रो", "दो", "छोटे", "छोटा"),
+     "stream of tiny tarnished coins dripping drop-by-drop down an angled slate funnel into a brimming deep bucket overshadowed behind an oversized gilded decoy coin",
+     "Visualizes how invisible tiny micro-amounts accumulate into an overwhelming hidden pile"),
+    (("percentage", "majority", "crowd", "people", "80", "percent", "प्रतिशत", "अस्सी", "लोगों"),
+     "symmetrical wide shelf lined with ten minimalist matte busts where eight stand bathed in stark red warning light and only two remain in cool twilight shadow",
+     "Communicates overwhelming crowd proportion visually without rendering any printed digits"),
 ]
+
+_COMPILED_KW_CACHE: Dict[str, re.Pattern] = {}
+
+
+def _keyword_hit(kw: str, text: str) -> bool:
+    """Word/stem-boundary aware keyword match (blocks false substrings like 'ai' in 'brain' or 'war' in 'forward')."""
+    if not kw or not text:
+        return False
+    k = kw.strip().lower()
+    pat = _COMPILED_KW_CACHE.get(k)
+    if pat is None:
+        esc = re.escape(k)
+        # Hindi inflections often attach suffixes directly to short verb/noun stems (बढ़ -> बढ़ता); Latin tokens require strict word boundaries.
+        is_dev = bool(re.search(r"[\u0900-\u097f]", k))
+        if is_dev:
+            pat = re.compile(rf"(?<![\u0900-\u097f]){esc}", re.UNICODE)
+        else:
+            pat = re.compile(rf"(?<![a-z0-9]){esc}(?:s|ed|ing)?(?![a-z0-9])", re.IGNORECASE)
+        _COMPILED_KW_CACHE[k] = pat
+    return bool(pat.search(text))
+
+
+def _extract_numeric_visual_cue(narration: str) -> str:
+    """Turn spoken percentages, day counts, or rupee/dollar figures into clean non-text visual imagery cues."""
+    low = narration.lower()
+    if any(k in low for k in ("80%", "80 ", "अस्सी प्रतिशत")):
+        return "visual proportion: eight illuminated silhouettes contrasted against two muted figures in background rows"
+    if any(k in low for k in ("7 दिन", "सात दिन", "7 days", "seven days")):
+        return "seven crisp desk calendar pages fluttering off a brass spindle across golden side-light"
+    if any(k in low for k in ("zero", "शून्य", "0 ")):
+        return "luminous hollow translucent ring floating beside darkened cautionary beacons"
+    if re.search(r"(?:16,000|16000|सोलह हजार|lakh|crore|billion|million|लाख|करोड़)", low):
+        return "towering steep mountain of stacked bound parchment packets dwarfing a single foreground coin"
+    if re.search(r"(?:₹\s*\d+|\$\s*\d+|दो रुपये|199|निन्यानवे)", low):
+        return "tiny modest foreground coin glinting beside a hidden dark chute filled with recurring slips"
+    return ""
 
 AMBIENT_VIDEO_MOTION = [
     "Full-body movement: purposeful walking stride across frame with natural arm swing, coat/kurta fabric momentum, and head turning to scan surroundings",
@@ -546,73 +632,79 @@ def _infer_vo_matched_scene(
     context_narration: str = "",
 ) -> Tuple[str, str, str, str, bool]:
     """
-    Translate a beat's narration (plus surrounding sentence context for rapid cuts)
-    into a concrete, logically explained visual scene with distinct pose, facial
-    expression, background props, and zero raw narration / Devanagari leakage.
+    Translate a beat's primary narration (with bounded boundary-aware keyword scoring and
+    secondary adjacent-context tie-breaking) into a concrete, fluent visual scene.
     """
-    low = f"{narration} {context_narration}".lower().strip()
+    primary = narration.lower().strip()
+    ctx = context_narration.lower().strip()
+
     mood = "focused investigative poise, grounded documentary tension"
     for keywords, cue in EMOTION_CUES:
-        if any(k in low for k in keywords):
+        if any(_keyword_hit(k, primary) for k in keywords) or (
+            not any(_keyword_hit(k2, primary) for klist, _ in EMOTION_CUES for k2 in klist)
+            and any(_keyword_hit(k, ctx) for k in keywords)
+        ):
             mood = cue
             break
 
-    pose_cue = "grounded purposeful body posture, natural expressive eyes focused clearly on the core action"
+    pose_cue = "grounded purposeful posture, attentive eyes focused clearly on the focal action"
     for p_keys, p_desc in EMOTION_POSE_RULES:
-        if any(k in low for k in p_keys):
+        if any(_keyword_hit(k, primary) for k in p_keys) or any(_keyword_hit(k, ctx) for k in p_keys):
             pose_cue = p_desc
             break
 
     atmo_cue = "directional period atmospheric depth with crisp shadow separation"
+    combined_ctx = f"{primary} {ctx}".strip()
     for keys, desc in TIME_WEATHER_CUES:
-        if any(k in low for k in keys):
+        if any(_keyword_hit(k, combined_ctx) for k in keys):
             atmo_cue = desc
             break
 
-    matched: List[Tuple[str, str]] = []
-    for keys, visual_desc, bridge in VISUAL_STORYTELLING_LIBRARY:
-        if any(k in low for k in keys):
-            matched.append((visual_desc, bridge))
-
-    # Prefer fresh matched scenes not used in last 3 beats
     recent_set = set(recently_used_scenes)
-    fresh = [m for m in matched if m[0] not in recent_set]
-    pick = fresh[0] if fresh else (matched[0] if matched else None)
+    scored: List[Tuple[float, int, str, str]] = []
+    for lib_idx, (keys, visual_desc, bridge) in enumerate(VISUAL_STORYTELLING_LIBRARY):
+        p_hits = sum(1 for k in keys if _keyword_hit(k, primary))
+        c_hits = sum(1 for k in keys if _keyword_hit(k, ctx))
+        if p_hits == 0 and c_hits == 0:
+            continue
+        score = (p_hits * 3.0) + (c_hits * 0.45) - (1.8 if visual_desc in recent_set else 0.0)
+        scored.append((score, -lib_idx, visual_desc, bridge))
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    pick = (scored[0][2], scored[0][3]) if scored else None
 
-    subj_prefix = f"{char_handle} " if char_handle else ""
+    num_cue = _extract_numeric_visual_cue(primary)
     angle_note = _MICRO_ACTION_ANGLES[beat_idx % len(_MICRO_ACTION_ANGLES)]
     used_fallback = False
+    is_char_closeup = shot_type in ("medium_action", "facial_closeup", "portrait_office", "ots_interaction", "dutch_tension")
+
     if pick:
         base_scene, bridge = pick
-        if char_handle and shot_type in ("medium_action", "facial_closeup", "portrait_office", "ots_interaction", "dutch_tension"):
-            scene = f"{subj_prefix}in {angle_note} beside {base_scene}"
+        if char_handle and is_char_closeup:
+            scene = f"{char_handle} ({pose_cue}) positioned in {angle_note} within {base_scene}"
+        elif char_handle:
+            scene = f"{base_scene} ({angle_note}), as {char_handle} watches from the periphery ({pose_cue})"
         else:
             scene = f"{base_scene} framed via {angle_note}"
     else:
         used_fallback = True
         niche_props = [p.strip() for p in niche_bible.get("environment_props", "").split(",") if p.strip()]
         anchor = niche_props[beat_idx % len(niche_props)] if niche_props else "period architectural surroundings"
-        if any(k in low for k in ("walk", "step", "enter", "arrived", "left", "चल", "निकला", "पहुंच", "आया")):
+        if any(_keyword_hit(k, primary) for k in ("walk", "step", "enter", "arrived", "left", "चल", "निकला", "पहुंच", "आया")):
             action_verb = "striding purposefully across the frame with natural arm swing"
-        elif any(k in low for k in ("look", "watch", "saw", "notice", "realize", "देख", "नज़र", "समझ")):
+        elif any(_keyword_hit(k, primary) for k in ("look", "watch", "saw", "notice", "realize", "देख", "नज़र", "समझ")):
             action_verb = "pausing beside the threshold with a sharp observant glance"
-        elif any(k in low for k in ("sign", "write", "read", "check", "open", "लिख", "पढ़", "खोल", "साइन")):
+        elif any(_keyword_hit(k, primary) for k in ("sign", "write", "read", "check", "open", "लिख", "पढ़", "खोल", "साइन")):
             action_verb = "leaning closely over the lamp-lit table examining crisp documents"
         else:
             action_verb = _FALLBACK_STAGING_VERBS[beat_idx % len(_FALLBACK_STAGING_VERBS)]
         if char_handle:
-            scene = f"{char_handle} {action_verb} ({pose_cue}; {angle_note}) near {anchor}"
+            scene = f"{char_handle} {action_verb} ({pose_cue}; {angle_note}) around {anchor}"
         else:
-            scene = f"layered documentary plate anchored on {anchor} using {angle_note}"
-        bridge = f"Grounds the beat in concrete physical staging around {anchor} with expressive visual storytelling"
-    if pick and char_handle:
-        scene = f"{scene}; character pose & expression: {pose_cue}"
+            scene = f"layered documentary composition anchored on {anchor} using {angle_note}"
+        bridge = f"Grounds the beat in concrete physical staging around {anchor} matching this moment of narration"
 
-    if shot_type in ("facial_closeup", "portrait_office", "ots_interaction"):
-        if lip_sync:
-            scene += "; facing subject speaks the pivotal line with natural synchronized lip-sync and realistic blinking"
-        else:
-            scene += "; subject absorbs the moment with guarded eyes and steady breathing, mouth closed, NO lip movement"
+    if num_cue and num_cue not in scene:
+        scene = f"{scene}; {num_cue}"
 
     return scene, bridge, mood, atmo_cue, used_fallback
 
@@ -761,12 +853,12 @@ def sanitize_prompt_anti_dummy_error(
     budget = max(1050, 2200 - len(suffix) - len(lip_clause))
     if len(head) > budget:
         for opt_sec in (
-            r"\.\s*Depth Layers:\s*[^.]*",
+            r"\.\s*(?:Depth Layers|Depth):\s*[^.]*",
             r"\.\s*Transition:\s*[^.]*",
             r"\.\s*Atmosphere:\s*[^.]*",
-            r"\.\s*Optical Effect:\s*[^.]*",
+            r"\.\s*(?:Optical Effect|Effect):\s*[^.]*",
             r"\.\s*Living 0s->mid->end choreography:\s*[^.]*",
-            r"\.\s*VO-to-Visual:\s*[^.]*",
+            r"\.\s*(?:VO-to-Visual|Visual Intent):\s*[^.]*",
         ):
             if len(head) <= budget:
                 break
@@ -888,12 +980,27 @@ def build_prompt_pack(
     style_key = script_pkg.get("visual_style", "cinematic_2d")
     style_profile = get_visual_style(style_key)
     style_lock = style_profile["style_lock"]
-    # Compact style clause for per-beat prompts (anti-photorealism guard stays once in STRICT_NEGATIVE_GUARDS)
+    style_marker = style_profile["qa_marker"]
+    # Compact style clause anchored by exact style marker (zero premature truncation, zero conflicting style leaks)
     style_lock_compact = style_lock.split("—")[0].split("(")[0].strip().rstrip(".,;")
     if style_key == "cinematic_2d":
-        style_lock_compact = "Uniform 2D cel-shaded graphic-novel illustration, crisp 1.5-2.5px black ink outlines, clean two-tone matte cel shading and soft atmospheric washes"
-    elif len(style_lock_compact) > 190:
-        style_lock_compact = style_lock_compact[:190].rsplit(" ", 1)[0]
+        style_lock_compact = "Uniform 2D cel-shaded graphic-novel illustration, crisp black ink outlines, clean matte two-tone cel shading"
+    elif style_marker not in style_lock_compact:
+        style_lock_compact = f"{style_marker}: {style_lock_compact}"
+    if len(style_lock_compact) > 135:
+        style_lock_compact = style_lock_compact[:135].rsplit(" ", 1)[0]
+    style_lock_compact = style_lock_compact.rstrip(".,;: ")
+    style_neg_guards = _style_negative_guards(style_key)
+    style_ref_suffix = _style_ref_clause(style_key)
+    # Compact palette string retains palette_id and 5 calibrated swatches while freeing prompt budget for action.
+    if color_palette_bible.get("shadow_hex"):
+        compact_palette_clause = (
+            f"Palette [{palette_id}]: shadow {color_palette_bible['shadow_hex']}, "
+            f"midtone {color_palette_bible['midtone_hex']}, surface {color_palette_bible['surface_hex']}, "
+            f"highlight {color_palette_bible['key_highlight_hex']}, accent {color_palette_bible['single_accent_hex']}"
+        )
+    else:
+        compact_palette_clause = f"Palette [{palette_id}]: {niche_bible['color_grade']}"
     char_by_id = {c["id"]: c for c in script_pkg.get("character_bible", [])}
     loc_by_id = {l["id"]: l for l in script_pkg.get("environment_library", [])}
     mode = script_pkg["mode"]
@@ -949,7 +1056,7 @@ def build_prompt_pack(
         no_refs = False
         has_char = len(char_refs) > 0
 
-        # Concise Character Lock (exact facial/wardrobe anchors without bloating prompt)
+        # Compact Character Lock (exact facial/wardrobe anchors without bloating >2200 char budget)
         char_clause = ""
         safe_char_clause = ""
         if has_char:
@@ -958,17 +1065,18 @@ def build_prompt_pack(
             for cid in char_refs[:2]:
                 ch = char_by_id.get(cid)
                 if ch:
-                    anchors = ch.get("identity_anchors")
-                    a_txt = ""
-                    if isinstance(anchors, dict) and anchors:
-                        a_txt = "; " + ", ".join(f"{v}" for v in anchors.values() if v)
-                    elif isinstance(anchors, list) and anchors:
-                        a_txt = "; " + ", ".join(str(v) for v in anchors if v)
-                    char_parts.append(f"@{ch['id']} ({ch['safe_physical_descriptor']}{a_txt})")
-                    safe_parts.append(f"{ch['safe_physical_descriptor']}{a_txt}")
+                    short_desc = re.sub(r",\s*era\s+[^,)]+", "", str(ch["safe_physical_descriptor"])).strip()
+                    short_desc = re.sub(r"^(?:South Asian / Indian|United States|European|East Asian|region-authentic documentary subject)\s+protagonist\s*/\s*central figure,\s*", "", short_desc, flags=re.IGNORECASE)
+                    if len(short_desc) > 90:
+                        short_desc = short_desc[:90].rsplit(" ", 1)[0]
+                    short_desc = short_desc.rstrip(".,;: ")
+                    if short_desc:
+                        char_parts.append(f"@{ch['id']} ({short_desc})")
+                        safe_parts.append(short_desc)
             if char_parts:
-                char_clause = f"Keep 100% identical face, hair, age, and wardrobe of {', '.join(char_parts)}. "
-                safe_char_clause = f"Subject: {'; '.join(safe_parts)}. "
+                lip_rule = " Synchronized lip-sync speaking dialogue." if lip_sync else " Natural blinking, mouth closed, NO lip movement."
+                char_clause = f"Preserve exact face, hair, and wardrobe of {', '.join(char_parts)}.{lip_rule} "
+                safe_char_clause = f"Subject: {'; '.join(safe_parts)}.{lip_rule} "
 
         # Resolve bespoke storyboard fields vs intelligent VO-matched director defaults
         bespoke_action = str(sb_b.get("visual_action") or sb_b.get("visual_direction") or beat.get("visual_direction") or "").strip()
@@ -980,8 +1088,8 @@ def build_prompt_pack(
             bespoke_bridge = ""
 
         raw_beats = script_pkg.get("beats", [])
-        win_start = max(0, idx - 2)
-        win_end = min(len(raw_beats), idx + 3)
+        win_start = max(0, idx - 1)
+        win_end = min(len(raw_beats), idx + 2)
         ctx_narr = " ".join(str(raw_beats[k].get("narration") or "") for k in range(win_start, win_end) if k != idx)
         inferred_action, inferred_bridge, mood, atmo_cue, used_fallback = _infer_vo_matched_scene(
             beat["narration"],
@@ -1024,13 +1132,15 @@ def build_prompt_pack(
             density = auto_density
         is_signature = bool(sb_b.get("is_signature_shot")) if ("is_signature_shot" in sb_b) else auto_sig
         shot_title = str(sb_b.get("shot_title") or _short_shot_title(beat["narration"], shot_type, idx)).strip()
+        closeup_motion = "subtle hand/finger interaction on key prop, slight shoulder lean, and gentle paper or rim-light shimmer"
+        default_motion = closeup_motion if shot_type in ("facial_closeup", "portrait_office", "object_insert", "top_down_desk", "ots_interaction", "match_cut_detail") else AMBIENT_VIDEO_MOTION[idx % len(AMBIENT_VIDEO_MOTION)].replace("Full-body movement: ", "")
         camera_behavior = str(sb_b.get("camera_behavior") or f"{staging['lens']}; {staging['camera_video'] if is_video else staging['camera_image']}").strip()
         timing_arc = str(
             sb_b.get("timing_arc")
             or (
-                f"{staging['speed_video']}. {AMBIENT_VIDEO_MOTION[idx % len(AMBIENT_VIDEO_MOTION)]}"
+                f"{default_motion} ({staging['speed_video']})"
                 if is_video
-                else "Clean still keyframe with uncluttered lower third and 12% margin for smooth 2.5D Steadicam parallax"
+                else "Clean still keyframe with uncluttered lower third for smooth 2.5D Steadicam parallax"
             )
         ).strip()
         transition_exit = str(sb_b.get("transition_exit") or staging["transition_exit"]).strip()
@@ -1047,53 +1157,57 @@ def build_prompt_pack(
             recycled_filler_count += 1
         action_token_sets.append((int(beat["beat_index"]), _scene_action_tokens(action)))
 
-        style_ref_tag = " matching @STYLE_REF_01 ink weight, cel-shading, and unified color palette"
         loc_ref_tag = f"@{loc.get('id', loc_id)} " if loc_id in scene_refs else ""
         same_scene_cont = bool(beat.get("same_scene_continuity", False))
         same_scene_beat = beat.get("same_scene_as_beat")
         scene_anchor_clause = (
-            f" Match exact ink thickness, cel shading, color palette, and room geometry of Beat {same_scene_beat:03d}."
+            f" Match geometry, palette, and medium of Beat {same_scene_beat:03d}."
             if same_scene_cont and same_scene_beat
             else ""
         )
         short_region = loc["region_era"].split("(")[0].strip()
+        if "historically and geographically authentic" in short_region.lower():
+            short_region = ""
+        loc_base = str(loc.get("name") or "").split(" in ")[0].strip()
+        if loc_base and short_region and loc_base.lower() in short_region.lower():
+            loc_desc = short_region
+        elif loc_base and short_region and short_region.lower() not in loc_base.lower():
+            loc_desc = f"{loc_base}, {short_region}"
+        else:
+            loc_desc = loc_base or short_region or script_pkg["era_lock"]
         short_props = ", ".join(p.strip() for p in str(loc.get("props") or "").split(",")[:3] if p.strip())
-        sig_clause = " SIGNATURE HERO SHOT: maximize visual clarity and composition contrast." if is_signature else ""
+        sig_clause = " SIGNATURE HERO SHOT: high composition contrast." if is_signature else ""
         effect_visual_clause = eff_meta["visual_cue"] if not sb_b.get("effect_stack") else effect_stack
 
-        # FRONT-LOADED DIRECT-TO-FLOW PROMPT:
-        # Separate Pass-3 Living Video choreography vs Pass-2.5D Still Keyframe composition
+        # FRONT-LOADED DIRECT-TO-FLOW PROMPT: compact metadata, rich concrete staging, zero budget blowup
         if is_video:
             raw_prompt = (
-                f"{beat['prompt_tag']} [VIDEO|{mode}|{shot_type.upper()}|{style_key.upper()}] "
+                f"{beat['prompt_tag']} [{mode} video] "
                 f"{action}.{sig_clause} "
-                f"{style_lock_compact}{style_ref_tag}. "
                 f"{char_clause}"
-                f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
-                f"{palette_lock_prompt}. "
-                f"Camera & Lens: {camera_behavior}. "
-                f"Lighting: {loc['lighting']}; {atmo_cue}. "
-                f"Living 0s->mid->end choreography: {timing_arc}. "
-                f"Optical Effect: {effect_visual_clause}. "
-                f"Atmosphere: {mood}.{scene_anchor_clause} "
-                f"Transition: {transition_exit} "
-                f"— {STRICT_NEGATIVE_GUARDS}"
+                f"Setting {loc_ref_tag}({loc_desc}). "
+                f"Camera & Lens: {camera_behavior}. Motion: {timing_arc}. "
+                f"Lighting: {loc['lighting']}; {atmo_cue}; {mood}. "
+                f"Effect: {effect_visual_clause}. Transition: {transition_exit}. "
+                f"{compact_palette_clause}. {style_lock_compact}, {style_ref_suffix}.{scene_anchor_clause} "
+                f"— {style_neg_guards}"
             )
         else:
             raw_prompt = (
-                f"{beat['prompt_tag']} [IMAGE|{mode}|{shot_type.upper()}|{style_key.upper()}] "
+                f"{beat['prompt_tag']} "
                 f"{action}.{sig_clause} "
-                f"VO-to-Visual: {vo_visual_bridge}. "
-                f"{style_lock_compact}{style_ref_tag}. "
+                f"Visual Intent: {vo_visual_bridge}. "
                 f"{char_clause}"
-                f"Location {loc_ref_tag}({loc['name']}; key props: {short_props}). "
-                f"{palette_lock_prompt}. "
+                f"Setting {loc_ref_tag}({loc_desc}; props: {short_props}). "
                 f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
-                f"Lighting: {loc['lighting']}; {atmo_cue}; Mood: {mood}. "
-                f"Depth Layers: {staging['layers']}.{scene_anchor_clause} "
-                f"— {STRICT_NEGATIVE_GUARDS}"
+                f"Lighting: {loc['lighting']}; {atmo_cue}; {mood}. "
+                f"Depth: {staging['layers']}. {compact_palette_clause}. "
+                f"{style_lock_compact}, {style_ref_suffix}.{scene_anchor_clause} "
+                f"— {style_neg_guards}"
             )
+        raw_prompt = re.sub(r"\s{2,}", " ", raw_prompt).strip()
         raw_fallback = raw_prompt.replace(char_clause, safe_char_clause) if char_clause else raw_prompt
+        raw_fallback = re.sub(r"\s{2,}", " ", raw_fallback).strip()
 
         final_prompt, fixes = sanitize_prompt_anti_dummy_error(raw_prompt, lip_sync=lip_sync, has_character=has_char)
         safe_fallback, _ = sanitize_prompt_anti_dummy_error(raw_fallback, lip_sync=lip_sync, has_character=has_char)
@@ -1107,17 +1221,17 @@ def build_prompt_pack(
         if is_video:
             expected_keyframe = f"{beat['beat_index']:03d}_scene_{beat['beat_index']:03d}_kf.png"
             raw_kf = (
-                f"#{beat['beat_index']:03d}_keyframe_{beat['beat_index']:03d} [KEYFRAME|{shot_type.upper()}|{style_key.upper()}] "
+                f"#{beat['beat_index']:03d}_keyframe_{beat['beat_index']:03d} "
                 f"Opening frame: {action}.{sig_clause} "
-                f"{style_lock_compact}{style_ref_tag}. "
                 f"{char_clause}"
-                f"Location {loc_ref_tag}({short_region}, {script_pkg['era_lock']}). "
+                f"Setting {loc_ref_tag}({loc_desc}). "
                 f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
                 f"Lighting: {loc['lighting']}; {atmo_cue}. "
-                f"{palette_lock_prompt}. "
-                f"Depth Layers: {staging['layers']} ({style_profile['composition_cue']}).{scene_anchor_clause} "
-                f"— {STRICT_NEGATIVE_GUARDS}"
+                f"Depth: {staging['layers']}. {compact_palette_clause}. "
+                f"{style_lock_compact}, {style_ref_suffix}.{scene_anchor_clause} "
+                f"— {style_neg_guards}"
             )
+            raw_kf = re.sub(r"\s{2,}", " ", raw_kf).strip()
             keyframe_prompt, _ = sanitize_prompt_anti_dummy_error(raw_kf, lip_sync=False, has_character=has_char)
 
         prompts.append({
@@ -1224,10 +1338,10 @@ def build_prompt_pack(
     hero_prop = niche_bible["environment_props"].split(",")[0].strip()
 
     thumb_templates = [
-        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Rule of Thirds thumbnail: tight 85mm chest-up of @{lead_id} ({lead_desc}) on right third staring forward with guarded tension; left third frames {hero_prop} cut by stark rim light; uncluttered negative space for post-production title. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Foreground macro + background reveal: crisp close-up of {hero_prop} in warm desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']}. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Projector-cone silhouette thumbnail: sharp profile of @{lead_id} ({lead_desc}) framed inside a warm spotlight beam cutting across dark slate toward distant crisis skyline. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
-        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock_compact} matching @STYLE_REF_01. Split-lit dramatic close-up: 85mm portrait of @{lead_id} ({lead_desc}) lit half in warm key light and half in cool slate shadow, faint rain streaks across foreground, clean opposite third. {palette_lock_prompt} — {STRICT_NEGATIVE_GUARDS}",
+        f"#THUMB_01 [F1_SPLIT_CONTRAST|16:9|HIGH_CTR] {style_lock_compact} {style_ref_suffix}. Rule of Thirds thumbnail: tight 85mm chest-up of @{lead_id} ({lead_desc}) on right third staring forward with guarded tension; left third frames {hero_prop} cut by stark rim light; uncluttered negative space for post-production title. {compact_palette_clause} — {style_neg_guards}",
+        f"#THUMB_02 [F2_SMOKING_GUN_INSERT|16:9|HIGH_CTR] {style_lock_compact} {style_ref_suffix}. Foreground macro + background reveal: crisp close-up of {hero_prop} in warm desk pool while @{lead_id} ({lead_desc}) watches from left third against towering period architecture ({script_pkg['region_lock']}, {script_pkg['era_lock']}). Lighting: {niche_bible['lighting_signature']}. {compact_palette_clause} — {style_neg_guards}",
+        f"#THUMB_03 [F3_SPOTLIGHT_SILHOUETTE|16:9|HIGH_CTR] {style_lock_compact} {style_ref_suffix}. Projector-cone silhouette thumbnail: sharp profile of @{lead_id} ({lead_desc}) framed inside a warm spotlight beam cutting across dark slate toward distant crisis skyline. {compact_palette_clause} — {style_neg_guards}",
+        f"#THUMB_04 [F4_MONUMENT_SCALE|16:9|HIGH_CTR] {style_lock_compact} {style_ref_suffix}. Split-lit dramatic close-up: 85mm portrait of @{lead_id} ({lead_desc}) lit half in warm key light and half in cool slate shadow, faint rain streaks across foreground, clean opposite third. {compact_palette_clause} — {style_neg_guards}",
     ]
 
     pack: Dict[str, Any] = {

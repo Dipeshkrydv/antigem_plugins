@@ -1,10 +1,10 @@
 ---
 name: deepdoc
 description: Documentary and commercial video production with reference-locked visuals and a shared human-language project intake. Route image-model-only documentaries and short or long stories to the companion image-story-director skill.
-version: 2.4.0
+version: 2.5.0
 ---
 
-# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.4.0)
+# DeepDoc — Documentary Autopilot & Commercial Ad Video Skill (v2.5.0)
 
 **DeepDoc** is a standalone AntiGem video-production skill and Python backend (`skills/deepdoc/engine.py`).
 - **Primary Focus — Multi-Niche Documentaries & Stories (`45s` to `30 min`)**: Finance, Biography, History, Geopolitics, True Crime, Science/Tech, and Business across `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_commercial`, and custom reference styles, supporting BOTH `Image-Only` (`0.5s` recommended / `1.2s–4.5s` / Custom scene gaps) AND `Image + Video` pipelines.
@@ -32,7 +32,7 @@ For image-model-only documentaries and short/long stories, either follow `deepdo
   - Quintic smootherstep Smooth V-Zoom (`2.8x` at 1080p) on stills, optical `framerate=fps=30` linear frame-blending + `1.85x` `zoompan` micro-push on video clips, and chunked `xfade` transitions (`smoothleft`, `smoothright`, `fade`, `dissolve`, `wiperight`, `wipeleft`, `smoothup`, `hblur`, `fadeblack`, `zoomin`, `circleopen` + crisp clean cuts) with `0.00s` A/V drift.
 - **Professional Typography, 2.5D Cutouts & Low-SFX Sidechain Audio**:
   - 18 upright typography & caption presets (`core/captions.py`) with accurate Devanagari/Latin pill metrics (zero tilts, zero `//` clutter).
-  - Die-cut 2.5D Pillow evidence cutouts (`polaroid_pin`, `redacted_dossier`, `metric_badge`, `newspaper_strip`) with smooth slow slide-up / fade-in (`slide_fade_up`).
+  - Die-cut 2.5D Pillow evidence cutouts (`polaroid_pin`, `redacted_dossier`, `metric_badge`, `newspaper_strip`) with smooth slow slide-up / fade-in (`slide_fade_up`), plus `image_only` scene-native transparent overlays (`core/scene_typography.py`: painterly brush highlights, corner-bracket callouts, transparent KPI count-up arcs, optical blur cards, inked speech/thought bubbles, librosa audio-reactive focus, and zero duplicate captions).
   - Rotating curated SFX pools + `48kHz` `sidechaincompress` BGM ducking normalized to `-14.0 LUFS / -1.0 dBTP`.
 
 ## Detail Guides (in `skills/deepdoc/`)

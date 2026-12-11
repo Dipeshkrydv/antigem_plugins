@@ -992,13 +992,15 @@ def build_smooth_vzoom_filter(
     visual_style: str = "cinematic_2d",
     niche: str = "finance",
     pacing_energy: str = "steady_build",
+    bg_blur_mode: bool = False,
+    audio_peaks_rel: Optional[List[float]] = None,
 ) -> str:
     """
     Natural Cinema 2.5D Image Animation Engine:
       - Sub-pixel supersampled compound fluid-dolly motion (quintic smootherstep zoom + gentle curved
         camera arc so image beats feel mounted on a real cinema slider, never a flat robotic slideshow)
-      - Subtle entrance optical lens focus settle + ultra-fine living 30fps film grain so image scenes
-        blend seamlessly alongside surrounding Omni Flash 1.2 / Veo 3.1 video clips!
+      - Audio-reactive vocal emphasis micro-focus breath (`audio_peaks_rel` from librosa)
+      - Optional Image-2 style full-scene optical blur ramp (`bg_blur_mode=True`) for clean typography focus
     """
     frames = max(12, int(round(duration_sec * fps)))
     denom = max(1, frames - 1)
@@ -1070,16 +1072,33 @@ def build_smooth_vzoom_filter(
         x_expr = f"(iw-iw/zoom)*(0.50+0.07*sin(PI*{p_norm}))"
         y_expr = f"(ih-ih/zoom)*(0.50-0.03*sin(PI*{p_norm}))"
 
+    # Subtle librosa vocal onset breathing (0.011 Gaussian swell at narrator emphasis peaks; never frantic shake)
+    if audio_peaks_rel and not bg_blur_mode:
+        swells = []
+        for pk in [float(x) for x in audio_peaks_rel if 0.14 <= float(x) <= max(0.3, duration_sec - 0.14)][:2]:
+            swells.append(f"0.011*exp(-16*pow((on-1)/{fps}-{pk:.3f},2))")
+        if swells:
+            z_expr = f"({z_expr})+{'+'.join(swells)}"
+
     grade_vf = build_style_grade_filter(visual_style=visual_style, niche=niche, pacing_energy=pacing_energy)
-    # Ultra-subtle optical lens focus settle (first 140ms) + fine living 30fps organic film grain (alls=2)
-    # eliminates sterile "frozen JPEG" feel between surrounding video clips!
-    lens_life = "gblur=sigma=0.55:enable='lt(t,0.14)',noise=alls=2:allf=t+u"
+    if bg_blur_mode:
+        # Soft Image-2 rack-focus backdrop: brief clean glimpse (0.14s) softening smoothly into creamy typography canvas
+        blur_sigma = max(12, int(round(18 * (width / 1280.0))))
+        lens_life = (
+            f"gblur=sigma=4:enable='lt(t,0.14)',"
+            f"gblur=sigma={blur_sigma}:enable='gte(t,0.14)',"
+            f"eq=brightness=-0.16:contrast=1.02:saturation=0.88,"
+            f"noise=alls=2:allf=t+u"
+        )
+    else:
+        # Ultra-subtle optical lens focus settle (first 140ms) + fine living 30fps organic film grain (alls=2)
+        lens_life = "gblur=sigma=0.55:enable='lt(t,0.14)',noise=alls=2:allf=t+u"
     return (
         f"scale={up_w}:{up_h}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd,"
         f"crop={up_w}:{up_h},"
         f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps},"
         f"trim=0:{duration_sec:.3f},setpts=PTS-STARTPTS,"
-        f"{grade_vf},{lens_life},setsar=1,settb=1/90000,fps={fps},format=yuv420p"
+        f"{grade_vf},{lens_life},setsar=1,settb=1/{fps},fps={fps},format=yuv420p"
     )
 
 
@@ -1544,5 +1563,5 @@ def build_cutout_overlay_spec(
         "enter_sec": enter_st,
         "exit_sec": round(exit_end, 3),
         "card_filter": ",".join(card_filters),
-        "overlay_filter": f"overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{enter_st:.2f},{exit_end:.2f})':shortest=1",
+        "overlay_filter": f"overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{enter_st:.2f},{exit_end:.2f})':eof_action=pass",
     }

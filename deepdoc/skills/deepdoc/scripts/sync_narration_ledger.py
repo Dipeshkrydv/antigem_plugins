@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Video Project — Word-Level Sync & Multi-Duration Beat Slicer.
+DeepDoc — Word-Level Sync & Multi-Duration Beat Slicer.
 
 Splits any raw documentary script (or Whisper/Cartesia word-timestamp JSON) into
 exact 3s, 4s, 10s, or 15s visual beats with:
@@ -233,7 +233,7 @@ def build_sub_beats(duration_sec: float, sub_count: int, shot_type: str) -> List
 
 
 def detect_overlay(text: str, beat_idx: int, act_num: int, total_beats: int) -> Dict[str, str]:
-    """Enforce Video Project Clean White Typography: intro_center (Act 0), bottom_left (date jump), else none."""
+    """Enforce DeepDoc Clean White Typography: intro_center (Act 0), bottom_left (date jump), else none."""
     date_match = DATE_LOC_REGEX.search(text)
     if beat_idx == 0 and act_num == 0:
         label = date_match.group(0).upper() if date_match else "INTRO"
@@ -264,7 +264,9 @@ def build_ledger(
     wpm = WPM_BY_LANG[language]
     target_words = max(4, int(round((wpm / 60.0) * clip_sec)))
 
-    raw_words = normalize_tokens(script_text)
+    cleaned_script = re.sub(r"^\s*Audio Style Direction:.*$", "", script_text, flags=re.IGNORECASE | re.MULTILINE)
+    cleaned_script = re.sub(r"\[[^\]]+\]", " ", cleaned_script)
+    raw_words = normalize_tokens(cleaned_script)
     if not raw_words:
         raise ValueError("Input script is empty.")
 
@@ -273,6 +275,34 @@ def build_ledger(
 
     word_slices = slice_words_clause_aware(raw_words, target_words)
     total_beats = len(word_slices)
+
+    # Precompute strictly contiguous pause-absorbing windows when vo_words is supplied
+    contiguous_windows: List[Tuple[float, float, float]] = []
+    if vo_words and len(vo_words) > 0:
+        cur_w = 0
+        sp_bounds: List[Tuple[float, float]] = []
+        vo_n = len(vo_words)
+        for ws in word_slices:
+            i0 = min(cur_w, vo_n - 1)
+            i1 = min(vo_n - 1, cur_w + max(1, len(ws)) - 1)
+            sp_st = float(vo_words[i0].get("start", 0.0))
+            sp_en = max(sp_st + 0.05, float(vo_words[i1].get("end", sp_st + 0.25)))
+            sp_bounds.append((sp_st, sp_en))
+            cur_w += len(ws)
+        prev_cut = 0.0
+        for wi, (sp_st, sp_en) in enumerate(sp_bounds):
+            if wi == len(sp_bounds) - 1:
+                end_t = round(max(prev_cut + 0.35, sp_en), 3)
+            else:
+                nxt_st = sp_bounds[wi + 1][0]
+                gap = nxt_st - sp_en
+                if gap >= 0.02:
+                    cut_t = nxt_st - min(0.08, gap * 0.35)
+                else:
+                    cut_t = (sp_en + nxt_st) * 0.5
+                end_t = round(max(prev_cut + 0.35, cut_t), 3)
+            contiguous_windows.append((round(prev_cut, 3), end_t, round(end_t - prev_cut, 3)))
+            prev_cut = end_t
 
     beats: List[Dict[str, Any]] = []
     cursor_sec = 0.0
@@ -296,12 +326,9 @@ def build_ledger(
         else:
             portrait_streak = 0
 
-        # Exact timestamp alignment from vo_words if supplied, else WPM-calibrated duration
-        if vo_words and word_cursor < len(vo_words):
-            start_sec = float(vo_words[word_cursor].get("start", cursor_sec))
-            end_word_idx = min(len(vo_words) - 1, word_cursor + len(w_slice) - 1)
-            end_sec = float(vo_words[end_word_idx].get("end", start_sec + clip_sec))
-            duration_sec = max(1.5, round(end_sec - start_sec, 3))
+        # Exact contiguous pause-absorbing alignment from vo_words if supplied, else WPM-calibrated duration
+        if contiguous_windows and idx < len(contiguous_windows):
+            start_sec, end_sec, duration_sec = contiguous_windows[idx]
         else:
             start_sec = round(cursor_sec, 3)
             # Keep clip duration tightly anchored to selected mode (+/-15% natural word variance)
@@ -425,7 +452,7 @@ def build_ledger(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Video Project word-level narration ledger & multi-duration slicer")
+    parser = argparse.ArgumentParser(description="DeepDoc word-level narration ledger & multi-duration slicer")
     parser.add_argument("--script", required=True, help="Path to raw script .txt or .md file")
     parser.add_argument("--mode", default="4s", choices=list(MODE_SPECS.keys()), help="Clip duration mode")
     parser.add_argument("--language", default="hindi", choices=list(WPM_BY_LANG.keys()), help="Script language")

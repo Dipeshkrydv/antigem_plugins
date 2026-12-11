@@ -31,6 +31,8 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .voice_director import _align_tokens_dp
+
 try:
     from PIL import ImageFont  # type: ignore
 
@@ -316,14 +318,24 @@ def _build_word_timeline(script_pkg: Dict[str, Any], vo_words: Optional[List[Dic
             if tok:
                 raw_tokens.append((tok, int(b["beat_index"]), ov_place))
 
-    if vo_words and len(vo_words) >= len(raw_tokens):
-        out: List[Dict[str, Any]] = []
-        for idx, (tok, bi, ov_place) in enumerate(raw_tokens):
-            vw = vo_words[idx]
-            st = float(vw.get("start", 0.0))
-            en = max(st + 0.06, float(vw.get("end", st + 0.25)))
-            out.append({"word": tok, "start": st, "end": en, "beat_index": bi, "overlay_placement": ov_place})
-        return out
+    if vo_words and raw_tokens:
+        if len(vo_words) >= len(raw_tokens) and len(vo_words) == len(raw_tokens):
+            aligned = vo_words
+        else:
+            asr_tuples = [
+                (str(vw.get("word", "")), float(vw.get("start", 0.0)), float(vw.get("end", 0.0)))
+                for vw in vo_words
+                if str(vw.get("word", "")).strip()
+            ]
+            total_dur = max(float(script_pkg.get("estimated_runtime_sec") or 0.0), asr_tuples[-1][2] if asr_tuples else 0.0)
+            aligned = _align_tokens_dp([tok for tok, _, _ in raw_tokens], asr_tuples, total_dur) if asr_tuples else []
+        if len(aligned) == len(raw_tokens):
+            out: List[Dict[str, Any]] = []
+            for (tok, bi, ov_place), vw in zip(raw_tokens, aligned):
+                st = float(vw.get("start", 0.0))
+                en = max(st + 0.06, float(vw.get("end", st + 0.25)))
+                out.append({"word": tok, "start": round(st, 3), "end": round(en, 3), "beat_index": bi, "overlay_placement": ov_place})
+            return out
 
     out = []
     for b in beats:
@@ -493,6 +505,31 @@ def generate_documentary_captions(
             "style": eff_style,
             "words": [{"word": g["word"], "start": g["start"], "end": g["end"]} for g in group],
         })
+        # Zero-repeat text rule: when beat already renders scene-native text (blur typography, creative transparent pin/KPI, or overlapping bubble), suppress duplicate bottom ASS subtitle (SRT & JSON stay lossless).
+        covered_ecs = [
+            (beat_by_idx.get(int(g.get("beat_index", -1)), {}).get("evidence_cutout") or {})
+            for g in group
+        ]
+        covered_designs = {str(ec.get("design") or "") for ec in covered_ecs if ec}
+        if covered_designs & {"blur_type_card", "minimal_type_pin", "creative_callout_transparent"}:
+            continue
+        if covered_designs & {"speech_bubble", "thought_bubble", "editorial_kpi_transparent"}:
+            phrase_toks = {
+                t.strip(".,!?;:\"'“”()[]।")
+                for t in plain_text.lower().split()
+                if len(t.strip(".,!?;:\"'“”()[]।")) >= 2 or "%" in t
+            }
+            cutout_toks: set = set()
+            for ec in covered_ecs:
+                if ec.get("design") in ("speech_bubble", "thought_bubble", "editorial_kpi_transparent"):
+                    raw_ec = f"{ec.get('headline') or ''} {ec.get('label') or ''}"
+                    cutout_toks.update(
+                        t.strip(".,!?;:\"'“”()[]।")
+                        for t in raw_ec.lower().split()
+                        if len(t.strip(".,!?;:\"'“”()[]।")) >= 2 or "%" in t
+                    )
+            if phrase_toks & cutout_toks:
+                continue
 
         def _styled_words(uppercase: bool = False) -> str:
             parts: List[str] = []

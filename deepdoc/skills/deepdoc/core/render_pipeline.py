@@ -29,7 +29,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .niches import VISUAL_STYLES, get_visual_style
 from .captions import KINETIC_ASS_DESIGNS, generate_documentary_captions, generate_kinetic_title_overlays_ass
+from .scene_typography import SCENE_NATIVE_MG_DESIGNS, build_scene_native_mg_spec
+from .script_agent import sync_script_pkg_to_vo
 from .studio_motion_graphics import ANIMATED_STUDIO_MG_DESIGNS, build_animated_studio_mg_spec
+from .voice_director import analyze_audio_dynamics, probe_audio_duration
 
 from .audio_director import (
     ALLOWED_SPARSE_SFX_CUES,
@@ -197,15 +200,29 @@ def build_master_timeline(
       - Attaches Rotating Low-Sound SFX + Niche-Matched BGM Audio Direction Plan
       - Generates YouTube Chapters + full Clip Polish MCP v1 contract
     """
-    aspect = script_pkg.get("aspect_ratio", "16:9")
-    lang = script_pkg.get("language", "hinglish")
+    vo_file = Path(vo_audio_path) if Path(vo_audio_path).exists() else (project_dir / vo_audio_path)
+    vo_audio_dur = probe_audio_duration(vo_file) if vo_file.exists() else 0.0
+    synced_pkg = sync_script_pkg_to_vo(script_pkg, vo_words=vo_words, vo_audio_dur=vo_audio_dur)
+
+    dyn_path = project_dir / "plans" / "audio_dynamics.json"
+    if dyn_path.exists():
+        try:
+            audio_dynamics = json.loads(dyn_path.read_text(encoding="utf-8"))
+        except Exception:
+            audio_dynamics = analyze_audio_dynamics(vo_file, total_duration_sec=vo_audio_dur) if vo_file.exists() else {}
+    else:
+        audio_dynamics = analyze_audio_dynamics(vo_file, total_duration_sec=vo_audio_dur) if vo_file.exists() else {}
+    strong_peaks = [float(p) for p in audio_dynamics.get("strong_peaks_sec", [])]
+
+    aspect = synced_pkg.get("aspect_ratio", "16:9")
+    lang = synced_pkg.get("language", "hinglish")
     w, h, fps, _, _, oversample = resolve_canvas(preset, aspect)
     cutout_dir = project_dir / "media" / "cutouts"
     cutout_dir.mkdir(parents=True, exist_ok=True)
     clips_dir = project_dir / "media" / "clips"
 
     caption_data = generate_documentary_captions(
-        script_pkg=script_pkg,
+        script_pkg=synced_pkg,
         vo_words=vo_words,
         width=w,
         height=h,
@@ -219,7 +236,7 @@ def build_master_timeline(
     title_font_rel = defaults["font_english_title"]
     font_bold = (assets_root / overlay_font_rel) if assets_root else None
 
-    audio_plan = build_audio_direction_plan(script_pkg, manifest, vo_audio_path=vo_audio_path)
+    audio_plan = build_audio_direction_plan(synced_pkg, manifest, vo_audio_path=vo_audio_path)
     prompt_by_beat = {p["beat_index"]: p for p in prompt_pack.get("prompts", [])}
 
     video_track: List[Dict[str, Any]] = []
@@ -230,7 +247,7 @@ def build_master_timeline(
 
     seen_acts = set()
     prev_act = -1
-    beats = script_pkg["beats"]
+    beats = synced_pkg["beats"]
     nom_frames, boundary_xfade, pad_in_frames, pad_out_frames = _plan_xfade_boundaries(
         beats, fps=fps, transition_mode=transition_mode
     )
@@ -254,10 +271,21 @@ def build_master_timeline(
         t_out = "fade_out_0.50s" if idx == len(beats) - 1 else "cut"
         dur = float(beat["duration_sec"])
 
+        b_st = float(beat["start_sec"])
+        b_en = float(beat["end_sec"])
+        emphasis_peaks_rel = [round(pk - b_st, 3) for pk in strong_peaks if (b_st + 0.12) <= pk <= (b_en - 0.12)][:2]
+        beat_word_rels = [
+            round(max(0.0, float(vw["start"]) - b_st), 3)
+            for vw in (vo_words or [])
+            if (b_st - 0.03) <= float(vw.get("start", -1.0)) <= b_en
+        ]
+        style_key = synced_pkg.get("visual_style", "cinematic_2d")
+
         cutout_spec = None
         if beat.get("evidence_cutout"):
             ev_cut = beat["evidence_cutout"]
             ev_design = str(ev_cut.get("design") or "")
+            mg_dur = min(render_dur, (pad_in_frames[idx] + nom_frames[idx]) / fps)
             if ev_design in KINETIC_ASS_DESIGNS:
                 kinetic_overlay_items.append({
                     "beat_index": beat["beat_index"],
@@ -269,6 +297,23 @@ def build_master_timeline(
                     "start_sec": beat["start_sec"],
                     "end_sec": beat["end_sec"],
                 })
+            elif ev_design in SCENE_NATIVE_MG_DESIGNS:
+                cutout_input = {**ev_cut, "captions_enabled": captions_enabled}
+                cutout_spec = build_scene_native_mg_spec(
+                    cutout=cutout_input,
+                    beat_index=beat["beat_index"],
+                    width=w,
+                    height=h,
+                    fps=fps,
+                    clip_duration=mg_dur,
+                    cutout_dir=cutout_dir,
+                    scene_path=clips_dir / beat["expected_filename"],
+                    visual_style=style_key,
+                    word_times_rel=beat_word_rels,
+                    emphasis_peaks_rel=emphasis_peaks_rel,
+                    assets_root=assets_root,
+                )
+                cutout_track.append(cutout_spec)
             elif ev_design in ANIMATED_STUDIO_MG_DESIGNS:
                 cutout_input = {**ev_cut, "captions_enabled": captions_enabled}
                 cutout_spec = build_animated_studio_mg_spec(
@@ -277,7 +322,7 @@ def build_master_timeline(
                     width=w,
                     height=h,
                     fps=fps,
-                    clip_duration=min(render_dur, (pad_in_frames[idx] + nom_frames[idx]) / fps),
+                    clip_duration=mg_dur,
                     cutout_dir=cutout_dir,
                     font_bold=font_bold,
                     font_regular=font_bold,
@@ -290,7 +335,7 @@ def build_master_timeline(
                     beat_index=beat["beat_index"],
                     width=w,
                     height=h,
-                    clip_duration=min(render_dur, (pad_in_frames[idx] + nom_frames[idx]) / fps),
+                    clip_duration=mg_dur,
                     cutout_dir=cutout_dir,
                     font_bold=font_bold,
                     font_regular=font_bold,
@@ -348,6 +393,8 @@ def build_master_timeline(
                 "pacing_energy": beat.get("pacing_energy", "steady_build"),
                 "transition_hint": t_hint,
                 "frame_fx": beat.get("frame_fx", ""),
+                "bg_blur_mode": bool(cutout_spec and cutout_spec.get("bg_blur_mode")),
+                "audio_peaks_rel": emphasis_peaks_rel,
                 "motion_profile": beat["motion_profile"],
                 "lip_sync": beat["lip_sync"],
                 "transition_in": t_in,
@@ -425,7 +472,13 @@ def build_master_timeline(
         "aspect_ratio": aspect,
         "preset": preset,
         "canvas": {"width": w, "height": h, "fps": fps, "oversample": oversample},
-        "total_duration_sec": float(script_pkg["estimated_runtime_sec"]),
+        "total_duration_sec": float(synced_pkg["estimated_runtime_sec"]),
+        "audio_dynamics_summary": {
+            "engine": audio_dynamics.get("engine", "none"),
+            "tempo_bpm": audio_dynamics.get("tempo_bpm", 110.0),
+            "onset_peaks_count": len(audio_dynamics.get("onset_peaks_sec", [])),
+            "strong_peaks_count": len(strong_peaks),
+        },
         "beat_count": len(video_track),
         "xfade_count": sum(1 for v in video_track if v.get("xfade_in_type")),
         "cutout_count": len(cutout_track),
@@ -557,7 +610,7 @@ def run_12_gate_qa(
     total_mg_count = len(cutout_list) + len(kin_items)
     mg_designs = sorted({c.get("design", "card") for c in cutout_list} | {k.get("design", "anidoc_era_title") for k in kin_items})
     min_mg = 0
-    max_mg = max(4, int(math.ceil(len(beats) * 0.55))) if len(beats) >= 4 else len(beats)
+    max_mg = max(4, int(math.ceil(len(beats) * (0.68 if is_image_only else 0.55)))) if len(beats) >= 4 else len(beats)
     mg_variety_ok = (len(mg_designs) >= 2) if (len(beats) >= 8 and total_mg_count >= 3) else True
     kin_file_ok = (not kin_items) or (bool(kin_meta.get("ass_path")) and Path(str(kin_meta["ass_path"])).exists())
     cutouts_ok = (
@@ -991,6 +1044,8 @@ def _render_single_segment(
             visual_style=style_key,
             niche=niche_key,
             pacing_energy=energy,
+            bg_blur_mode=bool(clip.get("bg_blur_mode")),
+            audio_peaks_rel=clip.get("audio_peaks_rel"),
         )
     else:
         src_dur = _probe_video_duration(src)
@@ -1006,6 +1061,9 @@ def _render_single_segment(
             pacing_energy=energy,
             source_duration_sec=src_dur,
         )
+        if clip.get("bg_blur_mode"):
+            blur_sigma = max(12, int(round(18 * (w / 1280.0))))
+            base_vf += f",gblur=sigma={blur_sigma}:enable='gte(t,0.14)',eq=brightness=-0.16:contrast=1.02:saturation=0.88"
 
     ramp_vf = build_transition_ramp_filter(
         transition_in=clip.get("transition_in", "cut"),
@@ -1081,7 +1139,7 @@ def _join_xfade_subchain(
 
     filter_parts: List[str] = []
     for k in range(len(chain_clips)):
-        filter_parts.append(f"[{k}:v]settb=1/90000,fps={fps},format=yuv420p[vin{k}]")
+        filter_parts.append(f"[{k}:v]settb=1/{fps},fps={fps},format=yuv420p[vin{k}]")
 
     cur_lbl = "vin0"
     cur_frames = int(chain_clips[0][0]["render_frames"])

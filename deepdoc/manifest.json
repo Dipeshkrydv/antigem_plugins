@@ -1,6 +1,6 @@
 {
   "author": "Dipesh Kr Yadav",
-  "description": "DeepDoc v2.4.0: documentary and commercial video engine plus Image Story Director for still-image-only documentaries and stories. Strict non-repeating 6-question intake, real-time Google/Reddit/X trend search (trends.py), Google AI Studio expressive formatting + silence trim, Nano Banana 3 -> 2.1 -> Pro -> 2 Lite quota cascade & Omni Flash 1.2 via extension_deepx-google-flow MCP, 0.5s-4.5s/Custom scene gaps, custom style/palette/bg + pixel_8bit, reference-locked continuity, and 18-Gate strict QA.",
+  "description": "DeepDoc v2.5.0: documentary and commercial video engine with librosa onset-reactive pacing, scene-native transparent typography/editorial KPI rings, optical blur typography, natural inked speech/thought bubbles, zero repeated screen captions, Whisper cross-script DP sync, Nano Banana 3 -> 2.1 -> Pro -> 2 Lite cascade & Omni Flash 1.2 via extension_deepx-google-flow MCP, 0.5s-4.5s/Custom scene gaps, and 18-Gate strict QA.",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
   "id": "deepdoc",
@@ -22,7 +22,7 @@
     "antigem-skill"
   ],
   "manifest_version": 3,
-  "name": "DeepDoc \u00b7 Documentary & Ad Video Studio",
+  "name": "DeepDoc · Documentary & Ad Video Studio",
   "skills": "skills",
-  "version": "2.4.0"
+  "version": "2.5.0"
 }
