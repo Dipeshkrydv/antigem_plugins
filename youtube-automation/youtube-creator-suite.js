@@ -118,28 +118,26 @@
   }
 
   function buildFormulaTitlesAndHooks(args = {}) {
-    const rawTopic = String(args.topic || args.subject || "YouTube Growth System").trim();
+    const rawTopic = String(args.topic || args.subject || "Your Story").trim();
     const adv = global.YTSeoAdvanced;
     const topic = adv && typeof adv.compactSubject === "function"
-      ? adv.compactSubject(rawTopic, 28)
-      : (rawTopic.length <= 28 ? rawTopic : rawTopic.slice(0, 28).replace(/\s+\S*$/, "").trim());
+      ? adv.compactSubject(rawTopic, 30)
+      : (rawTopic.length <= 30 ? rawTopic : rawTopic.slice(0, 30).replace(/\s+\S*$/, "").trim());
     const fit = (s, maxLen = 60) => (adv && typeof adv.fitTitleClean === "function"
       ? adv.fitTitleClean(s, maxLen)
       : (s.length <= maxLen ? s : s.slice(0, maxLen).replace(/\s+\S*$/, "").trim()));
     const isShort = Boolean(args.is_short);
-    const numberHint = String(args.number || "3").trim();
-    const timeframe = String(args.timeframe || "14 days").trim();
-    const rival = String(args.versus || "Manual Setup").trim().slice(0, 18);
+    const timeframe = String(args.timeframe || "30 days").trim();
+    const rival = String(args.versus || "Alternative").trim().slice(0, 18);
     const caseName = String(args.person || "One Creator").trim().slice(0, 18);
 
-    const cleanTopicForVerb = topic.replace(/^automat(?:ed|ing|e)\s+/i, "");
     const formulas = [
-      { formula: "Y1", ...TITLE_FORMULAS.Y1, title: fit(`Why ${topic} Works Backwards`, 60), complementary_thumb: "BEFORE / AFTER" },
-      { formula: "Y3", ...TITLE_FORMULAS.Y3, title: fit(`How I Built ${topic} in ${timeframe} ($0)`, 60), complementary_thumb: `${timeframe.toUpperCase()} RESULT` },
-      { formula: "Y4", ...TITLE_FORMULAS.Y4, title: fit(`Stop Doing ${topic} Manually!`, 60), complementary_thumb: "WASTING HOURS" },
-      { formula: "Y5", ...TITLE_FORMULAS.Y5, title: fit(`I Automated ${cleanTopicForVerb || topic} — Real Results`, 60), complementary_thumb: "ZERO TO LIVE" },
-      { formula: "Y6", ...TITLE_FORMULAS.Y6, title: fit(`${topic} vs ${rival}: Real Winner`, 60), complementary_thumb: "REAL WINNER" },
-      { formula: "Y11", ...TITLE_FORMULAS.Y11, title: fit(`How ${caseName} Scaled ${topic} From Zero`, 60), complementary_thumb: "FROM ZERO" }
+      { formula: "Y1", ...TITLE_FORMULAS.Y1, title: fit(`Why ${topic} Changes Everything`, 60), complementary_thumb: "LOOK CLOSER" },
+      { formula: "Y3", ...TITLE_FORMULAS.Y3, title: fit(`What Happened After ${topic}`, 60), complementary_thumb: "THE OUTCOME" },
+      { formula: "Y4", ...TITLE_FORMULAS.Y4, title: fit(`The Mistake Everyone Makes With ${topic}`, 60), complementary_thumb: "AVOID THIS" },
+      { formula: "Y5", ...TITLE_FORMULAS.Y5, title: fit(`${topic} After ${timeframe}: Real Impact`, 60), complementary_thumb: "BEFORE / AFTER" },
+      { formula: "Y6", ...TITLE_FORMULAS.Y6, title: fit(`${topic} vs ${rival}: Honest Breakdown`, 60), complementary_thumb: "SIDE BY SIDE" },
+      { formula: "Y11", ...TITLE_FORMULAS.Y11, title: fit(`How ${caseName} Handled ${topic}`, 60), complementary_thumb: "THE TURNING POINT" }
     ].map((f) => ({
       ...f,
       chars: f.title.length,
@@ -151,28 +149,27 @@
           formula: "Y10",
           name: "Shorts 3-Second Frame-One Loop",
           beats: [
-            { time: "0:00-0:01", visual: `Finished ${topic} result filling frame + bold caption`, audio: `"This ${topic} setup cut my effort in half.. and the last toggle is off by default."` },
-            { time: "0:01-0:03", visual: "Tight jump-cut showing the exact pain point", audio: `"Watch what happens the second you switch this on."` },
-            { time: "0:24-0:28", visual: "Cut seamlessly back to opening frame", audio: `"...which brings you straight back to the exact step I just showed you."` }
+            { time: "0:00-0:01", visual: `Immediate visual tension around ${topic}`, audio: "Open on the conflict or unexpected statement — zero intro greeting." },
+            { time: "0:01-0:03", visual: "Tight cut to the turning point", audio: "Raise the question the viewer needs answered." },
+            { time: "end", visual: "Deliver payoff or loop seamlessly back to frame 0", audio: "Land the final realization crisply." }
           ]
         }
       : {
           Y7_restate_and_raise: [
-            { time: "0:00-0:03", beat: "Cold Line", line: `"I rebuilt my entire ${topic} pipeline in ${timeframe}.. and step two changed everything."` },
-            { time: "0:03-0:10", beat: "Restate Promise", line: `"Most channels skip this because the leak hides in plain sight until you check the numbers."` },
-            { time: "0:10-0:18", beat: "Raise Stakes", line: `"Fixing the wrong lever here burns weeks of uploads with zero extra reach."` },
-            { time: "0:18-0:28", beat: "Watch-Contract", line: `"By the end of this breakdown, you can run the ${numberHint}-step check on your own setup in five minutes."` },
-            { time: "0:28-0:30", beat: "Hard Pivot", line: `"Here is the exact order."` }
+            { time: "0:00-0:03", beat: "Cold Line", line: `Start with the sharpest contradiction or turning point in ${topic}.` },
+            { time: "0:03-0:10", beat: "Restate Promise", line: "Confirm the exact premise promised in your title & thumbnail." },
+            { time: "0:10-0:20", beat: "Raise Stakes", line: "Explain what happens if the viewer misses or ignores this." },
+            { time: "0:20-0:30", beat: "Watch-Contract", line: "Tease the climax/answer coming later so viewers stay through the middle." }
           ],
           Y8_cold_open_tease: [
-            { time: "0:00-0:06", beat: "Cold Open Proof", line: `"[Show real result clip first] This screen right here is what happened after I changed ${topic}."` },
-            { time: "0:06-0:18", beat: "Cut To Setup", line: `"Before this worked.. two pieces broke completely. Here is how I fixed both."` },
-            { time: "0:18-0:30", beat: "Watch-Contract + Pivot", line: `"Stay for the third fix at the end.. that is the one that actually held."` }
+            { time: "0:00-0:06", beat: "Cold Open Proof", line: `Show a vivid moment from ${topic} without context, then rewind.` },
+            { time: "0:06-0:18", beat: "Cut To Setup", line: "Reveal what led up to that moment." },
+            { time: "0:18-0:30", beat: "Watch-Contract", line: "Promise the decisive resolution at the climax." }
           ],
           Y9_question_and_contract: [
-            { time: "0:00-0:08", beat: "Exact Question + Fast Answer", line: `"Does ${topic} actually hold retention? Short answer: yes.. when the first 30 seconds match the title."` },
-            { time: "0:08-0:20", beat: "Open Deeper Loop", line: `"But the part most creators miss is what happens right after viewer click two."` },
-            { time: "0:20-0:30", beat: "Bonus Contract + Pivot", line: `"Stick around.. at the end I'll show the exact checklist I use before every upload."` }
+            { time: "0:00-0:08", beat: "Direct Question + Fast Answer", line: `Pose the viewer's exact question about ${topic} and answer immediately.` },
+            { time: "0:08-0:20", beat: "Open Deeper Loop", line: "Reveal the unexpected nuance behind that answer." },
+            { time: "0:20-0:30", beat: "Bonus Contract", line: "Bridge directly into Step 1 / Scene 1." }
           ]
         };
 
@@ -181,29 +178,34 @@
 
   function buildCommunityPost(args = {}) {
     const postType = String(args.post_type || "text").toLowerCase();
-    const topic = String(args.topic || "YouTube workflow").trim();
+    const topic = String(args.topic || "our latest video").trim();
     const metric = String(args.specific_fact || "").trim();
-    const goal = String(args.goal || "seed comments between uploads").trim();
+    const goal = String(args.goal || "engage subscribers between uploads").trim();
     const videoUrl = String(args.video_url || "").trim();
+    const customText = String(args.text || args.post_text || "").trim();
 
-    let draft = "";
+    let draft = customText;
     let pollOptions = [];
     if (postType === "poll") {
       pollOptions = Array.isArray(args.poll_options) && args.poll_options.length >= 2
-        ? args.poll_options.slice(0, 4).map((o) => String(o).trim())
+        ? args.poll_options.slice(0, 4).map((o) => String(o).trim()).filter(Boolean)
         : [
-            `Title & thumbnail CTR`,
-            `First 30-second retention hook`,
-            `Automated transcripts & SEO`,
-            `Posting consistency`
+            "Deep dive / full story",
+            "Quick 60-sec breakdown",
+            "Behind the scenes",
+            "Viewer Q&A"
           ];
-      draft = `Quick check for this week's breakdown on ${topic}: which bottleneck slows your channel down most right now?\n\nVote above, then drop your specific setup below so I can cover the top pick next.`;
-    } else if (postType === "image_teaser") {
-      draft = `${metric ? `${metric}. ` : ""}Here is a preview frame from the ${topic} breakdown I am finishing today.\n\nIf you want the full breakdown when it drops${videoUrl ? ` (${videoUrl})` : ""}, tell me the single step you want unpacked first.`;
-    } else if (postType === "question") {
-      draft = `If you had to fix just one thing about ${topic} before your next upload, what would you change first?\n\nI am building the next deep breakdown directly from your replies below.`;
-    } else {
-      draft = `${metric ? `${metric} on ${topic}. ` : `Testing a cleaner approach to ${topic} this week. `}The biggest shift came from cutting filler before the 0:30 mark${videoUrl ? `\n\nFull breakdown: ${videoUrl}` : ""}.\n\nWhat worked best in your last upload?`;
+      if (!draft) {
+        draft = `Quick poll on ${topic}: which angle should we cover next?\n\nVote above and tell us why in the comments.`;
+      }
+    } else if (!draft) {
+      if (postType === "image_teaser") {
+        draft = `${metric ? `${metric}\n\n` : ""}Sneak peek from "${topic}"${videoUrl ? ` — watch here: ${videoUrl}` : ""}.\n\nWhat caught your attention first?`;
+      } else if (postType === "question") {
+        draft = `Question for you about ${topic}:\n\nWhat is the one thing most people overlook here? Drop your thoughts below.`;
+      } else {
+        draft = `${metric ? `${metric}\n\n` : ""}New update on ${topic}${videoUrl ? `\n\nWatch the full video: ${videoUrl}` : ""}.\n\nLet us know your thoughts in the comments.`;
+      }
     }
 
     const scrubbed = scrubVoiceAndStyle(draft);
@@ -211,13 +213,12 @@
       success: true,
       post_type: postType,
       goal,
-      note: "YouTube has no public Community Tab write API; copy-paste this scrubbed draft in YouTube Studio -> Community.",
       copy_paste_post: scrubbed.cleaned_text,
       ...(pollOptions.length ? { poll_options: pollOptions } : {}),
       voice_check: { clean_score: scrubbed.clean_score, issues: scrubbed.issues },
       ...(args.include_image_prompt
         ? {
-            paired_image_prompt: `Clean editorial teaser still for YouTube Community Tab square 1:1 graphic showing "${topic}", bold high-contrast focal object, obsidian studio backdrop, zero watermarks.`
+            paired_image_prompt: `Clean editorial YouTube Community Tab square 1:1 visual for "${topic}", clear focal subject, natural contrast, zero watermarks or messy text.`
           }
         : {})
     };

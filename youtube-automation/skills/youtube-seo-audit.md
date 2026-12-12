@@ -22,7 +22,7 @@ description: "Channel Audit, Competitor Pattern Extraction, CV Thumbnail Scoring
 
 ## 2. Weighted Channel Audit Framework (100-Point Health Score)
 
-- **Retention & Watch Time (25% — Studio CSV required)**: APV median (`>=55%` excellent, `45-55%` good, `<35%` suppressed), `0:30` intro retention (`>=70%`), retention cliffs (`>10%` drop in `<5s`). Never guess Tier 1 numbers without a Studio Analytics CSV export.
+- **Retention & Watch Time (25% — Live Studio via `yt_analytics` or Studio CSV)**: APV median (`>=55%` excellent, `45-55%` good, `<35%` suppressed), `0:30` intro retention (`>=70%`), retention cliffs (`>10%` drop in `<5s`). Never guess Tier 1 numbers without reading live Studio data (`yt_analytics`) or a Studio Analytics CSV export.
 - **Video Metadata Quality (18%)**: Browse vs Search surface titles (`<=70` chars), above-fold 150-char keyword hook, `8-15` Knowledge Graph entities, `0:00` Key Moments chapters (`>=3`), manual `.srt` captions, tags `<500` chars.
 - **Thumbnails & CTR (15%)**: `120x68` mobile legibility hard gate, luminance contrast `stddev >= 40`, `<= 4` words complementary to title, CLIP SERP avg cosine `< 0.55` pattern-break.
 - **Topical Authority (12%)**: Topic concentration across last 25 uploads (flag niche drift).

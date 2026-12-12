@@ -1,6 +1,6 @@
 ---
 name: youtube-thumbnail-design
-description: "Human Creator & Documentary YouTube Thumbnail Art-Direction System: genuine 35mm photography & Vox/editorial collage prompting (zero AI-slop, zero fake UI dashboards, zero Canva promo pills), clean_artwork + local DIN/Impact/Baloo 2 <2MB typography compositor (scripts/render_thumbnail.py), 0.3s mobile feed legibility checks (scripts/analyze_thumbnail.py), and Google Flow Standard Mode A/B workflows."
+description: "Human Creator & Documentary YouTube Thumbnail Art-Direction System: genuine 35mm photography & Vox/editorial collage prompting (zero AI-slop, zero fake UI dashboards, zero Canva promo pills), clean_artwork + local DIN/Impact/Baloo 2 <2MB typography compositor (scripts/render_thumbnail.py), 0.3s mobile feed legibility checks (scripts/analyze_thumbnail.py), and DeepX Google Flow v1.2.9 (Standard & Agent Mode) A/B workflows."
 ---
 
 # YouTube Thumbnail Art-Direction & Packaging System
@@ -106,7 +106,6 @@ When rendering text inside Flow directly (e.g. A/B concept exploration):
 
 ---
 
-## 5. Prompt Library Access (`yt_meigen_*`, Prompting Only)
-- Search `1,309` reference compositions: `yt_meigen_library_search { "query": "documentary portrait", "sort": "likes", "limit": 20 }`
-- Generate batches cleanly with `text_mode: "clean_artwork"` (`no_text: true`) or `minimal_text`: `yt_meigen_generate_library { "category": "youtube_thumbnail", "style_mode": "realistic", "offset": 0, "count": 20 }`
-- **Rule**: Keep generation strictly on **DeepX Google Flow Standard Mode** (`generation_mode: "standard"`). Never call external `meigen` media generation tools.
+## 5. Prompt Engineering & DeepX Execution Rules
+- Use `yt_thumbnail_prompt` and `yt_thumbnail_ab_prompts` for structured editorial/35mm prompts or A/B variations (`ab_count: 2–4`).
+- Render assets through **DeepX Google Flow v1.2.9** (`deepx_yt_generate_thumbnail` / `deepx_generate` in `standard` or `agent` mode with quota fallback) or local `scripts/render_thumbnail.py` (`--gradient` or `--video`). Never call external `meigen` media generation tools.

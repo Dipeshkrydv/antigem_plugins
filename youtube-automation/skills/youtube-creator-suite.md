@@ -36,7 +36,9 @@ description: "Creator Packaging, Y1-Y11 Title & Hook Formulas, AI-Slop Voice Scr
 
 | Tool | Use Case |
 |---|---|
-| `yt_community_post` | Draft scrubbed text updates, 2–4 option polls, image-teaser captions, or audience questions (returns copy-paste block + optional teaser image prompt). |
+| `yt_community_post` | Draft scrubbed text updates, 2–4 option polls, image-teaser captions, or audience questions, AND optionally publish directly to YouTube Studio (`publish: true`, optional `image_path` / `dry_run`). |
+| `yt_comments` | List live published or held-for-review comments directly in Studio and reply, heart, approve, hide, or remove in channel voice. |
+| `yt_analytics` | Read live YouTube Studio analytics (views, watch time, subscriber delta, top content, trends) across 7d–lifetime. |
 | `yt_repurpose_to_youtube` | Strip off-platform artifacts (`link in bio`, `1/`, `@handles`) from blogs, X threads, LinkedIn posts, or newsletters into a native Video brief, Short script, or Community Post. |
-| `yt_content_plan` | Build a sustainable 7-day YouTube plan pre-pairing Long-Form slots, Shorts funnel hooks, and off-day Community posts with CTR/Retention/Subscribes balance. |
-| `yt_audience_insights` | Cluster recurring questions (next-video ideas), find repeat Superfans, flag prompt-injection comment strings safely, and rank comments to reply/pin (commenters only; likers stay private on YouTube). |
+| `yt_content_plan` | Build a sustainable 7-day YouTube plan pre-pairing Long-Form slots, Shorts funnel hooks, and off-day Community posts with CTR/Retention/Subscribes balance (pair with `yt_list_videos { include_schedule_slots: true }` to avoid schedule collisions). |
+| `yt_audience_insights` | Cluster recurring questions (next-video ideas), find repeat Superfans, flag prompt-injection comment strings safely, and rank comments to reply/pin. |

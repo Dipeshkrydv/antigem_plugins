@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.4.0), and YouTube Automation (v2.0.4).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.4.0), and YouTube Automation (v3.2.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -137,8 +137,8 @@
       "name": "youtube-automation",
       "source": "./youtube-automation",
       "displayName": "YouTube Automation",
-      "description": "Production YouTube Automation & Master SEO Engine (v2.0.4): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.9.",
-      "version": "2.0.4",
+      "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.0): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, instant sibling .srt/script reuse -> DeepX v1.2.9.",
+      "version": "3.2.0",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {
@@ -149,6 +149,10 @@
         "youtube",
         "youtube-studio",
         "youtube-automation",
+        "youtube-channel-setup",
+        "youtube-analytics",
+        "youtube-comments",
+        "community-posts",
         "video-seo",
         "whisper-transcript",
         "subtitles",
@@ -158,7 +162,7 @@
         "shorts",
         "scheduler"
       ],
-      "toolCount": 50
+      "toolCount": 56
     }
   ]
 }

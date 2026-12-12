@@ -1,8 +1,8 @@
 {
   "name": "youtube-automation",
   "displayName": "YouTube Automation",
-  "version": "2.0.4",
-  "description": "Production YouTube Automation & Master SEO Engine (v2.0.4): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.9.",
+  "version": "3.2.0",
+  "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.0): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse -> DeepX v1.2.9.",
   "logo": "assets/logo.png",
   "author": {
     "name": "Dipesh Kr Yadav",
@@ -12,7 +12,11 @@
     "youtube",
     "youtube-studio",
     "youtube-automation",
+    "youtube-channel-setup",
     "youtube-seo",
+    "youtube-analytics",
+    "youtube-comments",
+    "community-posts",
     "whisper-transcript",
     "subtitles",
     "thumbnails",
@@ -21,12 +25,12 @@
     "google-flow"
   ],
   "suggestedPrompts": [
-    "Analyze this video, generate its Whisper transcript & full YouTube SEO, create A/B Flow thumbnails in Standard Mode, and upload it to YouTube Studio",
-    "Generate MeiGen-Blueprint 16:9 A/B thumbnail prompts (prompting only) and render with Google Flow Standard Mode",
-    "Batch upload and schedule my videos in YouTube Studio with custom thumbnails"
+    "Inspect or create my YouTube channel, configure its About description, keywords, and upload defaults, then build playlists",
+    "Check my YouTube channel analytics and recent videos, then suggest this week's Shorts & long-form schedule",
+    "Inspect this video/Short, package natural SEO without over-tagging, wait for Studio processing & checks, and publish"
   ],
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "repository": "https://github.com/Dipeshkrydv/antigem_plugins",
   "license": "MIT",
-  "toolCount": 50
+  "toolCount": 56
 }

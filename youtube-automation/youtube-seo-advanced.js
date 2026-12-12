@@ -1,7 +1,7 @@
 /**
  * Advanced YouTube Recommender SEO, Real-Time YouTube Suggest Keyword Engine,
  * Live YouTube Competitor & Channel Gap Analyzer, Viral Browse/Search Title Matrix,
- * 60s Hook + Last-30s CTR Retention Blueprint & Key Moments JSON-LD Generator (v2.0.0)
+ * 60s Hook + Last-30s CTR Retention Blueprint & Key Moments JSON-LD Generator (v3.2.0)
  *
  * Loaded via importScripts("youtube-seo-advanced.js") inside worker.js.
  */
@@ -96,16 +96,17 @@
     return out;
   }
 
-  function compactSubject(raw, maxLen = 30) {
+  const SUGGEST_CACHE = new Map();
+  const COMP_CACHE = new Map();
+  const RESEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+
+  function compactSubject(raw, maxLen = 34) {
     const cleaned = String(raw || "")
       .replace(/https?:\/\/\S+/g, " ")
       .replace(/[^\w\s\u0900-\u097F$₹+-]/g, " ")
-      .replace(/\b(complete|full|step by step|tutorial|guide|how to|automate|automated|making|make|create|creating|viral|free|best|2025|2026)\b/gi, " ")
-      // Device/location phrases are added by title templates themselves, so drop them from the subject
-      .replace(/\b(on|using|with|from)\s+(an?\s+)?(android|mobile|smart)?\s*(phone|android|mobile)\b/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
-    const base = stripTrailingSmall(cleaned || String(raw || "AI Workflow").trim());
+    const base = stripTrailingSmall(cleaned || String(raw || "Video Topic").trim());
     if (base.length <= maxLen) return toTitlePhrase(base);
     const cut = base.slice(0, maxLen).replace(/\s+\S*$/, "").trim() || base.slice(0, maxLen).trim();
     return toTitlePhrase(stripTrailingSmall(cut));
@@ -123,7 +124,6 @@
       cut = cut.replace(/\s+\S*$/, "").trim();
     }
     cut = cut.replace(/[\s:|,\-–—(]+$/g, "").trim();
-    // Close unmatched opening parenthesis if present
     if ((cut.match(/\(/g) || []).length > (cut.match(/\)/g) || []).length) {
       cut = cut.replace(/\([^)]*$/, "").trim();
     }
@@ -131,12 +131,20 @@
     return `${cut}${suffix}`.trim();
   }
 
+  function hasDevanagari(text = "") {
+    return /[\u0900-\u097F]/.test(String(text || ""));
+  }
+
+  function hasPersoArabic(text = "") {
+    return /[\u0600-\u06FF]/.test(String(text || ""));
+  }
+
   function detectHindiContext(text = "", lang = "") {
     const l = String(lang || "").toLowerCase();
-    if (/^(hi|hindi|hinglish|ur|urdu)/.test(l)) return true;
+    if (/^(hi|hindi|hinglish)/.test(l)) return true;
     const s = String(text || "");
-    if (/[\u0900-\u097F]/.test(s)) return true;
-    return /\b(kaise|banaye|banaen|bina|kya|hai|mein|aapko|phone se|mobile se|karo|seekhe|hindi|hinglish)\b/i.test(s);
+    if (hasDevanagari(s)) return true;
+    return /\b(kaise|banaye|banaen|bina|kya|hai|hain|mein|aapko|karo|seekhe|kahani|kismat|zindagi|hindi|hinglish)\b/i.test(s);
   }
 
   function extractCoreSeeds(topic, transcriptText = "", language = "") {
@@ -144,9 +152,7 @@
     const isHindi = detectHindiContext(`${raw} ${transcriptText}`, language);
     const seedNoise = new Set([
       ...STOP_WORDS,
-      "automate", "automated", "viral", "free", "crazy", "insane", "secret", "ultimate",
-      "easy", "easiest", "amazing", "fast", "actually", "build", "built", "turn", "turned",
-      "running", "run", "my", "no", "zero", "100", "step", "steps", "setup", "proof", "live"
+      "video", "shorts", "short", "part", "episode", "story", "full"
     ]);
     const words = raw
       .toLowerCase()
@@ -160,45 +166,32 @@
       if (clean.length >= 3 && clean.length <= 48 && !seeds.includes(clean)) seeds.push(clean);
     };
 
-    const ctx = `${raw} ${transcriptText.slice(0, 2000)}`.toLowerCase();
-    const isMobile = /\b(android|phone|mobile|termux|antigem|apk|no laptop|bina laptop)\b/.test(ctx);
-    const isFree = /\b(free|\$0|₹0|zero cost|without paid|no subscription|मुफ्त|फ्री)\b/.test(ctx);
-
-    // 1. High-signal domain & entity seeds FIRST (proven real-time YouTube Suggest roots)
-    if (/\b(roblox|blocky|in this town)\b/.test(ctx)) {
-      addSeed("in this town roblox ai");
-      addSeed("roblox ai video");
-    }
-    if (/\b(google flow|omni[\s-]*flash|veo)\b/.test(ctx)) {
-      addSeed("google flow ai video generator");
-      if (/\bomni[\s-]*flash\b/.test(ctx)) addSeed("google flow omni flash");
-    }
-    if (/\b(google ai studio|ai studio)\b/.test(ctx) && /\b(voice|tts|speech|audio|voiceover)\b/.test(ctx)) {
-      addSeed(isHindi ? "google ai studio voice generator hindi" : "google ai studio voice generator");
-    }
-    if (/\b(claude code|opencode|antigravity)\b/.test(ctx) && isMobile) {
-      addSeed("claude code on android phone");
-    }
-    if (/\b(gemma|offline ai|on[\s-]*device|litert)\b/.test(ctx) && isMobile) {
-      addSeed("gemma 4 on android");
-    }
-    if (isMobile && /\b(youtube|automation|video|shorts)\b/.test(ctx)) {
-      addSeed("youtube automation with android phone");
-      if (isHindi) addSeed("mobile se ai video kaise banaye");
-      else addSeed("ai video generator android");
-    }
-
-    // 2. Clean noun-based topic seeds (without action/hype fluff words)
-    const core2 = words.slice(0, 2).join(" ");
+    if (raw.length >= 3 && raw.length <= 44) addSeed(raw);
+    const core4 = words.slice(0, 4).join(" ");
     const core3 = words.slice(0, 3).join(" ");
-    if (core3) addSeed(core3);
+    const core2 = words.slice(0, 2).join(" ");
+    if (core4) addSeed(core4);
+    if (core3 && core3 !== core4) addSeed(core3);
     if (core2 && core2 !== core3) addSeed(core2);
-    if (core2 && isMobile) addSeed(`${core2} android`);
-    if (core2 && isFree) addSeed(`${core2} free`);
-    if (core2 && isHindi) addSeed(`${core2} kaise banaye`);
-    if (raw.length <= 36) addSeed(raw);
 
-    return seeds.slice(0, 8);
+    if (core2 && isHindi && !/hindi|hinglish|हिंदी/i.test(raw)) {
+      addSeed(hasDevanagari(core2) ? core2 : `${core2} hindi`);
+    }
+
+    // Extract top domain nouns from transcript if topic was brief
+    if (seeds.length < 3 && transcriptText) {
+      const tWords = transcriptText
+        .toLowerCase()
+        .replace(/[^a-z0-9\u0900-\u097F\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+      const freq = new Map();
+      for (const w of tWords) freq.set(w, (freq.get(w) || 0) + 1);
+      const top2 = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => w);
+      if (top2.length >= 2) addSeed(top2.slice(0, 2).join(" "));
+    }
+
+    return seeds.slice(0, 6);
   }
 
   // Regional-language variants that should never leak into tags unless the creator targets that language
@@ -320,11 +313,18 @@
     const lang = String(args.language || args.hl || "en").toLowerCase();
     const hl = /^hi/.test(lang) ? "hi" : "en";
     const expandAz = args.expand_az !== false && args.expand_alphabet !== false;
-    const maxPrefixes = Math.max(0, Math.min(26, Number(args.max_prefixes ?? (expandAz ? 8 : 0))));
+    const maxPrefixes = Math.max(0, Math.min(26, Number(args.max_prefixes ?? (expandAz ? 6 : 0))));
     const prefixes = Array.isArray(args.prefixes) && args.prefixes.length
       ? args.prefixes.slice(0, 26)
       : (maxPrefixes > 10 ? "abcdefghijklmnopqrstuvwxyz".split("").slice(0, maxPrefixes) : DEFAULT_AZ_PREFIXES.slice(0, maxPrefixes));
     const limit = Math.max(10, Math.min(150, Number(args.limit) || 40));
+    const timeoutMs = Math.max(800, Math.min(6000, Number(args.timeout_ms) || 2600));
+
+    const cacheKey = `${rawSeed.toLowerCase()}|${geo}|${hl}|${expandAz ? maxPrefixes : 0}|${limit}`;
+    const cached = SUGGEST_CACHE.get(cacheKey);
+    if (!args.refresh && cached && (Date.now() - cached.ts) < RESEARCH_CACHE_TTL_MS) {
+      return { ...cached.data, cached: true };
+    }
 
     const coreSeeds = Array.isArray(args.extra_seeds) && args.extra_seeds.length
       ? [rawSeed, ...args.extra_seeds].slice(0, 6)
@@ -335,13 +335,12 @@
       rawSeed,
       ...coreSeeds,
       ...(expandAz ? prefixes.map((p) => `${primarySeed} ${p}`) : [])
-    ])].slice(0, 20);
+    ])].slice(0, 14);
 
-    const batches = await Promise.all(queries.map((q) => fetchYouTubeSuggest(q, { hl, gl: geo, timeoutMs: 4200 })));
+    const batches = await Promise.all(queries.map((q) => fetchYouTubeSuggest(q, { hl, gl: geo, timeoutMs })));
 
-    // If regional Hindi/Hinglish detected, also run English geo=IN suggest on primary seeds
     if (hl === "hi") {
-      const enBatches = await Promise.all(coreSeeds.slice(0, 3).map((q) => fetchYouTubeSuggest(q, { hl: "en", gl: geo, timeoutMs: 3500 })));
+      const enBatches = await Promise.all(coreSeeds.slice(0, 2).map((q) => fetchYouTubeSuggest(q, { hl: "en", gl: geo, timeoutMs: Math.min(2200, timeoutMs) })));
       batches.push(...enBatches);
     }
 
@@ -363,15 +362,11 @@
 
     const source = kwMap.size > 0 ? "youtube_suggest_api" : "offline_seed_fallback";
     if (kwMap.size === 0) {
-      const fallbacks = [
-        `${primarySeed}`, `how to ${primarySeed}`, `${primarySeed} tutorial`, `${primarySeed} free`,
-        `${primarySeed} 2026`, `best ${primarySeed} tools`, `${primarySeed} android`, `${primarySeed} for beginners`
-      ];
-      fallbacks.forEach((kw, idx) => kwMap.set(kw.toLowerCase(), { kw, best_rank: idx + 1, hits: 1 }));
+      [primarySeed, `${primarySeed} story`, `${primarySeed} explained`, `${primarySeed} guide`].forEach((kw, idx) =>
+        kwMap.set(kw.toLowerCase(), { kw, best_rank: idx + 1, hits: 1 })
+      );
     }
 
-    // Relevance to the MAIN topic decides ranking, so a side tool (e.g. a voice generator)
-    // never outranks the real subject of the video.
     const tokens = topicTokens(rawSeed);
     const scored = [...kwMap.values()]
       .filter((entry) => !isForeignRegionalVariant(entry.kw, lang))
@@ -383,19 +378,21 @@
       .sort((a, b) => b.rank_score - a.rank_score)
       .slice(0, limit);
 
-    return {
+    const payload = {
       success: true,
       seed: rawSeed,
       expanded_seeds: coreSeeds,
       geo,
       language: hl,
       source,
-      note: "Uses live YouTube Suggest API position/recurrence as real-time demand proxy; never fabricates monthly search volume.",
+      note: "Live YouTube Suggest API position/recurrence proxy; refine final titles to match channel voice.",
       total_candidates: kwMap.size,
       keywords: scored,
       topic_clusters: buildTopicClusters(primarySeed, scored),
       surface_reference: SURFACE_OBJECTIVES
     };
+    SUGGEST_CACHE.set(cacheKey, { ts: Date.now(), data: payload });
+    return payload;
   }
 
   // =========================================================================
@@ -599,15 +596,19 @@
     const lang = String(args.language || args.hl || "en").toLowerCase();
     const hl = /^hi/.test(lang) ? "hi" : "en";
     const limit = Math.max(5, Math.min(15, Number(args.limit) || 10));
+    const chRef = String(args.channel_handle || args.channel_url || "").trim();
 
-    // Always query YouTube HTML with hl=en so viewCountText uses ASCII K/M/B digits reliably,
-    // while keeping gl=geo so India/regional search ranking order matches the target audience.
+    const cacheKey = `${query.toLowerCase()}|${geo}|${hl}|${limit}|${chRef}`;
+    const cached = COMP_CACHE.get(cacheKey);
+    if (!args.refresh && cached && (Date.now() - cached.ts) < RESEARCH_CACHE_TTL_MS) {
+      return { ...cached.data, cached: true };
+    }
+
     const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=${encodeURIComponent(geo)}`;
+    const timeoutMs = Math.max(2000, Math.min(9000, Number(args.timeout_ms) || 5500));
     const [html, channelAudit] = await Promise.all([
-      fetchYouTubeHtml(searchUrl, Number(args.timeout_ms) || 8500),
-      args.channel_handle || args.channel_url
-        ? fetchPublicChannelAudit(args.channel_handle || args.channel_url, 7500)
-        : Promise.resolve(null)
+      fetchYouTubeHtml(searchUrl, timeoutMs),
+      chRef ? fetchPublicChannelAudit(chRef, Math.min(5500, timeoutMs)) : Promise.resolve(null)
     ]);
 
     const data = extractYtInitialData(html);
@@ -627,33 +628,41 @@
     const maxViews = viewsArr.length ? viewsArr[viewsArr.length - 1] : null;
     const avgTitleLen = titles.length ? Math.round(titles.reduce((a, t) => a + t.length, 0) / titles.length) : 0;
 
+    // Universal, niche-neutral packaging pattern audit across actual ranking competitors
     const patternTests = [
-      { name: "Free / $0 Hook", rx: /\b(free|\$0|₹0|zero cost)\b/i },
-      { name: "Mobile / Android / No PC", rx: /\b(android|phone|mobile|no laptop|no pc)\b/i },
-      { name: "Autopilot / 1-Click / Automated", rx: /\b(autopilot|1[\s-]*click|automated|automation|zero editing)\b/i },
-      { name: "Specific Number / Proof", rx: /\b\d+[kKmM+]?\b/ },
-      { name: "Year Freshness (2026)", rx: /\b202[567]\b/ },
-      { name: "Hindi / Hinglish", rx: /[\u0900-\u097F]|\b(hindi|hinglish|kaise banaye)\b/i }
+      { name: "Question / Curiosity Hook (?)", rx: /\?|\b(why|how|what|kyu|kaise|kya|क्यों|कैसे|क्या)\b/i },
+      { name: "Specific Number / Timeframe / Stat", rx: /\b\d+[kKmMbB+%]?\b/ },
+      { name: "Bracket / Pipe Context Tag", rx: /[|()[\]]/ },
+      { name: "Short Mobile-Safe Title (<=58 chars)", fn: (t) => t.length <= 58 },
+      { name: "Emotional / Stakes / Contrast Framing", rx: /\b(mistake|never|truth|secret|lost|saved|warning|stop|real|actually|गलती|सच|क़िस्मत|कहानी)\b/i },
+      { name: "Shorts Format", fn: (_t, item) => Boolean(item && item.is_short) }
     ];
     const recurringPatterns = patternTests.map((p) => ({
       pattern: p.name,
-      competitor_hits: titles.filter((t) => p.rx.test(t)).length,
-      total: titles.length
+      competitor_hits: competitors.filter((c) => (p.fn ? p.fn(c.title, c) : p.rx.test(c.title))).length,
+      total: competitors.length
     }));
 
     const contentGaps = [];
-    const mobileHits = recurringPatterns.find((p) => p.pattern.includes("Mobile"))?.competitor_hits || 0;
-    const freeHits = recurringPatterns.find((p) => p.pattern.includes("Free"))?.competitor_hits || 0;
-    const hindiHits = recurringPatterns.find((p) => p.pattern.includes("Hindi"))?.competitor_hits || 0;
-    if (titles.length && mobileHits <= 1) contentGaps.push("Phone-only / Android No-Laptop angle is wide open among top ranking competitors.");
-    if (titles.length && freeHits <= 2) contentGaps.push("$0 / Free zero-subscription contrast can steal Browse clicks from paid-tool tutorials.");
-    if (titles.length && hindiHits === 0) contentGaps.push("Hindi / Hinglish creator coverage is missing in the top search results — strong regional gap.");
-    if (avgTitleLen > 64) contentGaps.push(`Top competitors average ${avgTitleLen} chars (truncated on mobile); a punchy <=58-char title wins mobile Browse CTR.`);
+    const questionHits = recurringPatterns.find((p) => p.pattern.includes("Question"))?.competitor_hits || 0;
+    const shortTitleHits = recurringPatterns.find((p) => p.pattern.includes("Mobile-Safe"))?.competitor_hits || 0;
+    const numberHits = recurringPatterns.find((p) => p.pattern.includes("Number"))?.competitor_hits || 0;
+    if (titles.length && avgTitleLen > 62) {
+      contentGaps.push(`Top results average ${avgTitleLen} chars (truncated on mobile feeds); keeping your hook <= 58 chars improves full readability.`);
+    } else if (titles.length && shortTitleHits <= Math.floor(titles.length * 0.3)) {
+      contentGaps.push("Most competitors pack long keyword titles; a tighter curiosity-led title stands out in Browse feeds.");
+    }
+    if (titles.length && questionHits === 0) {
+      contentGaps.push("None of the top results open with an unresolved question or curiosity gap — opportunity for a Browse hook.");
+    }
+    if (titles.length && numberHits <= 1) {
+      contentGaps.push("Few ranking titles anchor on a concrete number, duration, or turning point.");
+    }
 
     const topOutliers = [...competitors].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
     const competitorKeywords = extractCompetitorNgrams(titles, 14);
 
-    return {
+    const payload = {
       success: true,
       query,
       geo,
@@ -673,35 +682,28 @@
       content_gaps: contentGaps,
       ...(channelAudit ? { channel_comparison: channelAudit } : {})
     };
+    COMP_CACHE.set(cacheKey, { ts: Date.now(), data: payload });
+    return payload;
   }
 
   // =========================================================================
-  // High-CTR Viral Browse + Search Title Engine (Mobile-Safe <= 60 chars)
+  // Niche-Neutral Packaging Structures (Mobile-Safe <= 60 chars)
   // =========================================================================
 
   function buildSurfaceTitles({
     topic,
     primaryKeyword = "",
     liveKeywords = [],
-    competitorData = null,
     transcriptText = "",
     isShort = false,
-    language = "",
-    powerWords = ["Autopilot"]
+    language = ""
   }) {
-    // Subject ALWAYS comes from the main topic; the search keyword only drives the Search-surface titles.
-    const subj = compactSubject(topic || primaryKeyword || "AI Workflow", isShort ? 26 : 32);
+    const subj = compactSubject(topic || primaryKeyword || "This Moment", isShort ? 34 : 38);
     const fullKw = toTitlePhrase(String(primaryKeyword || liveKeywords[0] || subj).trim());
     const tokens = topicTokens(topic);
     const relevantLive = (liveKeywords || []).filter((k) => keywordRelevance(k, tokens) >= 0.5 && k.length <= 54);
-    const ctx = `${topic || ""} ${transcriptText || ""}`.toLowerCase();
-    const isPhone = /\b(android|phone|mobile|antigem|no laptop|bina laptop)\b/.test(ctx);
-    const isFree = /\b(free|\$0|₹0|zero cost|no subscription|without paid)\b/.test(ctx);
     const isHindi = detectHindiContext(`${topic || ""} ${transcriptText || ""}`, language);
-    // Only use a views claim when it's a clean, believable round figure (1M+); "929K-Style" reads as noise.
-    const maxViewsStr = competitorData && competitorData.metrics && competitorData.metrics.max_views >= 1e6
-      ? `${Math.floor(competitorData.metrics.max_views / 1e6)}M`
-      : "";
+    const hasDeva = hasDevanagari(`${topic || ""} ${transcriptText || ""}`);
 
     const pairThumb = (title, fallbackHook) => {
       const tWords = new Set(String(title).toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter((w) => w.length > 2));
@@ -710,92 +712,76 @@
     };
 
     if (isShort) {
-      const shorts = [
-        { id: "A", title: fitTitleClean(isPhone ? `My Phone Auto-Built ${subj} ($0) #Shorts` : `Zero Editing: ${subj} on Autopilot #Shorts`, 58), surface: "Shorts", hook_type: "Disbelief", thumb: "ZERO EFFORT" },
-        { id: "B", title: fitTitleClean(`Stop Doing ${subj} Manually! #Shorts`, 58), surface: "Shorts", hook_type: "Contrarian", thumb: "AUTO PILOT" },
-        { id: "C", title: fitTitleClean(isFree ? `${subj} for $0 (Live Proof) #Shorts` : `${subj} in 30 Seconds #Shorts`, 58), surface: "Browse", hook_type: "Proof", thumb: "LIVE PROOF" }
-      ];
+      const shorts = isHindi
+        ? [
+            { id: "A", title: fitTitleClean(hasDeva ? `${subj} — आख़िरी मोड़ मिस न करें #Shorts` : `${subj} — End Miss Mat Karna #Shorts`, 58), surface: "Shorts", hook_type: "Story / Tension", thumb: "" },
+            { id: "B", title: fitTitleClean(hasDeva ? `${subj} | वह एक फैसला और सब बदल गया #Shorts` : `${subj}: Ek Faisla Jo Sab Badal De #Shorts`, 58), surface: "Shorts", hook_type: "Payoff Loop", thumb: "" },
+            { id: "C", title: fitTitleClean(`${subj} #Shorts`, 58), surface: "Browse", hook_type: "Clean Minimal", thumb: "" }
+          ]
+        : [
+            { id: "A", title: fitTitleClean(`${subj} — Wait for the Twist #Shorts`, 58), surface: "Shorts", hook_type: "Open Loop", thumb: "" },
+            { id: "B", title: fitTitleClean(`${subj} (The Turning Point) #Shorts`, 58), surface: "Browse", hook_type: "Curiosity", thumb: "" },
+            { id: "C", title: fitTitleClean(`${subj} #Shorts`, 58), surface: "Search", hook_type: "Direct", thumb: "" }
+          ];
       return shorts.map((v) => ({
         id: v.id,
         title: v.title,
         surface: v.surface,
         hook_type: v.hook_type,
-        complementary_thumb: pairThumb(v.title, v.thumb),
+        complementary_thumb: v.thumb || undefined,
         chars: v.title.length,
         keyword_pos: Math.max(0, v.title.toLowerCase().indexOf(subj.toLowerCase())),
         mobile_safe: v.title.length <= 58
       }));
     }
 
-    const candidates = [
-      {
-        id: "A",
-        title: isPhone
-          ? fitTitleClean(`0 Editing! My Phone Auto-Built ${subj}${isFree ? " ($0)" : "!"}`, 60)
-          : fitTitleClean(`I Automated ${subj} From Scratch${isFree ? " ($0 Proof)" : " (Live Proof)"}`, 60),
-        surface: "Browse",
-        hook_type: "Disbelief / Zero-Effort Proof",
-        thumb: isPhone ? "PHONE ONLY ($0)" : "FULL AUTOPILOT"
-      },
-      {
-        id: "B",
-        title: maxViewsStr && isPhone
-          ? fitTitleClean(`My Phone Built ${maxViewsStr}-View Style ${subj}${isFree ? " ($0)" : ""}`, 60)
-          : isPhone
-            ? fitTitleClean(`My Phone Now Makes ${subj} by Itself${isFree ? " ($0)" : ""}`, 60)
-            : fitTitleClean(`How I Turned ${subj} Into Full Autopilot${isFree ? " ($0)" : ""}`, 60),
-        surface: "Browse",
-        hook_type: "Factory Scale / Outcome",
-        thumb: maxViewsStr ? `${maxViewsStr} NICHE` : "ZERO TYPING"
-      },
-      {
-        id: "C",
-        title: isPhone && isFree
-          ? fitTitleClean(`No PC. No Paid Tools. ${subj} on Android!`, 60)
-          : fitTitleClean(`Stop Doing ${subj} the Hard Way (${isFree ? "$0 Fix" : "Real Fix"})`, 60),
-        surface: "Browse",
-        hook_type: "Competitor Contrast / Myth-Buster",
-        thumb: isFree ? "$100 ❌ vs $0 ✅" : "REAL WINNER"
-      },
-      {
-        id: "D",
-        title: fitTitleClean(
-          fullKw.length <= 44
-            ? `${fullKw} (${isPhone ? "Android" : "2026"}${isFree ? " FREE" : ""})`
-            : `${subj}: Full ${isPhone ? "Android " : ""}Workflow${isFree ? " ($0)" : ""}`,
-          60
-        ),
-        surface: "Mixed",
-        hook_type: "Browse + Exact Search Hybrid",
-        thumb: "LIVE DEMO"
-      },
-      {
-        id: "E",
-        title: fitTitleClean(
-          relevantLive[0]
-            ? `${toTitlePhrase(relevantLive[0])}${relevantLive[0].length <= 44 ? (isPhone ? " on Phone" : " (2026)") : ""}`
-            : `How to Make ${subj}${isPhone ? " on Phone" : ""} (${isFree ? "FREE" : "2026"})`,
-          60
-        ),
-        surface: "Search",
-        hook_type: "Exact Real-Time YouTube Suggest",
-        thumb: "STEP BY STEP"
-      },
-      {
-        id: "F",
-        title: isHindi
-          ? fitTitleClean(
-              isPhone
-                ? `Bina Laptop, Phone Ne Khud Banaya ${subj}!`
-                : `${subj} Kaise Banaye 100% Autopilot (FREE)`,
-              60
-            )
-          : fitTitleClean(`Watch ${isPhone ? "My Phone" : "AI"} Build ${subj} Live (${isFree ? "$0" : "No Edits"})`, 60),
-        surface: isHindi ? "Mixed" : "Browse",
-        hook_type: isHindi ? "Hinglish Mass-Viral Hook" : "Live Curiosity Proof",
-        thumb: isHindi ? "100% FREE" : "WATCH LIVE"
-      }
-    ];
+    const candidates = isHindi
+      ? [
+          {
+            id: "A",
+            title: fitTitleClean(hasDeva ? `${subj}: क्या हुआ जब सब कुछ बदल गया?` : `${subj} — Asli Kahani Aur Seekh`, 60),
+            surface: "Browse",
+            hook_type: "Curiosity / Narrative Hook",
+            thumb: "THE TURNING POINT"
+          },
+          {
+            id: "B",
+            title: fitTitleClean(hasDeva ? `${subj} की पूरी कहानी (सच्चा सबक)` : `${subj} Explained in Hindi`, 60),
+            surface: "Search",
+            hook_type: "Search Clarity",
+            thumb: "FULL STORY"
+          },
+          {
+            id: "C",
+            title: fitTitleClean(relevantLive[0] ? toTitlePhrase(relevantLive[0]) : `${subj}`, 60),
+            surface: "Mixed",
+            hook_type: "Suggest / Topic Anchor",
+            thumb: "WATCH THIS"
+          }
+        ]
+      : [
+          {
+            id: "A",
+            title: fitTitleClean(`Why ${subj} Matters More Than You Think`, 60),
+            surface: "Browse",
+            hook_type: "Curiosity Gap",
+            thumb: "LOOK CLOSER"
+          },
+          {
+            id: "B",
+            title: fitTitleClean(fullKw.length <= 56 ? fullKw : `${subj} Explained`, 60),
+            surface: "Search",
+            hook_type: "Exact Search Match",
+            thumb: "KEY LESSON"
+          },
+          {
+            id: "C",
+            title: fitTitleClean(relevantLive[0] ? toTitlePhrase(relevantLive[0]) : `The Real Story Behind ${subj}`, 60),
+            surface: "Mixed",
+            hook_type: "Browse + Search Hybrid",
+            thumb: "THE REAL REASON"
+          }
+        ];
 
     const seen = new Set();
     return candidates
@@ -820,38 +806,30 @@
       });
   }
 
-  function buildHookScript15s({ topic, primaryKeyword = "", isShort = false, competitorData = null }) {
-    const focus = compactSubject(primaryKeyword || topic || "this workflow", 32);
-    const maxViewsStr = competitorData && competitorData.metrics && competitorData.metrics.max_views >= 50000
-      ? formatCompactViews(competitorData.metrics.max_views)
-      : "";
+  function buildHookScript15s({ topic, primaryKeyword = "", isShort = false }) {
+    const focus = compactSubject(primaryKeyword || topic || "this story", 32);
     if (isShort) {
       return {
         format: "Shorts <1s Pattern-Interrupt + Loop",
         segments: [
-          { time: "0.0-1.0s", visual: `Finished ${focus} result filling frame immediately`, audio: `"Zero manual editing — watch ${focus} build this live."` },
-          { time: "1.0-22s", visual: "Fast 1.2s cuts showing each concrete step with visual proof", audio: "Show exact inputs, no filler intros." },
-          { time: "22-30s", visual: "Match cut back to frame 0", audio: `"...which loops straight back into the result you saw at second zero."` }
+          { time: "0.0-1.5s", visual: `Immediate visual tension around ${focus}`, audio: "Open directly on the conflict/hook — zero intro greeting." },
+          { time: "1.5-24s", visual: "Clean visual progression with clear on-screen pacing", audio: "Build stakes cleanly without filler." },
+          { time: "24s-end", visual: "Payoff reveal / loop cut", audio: "Deliver the emotional or informational twist cleanly." }
         ]
       };
     }
     return {
-      format: "60-Second Retention Hook + Last-30s CTR Bridge (0:30 >= 70% Target)",
+      format: "30-Second Retention Hook + End-Screen Bridge",
       anti_fluff_rules: [
-        "Open on the finished result in frame 0 (never start with APK download or 'welcome back')",
-        "Cut setup/loading screens 2x-3x speed so average percentage viewed stays >= 50%",
-        "Never say 'bye' before the End-Screen cards appear — bridge viewers directly into your next tutorial"
+        "Open in the first 3 seconds with the core tension or promise — no channel bumper or 'welcome back'.",
+        "Match the opening visual and first spoken sentence directly to the title & thumbnail promise.",
+        "Bridge smoothly into your next related video during the final 20s instead of saying 'bye'."
       ],
       segments: [
-        { time: "0:00-0:05", beat: "Instant Proof", visual_hook: `Full-screen playback of the final ${focus} output`, audio_hook: `"What you're watching right now was generated automatically with zero manual editing."` },
-        { time: "0:05-0:18", beat: "Stakes & Gap", line: maxViewsStr ? `"Videos in this exact niche are pulling ${maxViewsStr}+ views, yet almost every tutorial locks it behind paid desktop tools."` : `"Most setups fail or cost monthly fees because people skip the exact automation bridge."` },
-        { time: "0:18-0:40", beat: "3-Step Map", line: `"In the next few minutes, we set up the engine, connect the live workflow, and build the final result on camera."` },
-        { time: "0:40-1:00", beat: "Watch-Contract", line: `"Stay through the final output check — one setting at the end is what keeps quality sharp."` }
-      ],
-      last_30s_ctr_bridge: {
-        window: "Final 30 seconds",
-        rule: "Overlay End-Screen card during the last 20s while pointing verbally to the next logical setup or deep-dive tutorial to boost Channel Session Time."
-      }
+        { time: "0:00-0:05", beat: "Immediate Hook", note: `Confirm the viewer clicked the right video on ${focus}.` },
+        { time: "0:05-0:18", beat: "Stakes & Context", note: "Show why this matters or what is at risk." },
+        { time: "0:18-0:30", beat: "Watch-Contract", note: "Set up the payoff/resolution coming later in the video." }
+      ]
     };
   }
 
@@ -1061,6 +1039,8 @@
     NICHE_BENCHMARKS,
     compactSubject,
     fitTitleClean,
+    hasDevanagari,
+    hasPersoArabic,
     detectHindiContext,
     extractCoreSeeds,
     parseCompactNumber,

@@ -1,77 +1,59 @@
 ---
 name: youtube-automation
-description: "Production YouTube Automation & Master SEO Studio (v2.0.0): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Viral Browse/Search Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero comma-dump spam, Resources + Watch-Next + Chapters + FAQ), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + SPA Observer + Fast Copy-Paste Video Upload (<=40 MiB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall, and synced DeepX v1.2.6."
+description: "YouTube Social Media Manager & Studio Automation Engine (v3.2.0): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, Channel Brain profiles, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse & DeepX v1.2.9."
 ---
 
-# YouTube Automation Studio (v2.0.0)
+# YouTube Automation Studio (v3.2.0)
 
-This plugin automates the full YouTube upload pipeline **inside YouTube Studio (`studio.youtube.com`)** across both **PC Chrome Extension (`ChromeExtensionBrowser`)** and **Android WebView (`BrowserAPI`)** in AntiGem's browser, protected by the **Multi-Tier Deep AI Lock** (`chrome.antigem.automation` lock + serialized tab queue + persistent ledger + mobile-touch in-page border & `Pause AI / Resume AI / Unlock` dock + `beforeunload` close guard; skipped on Google sign-in pages) and the **Safe Auto-Upload Safety Governor**.
+Automates end-to-end YouTube channel creation, branding, SEO management, and publishing inside **YouTube Studio (`studio.youtube.com`)** across AntiGem's **PC Chrome Extension** and **Android WebView**, protected by a calm **Studio Guard** (bottom-docked by default, subtle border, preserving native Studio transitions so dialogs and chip inputs settle cleanly without mistakes) and the **Safe Auto-Upload Safety Governor**.
 
-## 0. Hard Rules
+## 0. Core Rules
 
-1. **Mandatory Step 1 Gate — `yt_status` (Detect Login → Check Channel Connected → Ask User)**:
-   - Call `yt_status` FIRST on EVERY YouTube task before analyzing, generating thumbnails, or uploading.
-   - **1A) Detect YouTube Login**: If `logged_in === false` (`LOGIN_REQUIRED`), tell the user (or use `ask_question` with `ask_user`) to sign in inside the open AntiGem browser tab and **STOP**.
-   - **1B) Check Channel Connected**: If `logged_in === true` AND `channel_connected === false` (`CHANNEL_NOT_CONNECTED`), tell the user no active YouTube channel is connected to their Google account, ask them via `ask_question` (`ask_user`) to create/connect a channel or switch accounts, and **STOP**.
-   - **1C) Ask User to Confirm Connected Channel**: When both `logged_in` and `channel_connected` are `true` (and `channel_confirmed === false`), present the detected channel **Name**, **Handle**, and **ID**, and **ASK the user via `ask_question`** (`ask_user`: continue with `<Channel Name>` vs switch to another YouTube channel) BEFORE continuing downstream steps. Once confirmed, call `yt_status { confirm_channel: true }` (or `yt_channels { refresh: true }` to switch).
-2. **Never use `browser_*` MCP tools** to click around YouTube Studio; use this plugin's `yt_*` tools (`yt_creative_autopilot`, `yt_connection_status`, `yt_lock_tab`, `yt_safety_settings`, `yt_recover_uploads`, `yt_publish`, `yt_publish_batch`, `yt_studio_inspect`).
-3. **Creative Quality & Video-Aware Details Law**:
-   - Never upload a video with forgotten Title, Description, Tags, Thumbnail, AI disclosure (`altered_content`), Kids setting (`made_for_kids`), Category, or Language!
-   - Always run `yt_creative_autopilot` (or `yt_inspect_media` + `yt_seo_from_transcript` + `yt_audit_seo`) first so title/description/tags (augmented with live YouTube Suggest keywords), zero-overlap MeiGen-Blueprint thumbnail prompts, Language, Category, Paid Promotion, Kids setting, and AI Altered-content inference are populated directly from the video context.
-   - If `yt_creative_autopilot` returns `needs_visual_topic: true` (silent video with generic filename), inspect `keyframes[0].path` visually with `read_file` and re-run with `topic` set to the true visual subject!
-   - `yt_publish` also auto-enriches missing metadata & infers permissions cleanly before the single-round `ask_user` confirmation (`auto_seo: true`), and Step 1 Studio verification blocks/retries if Title, Description, `<ytcp-chip>` Tags, Altered Content, Kids, or Thumbnail fail to stick in the DOM.
-   - **MeiGen Policy**: MeiGen is used **STRICTLY as a local design-prompt style engine** (`yt_thumbnail_prompt`, `yt_thumbnail_ab_prompts`, `yt_meigen_*`) — **NEVER** call external `meigen` generation tools. Render thumbnails only through DeepX Google Flow (`deepx_yt_generate_thumbnail` / `deepx_generate`). Any `>2 MB` DeepX PNG is auto-compressed `<1.85 MB` JPEG cleanly before upload (`auto_optimize_thumbnail: true`).
-4. **Deep AI Lock & PC/WebView Connection Rules**:
-   - Call `yt_connection_status { probe_tab: true }` to inspect detected runtime (`pc_chrome_extension` vs `android_webview`), lazy on-demand `LimitedSession` debugger capabilities, fast copy-paste transfer threshold (`40 MiB` mobile / `20 MiB` PC before falling back to native `antigem.uploadFiles` chooser), active Studio tabs, and lock ledger.
-   - Call `yt_lock_tab { action: "lock" | "unlock" | "pause" | "resume" | "dock" | "ensure" | "status", dock_position?: "top" | "bottom" }` to explicitly engage, reposition, pause, resume, or release the Deep AI Lock (native `chrome.antigem.automation` overlay + mobile-touch in-page border & `Pause AI / Resume AI / Unlock / ⇅` bar + `beforeunload` close guard). If the user clicks **Pause AI** on the tab, automation aborts cleanly with `USER_PAUSED_LOCK`.
-   - Uploads verify channel drift at every Studio step (`CHANNEL_DRIFT`), verify Step 1 DOM retention (Title, Description, `<ytcp-chip>` Tags, Thumbnail preview, Kids radio), and verify Step 4 Visibility right before `#done-button`.
-5. **Always analyze & transcribe before writing SEO** (when a local video file is given):
-   - Helper Python CLI scripts live at `~/extensions/youtube-automation/scripts/`.
-   - If you have shell access on the host, run:
-     ```sh
-     python3 ~/extensions/youtube-automation/scripts/analyze_video.py "<video_path>" --json
-     ```
-   - Or call `yt_creative_autopilot { video_path, analysis_json_path }` / `yt_inspect_media { video_path }`.
-6. **Safe Auto-Upload Safety Governor (`yt_safety_settings`, `yt_recover_uploads`)**:
-   - Safe defaults: `default_visibility: "PRIVATE"`, `duplicate_guard: true`, `max_uploads_per_day: 10`, `min_gap_minutes: 2`, `halt_on_checks_issue: true`, `strict_metadata_verify: true`, `require_channel_confirmation: true`.
-   - Always test/preview with `yt_publish { ..., dry_run: true }` first (zero Studio side effects).
-   - If interrupted by crash or worker reload, call `yt_recover_uploads` to inspect saved `video_id`/`video_url` checkpoints and resume edits via `yt_update_video`.
-7. **Single-Round Permission Preflight**:
-   Before uploading, present ALL missing choices together in **ONE** `ask_question` call:
-   - **Timing / Visibility**: Private (Recommended Safe) · Unlisted · Publish now (`PUBLIC`) · Schedule date & time · Save as Draft
-   - **Thumbnail**: Generate with DeepX (MeiGen-Blueprint prompt) · Provide image path · No custom thumbnail
-   - **Disclosures according to video**: `altered_content` (AI / synthetic media Yes/No) · `made_for_kids` (Kids Yes/No) · `paid_promotion`
-   - **SEO Approval**: Display the exact **Title**, **Tags**, **Category**, **Language**, **Description**, and **Subtitles (`.srt`)** for confirmation (`seo_approved: true`).
-8. **Proof Screenshot**: After `yt_publish` or `yt_publish_batch` finishes, display `show_user` (`![YouTube Proof](...)`) in your reply.
+0. **Fixed Upload Rulebook & Friendly User-Required Prompts**:
+   - Read **`youtube-upload-rules`** before any upload! Every upload must follow the 7-step rulebook (Channel Gate -> Channel Readiness -> Media/Caption Inspection -> Natural `5–10` Tag SEO -> Format-Correct Thumbnail -> Single-Round Confirmation -> Calm Form Entry + Full Processing/Checks Wait).
+   - Whenever any tool returns `needs_user_input: true`, **do not retry in a loop or display ugly raw errors** — simply tell the user clearly in plain language what is needed via `user_message` (and `ask_user` if included).
+
+1. **Channel Onboarding, Creation & Fixed SEO Architecture (`yt_status`, `yt_setup_channel`, `yt_playlists`, `yt_channel_profile`)**:
+   - Read **`youtube-channel-setup-seo`** before creating channels, updating branding/About descriptions, configuring Channel Keywords/Upload Defaults, or building Playlists.
+   - Call `yt_status` first (`logged_in`, `channel_connected`, `channel_confirmed`, `channel_profile`). If `channel_confirmed === true`, proceed directly; switch channels with `yt_channels { switch_to: "..." }`.
+   - Use **`yt_setup_channel`** to create a channel (`create_channel`), inspect live Customization + Branding media + **Feature Eligibility** (`inspect` — verify phone verification status for custom `16:9` thumbnails & `>15m` uploads), configure `/editing/profile` Name/`@handle`/About Description/Avatar (`avatar_path`)/Banner (`banner_path`)/Watermark (`watermark_path`) (`configure_customization`), or update Country / concise `8–12` Channel Keywords / Upload Defaults Basic + Advanced Category/Language/Comments (`configure_settings`). Use **`yt_playlists`** to create topical Series Playlists.
+   - Store recurring channel brand defaults in `yt_channel_profile`.
+2. **Never use `browser_*` MCP tools** for YouTube Studio; always use `yt_*` tools.
+3. **Anti-Over-Tagging & Natural SEO (`5–10` Focused Tags, Human Copy)**:
+   - `yt_inspect_media` and `scripts/analyze_video.py` automatically load sibling `*.srt`, `*.vtt`, `script.txt`, `aistudio_script.txt`, or `LINES.tsv` in `<1s` before falling back to Whisper (with Hindi Devanagari `small.pt` retry guard).
+   - Keep video tags focused (**`5–10` high-signal tags, `<= 260` chars**, never 20–30 stuffed filler words). Write natural human descriptions without robotic mid-sentence bullet chopping on story videos or Shorts.
+   - Render thumbnails ONLY via **DeepX Google Flow v1.2.9** (`standard` or `agent` mode) or local compositor `scripts/render_thumbnail.py` (`< 1.85 MB`); never call external MeiGen media generators.
+4. **Natural Pacing & Mandatory Processing Wait (`yt_publish`, `yt_check_processing`)**:
+   - **Calm, Mistake-Free Entry**: Studio forms pause naturally between inputs, verify full multi-line descriptions (head, middle, length), and insert `<ytcp-chip>` tags cleanly one-by-one without merging or duplicating chips (`replace_tags: true` clears noisy chips when updating).
+   - **Wait for Video Processing (`wait_for_processing: true`, `wait_for_checks: true`)**: Never finish right at `Uploading 100%`. Wait cleanly through **SD Processing** (`"SD complete"`) and **Checks** (`"Checks complete / No issues found"`) up to `processing_timeout_sec` (`240s` default); do NOT force `"Publish anyway"` unless explicitly requested (`publish_while_processing: true`).
+   - **YouTube Shorts**: Skip custom Web Studio thumbnails by default (`force_short_thumbnail: false`), omit chapters, and verify proofs on `/videos/short`.
+5. **Full Channel Management (`yt_list_videos`, `yt_analytics`, `yt_comments`, `yt_community_post`)**:
+   - Inspect combined `all` (Videos + Shorts) queue & `suggested_next_slots`, check live Analytics (`yt_analytics`), reply/moderate comments (`yt_comments`), and publish Community posts/polls (`yt_community_post { publish: true }`).
+6. **Studio Guard, Safety Governor & Single-Round Confirmation**:
+   - `default_visibility: "PRIVATE"`, `duplicate_guard: true`, `dry_run: true` preview support, `yt_recover_uploads` checkpoints, ONE `ask_question` card before `yt_publish`, and always show `show_user` proof screenshots cleanly.
 
 ---
 
 ## 1. End-to-End Autopilot Workflow
 
-1. **Step 1 Gate (`yt_status`)**: Detect YouTube login (`logged_in`) → check channel connected (`channel_connected`) → ask the user via `ask_question` (`ask_user`) to sign in, connect a channel, or confirm/switch the connected channel (`confirm_channel: true`).
-2. **Analyze + Transcribe**:
-   - Run `python3 scripts/analyze_video.py "<video_path>" --json` (creates `~/yt-analysis/<stem>_<hash>/analysis.json`, `subtitles.srt`, `transcript.txt`, and `frame_*.jpg`).
-3. **Transcript → Full SEO**:
-   - Call `yt_competitor_analysis { query, geo, language, channel_handle? }` + `yt_seo_from_transcript { analysis_json_path: "<analysis.json>", whatsapp_url?, github_url?, related_videos?, channel_handle? }` for live real-time Search + Competitor gap analysis, mobile-safe `<=60`-char Browse/Search titles, natural keyword-woven descriptions, and `<500`-char real-time tags.
-   - Call `yt_audit_seo { title, description, tags, is_short, has_thumbnail, has_subtitles: !!srt_path }`
-4. **Preflight Question Round (1 call)**:
-   - Call `yt_publish` (or check missing items directly) and present Timing + Thumbnail + exact SEO Preview in ONE `ask_question` call.
-5. **Thumbnail (Human Art Direction -> Google Flow Standard Mode ONLY)**:
-   - **MeiGen Prompt-Only Law**: Use `yt_thumbnail_prompt`, `yt_thumbnail_ab_prompts`, and `yt_meigen_*` strictly to craft/retrieve text prompts — **NEVER** call MeiGen media generation (`generate_image`, `generate_video`, `render_video_draft`).
-   - Follow `youtube-thumbnail-design` for non-AI 35mm documentary/creator art direction (`swiss_youtube_growth`, `split_before_after`, `dual_exposure_portrait`, `dark_pro_ui_showcase`, `classical_fusion`, `surreal_metaphor`, `kinetic_blueprint`, etc.) across `realistic`, `documentary`, `illustration`, and `anime` modes — zero fake UI dashboards or promo pill badges.
-   - **Gold Standard Clean-Text Workflow**: Pass `text_mode: "clean_artwork"` (`no_text: true`) to `deepx_yt_generate_thumbnail`, poll `deepx_job_status { job_id, wait_seconds: 30 }`, and composite razor-sharp display type (`DIN Condensed`/`Impact`/`Baloo 2`) + `< 1.85 MB` JPEG export via `python3 ~/extensions/youtube-automation/scripts/render_thumbnail.py --image "<flow_image_path>" --text "<1-3 WORD HOOK>" --aspect 16:9`, then verify legibility with `scripts/analyze_thumbnail.py`. Or use `text_mode: "minimal_text"` for direct 1–3 word single-pass generation. Google Flow runs strictly in Standard Mode (Agent Mode is disabled).
-6. **Upload & Poll**:
-   - Preview safely first with `yt_publish { ..., dry_run: true }` (zero Studio side effects).
-   - Call `yt_publish` with `video_path`, `title`, `description`, `tags`, `thumbnail_path`, `srt_path`, `playlists`, `category`, `language`, `made_for_kids`, `altered_content`, `paid_promotion`, `import_end_screen`, `visibility` / `schedule_time_iso` / `save_draft`, `upload_method` (`"auto"` default prefers direct `copy_paste` clipboard/drop up to `40 MiB` on Android without heavy file-picker lag, or `"copy_paste"` / `"chooser"`), `seo_approved: true`, plus optional safety overrides (`confirm_channel`, `allow_duplicate`, `strict_safety`, `fallback_private_on_warning`).
-   - While `finished === false`, keep polling `yt_publish_status { job_id, wait_seconds: 50 }`.
-   - Report the video URL, status, and render `show_user` proof screenshot.
+1. **Channel Gate (`yt_status`)**: Verify Studio login, active channel, load `channel_profile`, and confirm channel once if needed.
+2. **Inspect & Reuse Captions (`yt_inspect_media`)**: Auto-loads adjacent `.srt` / `script.txt` / `LINES.tsv`; only run `scripts/analyze_video.py` when no transcript exists.
+3. **Channel-Aware SEO (`yt_creative_autopilot` / `yt_seo_from_transcript`)**:
+   - Fast `<2s` mode by default using Suggest + Channel Profile (`deep_research: true` adds live competitor search scraping).
+   - Call `yt_audit_seo { title, description, tags, is_short, has_thumbnail, has_subtitles: !!srt_path }`.
+4. **Thumbnail (Long-Form 16:9 / Optional 9:16) — DeepX v1.2.9 (Standard or Agent Mode)**:
+   - Use `yt_thumbnail_prompt` / `yt_thumbnail_ab_prompts` for art direction (`clean_artwork` + `scripts/render_thumbnail.py` or `minimal_text`), render via `deepx_yt_generate_thumbnail` (`generation_mode: "standard" | "agent"`), never MeiGen media generation.
+   - Skip custom thumbnails by default for YouTube Shorts on Web Studio.
+5. **Upload, Processing & Proof (`yt_publish` / `yt_check_processing`)**:
+   - Preview with `dry_run: true` if needed, present single-round preflight approval, then call `yt_publish` (supports single or 2–3 A/B `thumbnail_paths`, `add_cards`/`cards_video`, `import_end_screen`, Shorts `related_video`, `wait_for_checks`, `publish_while_processing`), poll `yt_publish_status`, and display `show_user` proof.
+6. **Channel Ops (`yt_list_videos`, `yt_analytics`, `yt_comments`, `yt_community_post`)**:
+   - Inspect combined `all` (Videos + Shorts) queue & `suggested_next_slots`, monitor analytics, reply/moderate comments, and publish Community posts directly.
 
 ---
 
 ## 2. Manage Existing Videos, Channels & Batch Uploads
 
-- **List & Search Channel Videos**: `yt_list_videos { query, privacy_status, type: "videos" | "shorts", max, offset, direction, refresh }` scrapes your live YouTube Studio channel catalog (5-minute cache, invalidated after uploads/updates).
-- **Update Existing Videos Without Re-Uploading**: `yt_update_video { video_id, title, description, tags, thumbnail_path, srt_path, playlists, visibility/privacy_status, schedule_time_iso/publish_at, contains_synthetic_media/altered_content, made_for_kids, category }` edits any uploaded video on `studio.youtube.com/video/<id>/edit` and returns per-field status + proof screenshot.
-- **Multi-Channel Discovery**: `yt_channels { refresh: true }` lists channels on the active Google account.
-- **Batch Uploads**: For 2+ videos, analyze & generate SEO packages + thumbnails first, run ONE preflight approval round, then call `yt_publish_batch { items, timing }` and poll `yt_publish_status` until `finished: true`.
+- **List & Search Videos + Shorts**: `yt_list_videos { type: "all" | "videos" | "shorts", include_schedule_slots: true, privacy_status, query, max, offset, refresh }` scrapes your live Studio Videos & Shorts with views, comments, restrictions, processing state, and next open schedule slots.
+- **Update & Check Processing**: `yt_update_video` edits any uploaded Video/Short in Studio without re-uploading; `yt_check_processing` polls SD/HD processing and copyright Checks.
+- **Analytics, Comments, Community, Channels**: `yt_analytics` reads Studio metrics; `yt_comments` lists/replies/hearts/moderates viewer comments; `yt_community_post { publish: true }` posts updates/polls in Studio; `yt_channels { switch_to }` switches active channels; `yt_publish_batch` uploads/schedules multi-video queues cleanly.
 

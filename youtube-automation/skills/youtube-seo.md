@@ -1,6 +1,6 @@
 ---
 name: youtube-seo
-description: "YouTube Recommender SEO & High-CTR Packaging Guide (Reinforce Surface Model + Whisper Transcript Pipeline): surface-specific Browse/Search/Shorts titles, Suggest keyword research, 15s hook scripts, retention descriptions with 0:00 chapters & VideoObject Key Moments JSON-LD, 500-char tags, .srt subtitles, and -14 LUFS loudness targets."
+description: "YouTube Recommender SEO & High-CTR Packaging Guide (Reinforce Surface Model + Whisper/Sibling Captions): surface-specific Browse/Search/Shorts titles, Suggest keyword research, 15s hook scripts, retention descriptions with 0:00 chapters (long-form) & VideoObject Key Moments JSON-LD, focused 5-10 tags (<=260 chars), .srt subtitles, and -14 LUFS loudness targets."
 ---
 
 # YouTube Recommender & Transcript-to-SEO Standards
@@ -30,7 +30,7 @@ description: "YouTube Recommender SEO & High-CTR Packaging Guide (Reinforce Surf
 - **Description (1,500–4,000 chars target)**:
   - **Above the Fold (first 150 chars)**: Include primary keyword + clear payoff promise (never waste lines 1–2 on generic links).
   - **Semantic / Knowledge Graph Entities**: Mention `5–10` related entities naturally across description, chapters, and spoken script.
-  - **Chapters & Google Key Moments**: First timestamp **`00:00`** (or `0:00`), **`>= 3` chapters**, each `>= 10s` apart, descriptive labels. Pass `key_moments_json_ld` (`VideoObject` + `hasPart[].Clip` + `SeekToAction`) when embedding videos on web pages.
+  - **Chapters & Google Key Moments (Long-Form Videos Only)**: First timestamp **`00:00`** (or `0:00`), **`>= 3` chapters**, each `>= 10s` apart, descriptive labels. Skip chapter blocks on Shorts (`duration < 60s` or vertical `<= 180s`). Pass `key_moments_json_ld` (`VideoObject` + `hasPart[].Clip` + `SeekToAction`) when embedding videos on web pages.
   - **Hashtags**: **`1–3` focused `#Hashtags`** at bottom (YouTube displays up to 3 above titles; `>15` invalidates all hashtags).
 
 ---
@@ -38,6 +38,6 @@ description: "YouTube Recommender SEO & High-CTR Packaging Guide (Reinforce Surf
 ## 3. Keyword Research, Tags, Subtitles & Thumbnails
 
 1. **Keyword Expansion (`yt_keyword_research`)**: Calls YouTube's official Suggest API (`suggestqueries.google.com`) + `a..z` expansions (zero API key needed), classifies intent (`Tutorial`, `Commercial / Review`, `Informational`, `News / Topical`), and groups **Topic Clusters**.
-2. **Tags (`< 500` chars)**: Tag #1 = exact primary keyword, followed by 2–4 word variations and transcript entities; never repeat one word >6 times.
+2. **Focused Tags (`5–10` tags, `<= 260` chars)**: Tag #1 = exact primary keyword/topic phrase, followed by clean multi-word search variations, format (`youtube shorts`), and channel name; avoid over-tagging (>12 tags) or single-word filler; never repeat any word >3 times.
 3. **Subtitles & Loudness**: Upload Whisper-generated `subtitles.srt` in **Video Elements → Subtitles → Upload file (With timing)**; verify loudness (`scripts/audio_loudness.py`) pre-upload.
 4. **Thumbnails & Audit (`yt_audit_seo`, `youtube-thumbnail-design`)**: `16:9` (`1280×720+`, `< 2 MB`), readable at **`120×68`** (`scripts/analyze_thumbnail.py`), empty bottom-right timestamp corner. Run `yt_audit_seo` with `target_surface`, `primary_keyword`, and optional `integrated_lufs` before publishing.

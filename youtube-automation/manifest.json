@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Production YouTube Automation & Master SEO Engine (v2.0.4): Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer (yt_competitor_analysis), Zero-Slop Browse/Search Viral Titles (<=60 chars mobile-safe), Natural Keyword-Woven Descriptions (<=5000 chars, zero spam), True Android Touch-Blocking Screen Lock + Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (<=40MB), Trained Human Thumbnail System, Full Video Format Understanding, Adaptive Schedule Engine, Blocked-Channel Safety Firewall -> DeepX v1.2.9.",
+  "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.0): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse & DeepX v1.2.9.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -42,7 +42,7 @@
   "manifest_version": 3,
   "mcp_tools": [
     {
-      "description": "MANDATORY STEP 1 GATE for any YouTube task: 1) Opens YouTube Studio (studio.youtube.com) and detects Google/YouTube login state (logged_in); 2) Checks whether an active YouTube channel is connected (channel_connected, name, ID, handle); 3) Returns ask_user prompt to ask the user to sign in, connect a channel, or confirm/switch the connected channel. Pass confirm_channel=true once the user confirms.",
+      "description": "STEP 1 GATE for any YouTube task: Opens/checks YouTube Studio (studio.youtube.com), detects login state (logged_in), active channel (channel_connected, name, ID, handle), and returns loaded channel_profile + ready boolean. If needs_user_input is true, simply tell the user user_message cleanly; pass confirm_channel=true once confirmed.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -59,6 +59,253 @@
         "type": "object"
       },
       "name": "yt_status"
+    },
+    {
+      "description": "Read, update, or clear the per-channel Social Media Manager profile ('Channel Brain': niche, brand_tone, default_language, default_category, default_visibility, default_made_for_kids, default_altered_content, default_comments_mode, default_hashtags, signature_links, cadence, audience_persona, geo, channel_keywords). Automatically applied across SEO, preflight, and publishing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "default": "get",
+            "enum": [
+              "get",
+              "set",
+              "clear"
+            ],
+            "type": "string"
+          },
+          "audience_persona": {
+            "type": "string"
+          },
+          "brand_tone": {
+            "type": "string"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "channel_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "country": {
+            "type": "string"
+          },
+          "default_altered_content": {
+            "type": "boolean"
+          },
+          "default_category": {
+            "type": "string"
+          },
+          "default_comments_mode": {
+            "enum": [
+              "ALL",
+              "HOLD_POTENTIALLY_INAPPROPRIATE",
+              "HOLD_ALL",
+              "DISABLED"
+            ],
+            "type": "string"
+          },
+          "default_hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default_language": {
+            "type": "string"
+          },
+          "default_made_for_kids": {
+            "type": "boolean"
+          },
+          "default_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default_visibility": {
+            "enum": [
+              "PUBLIC",
+              "UNLISTED",
+              "PRIVATE"
+            ],
+            "type": "string"
+          },
+          "geo": {
+            "type": "string"
+          },
+          "niche": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "signature_links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_channel_profile"
+    },
+    {
+      "description": "Create a new YouTube channel (youtube.com/channel_switcher) OR configure an active channel's live Studio SEO & branding: inspect Customization + Branding media + Feature Eligibility (Standard / Intermediate Phone Verification / Advanced), update Channel Name / @handle / About Description / Contact Email / Avatar / Banner / Watermark (/editing/profile), or update Studio Settings (Country, concise 8-12 Channel Keywords, Upload Defaults Basic + Advanced Category/Language/Comments).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "default": "inspect",
+            "enum": [
+              "inspect",
+              "create_channel",
+              "configure_customization",
+              "configure_settings"
+            ],
+            "type": "string"
+          },
+          "avatar_path": {
+            "description": "Local image path for Channel Profile Picture (800x800 recommended).",
+            "type": "string"
+          },
+          "banner_path": {
+            "description": "Local image path for Channel Banner (2560x1440 recommended, 1546x423 center safe zone).",
+            "type": "string"
+          },
+          "channel_description": {
+            "description": "Channel About description (<= 1000 chars; front-load topic hook in first 125 chars).",
+            "type": "string"
+          },
+          "channel_keywords": {
+            "description": "Concise 8-12 channel-level SEO keywords for Studio Settings -> Channel -> Basic info (never over-tag).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "confirm_create": {
+            "default": false,
+            "description": "Set true after user confirmation when creating a new live YouTube channel.",
+            "type": "boolean"
+          },
+          "contact_email": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "default_category": {
+            "description": "Upload Defaults -> Advanced settings default Category (e.g. Education, Entertainment, Science & Technology).",
+            "type": "string"
+          },
+          "default_comments_mode": {
+            "enum": [
+              "ALL",
+              "HOLD_POTENTIALLY_INAPPROPRIATE",
+              "HOLD_ALL",
+              "DISABLED"
+            ],
+            "type": "string"
+          },
+          "default_description": {
+            "type": "string"
+          },
+          "default_language": {
+            "description": "Upload Defaults -> Advanced settings default Video language (e.g. Hindi, English).",
+            "type": "string"
+          },
+          "default_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default_title": {
+            "type": "string"
+          },
+          "default_visibility": {
+            "enum": [
+              "PUBLIC",
+              "UNLISTED",
+              "PRIVATE"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile_picture_path": {
+            "type": "string"
+          },
+          "replace_keywords": {
+            "default": true,
+            "type": "boolean"
+          },
+          "watermark_path": {
+            "description": "Local PNG/JPG path for Branding Video Watermark (150x150 recommended).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_setup_channel"
+    },
+    {
+      "description": "List YouTube Studio playlists or create a new SEO-optimized playlist (title, description, visibility) to organize channel series and boost Suggested session watch time.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "default": "list",
+            "enum": [
+              "list",
+              "create"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "visibility": {
+            "default": "PUBLIC",
+            "enum": [
+              "PUBLIC",
+              "UNLISTED",
+              "PRIVATE"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_playlists"
     },
     {
       "description": "Capability-aware runtime diagnostics across PC Chrome Extension (LimitedSession / 25 MiB in-page cap / debugger caveats) and Android WebView: reports detected runtime, Chrome/debugger/antigem API support, open Studio tabs, channel confirmation status, Deep AI Lock ledger state, Safety Governor config, and recoverable upload checkpoints.",
@@ -285,14 +532,26 @@
           "category": {
             "type": "string"
           },
+          "channel_id": {
+            "type": "string"
+          },
           "channel_name": {
             "type": "string"
           },
           "comments_mode": {
             "type": "string"
           },
+          "deep_research": {
+            "default": false,
+            "description": "Set true to include live YouTube search competitor scraping (~5s). Fast mode is default.",
+            "type": "boolean"
+          },
           "draft_prompt": {
             "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
           },
           "duration": {
             "type": "number"
@@ -305,6 +564,10 @@
             "default": false,
             "type": "boolean"
           },
+          "force_short_thumbnail": {
+            "default": false,
+            "type": "boolean"
+          },
           "generate_thumbnail": {
             "default": false,
             "type": "boolean"
@@ -312,7 +575,8 @@
           "generation_mode": {
             "default": "standard",
             "enum": [
-              "standard"
+              "standard",
+              "agent"
             ],
             "type": "string"
           },
@@ -375,6 +639,13 @@
           "thumbnail_path": {
             "type": "string"
           },
+          "thumbnail_paths": {
+            "description": "Optional 2-3 thumbnail image paths for YouTube Studio 'Test & compare' A/B testing (falls back to first if unavailable on channel).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "title": {
             "type": "string"
           },
@@ -409,7 +680,7 @@
       "name": "yt_creative_autopilot"
     },
     {
-      "description": "World-class YouTube SEO generator from transcript/video: runs live YouTube Suggest + live Competitor Analysis + optional public channel past-SEO comparison, generates mobile-safe <=60 char Browse/Search viral titles, clean natural keyword-woven descriptions (with resources, watch-next links, chapters, FAQ, <=3 hashtags), real-time ranked <500 char tags, 60s hook + last-30s CTR blueprint, non-overlapping thumbnail prompts, and self-audit score.",
+      "description": "World-class YouTube SEO generator from transcript/video: runs live YouTube Suggest + live Competitor Analysis + optional public channel past-SEO comparison, generates mobile-safe <=60 char Browse/Search viral titles, clean natural keyword-woven descriptions (with resources, watch-next links, chapters for long-form, FAQ, <=3 hashtags), focused 5-10 multi-word tags (<=260 chars, no over-tagging), 60s hook + last-30s CTR blueprint, non-overlapping thumbnail prompts, and self-audit score.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -430,6 +701,9 @@
             "description": "Optional public @handle for read-only past SEO & Watch-Next comparison.",
             "type": "string"
           },
+          "channel_id": {
+            "type": "string"
+          },
           "channel_name": {
             "type": "string"
           },
@@ -438,6 +712,11 @@
           },
           "comments_mode": {
             "type": "string"
+          },
+          "deep_research": {
+            "default": false,
+            "description": "Set true to enable live YouTube competitor scraping (~5s).",
+            "type": "boolean"
           },
           "draft_prompt": {
             "type": "string"
@@ -518,7 +797,7 @@
             "type": "string"
           },
           "use_competitor_analysis": {
-            "default": true,
+            "default": false,
             "type": "boolean"
           },
           "use_live_suggest": {
@@ -537,7 +816,7 @@
       "name": "yt_seo_from_transcript"
     },
     {
-      "description": "Audit YouTube SEO metadata against modern Reinforce recommender signals: title truncation, surface keyword placement (Browse/Search/Shorts), above-fold hook, 0:00 Key Moments chapters, hashtag sweet spot (<=3), 500-char tag budget, title vs thumbnail_text non-overlap, -14 LUFS loudness, thumbnail, and .srt subtitles. Returns 0-100 score and niche benchmarks.",
+      "description": "Audit YouTube SEO metadata against modern Reinforce recommender signals: title truncation, surface keyword placement (Browse/Search/Shorts), above-fold hook, 0:00 Key Moments chapters (long-form), hashtag sweet spot (<=3), focused 5-10 tag hygiene (<=260 chars), title vs thumbnail_text non-overlap, -14 LUFS loudness, thumbnail, and .srt subtitles. Returns 0-100 score and niche benchmarks.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -574,6 +853,7 @@
             "type": "string"
           },
           "tags": {
+            "description": "Focused 5-12 search tags (<= 260 chars recommended; avoids over-tagging).",
             "items": {
               "type": "string"
             },
@@ -976,126 +1256,19 @@
       "name": "yt_thumbnail_ab_prompts"
     },
     {
-      "description": "PROMPT-ONLY: Search the bundled open-source MeiGen Trending Prompts dataset (1,309 curated prompts with full prompt text, likes, views, model, categories, and reference preview URL). Use strictly for prompt lookup/engineering \u2014 NEVER use MeiGen to generate images or videos; render via DeepX Google Flow Standard Mode.",
+      "description": "Draft or directly publish YouTube Community Tab posts (text update, 2-4 option poll, image teaser, or question) with voice scrubbing and optional Studio DOM publishing (publish: true).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
-          "category": {
-            "description": "Filter category (e.g. JSON, Photograph, 3D, App, Product, Food, all).",
-            "type": "string"
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
           },
-          "limit": {
-            "default": 20,
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "min_likes": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "model": {
-            "description": "Filter by model (e.g. nanobanana, gptimage).",
-            "type": "string"
-          },
-          "offset": {
-            "default": 0,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "query": {
-            "description": "Optional keywords to match across prompt text and tags.",
-            "type": "string"
-          },
-          "sort": {
-            "default": "likes",
-            "enum": [
-              "likes",
-              "views",
-              "rank"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "yt_meigen_library_search"
-    },
-    {
-      "description": "PROMPT-ONLY: Generate deterministic prompt batches from a 5.18M+ combinatorial MeiGen-Blueprint design space (100,000+ unique design prompts cleanly indexed by offset/count, zero web scraping). Use strictly for prompting only \u2014 pass prompts into DeepX Google Flow Standard Mode (NEVER call MeiGen generate_image/generate_video).",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "archetype": {
-            "type": "string"
-          },
-          "aspect_ratio": {
-            "default": "16:9",
-            "enum": [
-              "16:9",
-              "9:16",
-              "1:1",
-              "3:4",
-              "4:5"
-            ],
-            "type": "string"
-          },
-          "category": {
-            "default": "all",
-            "enum": [
-              "all",
-              "youtube_thumbnail",
-              "poster_design",
-              "ui_saas",
-              "3d_render",
-              "portrait_editorial",
-              "editorial_collage",
-              "product_commercial"
-            ],
-            "type": "string"
-          },
-          "count": {
-            "default": 25,
-            "maximum": 200,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "offset": {
-            "default": 0,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "seed": {
-            "default": 7919,
-            "type": "integer"
-          },
-          "style_mode": {
-            "enum": [
-              "realistic",
-              "anime",
-              "illustration"
-            ],
-            "type": "string"
-          },
-          "title_hook": {
-            "description": "Optional short headline hook override.",
-            "type": "string"
-          },
-          "topic": {
-            "description": "Optional custom topic override applied to generated batch.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "yt_meigen_generate_library"
-    },
-    {
-      "description": "Write YouTube Community Tab posts (text update, 2-4 option poll, image teaser, or question) with AI-slop voice scrubbing and em-dash caps. Returns copy-paste block (YouTube has no public Community write API) plus optional teaser image prompt.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
           "goal": {
+            "type": "string"
+          },
+          "image_path": {
+            "description": "Optional local image path to attach when publish=true.",
             "type": "string"
           },
           "include_image_prompt": {
@@ -1119,8 +1292,17 @@
             ],
             "type": "string"
           },
+          "publish": {
+            "default": false,
+            "description": "Set true to open YouTube Studio Community/Posts composer and publish (or fill via dry_run).",
+            "type": "boolean"
+          },
           "specific_fact": {
             "description": "Optional concrete stat, date, or milestone to anchor the post.",
+            "type": "string"
+          },
+          "text": {
+            "description": "Direct post text when publishing custom copy.",
             "type": "string"
           },
           "topic": {
@@ -1130,9 +1312,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "topic"
-        ],
         "type": "object"
       },
       "name": "yt_community_post"
@@ -1256,10 +1435,15 @@
       "name": "yt_trend_search"
     },
     {
-      "description": "Upload, optimize, and publish/schedule/draft a Video or Short directly in YouTube Studio (studio.youtube.com) with custom thumbnail (<2MB), description+chapters, tags, playlists, made_for_kids, altered_content/contains_synthetic_media, paid_promotion, category/category_id, language/video_language, .srt subtitles, end screen import, deterministic duplicate-upload protection, and proof screenshot. Enforces single-round preflight (timing, thumbnail, SEO approval) unless dry_run=true.",
+      "description": "Upload, optimize, and publish/schedule/draft a Video or Short in YouTube Studio following the 7-step YouTube Upload Rulebook: verifies files cleanly, paces form entry without over-tagging, waits through Upload 100% -> SD Processing -> Checks (unless wait_for_processing=false), supports single (<2MB) or 2-3 A/B Test & Compare thumbnails, Cards / End Screens / Related Short video link, .srt subtitles, and returns proof screenshots or plain-language needs_user_input/user_message prompts whenever anything is required from the user.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "add_cards": {
+            "default": false,
+            "description": "Optional Step 2 Video Elements: add a video info card.",
+            "type": "boolean"
+          },
           "ai_generated": {
             "type": "boolean"
           },
@@ -1281,6 +1465,10 @@
           "analysis_json_path": {
             "type": "string"
           },
+          "ask_short_thumbnail": {
+            "default": false,
+            "type": "boolean"
+          },
           "auto_optimize_thumbnail": {
             "default": true,
             "type": "boolean"
@@ -1296,11 +1484,24 @@
             "default": false,
             "type": "boolean"
           },
+          "cards_video": {
+            "description": "Optional video title/query to attach as an Info Card in Step 2.",
+            "type": "string"
+          },
           "category": {
             "type": "string"
           },
           "category_id": {
             "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "checks_timeout_sec": {
+            "default": 90,
+            "maximum": 600,
+            "minimum": 10,
+            "type": "integer"
           },
           "comments_mode": {
             "enum": [
@@ -1327,6 +1528,11 @@
           },
           "fallback_private_on_warning": {
             "default": false,
+            "type": "boolean"
+          },
+          "force_short_thumbnail": {
+            "default": false,
+            "description": "Web Studio normally disables custom Short thumbnails; keep false unless testing custom cover.",
             "type": "boolean"
           },
           "ignore_checks_warning": {
@@ -1373,11 +1579,27 @@
             ],
             "type": "string"
           },
+          "processing_timeout_sec": {
+            "default": 240,
+            "description": "Max seconds to wait for SD processing and Checks to finish before Visibility submit.",
+            "maximum": 900,
+            "minimum": 20,
+            "type": "integer"
+          },
           "publish_at": {
             "type": "string"
           },
           "publish_now": {
             "type": "boolean"
+          },
+          "publish_while_processing": {
+            "default": false,
+            "description": "Only confirm 'Still processing / Publish anyway' if explicitly requested; default false waits for SD processing & Checks cleanly.",
+            "type": "boolean"
+          },
+          "related_video": {
+            "description": "Optional video title or ID to link as Related Video (for Shorts).",
+            "type": "string"
           },
           "save_draft": {
             "type": "boolean"
@@ -1406,6 +1628,7 @@
             "type": "string"
           },
           "tags": {
+            "description": "Focused 5-12 search tags (<= 260 chars recommended; avoids over-tagging).",
             "items": {
               "type": "string"
             },
@@ -1421,6 +1644,13 @@
           },
           "thumbnail_path": {
             "type": "string"
+          },
+          "thumbnail_paths": {
+            "description": "Optional 2-3 thumbnail image paths for YouTube Studio 'Test & compare' A/B testing (falls back to first if unavailable on channel).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "title": {
             "type": "string"
@@ -1463,6 +1693,21 @@
               "PRIVATE"
             ],
             "type": "string"
+          },
+          "wait_for_checks": {
+            "default": true,
+            "description": "Wait in Step 3/4 for YouTube copyright & suitability Checks to finish before finalizing.",
+            "type": "boolean"
+          },
+          "wait_for_hd": {
+            "default": false,
+            "description": "Optionally wait for full HD/4K processing in addition to SD + Checks.",
+            "type": "boolean"
+          },
+          "wait_for_processing": {
+            "default": true,
+            "description": "Wait for upload transfer AND YouTube SD processing + Checks to complete before clicking Save/Publish (default true).",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1473,10 +1718,14 @@
       "name": "yt_publish"
     },
     {
-      "description": "Update an existing uploaded YouTube video in YouTube Studio without re-uploading: change title, description, tags, add to playlist, upload custom thumbnail (<2MB), attach .srt subtitles, schedule publish time (publish_at/schedule_time_iso), update visibility/privacy_status, set altered/synthetic content disclosure (contains_synthetic_media), or update made_for_kids. Returns per-field status and proof screenshot.",
+      "description": "Update an existing uploaded YouTube video in YouTube Studio without re-uploading: change title, description, tags, add to playlist, upload single (<2MB) or 2-3 A/B Test & Compare thumbnails, attach .srt subtitles, import end screen, add cards or Short related_video link, schedule publish time, update visibility, set altered_content disclosure, or update made_for_kids.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "add_cards": {
+            "default": false,
+            "type": "boolean"
+          },
           "ai_generated": {
             "type": "boolean"
           },
@@ -1489,6 +1738,9 @@
           },
           "automatic_chapters": {
             "type": "boolean"
+          },
+          "cards_video": {
+            "type": "string"
           },
           "category": {
             "type": "string"
@@ -1510,6 +1762,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "import_end_screen": {
+            "default": false,
+            "type": "boolean"
           },
           "language": {
             "type": "string"
@@ -1547,6 +1803,14 @@
           "publish_at": {
             "type": "string"
           },
+          "related_video": {
+            "type": "string"
+          },
+          "replace_tags": {
+            "default": true,
+            "description": "Clear existing video tags before inserting updated focused tags.",
+            "type": "boolean"
+          },
           "schedule_time_iso": {
             "type": "string"
           },
@@ -1561,6 +1825,7 @@
             "type": "string"
           },
           "tags": {
+            "description": "Focused 5-12 search tags (<= 260 chars recommended; avoids over-tagging).",
             "items": {
               "type": "string"
             },
@@ -1569,6 +1834,13 @@
           "thumbnail_path": {
             "description": "Custom thumbnail path (must be <= 2MB).",
             "type": "string"
+          },
+          "thumbnail_paths": {
+            "description": "Optional 2-3 thumbnail paths for YouTube Studio 'Test & compare' A/B testing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "title": {
             "type": "string"
@@ -1594,7 +1866,7 @@
       "name": "yt_update_video"
     },
     {
-      "description": "List live videos uploaded on the active YouTube Studio channel (public, unlisted, private, scheduled, draft) with 5-minute catalog cache, optional title/description query search, privacy_status filter, date sort direction, and max/offset pagination.",
+      "description": "List Videos and Shorts on the active YouTube Studio channel (all, videos, or shorts) with views, comments, restrictions, duration, scheduled_for queue, processing state, and suggested_next_slots for gap-free scheduling.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1608,6 +1880,10 @@
               "asc"
             ],
             "type": "string"
+          },
+          "include_schedule_slots": {
+            "default": true,
+            "type": "boolean"
           },
           "max": {
             "default": 25,
@@ -1638,8 +1914,9 @@
             "type": "boolean"
           },
           "type": {
-            "default": "videos",
+            "default": "all",
             "enum": [
+              "all",
               "videos",
               "shorts"
             ],
@@ -1651,18 +1928,142 @@
       "name": "yt_list_videos"
     },
     {
-      "description": "List the active YouTube Studio channel and discover additional channels on the signed-in Google account when refresh=true.",
+      "description": "List the active YouTube Studio channel, discover additional channels when refresh=true, or switch channels cleanly using switch_to (name, @handle, or ID).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "refresh": {
             "default": false,
             "type": "boolean"
+          },
+          "switch_to": {
+            "description": "Optional channel name, @handle, or channel_id to switch into inside YouTube Studio.",
+            "type": "string"
           }
         },
         "type": "object"
       },
       "name": "yt_channels"
+    },
+    {
+      "description": "Check live YouTube Studio upload, SD/HD processing, and copyright/suitability Checks status for a Video or Short (with optional wait_for_checks polling).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "is_short": {
+            "type": "boolean"
+          },
+          "timeout_sec": {
+            "default": 90,
+            "maximum": 600,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          },
+          "video_url": {
+            "type": "string"
+          },
+          "wait_for_checks": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_check_processing"
+    },
+    {
+      "description": "Read real YouTube Studio Analytics from the signed-in channel (views, watch time hours, subscriber delta, revenue, top performing content, and trends) across 7d/28d/90d/365d/lifetime.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "default": "28d",
+            "enum": [
+              "7d",
+              "28d",
+              "90d",
+              "365d",
+              "lifetime"
+            ],
+            "type": "string"
+          },
+          "refresh": {
+            "default": false,
+            "type": "boolean"
+          },
+          "tab": {
+            "default": "overview",
+            "enum": [
+              "overview",
+              "content",
+              "audience",
+              "trends"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_analytics"
+    },
+    {
+      "description": "Read and moderate live YouTube Studio comments (list published or held-for-review comments, reply to viewers, heart, approve, hide user, or remove) directly inside Studio.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "default": "list",
+            "enum": [
+              "list",
+              "reply",
+              "heart",
+              "hide",
+              "remove",
+              "approve"
+            ],
+            "type": "string"
+          },
+          "author_match": {
+            "type": "string"
+          },
+          "comment_index": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "filter": {
+            "default": "published",
+            "enum": [
+              "published",
+              "held"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reply_text": {
+            "type": "string"
+          },
+          "text_match": {
+            "type": "string"
+          },
+          "video_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "yt_comments"
     },
     {
       "description": "Upload and schedule/publish 2 or more YouTube videos in a sequential batch inside YouTube Studio with screen lock, preflight approval, and proof screenshot.",
@@ -1812,7 +2213,7 @@
       "name": "yt_studio_eval"
     },
     {
-      "description": "Check built-in DeepX Google Flow login state (Standard Mode only) in AntiGem browser.",
+      "description": "Check built-in DeepX Google Flow v1.2.9 login and mode state (Standard & Agent Mode) in AntiGem browser.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -1821,7 +2222,7 @@
       "name": "deepx_yt_status"
     },
     {
-      "description": "Generate 1 or an A/B batch (ab_count: 2-4) of high-CTR YouTube thumbnails (16:9 Long Video or 9:16 Shorts) using MeiGen-Blueprint prompting only and built-in DeepX Google Flow Standard Mode (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite; never Agent Mode, never MeiGen image generation). Poll deepx_job_status and pass files[0].path as thumbnail_path.",
+      "description": "Generate 1 or an A/B batch (ab_count: 2-4) of high-CTR YouTube thumbnails (16:9 Long Video or 9:16 Shorts) using MeiGen-Blueprint prompting only and built-in DeepX Google Flow v1.2.9 (Standard or Agent Mode, Nano Banana 3 -> 2.1 -> Pro -> 2 Lite). Poll deepx_job_status and pass files[0].path as thumbnail_path.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1961,7 +2362,7 @@
       "name": "deepx_yt_generate_thumbnail"
     },
     {
-      "description": "Generate B-roll or Short video clips on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite) through synced DeepX v1.2.6.",
+      "description": "Generate B-roll or Short video clips on Google Flow (Omni Flash 1.2 / Veo 3.1 Lite) through synced DeepX v1.2.9 (Standard or Agent Mode).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1974,7 +2375,7 @@
             "type": "string"
           },
           "auto_fallback": {
-            "default": false,
+            "default": true,
             "type": "boolean"
           },
           "dry_run": {
@@ -1988,7 +2389,8 @@
           "generation_mode": {
             "default": "standard",
             "enum": [
-              "standard"
+              "standard",
+              "agent"
             ],
             "type": "string"
           },
@@ -2013,7 +2415,7 @@
       "name": "deepx_yt_generate_video"
     },
     {
-      "description": "Built-in DeepX v1.2.6 Google Flow generator (images/videos, Standard Mode only in youtube-automation; Agent Mode disabled). MeiGen is local prompt-only. Poll deepx_job_status until done.",
+      "description": "Built-in DeepX v1.2.9 Google Flow generator (images/videos, Standard or Agent Mode + automatic fallback). Poll deepx_job_status until done.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2028,7 +2430,7 @@
             "type": "string"
           },
           "auto_fallback": {
-            "default": false,
+            "default": true,
             "type": "boolean"
           },
           "count": {
@@ -2049,7 +2451,8 @@
           "generation_mode": {
             "default": "standard",
             "enum": [
-              "standard"
+              "standard",
+              "agent"
             ],
             "type": "string"
           },
@@ -2128,7 +2531,7 @@
       "name": "deepx_check_login"
     },
     {
-      "description": "Check Google Flow tab, project and Standard Mode state (Agent Mode disabled in youtube-automation).",
+      "description": "Check Google Flow tab, project, Standard Mode & Agent Mode state.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -2150,13 +2553,35 @@
       "name": "deepx_cancel_job"
     },
     {
-      "description": "Get available Google Flow models, aspect ratios and durations (Standard Mode only in youtube-automation).",
+      "description": "Get available Google Flow models, aspect ratios, durations, and dual-mode (Standard & Agent) capabilities.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
       "name": "deepx_get_options"
+    },
+    {
+      "description": "Check whether Google Flow Agent Mode is enabled or disabled on the open Flow workspace.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "deepx_flow_agent_status"
+    },
+    {
+      "description": "Toggle Google Flow Agent Mode on or off.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deepx_flow_agent_toggle"
     },
     {
       "description": "Upscale a Flow image or video.",
@@ -2368,7 +2793,7 @@
     "antigemFiles"
   ],
   "skills": "skills",
-  "tool_count": 45,
-  "version": "2.0.4",
+  "tool_count": 56,
+  "version": "3.2.0",
   "worker": "worker.js"
 }

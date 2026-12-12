@@ -6,14 +6,19 @@
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.9-purple.svg)](./meta-suite-automation)
 [![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.2.9_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v2.4.0_(Documentary_%26_Ad_Studio)-gold.svg)](./deepdoc)
-[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v2.0.4-red.svg)](./youtube-automation)
+[![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v3.2.0-red.svg)](./youtube-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v2.4.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads + Image Story Director)**, **2D Video Editing Studio (v3.5.9)**, **Facebook Automation & SEO Studio (v1.8.9)**, **Meta Suite Page Management (v2.9.9)**, **DeepX Google Flow Studio (v1.2.9)**, and **YouTube Automation (v2.0.4)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v2.4.0`: Multi-Niche Documentary Skill & Engine + Commercial Ads + Image Story Director)**, **2D Video Editing Studio (v3.5.9)**, **Facebook Automation & SEO Studio (v1.8.9)**, **Meta Suite Page Management (v2.9.9)**, **DeepX Google Flow Studio (v1.2.9)**, and **YouTube Automation (v3.2.0)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
+
+### NEW. YouTube Social Media Manager, Channel Setup & Natural Processing Engine (`youtube-automation v3.2.0`)
+- **Fixed 7-Step Upload Rulebook & Plain-Language User Prompting (`skills/youtube-upload-rules.md`, `worker.js`, `yt-studio.js`)**: Enforces one explicit upload rulebook from Channel Gate to SD/Checks wait and proof, and turns every user-needed block (sign-in, channel creation/confirmation, phone verification, paused lock, missing/invalid file paths, `>2MB` thumbnails, daily quota/cooldown/duplicate guard, Studio Checks warning, missing video ID/update fields/batch timing/reply text) into clean structured `needs_user_input: true` + `user_message` prompts instead of harsh raw JS error stacks.
+- **Channel Creation, Branding Media, Studio Setup & Fixed SEO Knowledge (`yt_setup_channel`, `yt_playlists`, `youtube-channel-setup-seo`)**: Creates new YouTube/Brand channels, audits & configures `/editing/profile` (Name, `@handle`, About Description 125-char hook, Contact Email, **Profile Picture `avatar_path`**, **Banner `banner_path`**, and **Video Watermark `watermark_path`**), reads **Feature Eligibility** (`Standard / Intermediate phone verification / Advanced`), configures **Settings → Channel Keywords (`8–12` focused terms) & Upload Defaults (Basic + Advanced Category/Language/Comments)**, and builds topical **Playlists**.
+- **Video Elements, A/B Test & Compare Thumbnails & Calm UI Pacing (`yt_publish`, `yt_update_video`, `yt_publish_batch`)**: Supports `thumbnail_paths` (2–3 variants via Studio **"Test & compare"** with graceful fallback), Step 2 **Info Cards (`cards_video`)**, **End Screens**, **Subtitles**, and Shorts **Related Video (`related_video`)**, limits auto-generated tags to **5–10 high-signal search phrases (`<= 260` chars)** without loose filler words, paces `<ytcp-chip>` insertion cleanly, and waits through `Uploading 100%` → **SD Processing** → **Checks** cleanly (`wait_for_processing: true`, `wait_for_checks: true`).
 
 ### NEW. DeepX Google Flow (`v1.2.9`) + Standard Mode, Instant Paste & Smooth Character Lock (`2D Studio v3.5.9`, `Meta v2.9.9`, `FB v1.8.9`, `YT v2.0.4`)
 - **Standard Mode & Instant Non-Agent Prompt Paste (`page-helpers.js v35`, `deepx-agent-page.js v20`, `flow-client.js`)**: Fixes `promptEl()` leaking into Agent panels, adds instant synchronous `execCommand('insertText')` first-pass paste without premature `blurAll()` disabling Send, fixes `tapPoint()` on collapsed 0-width `ProseMirror` composers, improves Agent slide-out isolation & `agentOff()`, and waits cleanly for controls after Video/Image mode toggles.

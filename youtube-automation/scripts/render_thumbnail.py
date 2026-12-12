@@ -174,21 +174,22 @@ def _generate_styled_gradient_bg(w: int, h: int, accent_color: str = "yellow"):
     from PIL import Image, ImageDraw, ImageFilter
 
     accent = ACCENT_COLORS.get(accent_color.lower(), ACCENT_COLORS["yellow"])
-    bg = Image.new("RGB", (w, h), (10, 14, 24))
-    pix = bg.load()
-    for y in range(h):
-        ty = y / max(1, h - 1)
-        for x in range(w):
-            tx = x / max(1, w - 1)
+    gw, gh = 64, 64
+    small = Image.new("RGB", (gw, gh), (10, 14, 24))
+    pix = small.load()
+    for y in range(gh):
+        ty = y / max(1, gh - 1)
+        for x in range(gw):
+            tx = x / max(1, gw - 1)
             r = int(10 + 18 * tx + 8 * (1.0 - ty))
             g = int(14 + 22 * tx + 14 * (1.0 - ty))
             b = int(28 + 38 * tx + 24 * (1.0 - ty))
             pix[x, y] = (min(255, r), min(255, g), min(255, b))
+    bg = small.resize((w, h), resample=Image.Resampling.BILINEAR)
 
     rgba = bg.convert("RGBA")
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    # Soft studio accent rim spotlight on right-third
     cx, cy = int(w * 0.78), int(h * 0.44)
     rx, ry = int(w * 0.34), int(h * 0.48)
     gd.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(*accent, 88))
@@ -232,35 +233,36 @@ def _apply_directional_scrim(base_rgba, position: str):
     from PIL import Image
 
     w, h = base_rgba.size
-    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    pix = overlay.load()
+    gw, gh = 64, 64
+    small = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
+    pix = small.load()
 
     if position == "left":
-        max_x = int(w * 0.65)
+        max_x = int(gw * 0.65)
         for x in range(max_x):
             tx = 1.0 - (x / max(1, max_x - 1))
             alpha = int(175 * (tx ** 1.65))
-            for y in range(h):
+            for y in range(gh):
                 pix[x, y] = (8, 10, 14, alpha)
     elif position == "bottom_left":
-        start_y = int(h * 0.34)
-        max_x = int(w * 0.78)
-        for y in range(start_y, h):
-            ty = (y - start_y) / max(1, h - 1 - start_y)
+        start_y = int(gh * 0.34)
+        max_x = int(gw * 0.78)
+        for y in range(start_y, gh):
+            ty = (y - start_y) / max(1, gh - 1 - start_y)
             for x in range(max_x):
                 tx = 1.0 - (x / max(1, max_x - 1))
                 alpha = int(185 * (ty ** 1.35) * (tx ** 1.5))
                 pix[x, y] = (8, 10, 14, alpha)
     elif position == "top_center":
-        end_y = int(h * 0.46)
+        end_y = int(gh * 0.46)
         for y in range(end_y):
             ty = 1.0 - (y / max(1, end_y - 1))
             alpha = int(165 * (ty ** 1.55))
-            for x in range(w):
+            for x in range(gw):
                 pix[x, y] = (8, 10, 14, alpha)
     else:  # top_left default (fades to exact 0.0 at both edges — zero visible seam)
-        end_y = int(h * 0.64)
-        max_x = int(w * 0.78)
+        end_y = int(gh * 0.64)
+        max_x = int(gw * 0.78)
         for y in range(end_y):
             ty = 1.0 - (y / max(1, end_y - 1))
             for x in range(max_x):
@@ -269,17 +271,18 @@ def _apply_directional_scrim(base_rgba, position: str):
                 pix[x, y] = (8, 10, 14, alpha)
 
     # Subtle bottom-right protective vignette for YouTube's duration badge
-    br_x0 = int(w * 0.68)
-    br_y0 = int(h * 0.72)
-    for y in range(br_y0, h):
-        ty = (y - br_y0) / max(1, h - 1 - br_y0)
-        for x in range(br_x0, w):
-            tx = (x - br_x0) / max(1, w - 1 - br_x0)
+    br_x0 = int(gw * 0.68)
+    br_y0 = int(gh * 0.72)
+    for y in range(br_y0, gh):
+        ty = (y - br_y0) / max(1, gh - 1 - br_y0)
+        for x in range(br_x0, gw):
+            tx = (x - br_x0) / max(1, gw - 1 - br_x0)
             a_br = int(125 * (tx ** 1.5) * (ty ** 1.5))
             cur = pix[x, y]
             if a_br > cur[3]:
                 pix[x, y] = (6, 8, 12, a_br)
 
+    overlay = small.resize((w, h), resample=Image.Resampling.BILINEAR)
     return Image.alpha_composite(base_rgba, overlay)
 
 
@@ -319,7 +322,10 @@ def render_thumbnail(
     if src_img_path is not None and src_img_path.exists():
         img = Image.open(src_img_path)
         img = ImageOps.exif_transpose(img).convert("RGB")
-        img = ImageOps.fit(img, (target_w, target_h), method=Image.Resampling.LANCZOS)
+        src_ar = img.width / max(1, img.height)
+        tgt_ar = target_w / max(1, target_h)
+        center = (0.5, 0.34) if (tgt_ar > 1.2 and src_ar < 0.9) else (0.5, 0.5)
+        img = ImageOps.fit(img, (target_w, target_h), method=Image.Resampling.LANCZOS, centering=center)
     elif gradient_bg:
         img = _generate_styled_gradient_bg(target_w, target_h, accent_color=accent_color)
         source_kind = "gradient"

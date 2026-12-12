@@ -238,6 +238,126 @@ def _extract_audio_wav(video_path: Path, wav_path: Path) -> bool:
     return res.returncode == 0 and wav_path.exists() and wav_path.stat().st_size > 100
 
 
+def _has_devanagari(text: str) -> bool:
+    return any("\u0900" <= ch <= "\u097F" for ch in (text or ""))
+
+
+def _has_perso_arabic(text: str) -> bool:
+    return any("\u0600" <= ch <= "\u06FF" for ch in (text or ""))
+
+
+def _parse_srt_or_vtt(sub_path: Path) -> List[Dict[str, Any]]:
+    raw = sub_path.read_text(encoding="utf-8", errors="ignore").lstrip("\ufeff")
+    blocks = re.split(r"\r?\n\s*\r?\n", raw.strip())
+    segments: List[Dict[str, Any]] = []
+
+    def _to_sec(ts: str) -> float:
+        ts = ts.strip().replace(",", ".")
+        parts = ts.split(":")
+        if len(parts) == 3:
+            return float(parts[0]) * 3600 + float(parts[1]) * 60 + float(parts[2])
+        if len(parts) == 2:
+            return float(parts[0]) * 60 + float(parts[1])
+        return 0.0
+
+    for blk in blocks:
+        lines = [ln.strip() for ln in blk.splitlines() if ln.strip()]
+        if not lines or lines[0].upper().startswith(("WEBVTT", "NOTE", "KIND:", "LANGUAGE:")):
+            continue
+        ts_idx = next((i for i, ln in enumerate(lines) if "-->" in ln), -1)
+        if ts_idx == -1:
+            continue
+        m = re.search(r"(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{2,3})\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{2,3})", lines[ts_idx])
+        if not m:
+            continue
+        start = _to_sec(m.group(1))
+        end = max(start + 0.1, _to_sec(m.group(2)))
+        txt = " ".join(re.sub(r"<[^>]+>", "", ln) for ln in lines[ts_idx + 1:]).strip()
+        if not txt:
+            continue
+        segments.append({
+            "id": len(segments) + 1,
+            "start": round(start, 2),
+            "end": round(end, 2),
+            "start_ts": _fmt_ts_youtube(start),
+            "end_ts": _fmt_ts_youtube(end),
+            "text": txt,
+        })
+    return segments
+
+
+def _discover_sibling_transcript(video_path: Path, out_dir: Path) -> Optional[Tuple[str, str, List[Dict[str, Any]], str, Optional[str], Optional[str]]]:
+    """Reuse clean project subtitles/scripts adjacent to the rendered video when available (instant, zero Whisper distortion)."""
+    search_roots = [video_path.parent]
+    if video_path.parent.parent != video_path.parent:
+        search_roots.append(video_path.parent.parent)
+        for sub in ("output", "plans"):
+            p = video_path.parent.parent / sub
+            if p.exists() and p not in search_roots:
+                search_roots.append(p)
+
+    srt_candidates: List[Path] = []
+    vtt_candidates: List[Path] = []
+    for root in search_roots:
+        for name in (f"{video_path.stem}.srt", "subtitles.srt", "captions.srt"):
+            cand = root / name
+            if cand.exists() and cand.is_file() and cand not in srt_candidates:
+                srt_candidates.append(cand)
+        for name in (f"{video_path.stem}.vtt", "subtitles.vtt", "captions.vtt"):
+            cand = root / name
+            if cand.exists() and cand.is_file() and cand not in vtt_candidates:
+                vtt_candidates.append(cand)
+
+    segments: List[Dict[str, Any]] = []
+    src_sub: Optional[Path] = None
+    for cand in srt_candidates + vtt_candidates:
+        parsed = _parse_srt_or_vtt(cand)
+        if parsed:
+            segments = parsed
+            src_sub = cand
+            break
+
+    script_text = ""
+    script_src: Optional[Path] = None
+    for root in search_roots:
+        for name in ("script.txt", "aistudio_script.txt", "transcript.txt", "LINES.tsv"):
+            cand = root / name
+            if cand.exists() and cand.is_file():
+                raw = cand.read_text(encoding="utf-8", errors="ignore").strip()
+                if not raw:
+                    continue
+                if cand.name == "LINES.tsv":
+                    spoken = []
+                    for ln in raw.splitlines():
+                        cols = ln.split("\t")
+                        if cols and cols[0].lower() not in ("id", "line", "line_id"):
+                            spoken.append(cols[-1].strip())
+                    raw = " ".join(s for s in spoken if s)
+                if raw:
+                    script_text = re.sub(r"\[[^\]]+\]", " ", raw)
+                    script_text = re.sub(r"\s+", " ", script_text).strip()
+                    script_src = cand
+                    break
+        if script_text:
+            break
+
+    if not segments and not script_text:
+        return None
+
+    full_text = script_text or " ".join(s["text"] for s in segments).strip()
+    detected_lang = "hi" if _has_devanagari(full_text) else ("ur" if _has_perso_arabic(full_text) else "en")
+
+    srt_out = str(src_sub) if src_sub and src_sub.suffix.lower() == ".srt" else None
+    vtt_out = str(src_sub) if src_sub and src_sub.suffix.lower() == ".vtt" else None
+    if segments and not srt_out:
+        srt_out, vtt_out = _write_subtitles(segments, out_dir)
+    elif segments and not vtt_out:
+        _, vtt_out = _write_subtitles(segments, out_dir)
+
+    src_label = f"project_files:{(src_sub or script_src).name}"
+    return full_text, detected_lang, segments, src_label, srt_out, vtt_out
+
+
 def _transcribe_whisper(
     wav_path: Path,
     model_name: str = "base",
@@ -245,6 +365,7 @@ def _transcribe_whisper(
 ) -> Tuple[str, str, List[Dict[str, Any]], str]:
     """
     Transcribes 16kHz WAV audio using openai-whisper first, then faster-whisper fallback.
+    Automatically guards Hindi audio against Whisper outputting Perso-Arabic script when small model is cached.
     Returns: (full_text, detected_language, segments, engine_used)
     """
     try:
@@ -252,13 +373,34 @@ def _transcribe_whisper(
         import io
         import whisper  # type: ignore
 
-        with contextlib.redirect_stdout(io.StringIO()):
-            model = whisper.load_model(model_name)
-            kwargs: Dict[str, Any] = {"fp16": False, "verbose": None}
-            if language:
-                kwargs["language"] = language
-            result = model.transcribe(str(wav_path), **kwargs)
+        def _run_openai(m_name: str, lang_arg: Optional[str], prompt: Optional[str] = None) -> Dict[str, Any]:
+            with contextlib.redirect_stdout(io.StringIO()):
+                model = whisper.load_model(m_name)
+                kwargs: Dict[str, Any] = {"fp16": False, "verbose": None}
+                if lang_arg:
+                    kwargs["language"] = lang_arg
+                if prompt:
+                    kwargs["initial_prompt"] = prompt
+                return model.transcribe(str(wav_path), **kwargs)
+
+        active_model = model_name
+        result = _run_openai(active_model, language)
         detected_lang = str(result.get("language") or language or "en")
+        full_text = str(result.get("text") or "").strip()
+
+        # If Whisper detected Hindi/Urdu and printed Perso-Arabic script when user didn't ask for Urdu,
+        # retry with cached 'small' model in Hindi to preserve Devanagari instead of Arabic script.
+        small_cached = (Path.home() / ".cache" / "whisper" / "small.pt").exists()
+        if (language or "").lower() != "ur" and detected_lang in ("hi", "ur") and _has_perso_arabic(full_text) and not _has_devanagari(full_text):
+            if active_model in ("tiny", "base") and small_cached:
+                retry = _run_openai("small", "hi")
+                retry_text = str(retry.get("text") or "").strip()
+                if _has_devanagari(retry_text):
+                    result = retry
+                    full_text = retry_text
+                    detected_lang = "hi"
+                    active_model = "small"
+
         segments: List[Dict[str, Any]] = []
         for idx, seg in enumerate(result.get("segments") or [], start=1):
             text = str(seg.get("text") or "").strip()
@@ -274,10 +416,9 @@ def _transcribe_whisper(
                 "end_ts": _fmt_ts_youtube(end),
                 "text": text,
             })
-        full_text = str(result.get("text") or "").strip()
         if not full_text and segments:
             full_text = " ".join(s["text"] for s in segments)
-        return full_text, detected_lang, segments, f"openai-whisper:{model_name}"
+        return full_text, detected_lang, segments, f"openai-whisper:{active_model}"
     except ImportError:
         pass
 
@@ -393,7 +534,7 @@ def analyze_video(
         raise FileNotFoundError(f"Video file not found: {video_path}")
 
     st = video_path.stat()
-    sig_raw = f"{video_path}:{st.st_size}:{int(st.st_mtime)}:{model_name}:{language or ''}:{use_whisper}"
+    sig_raw = f"v2:{video_path}:{st.st_size}:{int(st.st_mtime)}:{model_name}:{language or ''}:{use_whisper}"
     sig = hashlib.sha256(sig_raw.encode("utf-8")).hexdigest()[:10]
     safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", video_path.stem).strip("_")[:40] or "video"
 
@@ -419,8 +560,15 @@ def analyze_video(
     segments: List[Dict[str, Any]] = []
     whisper_engine = "disabled"
     transcript_error: Optional[str] = None
+    srt_path: Optional[str] = None
+    vtt_path: Optional[str] = None
 
-    if use_whisper and video_info["has_audio"]:
+    sibling = _discover_sibling_transcript(video_path, out_dir)
+    if sibling is not None:
+        transcript_text, detected_language, segments, whisper_engine, srt_path, vtt_path = sibling
+        if language:
+            detected_language = language
+    elif use_whisper and video_info["has_audio"]:
         with tempfile.TemporaryDirectory(prefix="yt_whisper_") as tmpdir:
             wav_path = Path(tmpdir) / "audio.wav"
             if _extract_audio_wav(video_path, wav_path):
@@ -435,11 +583,15 @@ def analyze_video(
     elif use_whisper and not video_info["has_audio"]:
         whisper_engine = "no_audio_stream"
 
-    srt_path, vtt_path = _write_subtitles(segments, out_dir)
+    if not srt_path and segments:
+        srt_path, vtt_path = _write_subtitles(segments, out_dir)
     txt_path = out_dir / "transcript.txt"
     txt_path.write_text(transcript_text, encoding="utf-8")
 
-    chapters = _build_chapters(segments, video_info["duration"])
+    chapters = [] if video_info.get("is_short") or video_info.get("duration", 0) < 60 else _build_chapters(segments, video_info["duration"])
+    script_warning = None
+    if detected_language == "hi" and _has_perso_arabic(transcript_text) and not _has_devanagari(transcript_text):
+        script_warning = "Whisper output Perso-Arabic script for Hindi audio; inspect keyframes or provide script.txt / SRT for clean Devanagari SEO."
 
     result: Dict[str, Any] = {
         "success": True,
@@ -460,6 +612,7 @@ def analyze_video(
             "txt_path": str(txt_path),
             "srt_path": srt_path,
             "vtt_path": vtt_path,
+            "script_warning": script_warning,
             "error": transcript_error,
         },
     }

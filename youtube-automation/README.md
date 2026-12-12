@@ -1,45 +1,36 @@
-# YouTube Automation (`youtube-automation` v2.0.0)
+# YouTube Automation (`youtube-automation` v3.2.0)
 
-Production YouTube Studio (`studio.youtube.com`) automation & **Master Real-Time SEO Engine (`v2.0.0`)**: **Real-Time YouTube Suggest + Live Competitor & Public Channel Gap Analyzer** (`yt_competitor_analysis`, `yt_keyword_research`, `yt_seo_optimize`, `yt_seo_from_transcript`), **Zero-Slop Viral Browse & Search Titles** (`<=60` chars mobile-safe, Hinglish/English), **Natural Keyword-Woven Descriptions** (<=5000 chars, zero comma-dump spam, Resources + Watch-Next Series + Chapters + FAQ + 3 Hashtags), **True Android Touch-Blocking Screen Lock + Phone Desktop-Mode Scaled HUD + Fast Copy-Paste Video Upload (`<=40 MiB`)** (blocks accidental finger touches via `#ag-yt-deep-lock-blocker`, auto-yields during programmatic taps/choosers, keeps native `{ busy: true, locked: true }` heartbeat, detects Android reliably even when Desktop Mode spoofs UA, fixes `#ag-yt-deep-lock-dock`, skips slow `captureVisibleTab` on Android fractional taps), **Trained Human Creator & Documentary Thumbnail System**, **Full Video Format Understanding**, **Adaptive Schedule Engine**, **Blocked-Channel Safety Firewall**, and synced **DeepX Google Flow (`v1.2.6`)** for **AntiGem**.
+YouTube Social Media Manager & Studio Automation Engine (`v3.2.0`) for **YouTube Studio (`studio.youtube.com`)** in **AntiGem**: **Fixed 7-step YouTube Upload Rulebook** (`skills/youtube-upload-rules.md`), **plain-language `needs_user_input` / `user_message` prompting** whenever any action/input is needed from the user, **Channel Creation & Full Studio Branding/Setup** (`yt_setup_channel` for Name, `@handle`, About, Email, Avatar/Banner/Watermark, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments; `yt_playlists`; `skills/youtube-channel-setup-seo.md`), **Channel Brain profiles** (`yt_channel_profile`), **A/B Test & Compare Thumbnails (`thumbnail_paths`) + Cards / End Screens / Related Short link**, **live Studio Analytics** (`yt_analytics`), **live Comments moderation** (`yt_comments`), **Community Tab publishing** (`yt_community_post`), **true processing-lifecycle wait** (`Upload -> SD Processing -> Checks`, `wait_for_processing: true` default), **calm paced form entry without over-tagging (`5–10` focused tags)**, **Shorts + Videos inventory & schedule slots** (`yt_list_videos`), **instant sibling `.srt`/script reuse**, **Human Creator Thumbnail Engine**, and synced **DeepX Google Flow v1.2.9**.
 
 ## Features
 
-- **Dual PC Chrome Extension & Android WebView Engine + Phone Deep AI Lock (`yt_connection_status`, `yt_lock_tab`, `yt_safety_settings`, `yt_recover_uploads`)**
-  - Detects PC `ChromeExtensionBrowser` (`LimitedSession`, `20 MiB` native chooser threshold, Shadow-DOM `{ fx, fy }` center-point clicks) vs Android `BrowserAPI`.
-  - Acquires Multi-Tier Deep AI Lock (`chrome.antigem.automation`, serialized tab queue, persistent lock ledger, and a mobile-touch top/bottom dock with `Pause AI / Resume AI / Unlock` + `beforeunload` close guard; skipped on Google sign-in pages).
-  - Enforces Safe Auto-Upload defaults (`PRIVATE` default visibility, daily quota + cooldown, duplicate fingerprint firewall, Step 3 Copyright Checks inspection, strict pre-submit DOM verification before `#done-button`, true zero-side-effect `dry_run`, and crash-recovery checkpoints).
-
-- **Creator Packaging, Repurposing & Audience Insights (`yt_community_post`, `yt_repurpose_to_youtube`, `yt_content_plan`, `yt_audience_insights`, `scripts/url_parser.py`)**
-  - Includes **Y1–Y11 title & opening hook formulas** (`Y7–Y10` beat-by-beat 30s/3s scripts), deterministic **AI-slop voice scrubber & em-dash cap**, Community Tab polls/text posts, off-platform repurposer (Blog/X/LinkedIn -> Video/Community), 7-day pre-paired content calendar, and viewer comment theme/superfan mining.
-- **Real-Time Competitor Intelligence & Recommender SEO (`yt_competitor_analysis`, `yt_keyword_research`, `yt_seo_optimize`, `yt_audit_seo`, `scripts/fetch_video.py`, `scripts/fetch_channel.py`)**
-  - Pulls live ranking YouTube search competitors + optional public `@channel` past-SEO comparisons (zero OAuth), computes content gaps (mobile/Android, `$0` free, Hindi/Hinglish, title truncation), expands geo/language-targeted real-time YouTube Suggest keywords, builds mobile-safe `<=60`-char Browse & Search titles, 60s retention hooks + last-30s CTR bridges, and natural keyword-woven descriptions (`<=5,000` chars, zero tag-spam).
-- **Video Analysis & Transcript Generation (`scripts/analyze_video.py`, `yt_inspect_media`)**
-  - Uses `ffprobe` + `ffmpeg` + local `whisper` (`base` model cached) to extract duration, resolution, aspect ratio (`16:9` vs `9:16` Shorts detection), keyframes (`hook`, `mid`, `climax`), timestamped transcript segments, `subtitles.srt` / `subtitles.vtt`, and auto-derived `00:00` YouTube chapters.
-- **Transcript-to-Full-SEO Engine (`yt_seo_from_transcript`, `yt_trend_search`)**
-  - Generates Browse/Search CTR title options, retention description with real `00:00` chapters, 500-char deduplicated tags, hashtags, pinned comment, 15s hook script, Key Moments schema, official category ID + name, A/B thumbnail blueprints, and niche benchmarks.
-- **MeiGen Curated Prompt Dataset (1,309) + 100,000+ Combinatorial Design Prompt Library (`yt_meigen_library_search`, `yt_meigen_generate_library`, `scripts/generate_meigen_prompts.py`)**
-  - Bundles all **1,309 open-source MeiGen trending prompts** (`data/meigen-trending-prompts.json`) for prompt lookup only by query/category/model/likes, PLUS a zero-collision bijective **5,184,000-combination MeiGen Blueprint prompt generator** (`data/meigen-blueprint-taxonomy.json`) supporting interactive MCP slicing (`offset`/`count`) or 1-second local export of **100,000+ prompts** (`--count 100000`, or `--chunk-size 1000` batches). **Prompting only** — never used to generate images or videos.
-- **Trained Human Art-Direction Thumbnail Engine & Compositor (`yt_thumbnail_prompt`, `yt_thumbnail_ab_prompts`, `scripts/render_thumbnail.py`, `deepx_yt_generate_thumbnail`)**
-  - **11 non-AI story archetypes** (`swiss_youtube_growth`, `split_before_after`, `dual_exposure_portrait`, `spatial_typography_3d`, `dark_pro_ui_showcase`, `isometric_tech_cutaway`, `tactile_workspace`, `classical_fusion`, `surreal_metaphor`, `kinetic_blueprint`, `minimalist_monolith`), 4 style modes (`realistic`, `documentary`, `anime`, `illustration`), zero auto promo pill badges or garbled monitor UI text, `1–3` word zero-overlap curiosity hooks, **`text_mode: "clean_artwork"`** + local Pillow **`scripts/render_thumbnail.py`** compositor (`DIN Condensed`/`Impact`/`Baloo 2`, `<1.85 MB`), and Google Flow Standard Mode generation.
-- **Full YouTube Studio Upload, Update & Catalog (`yt_status`, `yt_channels`, `yt_list_videos`, `yt_publish`, `yt_update_video`, `yt_publish_batch`, `yt_publish_status`)**
-  - Shadow-DOM piercing (`ytcp-*`, `tp-yt-*`), screen lock (`busy: true, locked: true`), deterministic duplicate-upload job keys, fail-fast file & `<2MB` thumbnail guards, large-video streaming (`chrome.antigem.uploadFiles`), custom thumbnails, playlists, audience (`made_for_kids`), Show More (`tags`, `altered_content`/`contains_synthetic_media`, `paid_promotion`, `language`, `category`/`category_id`), Video Elements (`.srt` subtitles, end screen import), Checks wait, Visibility (`PUBLIC`, `UNLISTED`, `PRIVATE`, `SCHEDULE`, `Premiere`, `Draft`), post-upload edits without re-uploading (`yt_update_video`), live video catalog search (`yt_list_videos`), and Proof Screenshots (`Page.captureScreenshot`).
+- **Channel Creation, Branding Media, & SEO Setup (`yt_status`, `yt_setup_channel`, `yt_playlists`, `yt_channel_profile`)**
+  - Creates new YouTube/Brand channels (`create_channel`), audits/configures `/editing/profile` (Name, `@handle`, About Description 125-char hook, Contact Email, **Profile Picture `avatar_path`**, **Banner `banner_path`**, **Video Watermark `watermark_path`**), reads **Feature Eligibility** (`Standard / Intermediate Phone Verification / Advanced`), configures **Country, concise `8–12` Channel Keywords & Upload Defaults (Basic + Advanced Category, Language, Comments)**, and manages topical Series Playlists (`yt_playlists`).
+- **Live Studio Growth Operations (`yt_channels`, `yt_list_videos`, `yt_analytics`, `yt_comments`, `yt_community_post`)**
+  - Switches channels cleanly via `switch_to`, lists `all` (Videos + Shorts) with views/comments/restrictions/processing/`suggested_next_slots`, reads Studio Analytics, replies/hearts/moderates comments, and publishes Community posts/polls directly in Studio.
+- **Natural Pacing & Processing-Aware Uploads (`yt_publish`, `yt_publish_batch`, `yt_update_video`, `yt_check_processing`)**
+  - Removes rushed `0.001s` transition overrides, paces `<ytcp-chip>` tags cleanly one-by-one (zero comma-merged or duplicate chips, `replace_tags` cleanup), verifies full multi-line Descriptions (head/middle/length), waits cleanly through `Uploading 100%` → **SD Processing** → **Checks** before Save/Publish (`wait_for_processing: true`, `wait_for_checks: true`), skips invalid Web Studio Short thumbnails, and verifies proofs on `/videos/short` or `/videos/upload`.
+- **Fast Video Inspection & Natural SEO Without Over-Tagging (`yt_inspect_media`, `yt_creative_autopilot`, `yt_seo_from_transcript`, `yt_audit_seo`)**
+  - Reuses adjacent `.srt`, `.vtt`, `script.txt`, `aistudio_script.txt`, or `LINES.tsv` (`<1s`) before running Whisper (with Hindi Devanagari `small.pt` retry guard), runs cached `<2s` Suggest packaging, generates **5–10 focused tags (`<= 260` chars)** and natural human descriptions without template boilerplate.
+- **Human Art-Direction Thumbnail System & DeepX v1.2.9 (`yt_thumbnail_prompt`, `yt_thumbnail_ab_prompts`, `scripts/render_thumbnail.py`, `deepx_yt_generate_thumbnail`, `deepx_generate`)**
+  - 11 story archetypes (`realistic`, `documentary`, `anime`, `illustration`), `text_mode: "clean_artwork"` + fast Pillow compositor (`DIN Condensed`/`Impact`/`Baloo 2`, `<1.85 MB`, upward portrait crop bias), aspect-accurate mobile preview grid (`analyze_thumbnail.py`), and dual-mode DeepX Google Flow (`standard` & `agent` + quota fallback).
 
 ## Usage
 
 ```sh
-# Video analysis + Whisper transcript + .srt extraction
+# Video inspection + sibling .srt/script reuse (or Whisper fallback) + keyframes
 python3 youtube-automation/scripts/analyze_video.py "/path/to/video.mp4" --json
 
 # Check -14 LUFS loudness (local render or public YouTube URL)
 python3 youtube-automation/scripts/audio_loudness.py "/path/to/video.mp4"
 
-# OpenCV thumbnail diagnostics (dimensions, <2MB, contrast, faces, mobile previews)
+# OpenCV thumbnail diagnostics (dimensions, <2MB, contrast, faces, aspect-accurate mobile previews)
 python3 youtube-automation/scripts/analyze_thumbnail.py "/path/to/thumb.jpg"
+
+# Composite <1.85MB bold thumbnail typography onto a frame or studio gradient
+python3 youtube-automation/scripts/render_thumbnail.py --video "/path/to/video.mp4" --text "ONE FIX" --aspect 16:9
 
 # Public YouTube video & channel telemetry (YouTube Data API v3 or yt-dlp fallback)
 python3 youtube-automation/scripts/fetch_video.py "https://youtube.com/watch?v=VIDEO_ID" --transcript
 python3 youtube-automation/scripts/fetch_channel.py "@handle" --recent 25 --top 25
-
-# Export 100,000+ MeiGen Blueprint prompts locally (or repeating 1,000-item batches)
-python3 youtube-automation/scripts/generate_meigen_prompts.py --count 100000
 ```

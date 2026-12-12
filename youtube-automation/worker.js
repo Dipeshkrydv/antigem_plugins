@@ -1,18 +1,16 @@
 /**
- * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v2.0.4)
+ * AntiGem WebView MCP Service Worker for YouTube Automation & SEO Studio (v3.1.0)
  *
- * Architecture modeled on meta-suite-automation (v2.9.4):
+ * Architecture:
  * - Runs natively inside AntiGem's WebView browser (no external Chrome bridge).
- * - Built-in DeepX Google Flow engine (deepx-bundle.js) + MeiGen Blueprint Method thumbnail engine
- *   (11 high-CTR presets, Realistic/Anime/Illustration modes, A/B multi-direction batching, 1,309 trending + 5.18M library).
- * - Advanced YouTube SEO engine (youtube-seo-advanced.js): YouTube Suggest keyword research,
- *   Browse/Search surface titles, 15s retention hook scripts, Key Moments VideoObject JSON-LD, -14 LUFS loudness check.
- * - Creator Packaging & Growth Suite (youtube-creator-suite.js): Y1-Y11 hook/title formulas, 30s spoken beat scripts,
- *   AI-slop voice scrubber, Community Tab polls/posts, off-platform repurposer, 7-day content calendar, audience comment insights.
- * - Video analysis & Whisper transcript/SRT integration (yt_inspect_media + scripts/analyze_video.py).
- * - Full YouTube Studio upload automation (yt-studio.js) with screen lock, Shadow DOM piercing,
- *   custom thumbnail, playlist, kids/altered content, tags, .srt subtitles, scheduling, listing,
- *   post-upload editing (yt_update_video), batching, single-round preflight, and proof screenshots.
+ * - Built-in DeepX Google Flow engine v1.2.9 (deepx-bundle.js: Standard & Agent modes + quota fallback)
+ *   plus MeiGen editorial art-direction prompts for YouTube thumbnails.
+ * - Channel-aware SEO & Analytics suite (youtube-seo-advanced.js, youtube-creator-suite.js):
+ *   YouTube Suggest keyword research, cached search & competitor benchmarks, 15s hook scripts,
+ *   VideoObject JSON-LD, Community Tab publishing, Studio Analytics, and comment moderation.
+ * - Fast media inspector (yt_inspect_media + scripts/analyze_video.py) with sibling .srt/.vtt/script reuse.
+ * - Full YouTube Studio lifecycle automation (yt-studio.js): channel profile memory, upload transfer vs
+ *   SD/HD processing vs Public Checks tracking, Shorts & Videos catalog/proof verification, and scheduling.
  */
 
 importScripts("deepx-bundle.js");
@@ -22,7 +20,7 @@ importScripts("youtube-seo-advanced.js");
 importScripts("youtube-creator-suite.js");
 
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "2.0.4" });
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "3.2.0" });
 
 const DEEPX_TOOLS = new Set([
   "deepx_generate",
@@ -35,6 +33,12 @@ const DEEPX_TOOLS = new Set([
   "deepx_download_media",
   "deepx_upload_asset",
   "deepx_model_status",
+  "flow_agent_status",
+  "deepx_flow_agent_status",
+  "flow_agent_toggle",
+  "deepx_flow_agent_toggle",
+  "flow_agent_configure",
+  "deepx_flow_agent_configure",
   "flow_report_quota_and_fallback",
   "flow_get_ui_diagnostics",
   "flow_highlight_controls",
@@ -44,7 +48,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "2.0.4";
+const PLUGIN_VERSION = "3.2.0";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();
@@ -299,7 +303,15 @@ async function resolveLocalFile(rawPath, preferVideo = false) {
   if (!trimmed || /^(latest|newest|auto|last|recent)$/i.test(trimmed)) {
     const discovered = await autoDiscoverLatestMedia(preferVideo);
     if (discovered) return discovered;
-    if (!trimmed) throw new Error("No media file path provided and no recent media found.");
+    if (!trimmed) {
+      const err = new Error("No media file path provided and no recent media found.");
+      err.code = "MEDIA_PATH_MISSING";
+      err.needsUserInput = true;
+      err.userMessage = preferVideo
+        ? "Please provide the local file path to the video you want to upload (no recent video file was found automatically)."
+        : "Please provide the local file path to the image or subtitle file.";
+      throw err;
+    }
   }
 
   const candidates = [trimmed];
@@ -361,7 +373,13 @@ async function resolveLocalFile(rawPath, preferVideo = false) {
     }
   }
 
-  throw new Error(`Local file not found or empty: ${trimmed}`);
+  const err = new Error(`Local file not found or empty: ${trimmed}`);
+  err.code = "FILE_NOT_FOUND";
+  err.needsUserInput = true;
+  err.missingPath = trimmed;
+  err.userMessage = `I couldn't find the file "${trimmed}" on your device (or it is empty). Please check the file path and send the correct one.`;
+  err.askUser = [{ id: "file_path", question: `File not found: ${trimmed}. Please enter or verify the file path.` }];
+  throw err;
 }
 
 async function waitForTabComplete(tabId, timeoutMs = 20000) {
@@ -459,11 +477,22 @@ const YT_NICHES = {
     ab_archetypes: ["split_before_after", "minimalist_monolith", "surreal_metaphor"]
   },
   story_explainer: {
-    keywords: ["history", "story", "mystery", "case", "war", "spy", "secret", "ancient", "crime", "documentary", "why", "truth", "hidden"],
-    power_words: ["Untold", "Exposed", "Classified", "Dark Truth", "Real Story"],
+    keywords: [
+      "history", "story", "mystery", "case", "war", "spy", "secret", "ancient", "crime", "documentary",
+      "why", "truth", "hidden", "moral", "lesson", "missed", "second", "seconds", "minute", "choice", "decision",
+      "कहानी", "सबक", "ज़िंदगी", "जिंदगी", "मौका", "सेकंड", "मिनट", "सच", "सीख", "ट्रेन", "गाड़ी", "फैसला"
+    ],
+    power_words: ["Untold", "Exposed", "Real Story", "True Lesson", "Turning Point", "Don't Miss"],
     category: "Entertainment",
     archetype: "classical_fusion",
     ab_archetypes: ["classical_fusion", "surreal_metaphor", "dual_exposure_portrait"]
+  },
+  general: {
+    keywords: [],
+    power_words: ["Real Story", "Truth", "What Happened", "Important", "Lesson", "Watch This"],
+    category: "Entertainment",
+    archetype: "swiss_youtube_growth",
+    ab_archetypes: ["swiss_youtube_growth", "dual_exposure_portrait", "classical_fusion"]
   }
 };
 
@@ -476,30 +505,42 @@ const STOP_WORDS = new Set([
   "guys", "hello", "watch", "really", "actually", "basically", "right", "thing", "things", "something",
   "first", "next", "finally", "complete", "wrong", "instead", "straight", "automatically",
   "using", "use", "used", "step", "steps", "can", "not", "but", "out", "now", "all", "one", "two", "three",
-  "get", "got", "did", "does", "way", "let", "lets", "see", "show", "build", "create", "guide", "tutorial"
+  "get", "got", "did", "does", "way", "let", "lets", "see", "show", "build", "create", "guide", "tutorial",
+  "है", "हैं", "था", "थी", "थे", "का", "की", "के", "को", "में", "से", "पर", "और", "एक", "वह", "वो", "यह", "ये",
+  "उस", "उसने", "उसके", "उसकी", "उन", "अपनी", "अपने", "अपना", "लिए", "गया", "गई", "गए", "कर", "किया", "करने",
+  "नहीं", "भी", "तो", "ही", "जब", "तब", "इस", "सिर्फ", "सिर्फ़", "तभी", "रहा", "रही", "रहे", "होता", "हुआ", "हुई",
+  "था।", "है।", "गया।", "बहुत", "कुछ", "सब", "तरफ", "तरफ़", "पास", "साथ", "बाद", "पहले", "लेकिन", "मगर", "अगर", "या"
 ]);
 
 const SHORT_DOMAIN_TOKENS = new Set(["ai", "ml", "ui", "ux", "js", "ts", "2d", "3d", "go", "vr", "ar", "os"]);
 
 function detectYtNiche(text) {
   const lower = String(text || "").toLowerCase();
-  let best = "tech_ai";
+  let best = "general";
   let topScore = 0;
   for (const [key, conf] of Object.entries(YT_NICHES)) {
+    if (!conf.keywords || !conf.keywords.length) continue;
     let score = 0;
     for (const kw of conf.keywords) {
-      if (new RegExp(`\\b${kw}\\b`, "i").test(lower)) score++;
+      if (/[^\x00-\x7F]/.test(kw)) {
+        if (lower.includes(kw.toLowerCase())) score++;
+      } else if (new RegExp(`\\b${kw}\\b`, "i").test(lower)) {
+        score++;
+      }
     }
     if (score > topScore) {
       topScore = score;
       best = key;
     }
   }
-  return { niche: best, config: YT_NICHES[best] };
+  return { niche: best, config: YT_NICHES[best] || YT_NICHES.general };
 }
 
 function extractKeywordsFromTranscript(text, maxTerms = 14) {
-  const cleaned = String(text || "").toLowerCase().replace(/[^a-z0-9\s\u0900-\u097F]/g, " ");
+  const cleaned = String(text || "")
+    .toLowerCase()
+    .replace(/[\u0964\u0965।॥]/g, " ")
+    .replace(/[^a-z0-9\s\u0900-\u097F]/g, " ");
   const tokens = cleaned.split(/\s+/).filter((w) => (w.length >= 3 || SHORT_DOMAIN_TOKENS.has(w)) && !STOP_WORDS.has(w));
   const freq = new Map();
   for (const w of tokens) freq.set(w, (freq.get(w) || 0) + 1);
@@ -573,11 +614,11 @@ function deriveChaptersFromSegments(segments, durationSec) {
   return fallback.length >= 3 ? fallback : [];
 }
 
-function generateYouTubeTags({ topic, keywords = [], liveKeywords = [], competitorKeywords = [], isShort = false, channelName = "", maxChars = 490 }) {
+function generateYouTubeTags({ topic, keywords = [], liveKeywords = [], competitorKeywords = [], isShort = false, isHindi = false, niche = "general", channelName = "", maxChars = 260, maxTags = isShort ? 8 : 10 }) {
   const cleanPhrase = (s) =>
     String(s || "")
       .toLowerCase()
-      .replace(/[,<>#]+/g, " ")
+      .replace(/[,<>#\u0964\u0965।॥]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()
       .replace(/\b([a-z0-9]+)(?:\s+\1\b)+/gi, "$1");
@@ -585,49 +626,43 @@ function generateYouTubeTags({ topic, keywords = [], liveKeywords = [], competit
   const base = cleanPhrase(topic);
   const coreTopic = base.replace(/^(how to|how|why|what|when|where)\s+/i, "").trim() || base;
   const coreWords = coreTopic.split(" ").filter((w) => w && !["the", "a", "an", "and", "or", "with", "for"].includes(w));
-  const anchor = coreTopic.length > 34 ? coreWords.slice(0, 4).join(" ") : coreTopic;
+  const anchor = coreTopic.length > 32 ? coreWords.slice(0, 4).join(" ") : coreTopic;
   const anchorWords = new Set(anchor.split(" ").filter(Boolean));
-  const weakSingleTags = new Set(["non", "runs", "handles", "think", "means", "part", "way", "thing", "things", "using", "used", "gets", "makes", "video", "youtube", "viral", "free", "best", "full"]);
+  const weakSingleTags = new Set([
+    "non", "runs", "handles", "think", "means", "part", "way", "thing", "things", "using", "used",
+    "gets", "makes", "video", "youtube", "viral", "free", "best", "full", "कभी", "देखी", "हाथ", "साढ़े"
+  ]);
 
-  // Priority order:
-  // 1) Verified real-time YouTube Suggest multi-word queries (highest search ranking signal)
-  // 2) Live competitor ranking n-grams
-  // 3) Core topic / extracted transcript entities
-  // 4) Clean long-tail suffixes (only if space remains)
-  // 5) Brand/channel handle at the VERY END (never waste slots #1-#3 on channel handle!)
+  // Focused 5-10 high-signal tags (no over-tagging or comma-stuffed single filler tokens)
   const pool = [];
-  for (const lk of (liveKeywords || [])) {
+  if (base && base.length <= 42) pool.push(base);
+  if (anchor && anchor !== base && anchor.length <= 42) pool.push(anchor);
+  for (const lk of (liveKeywords || []).slice(0, 6)) {
     const k = cleanPhrase(lk);
-    if (k && k.length >= 4 && k.length <= 45) pool.push(k);
+    if (k && k.length >= 4 && k.length <= 42) pool.push(k);
   }
-  for (const ck of (competitorKeywords || [])) {
+  for (const ck of (competitorKeywords || []).slice(0, 4)) {
     const k = cleanPhrase(ck);
-    if (k && k.length >= 4 && k.length <= 45) pool.push(k);
+    if (k && k.length >= 4 && k.length <= 42) pool.push(k);
   }
-  if (base && base.length <= 45) pool.push(base);
-  if (anchor && anchor !== base && anchor.length <= 45) pool.push(anchor);
 
   for (const kw of (keywords || [])) {
     const k = cleanPhrase(kw);
     if (!k) continue;
     const kWords = k.split(" ").filter(Boolean);
-    if (kWords.length === 1 && (kWords[0].length < 3 || weakSingleTags.has(kWords[0]))) continue;
-    pool.push(k);
-    if (kWords.length === 1 && anchor && !anchorWords.has(k) && `${anchor} ${k}`.length <= 42) {
-      pool.push(`${anchor} ${k}`);
-    }
+    if (kWords.length === 1 && (kWords[0].length < 4 || weakSingleTags.has(kWords[0]))) continue;
+    if (kWords.length >= 2) pool.push(k);
+    else if (pool.length < maxTags - 2) pool.push(k);
   }
 
-  for (const suf of ["tutorial", "free", "2026", "step by step", "for beginners"]) {
-    const sufWords = suf.split(" ");
-    if (anchor && !sufWords.some((w) => anchorWords.has(w)) && `${anchor} ${suf}`.length <= 45) {
-      pool.push(`${anchor} ${suf}`);
-    }
+  const isTutorialContext = niche === "tech_ai" || /\b(how to|tutorial|guide|setup|install|step by step|build|automate)\b/i.test(`${base} ${(keywords || []).join(" ")}`);
+  if (isTutorialContext && anchor && !anchorWords.has("tutorial") && `${anchor} tutorial`.length <= 42) {
+    pool.push(`${anchor} tutorial`);
+  } else if (niche === "story_explainer") {
+    const isHi = isHindi || /[\u0900-\u097F]/.test(anchor);
+    pool.push(isHi ? "hindi story" : "short story", isHi ? "moral story" : "storytime");
   }
-  if (anchor && !anchor.startsWith("how to ") && /\b(automate|setup|build|create|fix|make|use|optimize|grow|rank|handle)\b/i.test(anchor)) {
-    pool.push(`how to ${anchor}`);
-  }
-  if (isShort) pool.push("youtube shorts", `${anchor} shorts`, "shorts");
+  if (isShort) pool.push("youtube shorts", "shorts");
 
   const brandTag = channelName && channelName !== "YouTube Creator" ? cleanPhrase(channelName).replace(/^@/, "") : "";
   const brandReserve = brandTag ? brandTag.length + 1 : 0;
@@ -636,14 +671,15 @@ function generateYouTubeTags({ topic, keywords = [], liveKeywords = [], competit
   const wordCounts = new Map();
   const tags = [];
   let charTotal = 0;
-  const budgetBeforeBrand = Math.max(120, maxChars - brandReserve);
+  const budgetBeforeBrand = Math.max(100, maxChars - brandReserve);
 
   for (const raw of pool) {
+    if (tags.length >= (brandTag ? maxTags - 1 : maxTags)) break;
     const tag = cleanPhrase(raw);
-    if (!tag || tag.length < 2 || tag.length > 45 || seen.has(tag) || tag === brandTag) continue;
+    if (!tag || tag.length < 3 || tag.length > 42 || seen.has(tag) || tag === brandTag) continue;
     const words = tag.split(" ");
     if (words.some((w, idx) => idx > 0 && w === words[idx - 1])) continue;
-    if (words.some((w) => (wordCounts.get(w) || 0) >= 5)) continue;
+    if (words.some((w) => (wordCounts.get(w) || 0) >= 3)) continue;
     const added = (tags.length ? 1 : 0) + tag.length;
     if (charTotal + added > budgetBeforeBrand) continue;
     seen.add(tag);
@@ -652,7 +688,7 @@ function generateYouTubeTags({ topic, keywords = [], liveKeywords = [], competit
     for (const w of words) wordCounts.set(w, (wordCounts.get(w) || 0) + 1);
   }
 
-  if (brandTag && !seen.has(brandTag) && charTotal + (tags.length ? 1 : 0) + brandTag.length <= maxChars) {
+  if (brandTag && tags.length < maxTags && !seen.has(brandTag) && charTotal + (tags.length ? 1 : 0) + brandTag.length <= maxChars) {
     tags.push(brandTag);
   }
   return tags;
@@ -1067,7 +1103,7 @@ function buildYtThumbnailABPrompts(args = {}) {
     count: variants.length,
     variants,
     deepx_batch_prompts: variants.map((v) => v.ai_image_model_prompt),
-    next_step: "Pass deepx_batch_prompts into deepx_generate { prompts, aspect_ratio, media_type: 'image', generation_mode: 'standard' } or call deepx_yt_generate_thumbnail { topic, ab_count: 3 } to render via Google Flow Standard Mode (MeiGen is for prompting only; never use MeiGen to generate images or videos)."
+    next_step: "Pass deepx_batch_prompts into deepx_generate { prompts, aspect_ratio, media_type: 'image', generation_mode } (standard or agent) or call deepx_yt_generate_thumbnail { topic, ab_count: 3 } to render via Google Flow (MeiGen is for prompting only; never generate media via MeiGen)."
   };
 }
 
@@ -1104,37 +1140,44 @@ function buildComplementaryThumbHook(primaryTitle, topic, niche = "tech_ai") {
   return "THE TRUTH";
 }
 
-function inferVideoUploadProfile({ videoPath = "", transcriptText = "", topic = "", duration = 0, isShort = false, niche = "tech_ai", category = "", channelName = "" } = {}) {
+function inferVideoUploadProfile({ videoPath = "", transcriptText = "", topic = "", duration = 0, isShort = false, niche = "general", category = "", channelName = "", channelProfile = null } = {}) {
   const combined = `${videoPath} ${topic} ${transcriptText}`.toLowerCase();
+  const cp = channelProfile && typeof channelProfile === "object" ? channelProfile : {};
 
-  // 1. Language detection
+  // 1. Language detection (supports Devanagari, Hinglish, Perso-Arabic warning, Spanish, and channel profile default)
   const hasDevanagari = /[\u0900-\u097F]/.test(`${topic} ${transcriptText}`);
-  const hinglishHits = (transcriptText.toLowerCase().match(/\b(kaise|kya|hai|hain|mein|nahi|aur|karo|samjho|dosto|aaj|video mein|apne|kyunki|bhai)\b/g) || []).length;
+  const hasPersoArabic = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(transcriptText);
+  const hinglishHits = (transcriptText.toLowerCase().match(/\b(kaise|kya|hai|hain|mein|nahi|aur|karo|samjho|dosto|aaj|video mein|apne|kyunki|bhai|waqt|samay|kahani|sabak|zindagi)\b/g) || []).length;
   const spanishHits = (transcriptText.toLowerCase().match(/\b(como|para|pero|porque|hola|gracias|este|todo|muy|quiero)\b/g) || []).length;
-  let language = "English";
-  let languageConfidence = "default";
-  if (hasDevanagari || hinglishHits >= 3) {
+  let language = cp.default_language || "English";
+  let languageConfidence = cp.default_language ? "channel_profile" : "default";
+  if (hasDevanagari || hinglishHits >= 2) {
     language = "Hindi";
     languageConfidence = hasDevanagari ? "high" : "medium_hinglish";
+  } else if (hasPersoArabic && /hi|hindi/i.test(String(cp.default_language || ""))) {
+    language = "Hindi";
+    languageConfidence = "script_warning_perso_arabic";
   } else if (spanishHits >= 3) {
     language = "Spanish";
     languageConfidence = "medium";
   }
 
   // 2. Altered / Synthetic AI content disclosure inference
-  const aiPathSignals = /(\/flow-media\/|deepx|veo|omni|sora|kling|runway|midjourney|2d-video-editing-studio|ai_generated|synthetic|tts_|cartesia)/i.test(videoPath);
+  const aiPathSignals = /(\/flow-media\/|deepx|veo|omni|sora|kling|runway|midjourney|2d-video-editing-studio|ai_generated|synthetic|tts_|cartesia|elevenlabs)/i.test(videoPath);
   const aiTextSignals = /\b(ai generated|ai-generated|synthetic voice|ai avatar|deepfake|voice clone|generated with ai|text to video|google flow|veo 3)\b/i.test(combined);
-  const alteredContent = aiPathSignals || aiTextSignals;
+  const alteredContent = typeof cp.default_altered_content === "boolean" && !aiPathSignals && !aiTextSignals
+    ? cp.default_altered_content
+    : (aiPathSignals || aiTextSignals);
   const alteredReason = aiPathSignals
     ? `File path/origin indicates AI-rendered media (${String(videoPath).split("/").slice(-2).join("/")}).`
     : (aiTextSignals ? "Transcript/topic references AI/synthetic generation." : "No explicit synthetic-media markers found; confirm with user if AI visuals or voiceovers were used.");
 
   // 3. Made for Kids audience inference
   const kidsSignals = /\b(nursery rhyme|kids song|alphabet song|phonics|toddler|kindergarten|bedtime story for kids|cartoon for children|cocome|baby shark)\b/i.test(combined);
-  const madeForKids = kidsSignals;
+  const madeForKids = kidsSignals || (typeof cp.default_made_for_kids === "boolean" ? cp.default_made_for_kids : false);
   const kidsReason = kidsSignals
     ? "Content appears explicitly directed at children/toddlers."
-    : "Creator/tutorial/educational general audience content (set Not Made for Kids unless targeting children).";
+    : "General audience content (set Not Made for Kids unless explicitly directed at children).";
 
   // 4. Paid Promotion inference
   const paidSignals = /\b(sponsored by|this video is sponsored|paid promotion|promo code|use my affiliate link|discount code)\b/i.test(combined);
@@ -1148,9 +1191,10 @@ function inferVideoUploadProfile({ videoPath = "", transcriptText = "", topic = 
     finance_business: "Education",
     motivation_mindset: "Education",
     fitness_health: "Howto & Style",
-    story_explainer: "Entertainment"
+    story_explainer: "Entertainment",
+    general: "Entertainment"
   };
-  let resolvedCat = category || catByNiche[niche] || "Science & Technology";
+  let resolvedCat = category || cp.default_category || catByNiche[niche] || "Entertainment";
   if (/\b(minecraft|roblox|valorant|fortnite|gaming|gameplay|playthrough|esports|boss fight)\b/i.test(combined)) resolvedCat = "Gaming";
   else if (/\b(music video|song|lyrics|instrumental|beats)\b/i.test(combined)) resolvedCat = "Music";
   const catEntry = Object.entries(self.YTStudio.YT_CATEGORY_MAP || {}).find(([, name]) => name === resolvedCat);
@@ -1165,11 +1209,11 @@ function inferVideoUploadProfile({ videoPath = "", transcriptText = "", topic = 
     paid_promotion: paidSignals,
     paid_promotion_reason: paidReason,
     category: resolvedCat,
-    category_id: catEntry ? catEntry[0] : "28",
+    category_id: catEntry ? catEntry[0] : "24",
     automatic_chapters: !isShort && duration >= 60,
-    comments_mode: "HOLD_POTENTIALLY_INAPPROPRIATE",
+    comments_mode: cp.default_comments_mode || "HOLD_POTENTIALLY_INAPPROPRIATE",
     is_short: Boolean(isShort),
-    channel_name: channelName || undefined
+    channel_name: channelName || cp.channel_name || undefined
   };
 }
 
@@ -1232,26 +1276,51 @@ async function generateSeoFromTranscript(args = {}) {
   const extractedKeywords = extractKeywordsFromTranscript(`${args.topic || ""} ${transcriptText}`);
   let keywords = [...extractedKeywords];
   const stemRaw = String(videoInfo.stem || videoPath.split("/").pop()?.replace(/\.[^.]+$/, "") || "").replace(/[_-]+/g, " ").trim();
-  const isGenericStem = !stemRaw || /^(flow\s*clip\s*\d+|clip\s*\d+|video\s*\d+|render\s*\d+|output|master|final|untitled|test)$/i.test(stemRaw);
+  const isGenericStem = !stemRaw || /^(?:flow\s*clip|clip|video|short|shorts|reel|render|output|export|master|final|draft|v\d+|version|untitled|test|project|audio|voice|compressed|edited|new|copy)(?:[\s_-]*(?:\d+|clip|video|render|output|export|master|final|draft|edit|edited|v\d+|copy))*$/i.test(stemRaw);
   const hasExplicitContext = Boolean(String(args.topic || args.preferred_title || transcriptText).trim());
 
   const isFlowClip = /(\/flow-media\/|deepx|veo|omni)/i.test(videoPath);
+  const projectFolderStem = String(videoPath.split("/").slice(-3, -1).find((p) => p && !/^(output|out|render|renders|build|dist)$/i.test(p)) || "")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  const firstTranscriptClause = transcriptText
+    ? transcriptText.split(/[.!?।\n]+/).map((s) => s.trim()).find((s) => s.length >= 12) || ""
+    : "";
+  const deriveClauseTopic = (s) => {
+    const words = String(s || "").replace(/[….,!?;:"'()\[\]]+/g, " ").trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 6).join(" ").slice(0, 44).trim();
+  };
+  const hasDevanagariTranscript = /[\u0900-\u097F]/.test(firstTranscriptClause);
+  const cleanFolderTopic = (projectFolderStem && !/^(projects|output|desktop|videos|downloads)$/i.test(projectFolderStem)) ? projectFolderStem : "";
   const rawTopic = String(
     args.topic ||
-    (keywords.slice(0, 3).join(" ")) ||
     (!isGenericStem ? stemRaw : "") ||
-    (isFlowClip ? "AI Visual Showcase" : "Video Breakdown")
+    (hasDevanagariTranscript ? deriveClauseTopic(firstTranscriptClause) : "") ||
+    cleanFolderTopic ||
+    deriveClauseTopic(firstTranscriptClause) ||
+    (keywords.slice(0, 2).join(" ")) ||
+    (isFlowClip ? "Visual Showcase" : "Video Story")
   ).trim();
-  const inferredTopic = toCleanTitleCase(rawTopic);
+  const inferredTopic = /[\u0900-\u097F]/.test(rawTopic) ? rawTopic : toCleanTitleCase(rawTopic);
   const coreSubject = inferredTopic.replace(/^(How to|How|Why|What|When|Where)\s+/i, "").trim() || inferredTopic;
 
-  // Pull BOTH live real-time YouTube Suggest keywords AND live YouTube Competitor Analysis (non-blocking 4.8s budget)
+  let channelProfile = args.channel_profile || null;
+  if (!channelProfile && !args.skip_channel_profile && self.YTStudio && typeof self.YTStudio.ytGetChannelProfile === "function") {
+    channelProfile = await self.YTStudio.ytGetChannelProfile(args.channel_id).catch(() => null);
+  }
+
   const adv = self.YTSeoAdvanced;
-  const detectedHindi = adv && typeof adv.detectHindiContext === "function"
-    ? adv.detectHindiContext(`${inferredTopic} ${transcriptText}`, args.language || "")
-    : /[\u0900-\u097F]/.test(transcriptText);
-  const seoGeo = String(args.geo || (detectedHindi ? "IN" : "IN")).toUpperCase().slice(0, 2);
-  const seoLang = String(args.language || (detectedHindi ? "hi" : "en"));
+  const hasPersoArabic = Boolean(adv && typeof adv.hasPersoArabic === "function" && adv.hasPersoArabic(transcriptText));
+  const hasDevanagariText = /[\u0900-\u097F]/.test(`${args.topic || ""} ${transcriptText}`);
+  const detectedHindi = (adv && typeof adv.detectHindiContext === "function"
+    ? adv.detectHindiContext(`${inferredTopic} ${transcriptText}`, args.language || (channelProfile && channelProfile.default_language) || "")
+    : hasDevanagariText) || hasDevanagariText;
+  const scriptWarning = hasPersoArabic && !hasDevanagariText && (detectedHindi || /hi|hindi/i.test(String(args.language || (channelProfile && channelProfile.default_language) || "")))
+    ? "Transcript contains Perso-Arabic/Urdu script while Hindi/Devanagari is expected; verify Devanagari titles/subtitles or re-run analyze_video.py."
+    : null;
+
+  const seoGeo = String(args.geo || (channelProfile && channelProfile.geo) || "IN").toUpperCase().slice(0, 2);
+  const seoLang = String(args.language || (detectedHindi ? "hi" : (channelProfile && channelProfile.default_language ? (channelProfile.default_language.toLowerCase().startsWith("hi") ? "hi" : "en") : "en")));
 
   let liveResearch = null;
   let competitorData = null;
@@ -1270,24 +1339,26 @@ async function generateSeoFromTranscript(args = {}) {
               expand_az: false,
               limit: 20
             }).catch(() => null),
-            sleep(4500).then(() => null)
+            sleep(2000).then(() => null)
           ])
         : Promise.resolve(null);
 
+      // Skip slow live HTML competitor scraping unless deep_research / use_competitor_analysis === true
+      const wantComp = (args.deep_research === true || args.use_competitor_analysis === true) && typeof adv.ytCompetitorAnalysis === "function";
       const compQuery = adv.extractCoreSeeds
         ? (adv.extractCoreSeeds(inferredTopic, transcriptText.slice(0, 1500), seoLang)[0] || inferredTopic)
         : (adv.compactSubject ? adv.compactSubject(inferredTopic, 36) : inferredTopic);
-      const compPromise = args.use_competitor_analysis !== false && typeof adv.ytCompetitorAnalysis === "function"
+      const compPromise = wantComp
         ? Promise.race([
             adv.ytCompetitorAnalysis({
               query: compQuery,
               geo: seoGeo,
               language: seoLang,
               limit: 8,
-              timeout_ms: 8500,
-              channel_handle: args.channel_handle || args.channel_url || ""
+              timeout_ms: 5500,
+              channel_handle: args.channel_handle || args.channel_url || (channelProfile && channelProfile.handle) || ""
             }).catch(() => null),
-            sleep(9500).then(() => null)
+            sleep(6500).then(() => null)
           ])
         : Promise.resolve(null);
 
@@ -1306,7 +1377,6 @@ async function generateSeoFromTranscript(args = {}) {
 
   const { niche, config } = detectYtNiche(`${inferredTopic} ${transcriptText}`);
   const pw = config.power_words;
-  const durSecs = Math.max(5, Math.min(180, Math.round(duration || 15)));
 
   const fitTitle = (t, maxLen) => {
     if (adv && typeof adv.fitTitleClean === "function") return adv.fitTitleClean(t, maxLen);
@@ -1334,7 +1404,7 @@ async function generateSeoFromTranscript(args = {}) {
         powerWords: pw
       })
     : [
-        { id: "A", title: fitTitle(`How ${coreSubject} Runs on Autopilot ($0)`, 60), surface: "Browse", hook_type: "Outcome", chars: 0, mobile_safe: true }
+        { id: "A", title: fitTitle(`${coreSubject} - What Actually Happens`, 60), surface: "Browse", hook_type: "Outcome", chars: 0, mobile_safe: true }
       ];
 
   const titleOptions = surfaceTitles.map((v) => {
@@ -1346,11 +1416,10 @@ async function generateSeoFromTranscript(args = {}) {
     ? fitTitle(dedupeTitleWords(String(args.preferred_title)), 60)
     : (titleOptions[0] || fitTitle(inferredTopic, 60));
 
-  // Extract genuine transcript sentences & concrete entities (NO canned robotic filler!)
   const sentences = transcriptText
     .split(/(?<=[.!?।])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 24 && s.length <= 220);
+    .filter((s) => s.length >= 16 && s.length <= 240 && !(hasPersoArabic && !hasDevanagariText));
 
   const cleanTopicEntities = [...new Set([...extractedKeywords, ...competitorKeywords])]
     .map((k) => String(k || "").trim())
@@ -1362,18 +1431,15 @@ async function generateSeoFromTranscript(args = {}) {
     })
     .slice(0, 8);
 
-  const ctxAll = `${inferredTopic} ${transcriptText}`.toLowerCase();
-  const isPhoneFlow = /\b(android|phone|mobile|antigem|termux|no laptop|bina laptop)\b/.test(ctxAll);
-  const isFreeFlow = /\b(free|\$0|₹0|zero cost|without paid|no subscription|मुफ्त|फ्री)\b/.test(ctxAll);
+  const isHiOut = detectedHindi || /^hi/i.test(seoLang);
 
-  // 1) High-CTR Above-the-Fold 2-Line Opening (Browse Hook + Primary Search Keyword in first 150 chars)
+  // 1) Above-the-fold opening grounded in actual story/transcript context (zero hardcoded device/price templates)
   const leadHook = sentences[0]
-    ? `${sentences[0]}${!sentences[0].toLowerCase().includes(primaryKw.toLowerCase().split(" ")[0]) ? ` Full walkthrough of ${primaryKw}${isPhoneFlow ? " directly on an Android phone" : ""}${isFreeFlow ? " for $0" : ""}.` : ""}`
-    : isPhoneFlow
-      ? `Watch ${coreSubject} run end to end directly on an Android phone${isFreeFlow ? " for $0 with no laptop or paid tools" : ""}. This step-by-step walkthrough covers ${primaryKw} from clean setup to the finished live result.`
-      : `See how ${coreSubject} works from start to finish${isFreeFlow ? " without paid subscriptions" : ""}. This full walkthrough breaks down ${primaryKw} with real live verification.`;
+    ? sentences[0]
+    : (isHiOut
+        ? `${coreSubject} - इस वीडियो में जानिए पूरी कहानी और इसका सबसे ज़रूरी सबक।`
+        : `${coreSubject}: the real turning point, context, and key takeaway from start to finish.`);
 
-  // 2) Natural Keyword-Woven Context Paragraph (NEVER raw comma-dump spam!)
   const weaveTerms = [...new Set([
     ...liveKeywords.slice(0, 5),
     ...competitorKeywords.slice(0, 3),
@@ -1381,52 +1447,63 @@ async function generateSeoFromTranscript(args = {}) {
   ])].filter((t) => t.length >= 3 && t.length <= 44).slice(0, 6);
 
   const naturalSummary = sentences.length >= 3
-    ? `${sentences.slice(1, 3).join(" ")}${weaveTerms.length ? ` Inside this workflow, we cover ${weaveTerms.slice(0, 4).join(", ")}${weaveTerms[4] ? `, and ${weaveTerms[4]}` : ""} in practical detail.` : ""}`
-    : weaveTerms.length
-      ? `Instead of vague theory, this video walks through ${weaveTerms.slice(0, 3).join(", ")}${weaveTerms.length > 3 ? ` alongside ${weaveTerms.slice(3, 6).join(", ")}` : ""} so you can replicate the exact result cleanly without hitting common setup errors.`
-      : `Every setting, tool connection, and final check for ${coreSubject} is shown live on screen so you can copy the exact workflow without guesswork.`;
+    ? sentences.slice(1, 3).join(" ")
+    : (sentences[1] || (isHiOut
+        ? (isShort ? `पूरी बात 60 सेकंड में समझिए। वीडियो पसंद आए तो लाइक और सब्सक्राइब ज़रूर करें।` : `इस वीडियो में हर अहम पहलू को साफ और सरल तरीके से समझाया गया है।`)
+        : (weaveTerms.length
+            ? `Key themes covered: ${weaveTerms.slice(0, 4).join(", ")}.`
+            : `Focused breakdown of ${coreSubject} with clear context and takeaways.`)));
 
-  // 3) Real Takeaways grounded in transcript sentences (or concrete competitor gaps — zero fake filler!)
-  const extraSentences = sentences.slice(3, 8);
+  const extraSentences = sentences.slice(3, 7);
   const compGaps = (competitorData && Array.isArray(competitorData.content_gaps)) ? competitorData.content_gaps : [];
-  const takeaways = extraSentences.length >= 2
-    ? extraSentences.map((s) => `- ${s}`)
-    : [
-        `- Complete setup order for ${coreSubject}${isPhoneFlow ? " on mobile without a PC" : ""}.`,
-        ...(weaveTerms.length >= 2 ? [`- How ${weaveTerms[0]} connects with ${weaveTerms[1]} cleanly in real time.`] : []),
-        ...(compGaps[0] ? [`- Key advantage covered here: ${compGaps[0]}`] : [`- Exact error checks and final output verification before publishing.`])
+  const isTutorialOrList = niche === "tech_ai" || /\b(how to|step|tips|mistakes|guide|setup|list)\b/i.test(`${inferredTopic} ${transcriptText}`);
+  const storyBodyParagraph = extraSentences.length
+    ? extraSentences.join(" ")
+    : "";
+  const takeaways = isTutorialOrList
+    ? (extraSentences.length >= 2
+        ? extraSentences.map((s) => `- ${s}`)
+        : (!isShort
+            ? [
+                `- Practical walkthrough for ${coreSubject}.`,
+                ...(weaveTerms.length >= 2 ? [`- Covers ${weaveTerms.slice(0, 3).join(", ")}.`] : []),
+                ...(compGaps[0] ? [`- Key insight: ${compGaps[0]}`] : [])
+              ]
+            : []))
+    : [];
+
+  // Shorts do not need YouTube chapter blocks
+  let chapters = [];
+  if (!isShort) {
+    chapters = Array.isArray(args.chapters) && args.chapters.length
+      ? args.chapters
+      : (analysisData && analysisData.transcript && analysisData.transcript.chapters && analysisData.transcript.chapters.length
+          ? analysisData.transcript.chapters
+          : deriveChaptersFromSegments(segments, duration));
+
+    if ((!chapters || chapters.length < 3) && duration >= 60) {
+      const refDur = duration;
+      const shortChTopic = adv && adv.compactSubject ? adv.compactSubject(coreSubject, 28) : coreSubject.slice(0, 28);
+      const marks = [
+        { frac: 0, label: isHiOut ? `शुरुआत: ${shortChTopic}` : `Opening & ${shortChTopic}` },
+        { frac: 0.25, label: isHiOut ? `मुख्य घटना और मोड़` : `Key Context & Turning Point` },
+        { frac: 0.65, label: isHiOut ? `असली वजह और विश्लेषण` : `Closer Look & Breakdown` },
+        { frac: 0.88, label: isHiOut ? `निष्कर्ष और सीख` : `Final Takeaway` }
       ];
-
-  let chapters = Array.isArray(args.chapters) && args.chapters.length
-    ? args.chapters
-    : (analysisData && analysisData.transcript && analysisData.transcript.chapters && analysisData.transcript.chapters.length
-        ? analysisData.transcript.chapters
-        : deriveChaptersFromSegments(segments, duration));
-
-  if (!isShort && (!chapters || chapters.length < 3)) {
-    const refDur = duration >= 45 ? duration : 300;
-    const shortChTopic = adv && adv.compactSubject ? adv.compactSubject(coreSubject, 28) : coreSubject.slice(0, 28);
-    const marks = [
-      { frac: 0, label: `Live Result Proof & ${shortChTopic} Overview` },
-      { frac: 0.16, label: `Clean Setup & Required Connections` },
-      { frac: 0.44, label: `Live Workflow Execution (${weaveTerms[0] ? toCleanTitleCase(weaveTerms[0]).slice(0, 26) : "Autopilot"})` },
-      { frac: 0.74, label: `Error Fixes & Output Quality Check` },
-      { frac: 0.90, label: `Final Result & Next Step Guide` }
-    ];
-    chapters = marks.map((m) => ({
-      time: m.frac === 0 ? "00:00" : formatTs(Math.max(10, Math.round(refDur * m.frac))),
-      title: m.label
-    }));
+      chapters = marks.map((m) => ({
+        time: m.frac === 0 ? "00:00" : formatTs(Math.max(10, Math.round(refDur * m.frac))),
+        title: m.label
+      }));
+    }
   }
 
   const chaptersBlock = (!isShort && chapters.length >= 3)
     ? `Chapters:\n${chapters.map((c) => `${c.time} ${c.title}`).join("\n")}`
     : "";
 
-  // 4) Optional Resources / Links + Watch-Next Series Links (boosts Session Watch Time)
   const resourceLines = [];
-  if (args.whatsapp_url) resourceLines.push(`- Assets, Skill ZIP & Community: ${args.whatsapp_url}`);
-  if (args.github_url) resourceLines.push(`- GitHub Repository: ${args.github_url}`);
+  if (args.whatsapp_url) resourceLines.push(`- Community & Updates: ${args.whatsapp_url}`);
+  if (args.github_url) resourceLines.push(`- Repository: ${args.github_url}`);
   if (Array.isArray(args.resources)) {
     for (const r of args.resources) {
       if (typeof r === "string" && r.trim()) resourceLines.push(`- ${r.trim()}`);
@@ -1438,7 +1515,13 @@ async function generateSeoFromTranscript(args = {}) {
       if (typeof l === "string" && l.trim()) resourceLines.push(`- ${l.trim()}`);
     }
   }
-  const resourcesBlock = resourceLines.length ? `Links & Assets Mentioned:\n${resourceLines.join("\n")}` : "";
+  if (!resourceLines.length && channelProfile && Array.isArray(channelProfile.signature_links)) {
+    for (const l of channelProfile.signature_links) {
+      if (typeof l === "string" && l.trim()) resourceLines.push(`- ${l.trim()}`);
+      else if (l && l.url) resourceLines.push(`- ${l.label || "Link"}: ${l.url}`);
+    }
+  }
+  const resourcesBlock = resourceLines.length ? `Links & Resources:\n${resourceLines.join("\n")}` : "";
 
   const relatedList = Array.isArray(args.related_videos) && args.related_videos.length
     ? args.related_videos
@@ -1446,53 +1529,60 @@ async function generateSeoFromTranscript(args = {}) {
         ? competitorData.channel_comparison.watch_next_links.slice(0, 4)
         : []);
   const relatedBlock = relatedList.length
-    ? `Watch Next (Related Guides):\n${relatedList.map((v) => typeof v === "string" ? `- ${v}` : `- ${v.title || "Related Video"}: ${v.url}`).join("\n")}`
-    : "";
-
-  // 5) Concise Natural FAQ (great for Google Search + YouTube query matching without keyword spam)
-  const faqBlock = !isShort
-    ? [
-        "Quick FAQ:",
-        `Can you run ${coreSubject}${isPhoneFlow ? " on a normal Android phone without a laptop" : " without paid tools"}? Yes — the walkthrough above shows every free setting and fallback step live.`,
-        weaveTerms.length >= 2
-          ? `What is covered in this tutorial? Real-time steps for ${weaveTerms.slice(0, 3).join(", ")}, common error fixes, and final export checks.`
-          : `Stuck on any step? Drop your exact error or device model in the comments so we can troubleshoot it.`
-      ].join("\n")
+    ? `Watch Next:\n${relatedList.map((v) => typeof v === "string" ? `- ${v}` : `- ${v.title || "Related Video"}: ${v.url}`).join("\n")}`
     : "";
 
   const cleanTagsForHash = [...liveKeywords, ...keywords]
     .map((k) => k.replace(/[^a-zA-Z0-9\u0900-\u097F]/g, ""))
-    .filter((k) => k.length >= 3 && k.length <= 24)
-    .map((k) => (k.length <= 3 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)));
+    .filter((k) => k.length >= 4 && k.length <= 22 && !STOP_WORDS.has(k.toLowerCase()))
+    .map((k) => (k.length <= 3 ? k.toUpperCase() : (/^[a-z]/.test(k) ? k.charAt(0).toUpperCase() + k.slice(1) : k)));
+  const channelDefaultHashes = (channelProfile && Array.isArray(channelProfile.default_hashtags))
+    ? channelProfile.default_hashtags.map((h) => String(h).replace(/^#/, "").trim()).filter(Boolean)
+    : [];
+  const nicheDefaultHashes = isShort
+    ? (niche === "story_explainer" ? ["Shorts", isHiOut ? "HindiStory" : "StoryTime", isHiOut ? "MoralStory" : "ShortStory"] : ["Shorts", "YouTubeShorts"])
+    : (niche === "tech_ai" ? ["Technology", "Explainer"] : (isHiOut ? ["HindiKahani", "LifeLesson"] : ["Storytelling", "Insights"]));
   const seenHash = new Set();
   const hashtags = [];
-  for (const cand of [...cleanTagsForHash, isShort ? "Shorts" : "YouTubeAutomation", "AITools", "Tutorial"]) {
-    const low = cand.toLowerCase();
+  const hashCandidates = isShort
+    ? [...channelDefaultHashes, ...nicheDefaultHashes, ...cleanTagsForHash]
+    : [...channelDefaultHashes, ...cleanTagsForHash, ...nicheDefaultHashes];
+  for (const cand of hashCandidates) {
+    const cleanH = cand.replace(/^#/, "").trim();
+    if (!cleanH || cleanH.length < 3) continue;
+    const low = cleanH.toLowerCase();
     if (seenHash.has(low)) continue;
     seenHash.add(low);
-    hashtags.push(`#${cand}`);
+    hashtags.push(`#${cleanH}`);
     if (hashtags.length >= 3) break;
   }
 
   const subscribeLine = args.subscribe_url ? `\nSubscribe: ${args.subscribe_url}` : "";
+  const closingCta = isHiOut
+    ? (isShort
+        ? `इस कहानी का कौन-सा पल आपको सबसे ज़्यादा छू गया? कमेंट में बताएं।${subscribeLine}`
+        : `आप इस बारे में क्या सोचते हैं? कमेंट में अपनी बात ज़रूर लिखें।${subscribeLine}`)
+    : (isShort
+        ? `Did you expect that ending? Share your thoughts below.${subscribeLine}`
+        : `What would you have done in this situation? Let us know in the comments.${subscribeLine}`);
 
   const rawDescription = [
     leadHook,
     "",
     naturalSummary,
+    (!isTutorialOrList && storyBodyParagraph) ? "" : null,
+    (!isTutorialOrList && storyBodyParagraph) ? storyBodyParagraph : null,
     resourcesBlock ? "" : null,
     resourcesBlock || null,
     chaptersBlock ? "" : null,
     chaptersBlock || null,
     relatedBlock ? "" : null,
     relatedBlock || null,
+    takeaways.length ? "" : null,
+    takeaways.length ? (isHiOut ? "मुख्य बिंदु:" : "Key Highlights:") : null,
+    ...(takeaways.length ? takeaways : []),
     "",
-    `Key Highlights:`,
-    ...takeaways,
-    faqBlock ? "" : null,
-    faqBlock || null,
-    "",
-    `Have a question or hit a setup error on your device? Comment below with your exact step and I'll help.${subscribeLine}`,
+    closingCta,
     "",
     hashtags.join(" ")
   ].filter((x) => x !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -1507,13 +1597,16 @@ async function generateSeoFromTranscript(args = {}) {
     liveKeywords,
     competitorKeywords,
     isShort,
-    channelName: args.channel_name || "",
-    maxChars: 490
-  }).filter((t) => t.length <= 45);
+    isHindi: isHiOut,
+    niche,
+    channelName: args.channel_name || (channelProfile && channelProfile.channel_name) || "",
+    maxChars: 260,
+    maxTags: isShort ? 8 : 10
+  }).filter((t) => t.length <= 42);
 
-  const pinnedComment = args.whatsapp_url
-    ? `All assets & files from this video: ${args.whatsapp_url}\n\nDrop your device model or the exact step you want covered in Part 2 below!`
-    : `Which part of ${coreSubject} worked fastest for you, or where did you hit an error? Drop it below and I'll reply!`;
+  const pinnedComment = isHiOut
+    ? `इस पल ने आपको क्या एहसास दिलाया? नीचे अपनी बात लिखें!`
+    : `How did this moment hit you? Share your thoughts below!`;
 
   const chosenArchetype = args.archetype || selectContentArchetype(`${inferredTopic} ${transcriptText}`, config.archetype);
   const zeroOverlapHook = (surfaceTitles[0] && surfaceTitles[0].complementary_thumb)
@@ -1541,7 +1634,7 @@ async function generateSeoFromTranscript(args = {}) {
 
   const hookScript15s = adv ? adv.buildHookScript15s({ topic: inferredTopic, primaryKeyword: primaryKw, isShort, competitorData }) : null;
   const keyMomentsSchema = adv
-    ? adv.buildKeyMomentsSchema({ title: primaryTitle, description: leadHook, durationSec: duration || 180, chapters, channelName: args.channel_name || "" })
+    ? adv.buildKeyMomentsSchema({ title: primaryTitle, description: leadHook, durationSec: duration || 180, chapters, channelName: args.channel_name || (channelProfile && channelProfile.channel_name) || "" })
     : null;
 
   const inferredPerms = inferVideoUploadProfile({
@@ -1551,8 +1644,9 @@ async function generateSeoFromTranscript(args = {}) {
     duration,
     isShort,
     niche,
-    category: args.category || config.category,
-    channelName: args.channel_name
+    category: args.category || "",
+    channelName: args.channel_name,
+    channelProfile
   });
 
   const effectivePerms = {
@@ -1595,6 +1689,8 @@ async function generateSeoFromTranscript(args = {}) {
   return {
     success: true,
     niche,
+    ...(scriptWarning ? { script_warning: scriptWarning } : {}),
+    channel_profile_used: channelProfile ? { channel_id: channelProfile.channel_id, channel_name: channelProfile.channel_name, brand_tone: channelProfile.brand_tone } : null,
     topic_inferred_from_fallback: !hasExplicitContext && isGenericStem,
     suggested_category: effectivePerms.category,
     suggested_category_id: effectivePerms.category_id,
@@ -1879,9 +1975,9 @@ function deepxNext(res) {
 }
 
 async function ytDeepxGenerate(kind, args = {}) {
-  // Never call external MeiGen generation — MeiGen blueprints are prompt-engineering only; rendering goes through built-in DeepX Google Flow (Standard Mode first, optional Agent fallback, plus local keyframe/gradient compositor fallback so the pipeline never stalls).
+  // Never call external MeiGen generation — MeiGen blueprints are prompt-engineering only; rendering goes through built-in DeepX Google Flow (Standard or Agent Mode v1.2.9 + local keyframe/gradient compositor fallback).
   const reqMode = String(args.generation_mode || "standard").toLowerCase() === "agent" ? "agent" : "standard";
-  const allowFallback = kind === "thumbnail" ? args.auto_fallback !== false : Boolean(args.auto_fallback);
+  const allowFallback = args.auto_fallback !== undefined ? Boolean(args.auto_fallback) : true;
   const common = {
     generation_mode: reqMode,
     auto_fallback: allowFallback,
@@ -2105,6 +2201,142 @@ async function discoverCachedAnalysisJson(videoPath) {
     }
   } catch (_) {}
   return null;
+}
+
+function parseSrtOrVttTimestamp(ts) {
+  const m = String(ts || "").trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[,.](\d{1,3}))?$/);
+  if (!m) return 0;
+  const h = Number(m[1] || 0);
+  const min = Number(m[2] || 0);
+  const s = Number(m[3] || 0);
+  const ms = Number((m[4] || "0").padEnd(3, "0").slice(0, 3));
+  return Number((h * 3600 + min * 60 + s + ms / 1000).toFixed(2));
+}
+
+function parseSrtOrVttContent(raw) {
+  const txt = String(raw || "").replace(/^\uFEFF/, "").replace(/^WEBVTT[^\n]*\n+/i, "");
+  const blocks = txt.split(/\r?\n\r?\n+/);
+  const segments = [];
+  for (const blk of blocks) {
+    const lines = blk.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const timeIdx = lines.findIndex((l) => l.includes("-->"));
+    if (timeIdx === -1) continue;
+    const parts = lines[timeIdx].split("-->");
+    const start = parseSrtOrVttTimestamp(parts[0]);
+    const end = parseSrtOrVttTimestamp((parts[1] || "").split(/\s+/)[0]);
+    const text = lines.slice(timeIdx + 1).join(" ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    if (text) segments.push({ start, end: end > start ? end : start + 1, text });
+  }
+  return segments;
+}
+
+function parseScriptOrLinesTsvContent(raw, filename = "") {
+  const lines = String(raw || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (/\.tsv$/i.test(filename)) {
+    const out = [];
+    for (const line of lines) {
+      const s = line.trim();
+      if (!s || /^id\t/i.test(s) || /^line\t/i.test(s) || /^#/.test(s)) continue;
+      const cols = s.split("\t");
+      const text = (cols.length >= 2 ? cols[cols.length - 1] : cols[0]).trim();
+      if (text) out.push(text);
+    }
+    return out.join(" ").replace(/\s+/g, " ").trim();
+  }
+  const clean = [];
+  for (const line of lines) {
+    let s = line.trim();
+    if (!s || /^\[.*\]$/.test(s) || /^#{1,4}\s/.test(s)) continue;
+    s = s.replace(/^\[\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}\]\s*/i, "");
+    s = s.replace(/^Line\s*\d+\s*:\s*/i, "").trim();
+    if (s) clean.push(s);
+  }
+  return clean.join(" ").replace(/\s+/g, " ").trim();
+}
+
+async function discoverSiblingTranscriptInJs(videoPath) {
+  if (!videoPath || !chrome.antigem || typeof chrome.antigem.listFiles !== "function" || typeof chrome.antigem.readFile !== "function") {
+    return null;
+  }
+  const clean = String(videoPath);
+  const slash = clean.lastIndexOf("/");
+  const dir = slash > 0 ? clean.slice(0, slash) : "";
+  const filename = slash >= 0 ? clean.slice(slash + 1) : clean;
+  const stem = filename.replace(/\.[^.]+$/, "").toLowerCase();
+  const pSlash = dir.lastIndexOf("/");
+  const parentDir = pSlash > 0 ? dir.slice(0, pSlash) : "";
+  const searchDirs = [...new Set([dir, parentDir, dir ? `${dir}/plans` : "", parentDir ? `${parentDir}/plans` : "", parentDir ? `${parentDir}/output` : "", parentDir ? `${parentDir}/scripts` : ""].filter(Boolean))];
+
+  const dirListings = await Promise.all(
+    searchDirs.map((d) => chrome.antigem.listFiles({ path: d, recursive: false, limit: 120 }).catch(() => []))
+  );
+
+  const srtCandidates = [];
+  const txtCandidates = [];
+  const preferredSrt = new Set([`${stem}.srt`, `${stem}.vtt`, "captions.srt", "subtitles.srt", "captions.vtt", "subtitles.vtt"]);
+  const preferredTxt = new Set([`${stem}.txt`, "script.txt", "aistudio_script.txt", "transcript.txt", "lines.tsv"]);
+
+  for (const entries of dirListings) {
+    if (!Array.isArray(entries)) continue;
+    for (const ent of entries) {
+      if (!ent || ent.isDirectory || !ent.name || !ent.path) continue;
+      const low = String(ent.name).toLowerCase();
+      if (/\.(srt|vtt)$/i.test(low)) {
+        srtCandidates.push({ path: ent.path, name: ent.name, priority: preferredSrt.has(low) ? 0 : 1 });
+      } else if (preferredTxt.has(low)) {
+        txtCandidates.push({ path: ent.path, name: ent.name, priority: low === "lines.tsv" ? 1 : 0 });
+      }
+    }
+  }
+
+  srtCandidates.sort((a, b) => a.priority - b.priority);
+  txtCandidates.sort((a, b) => a.priority - b.priority);
+
+  let srtPath = null;
+  let segments = [];
+  let text = "";
+  let engine = null;
+
+  for (const cand of srtCandidates.slice(0, 3)) {
+    try {
+      const raw = await chrome.antigem.readFile({ path: cand.path, encoding: "utf8" });
+      const data = typeof raw === "string" ? raw : (raw && raw.data) || "";
+      const parsed = parseSrtOrVttContent(data);
+      if (parsed.length) {
+        srtPath = cand.path;
+        segments = parsed;
+        text = parsed.map((s) => s.text).join(" ").trim();
+        engine = `project_files:${cand.name}`;
+        break;
+      }
+    } catch (_) {}
+  }
+
+  for (const cand of txtCandidates.slice(0, 3)) {
+    try {
+      const raw = await chrome.antigem.readFile({ path: cand.path, encoding: "utf8" });
+      const data = typeof raw === "string" ? raw : (raw && raw.data) || "";
+      const parsedText = parseScriptOrLinesTsvContent(data, cand.name);
+      if (parsedText && parsedText.length > text.length) {
+        // Prefer full script prose when rich, while keeping timed SRT segments & srt_path
+        text = parsedText;
+        engine = engine ? `${engine}+${cand.name}` : `project_files:${cand.name}`;
+        break;
+      }
+    } catch (_) {}
+  }
+
+  if (!text) return null;
+  const adv = self.YTSeoAdvanced;
+  const hasDevanagari = /[\u0900-\u097F]/.test(text);
+  const lang = hasDevanagari || (adv && typeof adv.detectHindiContext === "function" && adv.detectHindiContext(text, "")) ? "hi" : "en";
+  return {
+    engine,
+    language: lang,
+    text,
+    segments,
+    srt_path: srtPath
+  };
 }
 
 function base64ToUint8Array(b64) {
@@ -2386,6 +2618,29 @@ async function ytInspectMedia(args = {}) {
     }
   }
 
+  // Instant sibling .srt/.vtt/script.txt fallback — avoids slow Whisper runs when project transcripts exist,
+  // and rescues Hindi projects from stale Perso-Arabic Whisper caches.
+  const cachedText = (cachedAnalysis && cachedAnalysis.transcript && cachedAnalysis.transcript.text) || "";
+  const adv = self.YTSeoAdvanced;
+  const cachedLooksCorrupt = Boolean(cachedText && adv && typeof adv.hasPersoArabic === "function" && adv.hasPersoArabic(cachedText) && !/[\u0900-\u097F]/.test(cachedText));
+  let siblingTranscript = null;
+  if (!cachedText || cachedLooksCorrupt) {
+    siblingTranscript = await discoverSiblingTranscriptInJs(videoFile.path).catch(() => null);
+    if (siblingTranscript && siblingTranscript.text) {
+      cachedAnalysis = {
+        ...(cachedAnalysis || { success: true, video: {} }),
+        transcript: {
+          ...((cachedAnalysis && cachedAnalysis.transcript) || {}),
+          engine: siblingTranscript.engine,
+          language: siblingTranscript.language,
+          text: siblingTranscript.text,
+          segments: siblingTranscript.segments,
+          srt_path: siblingTranscript.srt_path || (cachedAnalysis && cachedAnalysis.transcript && cachedAnalysis.transcript.srt_path) || null
+        }
+      };
+    }
+  }
+
   const caVid = (cachedAnalysis && cachedAnalysis.video) || {};
   let duration = Number((mediaInfo && mediaInfo.duration) || caVid.duration || 0);
   const rawMiWidth = Number(mediaInfo && (mediaInfo.width || mediaInfo.videoWidth || mediaInfo.displayWidth) || 0) || null;
@@ -2484,17 +2739,20 @@ async function ytInspectMedia(args = {}) {
     short_tier: formatInfo.short_tier,
     youtube_format: formatInfo.youtube_format,
     recommended_thumbnail_aspect: formatInfo.recommended_thumbnail_aspect,
-    recommended_thumbnail_policy: formatInfo.recommended_thumbnail_policy,
+    recommended_thumbnail_policy: isShort ? "shorts_auto_frame_in_web_studio" : formatInfo.recommended_thumbnail_policy,
     format_warnings: formatInfo.warnings,
     video_format: formatInfo,
     keyframes,
     analysis_json_path: resolvedAnalysisPath,
+    transcript_source: (cachedAnalysis && cachedAnalysis.transcript && cachedAnalysis.transcript.engine) || (resolvedAnalysisPath ? "cached_analysis" : null),
     cached_analysis: cachedAnalysis,
     whisper_command: `python3 ~/extensions/youtube-automation/scripts/analyze_video.py "${videoFile.path}" --json`,
     audio_loudness_command: `python3 ~/extensions/youtube-automation/scripts/audio_loudness.py "${videoFile.path}"`,
-    note: cachedAnalysis
-      ? "Loaded existing Whisper transcript & analysis JSON automatically."
-      : "Run whisper_command in terminal for full Whisper transcript/.srt/chapters, or inspect keyframes visually if video has no spoken dialogue."
+    note: siblingTranscript
+      ? `Loaded adjacent project transcript/captions instantly (${siblingTranscript.engine}).`
+      : (cachedAnalysis
+          ? "Loaded existing Whisper transcript & analysis JSON automatically."
+          : "Run whisper_command in terminal for full Whisper transcript/.srt/chapters, or inspect keyframes visually if video has no spoken dialogue.")
   };
 }
 
@@ -2511,6 +2769,11 @@ async function ytCreativeAutopilot(args = {}) {
   const isShort = args.is_short != null
     ? Boolean(args.is_short)
     : Boolean((inspected && inspected.is_short_inferred) || (analysis && analysis.video && analysis.video.is_short));
+
+  let channelProfile = args.channel_profile || null;
+  if (!channelProfile && !args.skip_channel_profile && self.YTStudio && typeof self.YTStudio.ytGetChannelProfile === "function") {
+    channelProfile = await self.YTStudio.ytGetChannelProfile(args.channel_id).catch(() => null);
+  }
 
   const rawCaRot = analysis && analysis.video && analysis.video.rotation;
   const videoFormat = (inspected && inspected.video_format) || classifyYouTubeVideoFormat({
@@ -2532,7 +2795,10 @@ async function ytCreativeAutopilot(args = {}) {
     duration,
     is_short: isShort,
     video_format: videoFormat,
-    channel_name: args.channel_name,
+    channel_id: args.channel_id,
+    channel_name: args.channel_name || (channelProfile && channelProfile.channel_name),
+    channel_profile: channelProfile,
+    skip_channel_profile: args.skip_channel_profile,
     category: args.category,
     language: args.language,
     made_for_kids: args.made_for_kids,
@@ -2540,11 +2806,12 @@ async function ytCreativeAutopilot(args = {}) {
     paid_promotion: args.paid_promotion,
     automatic_chapters: args.automatic_chapters,
     comments_mode: args.comments_mode,
-    srt_path: args.srt_path,
+    srt_path: args.srt_path || (analysis && analysis.transcript && analysis.transcript.srt_path),
     use_live_suggest: args.use_live_suggest,
-    use_competitor_analysis: args.use_competitor_analysis,
+    deep_research: args.deep_research,
+    use_competitor_analysis: Boolean(args.deep_research || args.use_competitor_analysis === true),
     geo: args.geo,
-    channel_handle: args.channel_handle,
+    channel_handle: args.channel_handle || (channelProfile && channelProfile.handle),
     channel_url: args.channel_url,
     whatsapp_url: args.whatsapp_url,
     github_url: args.github_url,
@@ -2565,7 +2832,7 @@ async function ytCreativeAutopilot(args = {}) {
   }
 
   let deepxJob = null;
-  if (!resolvedThumb && args.generate_thumbnail) {
+  if (!resolvedThumb && args.generate_thumbnail && (!isShort || args.force_short_thumbnail)) {
     deepxJob = await ytDeepxGenerate("thumbnail", {
       topic: seo.topic,
       title_hook: seo.thumbnail_hook_zero_overlap,
@@ -2579,7 +2846,7 @@ async function ytCreativeAutopilot(args = {}) {
       draft_prompt: args.draft_prompt,
       ab_count: Number(args.ab_count) || 1,
       aspect_ratio: videoFormat.recommended_thumbnail_aspect || (isShort ? "9:16" : "16:9"),
-      generation_mode: "standard",
+      generation_mode: args.generation_mode || "standard",
       wait_seconds: args.wait_seconds ?? 20
     });
     if (deepxJob && Array.isArray(deepxJob.files) && deepxJob.files[0] && deepxJob.files[0].path) {
@@ -2609,7 +2876,7 @@ async function ytCreativeAutopilot(args = {}) {
   };
 
   let dryRunCheck = null;
-  if (videoPath) {
+  if (videoPath && args.dry_run === true) {
     dryRunCheck = await self.YTStudio.ytDryRunPublish({ ...readyPayload, _video_format: videoFormat }).catch((e) => ({ ok: false, error: e.message }));
   }
 
@@ -2684,6 +2951,26 @@ async function ytCreativeAutopilot(args = {}) {
 
 async function autoEnrichPublishItem(rawItem = {}) {
   const n = self.YTStudio.ytNormalizeArgs(rawItem);
+  let channelProfile = null;
+  if (self.YTStudio && typeof self.YTStudio.ytGetChannelProfile === "function") {
+    channelProfile = await self.YTStudio.ytGetChannelProfile(n.channel_id).catch(() => null);
+  }
+  if (channelProfile) {
+    if (!n.category && channelProfile.default_category) n.category = channelProfile.default_category;
+    if (!n.language && channelProfile.default_language) n.language = channelProfile.default_language;
+    if (!n.comments_mode && channelProfile.default_comments_mode) n.comments_mode = channelProfile.default_comments_mode;
+    if (!n.visibility && !n.publish_now && !n.save_draft && !n.schedule_time_iso && channelProfile.default_visibility) {
+      n.visibility = channelProfile.default_visibility;
+    }
+    if (n.trust_inferred_permissions === true) {
+      if (typeof n.made_for_kids !== "boolean" && typeof channelProfile.default_made_for_kids === "boolean") {
+        n.made_for_kids = channelProfile.default_made_for_kids;
+      }
+      if (typeof n.altered_content !== "boolean" && typeof channelProfile.default_altered_content === "boolean") {
+        n.altered_content = channelProfile.default_altered_content;
+      }
+    }
+  }
   if (n.auto_seo === false || n.strict_manual_only) return n;
 
   const missingCore = Boolean(
@@ -2711,6 +2998,7 @@ async function autoEnrichPublishItem(rawItem = {}) {
     return n;
   }
 
+  // Keep autoEnrichPublishItem fast (<2s): disable live Suggest & competitor scraping unless caller explicitly opted in
   const cap = await ytCreativeAutopilot({
     video_path: n.video_path,
     analysis_json_path: n.analysis_json_path,
@@ -2719,9 +3007,12 @@ async function autoEnrichPublishItem(rawItem = {}) {
     category: n.category,
     language: n.language,
     srt_path: n.srt_path,
+    channel_id: n.channel_id,
+    channel_profile: channelProfile,
     extract_frames: false,
     generate_thumbnail: false,
-    use_live_suggest: n.use_live_suggest !== false
+    use_live_suggest: n.use_live_suggest === true,
+    use_competitor_analysis: n.use_competitor_analysis === true
   }).catch(() => null);
 
   if (!cap || !cap.ready_for_yt_publish) return n;
@@ -2770,7 +3061,8 @@ function ytPreflight({ items, timingGiven, multi }) {
       : { id: "timing", question: "How should this YouTube video be published?", options: ["Upload as Private (Recommended Safe)", "Upload as Unlisted", "Publish now (Public)", "Schedule date & time", "Save as Draft"] });
   }
 
-  const noThumb = items.filter((it) => !it.thumbnail_path && it.thumbnail_choice !== "none" && !it.allow_missing_thumbnail);
+  // YouTube Web Studio disables custom thumbnail upload on Shorts; only prompt for long-form videos or explicit ask_short_thumbnail
+  const noThumb = items.filter((it) => !it.thumbnail_path && !(Array.isArray(it.thumbnail_paths) && it.thumbnail_paths.length) && it.thumbnail_choice !== "none" && !it.allow_missing_thumbnail && (!it._is_short || it.ask_short_thumbnail === true));
   const needChoice = noThumb.filter((it) => !it.thumbnail_choice);
   if (needChoice.length) {
     const allShorts = needChoice.every((it) => Boolean(it._is_short));
@@ -2836,10 +3128,15 @@ function ytPreflight({ items, timingGiven, multi }) {
     const previews = items.map((it, idx) => {
       const descPrev = String(it.description || "").slice(0, 260) + (String(it.description || "").length > 260 ? "..." : "");
       const tagsLine = Array.isArray(it.tags) && it.tags.length ? `Tags (${it.tags.length}): ${it.tags.slice(0, 8).join(", ")}` : "Tags: NONE";
-      const thumbLine = it.thumbnail_path ? `Thumbnail: ${it.thumbnail_path}` : `Thumbnail: ${it.thumbnail_choice || "NOT SET"}`;
+      const thumbLine = (Array.isArray(it.thumbnail_paths) && it.thumbnail_paths.length >= 2)
+        ? `Thumbnail A/B Test: ${it.thumbnail_paths.length} variants (${it.thumbnail_paths.join(", ")})`
+        : (it.thumbnail_path
+          ? `Thumbnail: ${it.thumbnail_path}`
+          : (it._is_short ? "Thumbnail: Auto frame in Web Studio (YouTube Short)" : `Thumbnail: ${it.thumbnail_choice || "NOT SET"}`));
+      const formatLine = `Format: ${it._is_short ? "YouTube Short" : "Standard Video"}`;
       const altVal = typeof it.altered_content === "boolean" ? it.altered_content : `Suggested: ${it._suggested_altered_content}`;
       const kidsVal = typeof it.made_for_kids === "boolean" ? it.made_for_kids : `Suggested: ${it._suggested_made_for_kids}`;
-      const permsLine = `Category: ${it.category || "default"} · Lang: ${it.language || "default"} · Kids: ${kidsVal} · AI/Altered: ${altVal} · Paid Promo: ${Boolean(it.paid_promotion)}`;
+      const permsLine = `${formatLine} · Category: ${it.category || "default"} · Lang: ${it.language || "default"} · Kids: ${kidsVal} · AI/Altered: ${altVal} · Paid Promo: ${Boolean(it.paid_promotion)}`;
       const srtLine = it.srt_path ? `Subtitles (.srt): ${it.srt_path}` : "Subtitles: none";
       return `${items.length > 1 ? `Video ${idx + 1}:\n` : ""}Title: ${it.title || "(untitled)"}\n${tagsLine}\n${thumbLine}\n${permsLine}\n${srtLine}\n\n${descPrev}`;
     }).join("\n\n---\n\n");
@@ -2864,6 +3161,7 @@ function ytPreflight({ items, timingGiven, multi }) {
       category: it.category,
       language: it.language,
       srt_path: it.srt_path,
+      is_short: Boolean(it._is_short),
       suggested_altered_content: typeof it.altered_content === "boolean" ? it.altered_content : it._suggested_altered_content,
       suggested_made_for_kids: typeof it.made_for_kids === "boolean" ? it.made_for_kids : it._suggested_made_for_kids
     })),
@@ -2891,9 +3189,31 @@ async function validatePublishFiles(args = {}) {
   if (n.thumbnail_path) {
     const tf = await resolveLocalFile(n.thumbnail_path, false);
     if (tf.size > self.YTStudio.YT_MAX_THUMB_BYTES && n.auto_optimize_thumbnail === false) {
-      throw new Error(`Thumbnail file size (${(tf.size / (1024 * 1024)).toFixed(2)} MB) exceeds YouTube's 2 MB limit.`);
+      const mb = (tf.size / (1024 * 1024)).toFixed(2);
+      const err = new Error(`Thumbnail file size (${mb} MB) exceeds YouTube's 2 MB limit.`);
+      err.code = "THUMBNAIL_TOO_LARGE";
+      err.needsUserInput = true;
+      err.userMessage = `Your thumbnail image is ${mb} MB, which is over YouTube's 2 MB limit. Let me auto-compress it (or share a smaller image).`;
+      err.askUser = [{ id: "thumb_size", question: `Thumbnail is ${mb} MB (YouTube max is 2 MB). Auto-compress it?`, options: ["Yes, auto-compress under 2 MB", "I'll use a different thumbnail"] }];
+      throw err;
     }
     n.thumbnail_path = tf.path;
+  }
+  if (Array.isArray(n.thumbnail_paths) && n.thumbnail_paths.length) {
+    const resolvedAb = [];
+    for (const tp of n.thumbnail_paths.slice(0, 3)) {
+      const tf = await resolveLocalFile(tp, false);
+      if (tf.size > self.YTStudio.YT_MAX_THUMB_BYTES && n.auto_optimize_thumbnail === false) {
+        const mb = (tf.size / (1024 * 1024)).toFixed(2);
+        const err = new Error(`Thumbnail file size (${mb} MB) exceeds YouTube's 2 MB limit.`);
+        err.code = "THUMBNAIL_TOO_LARGE";
+        err.needsUserInput = true;
+        err.userMessage = `A/B thumbnail "${tf.filename}" is ${mb} MB, which is over YouTube's 2 MB limit. Allow auto-compression or choose a smaller image.`;
+        throw err;
+      }
+      resolvedAb.push(tf.path);
+    }
+    n.thumbnail_paths = resolvedAb;
   }
   if (n.srt_path) {
     const sf = await resolveLocalFile(n.srt_path, false);
@@ -2902,10 +3222,182 @@ async function validatePublishFiles(args = {}) {
   if (n.schedule_time_iso) {
     const when = Date.parse(n.schedule_time_iso);
     if (!Number.isFinite(when) || when < Date.now() + 5 * 60000) {
-      throw new Error("schedule_time_iso / publish_at must be a valid future ISO timestamp (>= 5 minutes ahead).");
+      const err = new Error("schedule_time_iso / publish_at must be a valid future ISO timestamp (>= 5 minutes ahead).");
+      err.code = "INVALID_SCHEDULE_TIME";
+      err.needsUserInput = true;
+      err.userMessage = "That scheduled publish date/time is invalid or less than 5 minutes in the future. Please pick a later time or upload as Private/Unlisted/Public instead.";
+      throw err;
     }
   }
   return n;
+}
+
+function ytFormatUserFriendlyError(err) {
+  const rawMsg = (err && err.message) ? String(err.message) : String(err || "Unknown error");
+  let code = (err && (err.code || err.action_required)) || "";
+  let needsUserInput = Boolean(err && err.needsUserInput);
+  let userMessage = (err && (err.userMessage || err.user_message)) || "";
+  let askUser = (err && (err.askUser || err.ask_user)) || undefined;
+
+  if (!code) {
+    if (/sign in|login|ServiceLogin|accounts\.google/i.test(rawMsg)) code = "LOGIN_REQUIRED";
+    else if (/No active YouTube channel|CHANNEL_NOT_CONNECTED/i.test(rawMsg)) code = "CHANNEL_NOT_CONNECTED";
+    else if (/not yet confirmed|confirm_channel/i.test(rawMsg)) code = "CHANNEL_CONFIRMATION_REQUIRED";
+    else if (/phone verification|verify.*phone|15\s*min|Intermediate Features/i.test(rawMsg)) code = "PHONE_VERIFICATION_REQUIRED";
+    else if (/paused by user|Resume AI/i.test(rawMsg)) code = "USER_PAUSED_LOCK";
+    else if (/unlocked the tab/i.test(rawMsg)) code = "USER_UNLOCKED_LOCK";
+    else if (/blocked by user/i.test(rawMsg)) code = "CHANNEL_BLOCKED_BY_USER";
+    else if (/channel switched|CHANNEL_DRIFT/i.test(rawMsg)) code = "CHANNEL_DRIFT";
+    else if (/Local file not found|No media file path provided/i.test(rawMsg)) code = "FILE_NOT_FOUND";
+    else if (/2 MB limit/i.test(rawMsg)) code = "THUMBNAIL_TOO_LARGE";
+    else if (/future.*timestamp|schedule_time_iso/i.test(rawMsg)) code = "INVALID_SCHEDULE_TIME";
+    else if (/video_path is required/i.test(rawMsg)) code = "VIDEO_PATH_REQUIRED";
+    else if (/title is required/i.test(rawMsg)) code = "TITLE_REQUIRED";
+    else if (/channel_name is required/i.test(rawMsg)) code = "CHANNEL_NAME_REQUIRED";
+    else if (/Playlist title is required/i.test(rawMsg)) code = "PLAYLIST_TITLE_REQUIRED";
+    else if (/daily upload limit/i.test(rawMsg)) code = "YOUTUBE_DAILY_LIMIT_REACHED";
+    else if (/video_id.*required/i.test(rawMsg)) code = "VIDEO_ID_REQUIRED";
+    else if (/At least one update field|No customization fields/i.test(rawMsg)) code = "UPDATE_FIELDS_REQUIRED";
+    else if (/already public/i.test(rawMsg)) code = "VIDEO_ALREADY_PUBLIC";
+    else if (/Post text is required/i.test(rawMsg)) code = "POST_TEXT_REQUIRED";
+    else if (/comment not found/i.test(rawMsg)) code = "COMMENT_NOT_FOUND";
+    else if (/reply_text is required/i.test(rawMsg)) code = "COMMENT_REPLY_REQUIRED";
+    else if (/timing\.(mode|times|gap_minutes|start_time_iso)/i.test(rawMsg)) code = "INVALID_BATCH_TIMING";
+    else if (/Unsupported yt_/i.test(rawMsg)) code = "UNSUPPORTED_ACTION";
+  }
+
+  const userActionCodes = new Set([
+    "LOGIN_REQUIRED",
+    "CHANNEL_NOT_CONNECTED",
+    "CHANNEL_CONFIRMATION_REQUIRED",
+    "CHANNEL_BLOCKED_BY_USER",
+    "CHANNEL_DRIFT",
+    "USER_PAUSED_LOCK",
+    "USER_UNLOCKED_LOCK",
+    "PHONE_VERIFICATION_REQUIRED",
+    "FILE_NOT_FOUND",
+    "MEDIA_PATH_MISSING",
+    "THUMBNAIL_TOO_LARGE",
+    "INVALID_SCHEDULE_TIME",
+    "VIDEO_PATH_REQUIRED",
+    "VIDEO_ID_REQUIRED",
+    "UPDATE_FIELDS_REQUIRED",
+    "VIDEO_ALREADY_PUBLIC",
+    "STUDIO_EDIT_LOAD_FAILED",
+    "TITLE_REQUIRED",
+    "CHANNEL_NAME_REQUIRED",
+    "PLAYLIST_TITLE_REQUIRED",
+    "INVALID_BATCH_TIMING",
+    "BATCH_ITEMS_REQUIRED",
+    "POST_TEXT_REQUIRED",
+    "COMMENT_REPLY_REQUIRED",
+    "COMMENT_NOT_FOUND",
+    "UNSUPPORTED_ACTION",
+    "DAILY_QUOTA_REACHED",
+    "YOUTUBE_DAILY_LIMIT_REACHED",
+    "COOLDOWN_ACTIVE",
+    "DUPLICATE_UPLOAD_BLOCKED",
+    "CHECKS_WARNING_HALTED"
+  ]);
+  if (userActionCodes.has(code)) needsUserInput = true;
+
+  if (!userMessage) {
+    switch (code) {
+      case "LOGIN_REQUIRED":
+        userMessage = "Please sign in to your Google / YouTube account in the AntiGem browser tab first, then tell me to continue.";
+        break;
+      case "CHANNEL_NOT_CONNECTED":
+        userMessage = "You're signed into Google, but no YouTube channel is set up on this account yet. Would you like me to create one or switch accounts?";
+        break;
+      case "CHANNEL_CONFIRMATION_REQUIRED":
+        userMessage = "Please confirm the target YouTube channel before I upload anything.";
+        break;
+      case "PHONE_VERIFICATION_REQUIRED":
+        userMessage = "YouTube requires a one-time phone verification (Intermediate Features) on this channel for this action (custom thumbnails or >15 min uploads). Verify your phone in Studio Settings -> Channel -> Feature eligibility.";
+        break;
+      case "USER_PAUSED_LOCK":
+        userMessage = "You paused the YouTube Studio automation. Tap 'Resume AI' on screen or tell me when you want to continue.";
+        break;
+      case "USER_UNLOCKED_LOCK":
+        userMessage = "Automation stopped because you unlocked the YouTube Studio tab. Let me know if you want to resume.";
+        break;
+      case "CHANNEL_BLOCKED_BY_USER":
+        userMessage = "That YouTube channel is currently in your blocked safety list. Please switch to an allowed channel in the browser.";
+        break;
+      case "CHANNEL_DRIFT":
+        userMessage = "The active YouTube channel changed in the browser while working, so I paused safely. Please confirm which channel to use.";
+        break;
+      case "FILE_NOT_FOUND":
+      case "MEDIA_PATH_MISSING":
+        userMessage = rawMsg.includes(":") ? `I couldn't access that file (${rawMsg}). Please double-check the file path and send it again.` : rawMsg;
+        break;
+      case "THUMBNAIL_TOO_LARGE":
+        userMessage = "Your thumbnail image is over YouTube's 2 MB limit. Allow auto-compression or choose a smaller image.";
+        break;
+      case "INVALID_SCHEDULE_TIME":
+        userMessage = "Please provide a valid future publish date & time (at least 5 minutes ahead), or upload as Private/Unlisted/Public instead.";
+        break;
+      case "VIDEO_PATH_REQUIRED":
+        userMessage = "Please provide the local path of the video file you want me to upload to YouTube.";
+        break;
+      case "TITLE_REQUIRED":
+        userMessage = "Please provide a title for the YouTube video (or let me generate the title, description, and tags).";
+        break;
+      case "CHANNEL_NAME_REQUIRED":
+        userMessage = "What name (and optional @handle) would you like me to use for the new YouTube channel?";
+        break;
+      case "PLAYLIST_TITLE_REQUIRED":
+        userMessage = "What title should I give the new playlist?";
+        break;
+      case "YOUTUBE_DAILY_LIMIT_REACHED":
+        userMessage = "YouTube's account upload limit has been reached for today. Verify Intermediate/Advanced features in Studio Settings or wait until tomorrow.";
+        break;
+      case "VIDEO_ID_REQUIRED":
+        userMessage = "Please tell me which YouTube video URL or video ID you want me to update or check.";
+        break;
+      case "UPDATE_FIELDS_REQUIRED":
+        userMessage = "Please tell me what details you want me to update (title, description, tags, thumbnail, subtitles, visibility, schedule, or customization).";
+        break;
+      case "VIDEO_ALREADY_PUBLIC":
+        userMessage = "That video is already Public on your channel — scheduling it would unpublish it until the scheduled date.";
+        break;
+      case "STUDIO_EDIT_LOAD_FAILED":
+        userMessage = "I couldn't open that video's edit page in YouTube Studio. Make sure you're signed into the channel that owns it.";
+        break;
+      case "INVALID_BATCH_TIMING":
+      case "BATCH_ITEMS_REQUIRED":
+        userMessage = rawMsg || "Please share the videos and how you want them published/scheduled (Private, Unlisted, Public, exact dates, or timed gap).";
+        break;
+      case "POST_TEXT_REQUIRED":
+        userMessage = "What text or question would you like me to publish as a Community Post?";
+        break;
+      case "COMMENT_REPLY_REQUIRED":
+        userMessage = "What reply message should I post on that comment?";
+        break;
+      case "COMMENT_NOT_FOUND":
+        userMessage = "I couldn't find that comment in your Studio Comments Inbox. Share the viewer's name or exact text to match.";
+        break;
+      case "UNSUPPORTED_ACTION":
+        userMessage = rawMsg;
+        break;
+      default:
+        userMessage = `Something went wrong while running YouTube Studio: ${rawMsg}`;
+        break;
+    }
+  }
+
+  return {
+    success: false,
+    stop_loop: true,
+    needs_user_input: needsUserInput,
+    ...(code ? { action_required: code } : {}),
+    user_message: userMessage,
+    ...(askUser ? { ask_user: askUser } : {}),
+    error: rawMsg,
+    agent_instruction: needsUserInput
+      ? "Tell the user cleanly in plain language what is needed from them using user_message (and ask_user if helpful). Do NOT retry in a loop until they respond."
+      : "Explain the issue simply using user_message and suggest the next step."
+  };
 }
 
 async function recordUploadHistory(entry) {
@@ -2938,23 +3430,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (DEEPX_TOOLS.has(tool)) {
       if (tool === "deepx_generate") {
-        return await DEEPX.deepxExecute(tool, { ...args, generation_mode: "standard", auto_fallback: false });
+        const mode = String(args.generation_mode || "standard").toLowerCase() === "agent" ? "agent" : "standard";
+        const autoFallback = args.auto_fallback !== undefined ? Boolean(args.auto_fallback) : true;
+        return await DEEPX.deepxExecute(tool, { ...args, generation_mode: mode, auto_fallback: autoFallback });
       }
       if (tool === "deepx_status") {
         const st = await DEEPX.deepxExecute(tool, args);
         return {
           ...st,
-          ...(st.ready ? { message: "Connected! Google Flow Standard mode is ready (Agent Mode disabled in youtube-automation)." } : {}),
           default_mode: "standard",
-          agent_mode_enabled: false,
+          agent_mode_enabled: true,
           meigen_mode: "prompting_only",
-          standard_mode_blocked_recently: null,
-          modes: { standard: "Direct Google Flow Standard mode (exact model/ratio/count; Agent Mode disabled)" }
+          modes: {
+            standard: "Direct Google Flow Standard mode (exact model/ratio/count)",
+            agent: "Google Flow Agent Mode (batch dispatch + automatic quota fallback)"
+          }
         };
       }
       if (tool === "deepx_get_options") {
         const res = await DEEPX.deepxExecute(tool, args);
-        const note = "## YouTube Automation Mode Policy\n- **Google Flow Standard Mode ONLY**: Agent Mode and auto-fallback to Agent Mode are disabled in `youtube-automation`.\n- **MeiGen Prompt-Only Law**: Use `yt_meigen_*` / MeiGen Blueprint strictly for prompt engineering only — NEVER generate images or videos via MeiGen.\n\n";
+        const note = "## YouTube Automation Mode Policy\n- **Google Flow v1.2.9 Dual Mode**: Supports both Standard Mode and Agent Mode (including automatic fallback).\n- **MeiGen Prompt-Only Law**: Thumbnail prompt blueprints use local styling only — render assets via Google Flow (`deepx_yt_generate_thumbnail` / `deepx_generate`).\n\n";
         if (Array.isArray(res?.content) && res.content[0]?.type === "text") {
           return { ...res, content: [{ type: "text", text: note + res.content[0].text }, ...res.content.slice(1)] };
         }
@@ -2979,9 +3474,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } else if (!res.channel_connected) {
           instruction = "STEP 1 STOP: Signed in to Google, but NO active YouTube channel is connected. Ask the user via ask_question (use ask_user) to connect/create a channel or switch accounts, then wait.";
         } else if (!res.channel_confirmed) {
-          instruction = `STEP 1 GATE READY: YouTube login detected and connected to "${res.channel_name}" (${res.handle || res.channel_id}). Ask the user via ask_question (use ask_user) to confirm continuing with this connected channel or switching channels, then call yt_status {confirm_channel:true} (or yt_channels {refresh:true} to switch).`;
+          instruction = `STEP 1 GATE READY: Connected to "${res.channel_name}" (${res.handle || res.channel_id}). Ask the user via ask_question once to confirm continuing with this channel or switching channels, then call yt_status {confirm_channel:true} (or yt_channels {switch_to}).`;
         } else {
-          instruction = `YouTube login verified and connected channel "${res.channel_name}" (${res.channel_id}) confirmed. Reply in one short line and proceed.`;
+          instruction = `YouTube Studio connected & confirmed: "${res.channel_name}" (${res.channel_id}). Channel profile loaded; proceed directly with the task.`;
         }
         return {
           id: PLUGIN_ID,
@@ -2994,6 +3489,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           agent_instruction: instruction
         };
       }
+
+      case "yt_channel_profile":
+        return await self.YTStudio.ytChannelProfileTool(args);
+
+      case "yt_setup_channel":
+        return await self.YTStudio.ytSetupChannel(args);
+
+      case "yt_playlists":
+        return await self.YTStudio.ytManagePlaylists(args);
+
+      case "yt_analytics":
+        return await self.YTStudio.ytGetAnalytics(args);
+
+      case "yt_comments":
+        return await self.YTStudio.ytManageComments(args);
+
+      case "yt_check_processing":
+        return await self.YTStudio.ytCheckProcessingStatus(args);
 
       case "yt_connection_status":
         return await self.YTStudio.ytConnectionStatus(args);
@@ -3033,8 +3546,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return res;
       }
 
-      case "yt_community_post":
+      case "yt_community_post": {
+        if (args.publish || args.dry_run) {
+          let postText = String(args.text || args.post_text || "").trim();
+          let built = null;
+          if (!postText && args.topic) {
+            built = self.YTCreatorSuite.buildCommunityPost(args);
+            postText = built.post_text || "";
+          }
+          const pubRes = await self.YTStudio.ytPublishCommunityPost({
+            ...args,
+            text: postText
+          });
+          return built ? { ...pubRes, generated_draft: built } : pubRes;
+        }
         return self.YTCreatorSuite.buildCommunityPost(args);
+      }
 
       case "yt_repurpose_to_youtube":
         return self.YTCreatorSuite.repurposeToYouTube(args);
@@ -3051,25 +3578,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "yt_thumbnail_ab_prompts":
         return buildYtThumbnailABPrompts(args);
 
-      case "yt_meigen_library_search":
-        return await self.MeiGenPrompts.searchTrendingPrompts(args);
-
-      case "yt_meigen_generate_library":
-        return await self.MeiGenPrompts.generateDesignBatch(args);
-
       case "yt_trend_search":
         return await ytTrendSearch(args);
 
       case "deepx_yt_status": {
         const login = await DEEPX.deepxExecute("deepx_check_login", {});
         return {
-          engine: "built-in DeepX Google Flow engine v1.2.6 (MeiGen is local prompt-style engine ONLY)",
+          engine: "built-in DeepX Google Flow engine v1.2.9 (MeiGen is local prompt-style engine ONLY)",
           google_flow_logged_in: !!login.logged_in,
           ...login,
           default_mode: "standard",
-          agent_mode_enabled: false,
-          modes: ["standard"],
-          auto_fallback: false,
+          agent_mode_enabled: true,
+          modes: ["standard", "agent"],
+          auto_fallback: true,
           meigen_mode: "prompting_only",
           tools: ["yt_creative_autopilot", "deepx_yt_generate_thumbnail", "deepx_yt_generate_video", "deepx_generate", "deepx_job_status"]
         };
@@ -3086,6 +3607,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       case "yt_publish": {
         const validated = await validatePublishFiles(args);
+        const resolvedVideoPath = validated.video_path || validated.file_path || validated.path;
+        if (!resolvedVideoPath) {
+          return ytFormatUserFriendlyError(Object.assign(new Error("video_path is required for YouTube upload."), {
+            code: "VIDEO_PATH_REQUIRED",
+            needsUserInput: true,
+            userMessage: "Please share the file path of the video you want me to upload to YouTube.",
+            askUser: [{ id: "video_path", question: "Which local video file should I upload to YouTube?" }]
+          }));
+        }
         const enriched = await autoEnrichPublishItem(validated);
         if (enriched.dry_run) {
           const dryRes = await self.YTStudio.ytDryRunPublish(enriched);
@@ -3130,9 +3660,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         const startedAt = Date.now();
-        ytJobs.set(jobId, { job_id: jobId, tool: "yt_publish", status: "running", started_at: startedAt, total: 1, done: 0 });
+        ytJobs.set(jobId, { job_id: jobId, tool: "yt_publish", status: "running", phase: "starting", stage_label: "Initializing Studio", started_at: startedAt, total: 1, done: 0 });
 
-        const run = self.YTStudio.ytPublishWithProof({ ...norm, _job_id: jobId }).then(async (res) => {
+        const run = self.YTStudio.ytPublishWithProof({
+          ...norm,
+          _job_id: jobId,
+          _on_progress: async (st) => {
+            const cur = ytJobs.get(jobId);
+            if (cur && cur.status === "running") {
+              ytJobs.set(jobId, {
+                ...cur,
+                phase: st.phase || cur.phase,
+                upload_pct: st.upload_pct ?? cur.upload_pct,
+                stage_label: st.stage_label || cur.stage_label
+              });
+            }
+          }
+        }).then(async (res) => {
           if (res && res.success && !res.dry_run) {
             const defCh = (await getStorage(["yt_default_channel"])).yt_default_channel;
             await recordUploadHistory({
@@ -3156,10 +3700,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             show_user: res && res.show_user ? res.show_user : undefined
           });
         }).catch((e) => {
+          const friendly = ytFormatUserFriendlyError(e);
           ytJobs.set(jobId, {
             job_id: jobId,
             tool: "yt_publish",
             status: "failed",
+            ...friendly,
             error: e.message,
             started_at: startedAt,
             finished_at: Date.now(),
@@ -3197,7 +3743,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "yt_publish_batch": {
         const rawItems = Array.isArray(args.items) ? args.items : [];
         if (!rawItems.length) {
-          throw new Error("yt_publish_batch requires at least 1 item in items[].");
+          return ytFormatUserFriendlyError(Object.assign(new Error("yt_publish_batch requires at least 1 item in items[]."), {
+            code: "BATCH_ITEMS_REQUIRED",
+            needsUserInput: true,
+            userMessage: "Please share the list of videos you want me to upload in this batch."
+          }));
         }
         const tMode = String((args.timing && args.timing.mode) || "").toLowerCase();
         const timingDefaults = tMode === "private"
@@ -3227,7 +3777,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           delete it._thumb_prompt;
         }
         try { self.YTStudio.ytPlanTimes(items.length, args.timing); }
-        catch (e) { return { success: false, needs_user_input: true, error: e.message }; }
+        catch (e) { return ytFormatUserFriendlyError(e); }
 
         const jobId = `yt_batch_${Date.now().toString(36)}`;
         const startedAt = Date.now();
@@ -3249,6 +3799,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
         }).then((results) => {
           const failed = results.filter((r) => !r.ok).length;
+          const userStop = results.find((r) => !r.ok && (r.needs_user_input || r.user_message));
           const proofs = results.proofs || [];
           ytJobs.set(jobId, {
             job_id: jobId,
@@ -3259,15 +3810,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             total: items.length,
             done: results.length,
             failed,
+            ...(userStop ? {
+              needs_user_input: true,
+              action_required: userStop.action_required,
+              user_message: userStop.user_message,
+              ...(userStop.ask_user ? { ask_user: userStop.ask_user } : {}),
+              agent_instruction: "Tell the user simply what stopped the batch using user_message (and ask_user if provided)."
+            } : {}),
             results: [...results],
             proofs,
             show_user: proofs.filter((p) => p.screenshot).map((p) => `![YouTube Proof](${p.screenshot})`).join("\n")
           });
         }).catch((e) => {
+          const friendly = ytFormatUserFriendlyError(e);
           ytJobs.set(jobId, {
             job_id: jobId,
             tool: "yt_publish_batch",
             status: "failed",
+            ...friendly,
             error: e.message,
             started_at: startedAt,
             finished_at: Date.now(),
@@ -3310,8 +3870,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return { success: false, error: "Unknown job_id (worker may have reloaded; no checkpoint found)." };
         }
         return j.status === "running"
-          ? { ...j, finished: false, elapsed_s: Math.round((Date.now() - j.started_at) / 1000), agent_instruction: "Still uploading. Call yt_publish_status again with wait_seconds 50." }
-          : { ...(j.result || {}), ...j, finished: true, agent_instruction: "Finished. Report the result and show the proof screenshot(s) in your reply." };
+          ? { ...j, finished: false, elapsed_s: Math.round((Date.now() - j.started_at) / 1000), agent_instruction: "Still uploading and waiting for YouTube processing/checks. Call yt_publish_status again with wait_seconds 50." }
+          : {
+              ...(j.result || {}),
+              ...j,
+              finished: true,
+              agent_instruction: j.status === "failed"
+                ? (j.agent_instruction || "Upload stopped. Tell the user simply what happened or what is needed using user_message.")
+                : "Finished. Report the result and show the proof screenshot(s) in your reply."
+            };
       }
 
       case "yt_list_uploads": {
@@ -3342,20 +3909,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...(result && typeof result === "object" ? result : { value: result })
       })
     )
-    .catch((err) =>
+    .catch((err) => {
+      const formatted = ytFormatUserFriendlyError(err);
       sendResponse({
-        isError: true,
-        error: err.message || String(err),
+        isError: !formatted.needs_user_input,
+        error: formatted.error,
+        structuredContent: formatted,
+        ...formatted,
         content: [{
           type: "text",
-          text: JSON.stringify({
-            success: false,
-            stop_loop: true,
-            error: err.message || String(err)
-          }, null, 2)
+          text: JSON.stringify(formatted, null, 2)
         }]
-      })
-    );
+      });
+    });
 
   return true;
 });

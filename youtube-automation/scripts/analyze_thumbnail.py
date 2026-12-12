@@ -76,11 +76,19 @@ def analyze(path: Path) -> dict:
     previews_dir = Path.home() / "yt-analysis" / "thumb_previews"
     previews_dir.mkdir(parents=True, exist_ok=True)
     preview_paths = {}
-    for size_name, sw, sh in (("120x68", 120, 68), ("246x138", 246, 138), ("480x270", 480, 270)):
+    if h > w:
+        preview_sizes = (("68x120", 68, 120), ("138x246", 138, 246), ("270x480", 270, 480))
+    elif abs((w / max(1, h)) - 1.0) < 0.08:
+        preview_sizes = (("120x120", 120, 120), ("246x246", 246, 246), ("480x480", 480, 480))
+    else:
+        preview_sizes = (("120x68", 120, 68), ("246x138", 246, 138), ("480x270", 480, 270))
+
+    for size_name, sw, sh in preview_sizes:
         small = cv2.resize(img, (sw, sh), interpolation=cv2.INTER_AREA)
         p = previews_dir / f"{path.stem}_{size_name}.jpg"
         cv2.imwrite(str(p), small)
         preview_paths[size_name] = str(p)
+    result["orientation"] = "vertical" if h > w else ("square" if abs((w / max(1, h)) - 1.0) < 0.08 else "landscape")
     result["preview_paths"] = preview_paths
 
     try:
