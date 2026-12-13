@@ -1,0 +1,36 @@
+{
+  "name": "instagram-automation",
+  "displayName": "Instagram Automation, Cover & SEO Studio",
+  "version": "1.0.0",
+  "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (v1.0.0): Smooth Desktop & Phone-in-AntiGem publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite native Planner (15m-29d), or Official Instagram Graph API. Built-in 2025-2026 IG Search SEO (<=125-char hooks, Alt Text SEO, 3-5 niche hashtags, banned-hashtag & engagement-bait firewall), Ironclad Account Safety Governor (4-week warm-up, hard daily caps, randomized jitter, SHA-256 anti-duplicate, instant Meta warning circuit breaker, zero spam/follow/DM bots), Phone Deep AI Screen Lock HUD, Proof Screenshots, and built-in DeepX Google Flow v1.2.9 (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite + Omni Flash 1.2).",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "Dipesh Kr Yadav",
+    "url": "https://github.com/Dipeshkrydv"
+  },
+  "keywords": [
+    "instagram",
+    "instagram-automation",
+    "instagram-seo",
+    "reels",
+    "carousel",
+    "stories",
+    "reel-cover",
+    "thumbnail",
+    "meta-business-suite",
+    "meta-safe",
+    "anti-ban",
+    "deepx",
+    "google-flow",
+    "scheduler"
+  ],
+  "suggestedPrompts": [
+    "Check my Instagram account status and audit my Profile Bio & Name for Instagram Search SEO",
+    "Generate a Profile-Grid-Safe 9:16 Reel Cover and full SEO caption (hook + 3-5 niche hashtags + Alt Text), then publish my Reel safely",
+    "Plan a 7-slide high-save 4:5 Instagram Carousel, generate slide visuals with DeepX Google Flow, and schedule it safely"
+  ],
+  "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "repository": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "license": "MIT",
+  "toolCount": 62
+}

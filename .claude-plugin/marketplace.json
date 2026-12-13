@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.4.0), and YouTube Automation (v3.2.0).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.5.4), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.0.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -156,6 +156,36 @@
         "scheduler"
       ],
       "toolCount": 56
+    },
+    {
+      "name": "instagram-automation",
+      "source": "./instagram-automation",
+      "displayName": "Instagram Automation, Cover & SEO Studio",
+      "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (v1.0.0): Smooth Desktop & Phone-in-AntiGem publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite native Planner (15m-29d), or Official Instagram Graph API. Built-in 2025-2026 IG Search SEO (<=125-char hooks, Alt Text SEO, 3-5 niche hashtags, banned-hashtag & engagement-bait firewall), Ironclad Account Safety Governor (4-week warm-up, hard daily caps, randomized jitter, SHA-256 anti-duplicate, instant Meta warning circuit breaker, zero spam/follow/DM bots), Phone Deep AI Screen Lock HUD, Proof Screenshots, and built-in DeepX Google Flow v1.2.9.",
+      "version": "1.0.0",
+      "logo": "assets/logo.png",
+      "icon": "icon.png",
+      "author": {
+        "name": "Dipesh Kr Yadav"
+      },
+      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+      "keywords": [
+        "instagram",
+        "instagram-automation",
+        "instagram-seo",
+        "reels",
+        "carousel",
+        "stories",
+        "reel-cover",
+        "thumbnail",
+        "meta-business-suite",
+        "meta-safe",
+        "anti-ban",
+        "deepx",
+        "google-flow",
+        "scheduler"
+      ],
+      "toolCount": 62
     }
   ]
 }

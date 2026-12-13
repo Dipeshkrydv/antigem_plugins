@@ -58,6 +58,16 @@
       "icon": "icon.png",
       "logo": "assets/logo.png",
       "toolCount": 56
+    },
+    {
+      "path": "instagram-automation",
+      "id": "instagram-automation",
+      "name": "Instagram Automation, Cover & SEO Studio",
+      "version": "1.0.0",
+      "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (v1.0.0): Smooth Desktop & Phone-in-AntiGem publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite native Planner (15m-29d), or Official Instagram Graph API. Built-in 2025-2026 IG Search SEO (<=125-char hooks, Alt Text SEO, 3-5 niche hashtags, banned-hashtag & engagement-bait firewall), Ironclad Account Safety Governor (4-week warm-up, hard daily caps, randomized jitter, SHA-256 anti-duplicate, instant Meta warning circuit breaker, zero spam/follow/DM bots), Phone Deep AI Screen Lock HUD, Proof Screenshots, and built-in DeepX Google Flow v1.2.9 (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite + Omni Flash 1.2).",
+      "icon": "icon.png",
+      "logo": "assets/logo.png",
+      "toolCount": 62
     }
   ]
 }
