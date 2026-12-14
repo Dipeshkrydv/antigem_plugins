@@ -1,5 +1,5 @@
 /**
- * Meta Business Suite Instagram Engine (business.facebook.com) for instagram-automation (v1.0.0)
+ * Meta Business Suite Instagram Engine (business.facebook.com) for instagram-automation (v1.1.0)
  *
  * Uses Meta's official Business Suite composer to publish & natively schedule Instagram
  * Feed Photos, Carousels (1-10), Reels (with custom Cover upload), and Stories for linked
@@ -136,7 +136,21 @@
       const el = hits.find((e) => e.getAttribute("aria-disabled") !== "true" && !e.disabled) || hits[0];
       if (!el) return { clicked: false };
       if (el.getAttribute("aria-disabled") === "true" || el.disabled) return { clicked: false, disabled: true, label: txt(el) };
-      el.scrollIntoView({ block: "center" });
+      const r0 = el.getBoundingClientRect();
+      if (r0.top < 36 || r0.bottom > (window.innerHeight || 800) - 36) el.scrollIntoView({ block: "center", inline: "nearest" });
+      const r = el.getBoundingClientRect();
+      const cx = Math.round(r.left + r.width * (0.3 + Math.random() * 0.4));
+      const cy = Math.round(r.top + r.height * (0.32 + Math.random() * 0.36));
+      const c = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, view: window };
+      if (typeof PointerEvent === "function") {
+        el.dispatchEvent(new PointerEvent("pointerover", { ...c, pointerId: 1, isPrimary: true }));
+        el.dispatchEvent(new PointerEvent("pointerdown", { ...c, pointerId: 1, isPrimary: true, buttons: 1 }));
+      }
+      if (typeof MouseEvent === "function") {
+        el.dispatchEvent(new MouseEvent("mousedown", { ...c, buttons: 1 }));
+        el.dispatchEvent(new MouseEvent("mouseup", c));
+      }
+      if (typeof PointerEvent === "function") el.dispatchEvent(new PointerEvent("pointerup", { ...c, pointerId: 1, isPrimary: true }));
       el.click();
       return { clicked: true, label: txt(el) };
     }, [regexSrc, scopeSel]);
@@ -152,7 +166,20 @@
       els.sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
       const el = els.find((b) => b.getAttribute("aria-disabled") !== "true" && !b.disabled);
       if (!el) return { clicked: false, found: els.length };
-      el.scrollIntoView({ block: "center" });
+      const r0 = el.getBoundingClientRect();
+      if (r0.top < 36 || r0.bottom > (window.innerHeight || 800) - 36) el.scrollIntoView({ block: "center", inline: "nearest" });
+      const r = el.getBoundingClientRect();
+      const cx = Math.round(r.left + r.width * (0.3 + Math.random() * 0.4));
+      const cy = Math.round(r.top + r.height * (0.32 + Math.random() * 0.36));
+      const c = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, view: window };
+      if (typeof PointerEvent === "function") {
+        el.dispatchEvent(new PointerEvent("pointerdown", { ...c, pointerId: 1, isPrimary: true, buttons: 1 }));
+        el.dispatchEvent(new PointerEvent("pointerup", { ...c, pointerId: 1, isPrimary: true }));
+      }
+      if (typeof MouseEvent === "function") {
+        el.dispatchEvent(new MouseEvent("mousedown", { ...c, buttons: 1 }));
+        el.dispatchEvent(new MouseEvent("mouseup", c));
+      }
       el.click();
       return { clicked: true, label: (el.innerText || "").trim() };
     }, [regexSrc]);
@@ -285,7 +312,7 @@
       await chrome.debugger.sendCommand({ tabId }, "DOM.setFileInputFiles", { objectId, files: bindPaths });
       const check = await chrome.debugger.sendCommand({ tabId }, "Runtime.callFunctionOn", {
         objectId,
-        functionDeclaration: "function(){ const f = this.files && this.files[0]; return { count: this.files ? this.files.length : 0, size: f ? f.size : 0 }; }",
+        functionDeclaration: "function(){ const f = this.files && this.files[0]; const cnt = this.files ? this.files.length : 0; const sz = f ? f.size : 0; if (cnt > 0 && sz > 0 && !this.isConnected) { try { this.dispatchEvent(new Event('input', { bubbles: true, composed: true })); this.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } catch (_) {} } return { count: cnt, size: sz }; }",
         returnByValue: true
       }).catch(() => null);
       const val = check && check.result && check.result.value;
@@ -420,7 +447,10 @@
 
       const labelOf = (el) => {
         const row = el.closest('[role="option"],[role="menuitemcheckbox"],[role="listitem"],label,div') || el;
-        return (el.getAttribute("aria-label") || row.innerText || "").replace(/\s+/g, " ").trim();
+        const iconHints = [...row.querySelectorAll('svg[aria-label],img[alt],[data-testid]')].map(
+          (n) => n.getAttribute("aria-label") || n.getAttribute("alt") || n.getAttribute("data-testid") || ""
+        ).join(" ");
+        return `${el.getAttribute("aria-label") || ""} ${row.innerText || ""} ${iconHints}`.replace(/\s+/g, " ").trim();
       };
       const isChecked = (el) => el.checked === true || el.getAttribute("aria-checked") === "true";
 
@@ -551,6 +581,41 @@
     }, [], 60000, 1200);
     if (!state || !state.ok) return { ok: false, status: "cover_panel_not_ready" };
 
+    // Step 1: Click "Upload image" / "Upload cover" tab if the upload link isn't mounted yet
+    const switchedTab = await bsExec(tabId, () => {
+      const h = [...document.querySelectorAll("span,div")].find(
+        (e) => e.childElementCount === 0 && /^(Thumbnail|Cover|Edit cover)$/i.test(e.textContent.trim())
+      );
+      let box = h;
+      for (let i = 0; i < 8 && box; i++) {
+        box = box.parentElement;
+        if (box && box.getBoundingClientRect().height > 120) break;
+      }
+      if (!box) return false;
+      const existingLink = [...box.querySelectorAll('a,[role="link"]')].find((a) => /Upload image|Upload cover/i.test(a.innerText || a.getAttribute("aria-label") || ""));
+      if (existingLink) return false;
+      const tabBtn = [...box.querySelectorAll('[role="tab"],[role="button"],button')].find((b) => /Upload image|Upload cover/i.test(b.innerText || ""));
+      if (tabBtn) { tabBtn.click(); return true; }
+      return false;
+    });
+
+    if (switchedTab) {
+      await bsWaitFor(tabId, () => {
+        const h = [...document.querySelectorAll("span,div")].find(
+          (e) => e.childElementCount === 0 && /^(Thumbnail|Cover|Edit cover)$/i.test(e.textContent.trim())
+        );
+        let box = h;
+        for (let i = 0; i < 8 && box; i++) {
+          box = box.parentElement;
+          if (box && box.getBoundingClientRect().height > 120) break;
+        }
+        if (!box) return null;
+        const link = [...box.querySelectorAll('a,[role="link"]')].find((a) => /Upload image|Upload cover/i.test(a.innerText || a.getAttribute("aria-label") || ""));
+        return link ? { ok: true } : null;
+      }, [], 3500, 200);
+      await humanPause(200, 400);
+    }
+
     const marked = await bsExec(tabId, () => {
       const h = [...document.querySelectorAll("span,div")].find(
         (e) => e.childElementCount === 0 && /^(Thumbnail|Cover|Edit cover)$/i.test(e.textContent.trim())
@@ -561,10 +626,10 @@
         if (box && box.getBoundingClientRect().height > 120) break;
       }
       if (!box) return false;
-      const tabBtn = [...box.querySelectorAll('[role="button"],button')].find((b) => /Upload image|Upload cover/i.test(b.innerText || ""));
-      if (tabBtn && !box.querySelector('a[role="link"]')) tabBtn.click();
       document.querySelectorAll("[data-ag-ig-cover]").forEach((e) => e.removeAttribute("data-ag-ig-cover"));
-      const link = [...box.querySelectorAll('a,[role="link"],[role="button"],button')].find((a) => /Upload image|Upload cover/i.test(a.innerText || a.getAttribute("aria-label") || ""));
+      const link =
+        [...box.querySelectorAll('a,[role="link"]')].find((a) => /Upload image|Upload cover/i.test(a.innerText || a.getAttribute("aria-label") || "")) ||
+        [...box.querySelectorAll('[role="button"],button')].find((a) => /Upload image|Upload cover/i.test(a.innerText || a.getAttribute("aria-label") || ""));
       if (!link) return false;
       link.setAttribute("data-ag-ig-cover", "1");
       return true;
@@ -639,6 +704,8 @@
     if (await focus(dateSel)) {
       await bsCdp(tabId, "Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2, windowsVirtualKeyCode: 65 });
       await bsCdp(tabId, "Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2, windowsVirtualKeyCode: 65 });
+      await bsCdp(tabId, "Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 4, windowsVirtualKeyCode: 65 });
+      await bsCdp(tabId, "Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 4, windowsVirtualKeyCode: 65 });
       await bsCdp(tabId, "Input.insertText", { text: P.date });
       await bsKey(tabId, "Enter");
       await sleep(300);
@@ -758,7 +825,7 @@
       const markerMap = {
         post: "^Add photo/video$",
         carousel: "^Add photo/video$",
-        reel: "^Add Video$",
+        reel: "^(Add Video|Upload Video)$",
         story: "^(Add photo/video|Add photos?|Add videos?|Add media|Upload)$"
       };
       const clickLabel = labelMap[kind] || "Create post";
@@ -822,7 +889,7 @@
         const clicked = await bsClickLowest(tabId, btn);
         if (!clicked.clicked) throw new Error("Could not click Publish/Schedule in Business Suite.");
       } else if (kind === "reel") {
-        await bsAttachFiles(tabId, "^Add Video$", [files[0].path], { preferVideo: true });
+        await bsAttachFiles(tabId, "^(Add Video|Upload Video)$", [files[0].path], { preferVideo: true });
         steps.push("video_attached");
         await humanPause(700, 1200);
         if (caption) {

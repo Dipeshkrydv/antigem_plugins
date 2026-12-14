@@ -1,4 +1,4 @@
-# Instagram Automation, Cover & SEO Studio — Gemini Operational Rules (v1.0.0)
+# Instagram Automation, Cover & SEO Studio — Gemini Operational Rules (v1.1.0)
 
 ## 0. Instant Entry & Safe Execution
 - **ALWAYS call `ig_status` first** on any Instagram task. It checks Instagram Web + Meta Business Suite login, detects `@username`, and reports Safety Governor status in <200ms.

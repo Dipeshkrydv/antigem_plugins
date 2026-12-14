@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "instagram-automation",
   "name": "Instagram Automation, Cover & SEO Studio",
-  "version": "1.0.0",
-  "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (v1.0.0): Smooth Desktop & Phone-in-AntiGem publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite native Planner (15m-29d), or Official Instagram Graph API. Built-in 2025-2026 IG Search SEO (<=125-char hooks, Alt Text SEO, 3-5 niche hashtags, banned-hashtag & engagement-bait firewall), Ironclad Account Safety Governor (4-week warm-up, hard daily caps, randomized jitter, SHA-256 anti-duplicate, instant Meta warning circuit breaker, zero spam/follow/DM bots), Phone Deep AI Screen Lock HUD, Proof Screenshots, and built-in DeepX Google Flow v1.2.9 (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite + Omni Flash 1.2).",
+  "version": "1.1.0",
+  "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.0): Fast, human-like Desktop & Phone Desktop Mode (980px collapsed-rail, natural touch/pointer taps, top-docked HUD, stale modal self-heal) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers (auto-dismissing Reels modals & detached cover upload), and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Pro 2026 Reels Video SEO (7-archetype 5 A/B <=125-char hooks in EN/Hinglish/HI, 5-Surface Search Entity Map, 0-40s Retention Script, 6-Dim Audit + Auto-Fix, Google+YouTube Suggest, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, and built-in DeepX Google Flow v1.2.9.",
   "icon": "icon.png",
   "icons": {
     "128": "icon.png",
@@ -32,6 +32,8 @@
     "https://labs.google.com/*",
     "https://labs.google/*",
     "https://trends.google.com/*",
+    "https://news.google.com/*",
+    "https://hn.algolia.com/*",
     "https://trends24.in/*",
     "https://www.reddit.com/*",
     "https://suggestqueries.google.com/*"
@@ -316,9 +318,35 @@
             "type": "string",
             "description": "Local path to vertical 9:16 Reel video (MP4/MOV) or 'latest'."
           },
+          "media_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional public HTTPS video URL for official Instagram Graph API mode."
+          },
           "cover_path": {
             "type": "string",
             "description": "Local path to custom 9:16 Reel cover image (center 4:5/1:1 grid-safe)."
+          },
+          "cover_url": {
+            "type": "string",
+            "description": "Optional public HTTPS cover URL for Graph API mode."
+          },
+          "thumb_offset": {
+            "type": "integer",
+            "description": "Optional video millisecond offset for Graph API Reel cover frame."
+          },
+          "aspect_crop": {
+            "type": "string",
+            "enum": [
+              "original",
+              "9:16",
+              "4:5",
+              "1:1",
+              "16:9"
+            ],
+            "default": "original"
           },
           "thumbnail_path": {
             "type": "string",
@@ -842,6 +870,27 @@
           "hook": {
             "type": "string"
           },
+          "hook_style": {
+            "type": "string",
+            "enum": [
+              "contrarian",
+              "mistake_cost",
+              "curiosity_gap",
+              "numbered_blueprint",
+              "insider_mechanism",
+              "transformation",
+              "story_open"
+            ],
+            "description": "Optional viral hook psychological archetype (auto-selected if omitted; 5 ranked variants always returned)."
+          },
+          "live_keywords": {
+            "type": "boolean",
+            "description": "Enrich caption keywords & hashtags live via Google + YouTube Video Suggest autocomplete (default false for instant offline generation)."
+          },
+          "region": {
+            "type": "string",
+            "default": "US"
+          },
           "key_takeaways": {
             "type": "array",
             "items": {
@@ -1043,7 +1092,7 @@
           "sources": {
             "type": "string",
             "default": "all",
-            "description": "all, google, reddit, x"
+            "description": "all, google, news, hn, reddit, x"
           },
           "limit": {
             "type": "integer",

@@ -1,10 +1,10 @@
 ---
 name: instagram-upload-rules
-description: "Fixed 7-Step Instagram Upload Rulebook & Plain-Language User Prompting Contract (v1.0.0): account verification, media & watermark inspection, 2025-2026 IG SEO + Alt Text + 3-5 niche hashtags, Profile-Grid-Safe Cover discipline, single-round user approval, calm human-paced upload with Phone Deep AI Lock HUD, and friendly needs_user_input / user_message handling."
-version: 1.0.0
+description: "Fixed 7-Step Instagram Upload Rulebook & Plain-Language User Prompting Contract (v1.1.0): account verification, native MP4/WebP & watermark inspection, Pro 5-Surface IG SEO + Alt Text + 3-5 tiered niche hashtags, Profile-Grid-Safe Cover discipline, single-round user approval, fast human-like Desktop & Phone Desktop Mode (980px) upload with top-docked Lock HUD, safe save_draft routing, and friendly needs_user_input / user_message handling."
+version: 1.1.0
 ---
 
-# Fixed 7-Step Instagram Upload Rulebook (v1.0.0)
+# Fixed 7-Step Instagram Upload Rulebook (v1.1.0)
 
 Follow these exact 7 steps on every Instagram Photo, Carousel, Reel, or Story upload. Never skip safety checks, never stuff 30 spam hashtags, and whenever user input is required, stop retrying and explain clearly in plain language.
 

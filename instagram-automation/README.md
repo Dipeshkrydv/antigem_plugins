@@ -1,6 +1,6 @@
-# Instagram Automation, Cover & SEO Studio (`instagram-automation` v1.0.0)
+# Instagram Automation, Cover & SEO Studio (`instagram-automation` v1.1.0)
 
-Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (`v1.0.0`) for **AntiGem** (Android Phone & Desktop). Smoothly manages your own Instagram Feed Photos, Carousels (1–10 slides), Reels with **Profile-Grid-Safe Custom Covers**, and Stories through **Direct Instagram Web (`www.instagram.com`)**, **Meta Business Suite native Planner (`business.facebook.com`)**, or the **Official Instagram Graph API (`graph.facebook.com`)** — paired with a full **2025–2026 Instagram Search & Reels SEO Studio**, **Ironclad Account Safety Governor**, **Phone Deep AI Screen Lock HUD**, **Proof Screenshots**, and the built-in **DeepX Google Flow v1.2.9** AI media engine.
+Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (`v1.1.0`) for **AntiGem** (Android Phone Desktop Mode & Desktop). Smoothly manages your own Instagram Feed Photos, Carousels (1–10 slides), Reels with **Profile-Grid-Safe Custom Covers**, and Stories through **Direct Instagram Web (`www.instagram.com`)**, **Meta Business Suite native Planner (`business.facebook.com`)**, or the **Official Instagram Graph API (`graph.facebook.com`)** — paired with a **Pro 2026 5-Surface Instagram Search & Reels SEO Studio**, **Multi-Source Trend Radar**, **Fast Human-Like Phone Desktop Mode Engine**, **Ironclad Account Safety Governor**, **Proof Screenshots**, and the built-in **DeepX Google Flow v1.2.9** AI media engine.
 
 ---
 

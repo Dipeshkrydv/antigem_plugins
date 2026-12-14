@@ -1,7 +1,7 @@
 ---
 name: instagram-seo
-description: "Complete 2025-2026 Instagram SEO, Search Discovery & Reels Algorithm Playbook: Adam Mosseri ranking signals (Watch Time, Sends per Reach, Likes per Reach, Saves), <=125-char above-the-fold hooks, Accessibility Alt Text SEO, 3-5 laser-targeted niche hashtags (banned-hashtag firewall), Carousel retention structure, and Profile Name/Bio Search SEO."
-version: 1.0.0
+description: "Pro 2025-2026 Instagram SEO, Search Discovery & Reels Algorithm Playbook (v1.1.0): Adam Mosseri ranking signals (Watch Time/Replays, Sends per Reach, Likes per Reach, Saves), 7-archetype 5 A/B <=125-char Hooks (English/Hinglish/Hindi), 5-Surface Search Entity Map (Spoken ASR, On-Screen OCR, Caption Line 1, Alt Text, 3-5 Tiered Niche Hashtags), 0-40s Retention Blueprint, 6-Dimension Audit Scorecard + 1-Click Auto-Fix, Google+YouTube Suggest, and Multi-Source Trend Radar."
+version: 1.1.0
 ---
 
 # 2025–2026 Instagram SEO & Discovery Playbook

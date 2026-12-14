@@ -1,5 +1,5 @@
 /**
- * AntiGem WebView MCP Service Worker for Instagram Automation, Cover & SEO Studio (v1.0.0)
+ * AntiGem WebView MCP Service Worker for Instagram Automation, Cover & SEO Studio (v1.1.0)
  *
  * Architecture:
  * - Built-in DeepX Google Flow v1.2.9 engine (deepx-bundle.js: Nano Banana 3 -> 2.1 -> Pro -> 2 Lite
@@ -24,7 +24,7 @@ importScripts("ig-business-suite.js");
 importScripts("ig-web.js");
 
 const PLUGIN_ID = "instagram-automation";
-const PLUGIN_VERSION = "1.0.0";
+const PLUGIN_VERSION = "1.1.0";
 
 const DEEPX = self.DeepXFlow;
 DEEPX.configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
@@ -90,8 +90,10 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function humanPause(min = 380, max = 880) {
-  const dur = Math.round(min + Math.random() * Math.max(0, max - min));
+function humanPause(min = 200, max = 460) {
+  // Soft bell-curve distribution (feels naturally human, never uniform robotic ticks)
+  const bell = (Math.random() + Math.random()) / 2;
+  const dur = Math.round(min + bell * Math.max(0, max - min));
   return sleep(dur);
 }
 
@@ -266,6 +268,60 @@ function decodeBase64Prefix(b64, maxBytes = 65536) {
   return out;
 }
 
+function decodeBase64Suffix(b64, maxBytes = 131072) {
+  const wantChars = Math.ceil((maxBytes * 4) / 3) * 4;
+  if (b64.length <= wantChars) return decodeBase64Prefix(b64, maxBytes);
+  const start = Math.floor((b64.length - wantChars) / 4) * 4;
+  const bin = atob(b64.slice(start));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function parseMp4Info(bytes) {
+  if (!bytes || bytes.length < 32) return null;
+  const u32 = (i) => ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+  const str4 = (i) => String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+
+  let width = null, height = null, codec = null, hasAudio = false;
+  for (let i = 4; i + 8 < bytes.length; i++) {
+    const tag = str4(i);
+    if (tag === "tkhd") {
+      const boxSize = u32(i - 4);
+      if (boxSize < 80 || i - 4 + boxSize > bytes.length + 16) continue;
+      const version = bytes[i + 4];
+      const wOff = version === 1 ? i + 92 : i + 80;
+      const hOff = version === 1 ? i + 96 : i + 84;
+      const mOff = version === 1 ? i + 56 : i + 44;
+      if (hOff + 4 <= bytes.length) {
+        let w = (u32(wOff) >>> 16);
+        let h = (u32(hOff) >>> 16);
+        if (w >= 64 && w <= 8192 && h >= 64 && h <= 8192) {
+          // Check 90/270 degree rotation matrix in tkhd (a=0, d=0, b/c non-zero)
+          const a = u32(mOff) | 0;
+          const b = u32(mOff + 4) | 0;
+          const c = u32(mOff + 12) | 0;
+          const d = u32(mOff + 16) | 0;
+          if (a === 0 && d === 0 && b !== 0 && c !== 0) {
+            const tmp = w; w = h; h = tmp;
+          }
+          width = w;
+          height = h;
+        }
+      }
+    } else if (tag === "soun") {
+      hasAudio = true;
+    } else if (!codec && (tag === "avc1" || tag === "avc3")) {
+      codec = "h264";
+    } else if (!codec && (tag === "hvc1" || tag === "hev1")) {
+      codec = "hevc";
+    } else if (!codec && tag === "vp09") {
+      codec = "vp9";
+    }
+  }
+  return (width && height) || codec || hasAudio ? { width, height, codec, hasAudio } : null;
+}
+
 function parseImageDimensions(bytes) {
   if (!bytes || bytes.length < 24) return null;
   // PNG: 89 50 4E 47 ... IHDR width(16..19), height(20..23)
@@ -290,12 +346,28 @@ function parseImageDimensions(bytes) {
       i += 2 + len;
     }
   }
-  // WebP: RIFF....WEBP
-  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45) {
+  // WebP: RIFF....WEBP (VP8X extended, VP8 lossy, and VP8L lossless!)
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+    // VP8X (extended)
     if (bytes[12] === 0x56 && bytes[13] === 0x50 && bytes[14] === 0x38 && bytes[15] === 0x58 && bytes.length >= 30) {
       const w = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
       const h = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
-      return { width: w, height: h, codec: "WebP" };
+      if (w > 0 && h > 0) return { width: w, height: h, codec: "WebP" };
+    }
+    // VP8  (lossy keyframe: sync bytes 9D 01 2A at offset 23..25, width at 26..27, height at 28..29)
+    if (bytes[12] === 0x56 && bytes[13] === 0x50 && bytes[14] === 0x38 && bytes[15] === 0x20 && bytes.length >= 30) {
+      if (bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+        const w = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+        const h = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
+        if (w > 0 && h > 0) return { width: w, height: h, codec: "WebP" };
+      }
+    }
+    // VP8L (lossless: signature 0x2f at byte 20, 14-bit width-1 & 14-bit height-1 packed in bytes 21..24)
+    if (bytes[12] === 0x56 && bytes[13] === 0x50 && bytes[14] === 0x38 && bytes[15] === 0x4c && bytes.length >= 25 && bytes[20] === 0x2f) {
+      const bits = bytes[21] | (bytes[22] << 8) | (bytes[23] << 16) | (bytes[24] << 24);
+      const w = 1 + (bits & 0x3fff);
+      const h = 1 + ((bits >>> 14) & 0x3fff);
+      if (w > 0 && h > 0) return { width: w, height: h, codec: "WebP" };
     }
   }
   return null;
@@ -318,7 +390,7 @@ async function igInspectMedia(args = {}) {
   for (const p of rawPaths) {
     const file = await resolveLocalFile(p, isVideoPath(p));
     const video = isVideoPath(file.path);
-    let width = null, height = null, duration = null, codec = null;
+    let width = null, height = null, duration = null, codec = null, hasAudio = null;
     const warnings = [];
 
     if (!video && file.size <= 16 * 1024 * 1024 && chrome.antigem && chrome.antigem.readFile) {
@@ -332,6 +404,24 @@ async function igInspectMedia(args = {}) {
       try {
         const mi = await chrome.antigem.mediaInfo({ path: file.path });
         if (mi && Number.isFinite(Number(mi.duration))) duration = Number(Number(mi.duration).toFixed(2));
+        if (mi && Number(mi.width) > 0 && Number(mi.height) > 0) {
+          width = Number(mi.width);
+          height = Number(mi.height);
+        }
+      } catch (_) {}
+    }
+    if (video && (!width || !height) && file.size <= 18 * 1024 * 1024 && chrome.antigem && chrome.antigem.readFile) {
+      try {
+        const raw = await chrome.antigem.readFile({ path: file.path, encoding: "base64" });
+        const b64 = typeof raw === "string" ? raw : (raw && raw.data) || "";
+        const headInfo = parseMp4Info(decodeBase64Prefix(b64, 131072));
+        const tailInfo = (!headInfo || !headInfo.width) ? parseMp4Info(decodeBase64Suffix(b64, 131072)) : null;
+        const mp4 = (headInfo && headInfo.width) ? headInfo : (tailInfo || headInfo);
+        if (mp4) {
+          if (mp4.width && mp4.height) { width = mp4.width; height = mp4.height; }
+          if (mp4.codec) codec = mp4.codec;
+          hasAudio = Boolean(mp4.hasAudio);
+        }
       } catch (_) {}
     }
 
@@ -359,6 +449,12 @@ async function igInspectMedia(args = {}) {
     if (video && duration != null && duration > 180) {
       warnings.push(`Video is ${Math.round(duration)}s (>180s). Trim to 15-90s for maximum Instagram Reels completion rate.`);
     }
+    if (video && hasAudio === false) {
+      warnings.push("No audio track detected — Reels with clear voiceover/audio retain viewers significantly better.");
+    }
+    if (video && ratio && ratio > 1.15) {
+      warnings.push(`Video is horizontal (${aspectLabel}): Instagram Reels perform dramatically better in full-screen vertical 9:16 (1080x1920).`);
+    }
     if (/(?:^|[^a-z0-9])(tiktok|snaptik|ssstik|savetik|musically|capcut_wm|reelsave)(?:$|[^a-z0-9])/i.test(file.filename)) {
       warnings.push("Filename suggests a third-party watermarked clip! Instagram actively demotes watermarked videos — use a clean original export.");
     }
@@ -374,6 +470,7 @@ async function igInspectMedia(args = {}) {
       resolution: width && height ? `${width}x${height}` : null,
       aspect_ratio: aspectLabel,
       codec,
+      has_audio: hasAudio,
       duration_seconds: duration,
       recommended_ig_format: video ? "reel" : (rawPaths.length > 1 ? "carousel" : (aspectLabel === "9:16" ? "story_or_reel_cover" : "photo")),
       warnings
@@ -1120,13 +1217,21 @@ async function executeInstagramPublish(kind, args = {}) {
         }
         throw e;
       }
-    } else if (via === "business_suite" || (via === "auto" && when && when >= Date.now() + 14 * 60000 && when <= Date.now() + 29 * 86400000)) {
-      // Scheduled 15m-29d or explicit Business Suite -> Meta's own Planner scheduler!
+    } else if (via === "business_suite" || (via === "auto" && args.save_draft) || (via === "auto" && when && when >= Date.now() + 14 * 60000 && when <= Date.now() + 29 * 86400000)) {
+      // Scheduled 15m-29d, save_draft, or explicit Business Suite -> Meta's own Planner / Draft composer!
       try {
         result = await self.InstagramBS.bsPublishInstagram(kind, payload);
       } catch (e) {
         if (e.restriction) return await triggerRestrictionCircuitBreaker(e.restriction);
-        if (via === "business_suite") throw e;
+        if (args.save_draft && (e.code === "BS_LOGIN_REQUIRED" || e.code === "IG_NOT_LINKED_IN_BUSINESS_SUITE")) {
+          return {
+            success: false,
+            needs_user_input: true,
+            action_required: e.code,
+            user_message: "Saving Instagram drafts from web requires a Professional Instagram account signed into Meta Business Suite (business.facebook.com). Stopped safely without publishing live."
+          };
+        }
+        if (via === "business_suite" || args.save_draft) throw e;
         // If Business Suite not connected for a scheduled post, caller (scheduleOne) falls back cleanly to local Safety Queue!
         e.bs_fallback_eligible = true;
         throw e;
@@ -1263,7 +1368,27 @@ async function scheduleOne(args = {}) {
     return { success: false, needs_user_input: true, action_required: "MEDIA_PATH_REQUIRED", user_message: "Please provide media_paths (or video_path / media_path) to schedule on Instagram." };
   }
   const kind = String(args.post_type || (mediaPaths.length > 1 ? "carousel" : isVideoPath(mediaPaths[0]) ? "reel" : "photo")).toLowerCase();
-  const assembled = kind === "story" ? { caption: "", hashtags: [] } : assembleInstagramCaption(args, s);
+  const assembled = kind === "story" ? { caption: "", hashtags: [], removed_banned_hashtags: [] } : assembleInstagramCaption(args, s);
+
+  // Enforce Meta engagement-bait policy firewall BEFORE queuing!
+  if (kind !== "story" && assembled.caption) {
+    const audit = self.InstagramSeoStudio.auditInstagramCaption({
+      caption: assembled.caption,
+      alt_text: args.alt_text || (Array.isArray(args.alt_texts) ? args.alt_texts[0] : ""),
+      format: kind,
+      media_path: mediaPaths[0] || ""
+    });
+    if (s.block_engagement_bait && audit.engagement_bait_detected.length) {
+      return {
+        success: false,
+        safety_block: true,
+        needs_user_input: true,
+        action_required: "META_POLICY_CAPTION_BLOCKED",
+        audit,
+        user_message: `Blocked for Meta Policy safety: scheduled caption contains engagement-bait phrasing (${audit.engagement_bait_detected.join(", ")}). Please revise to a natural question or Save/Send prompt.`
+      };
+    }
+  }
 
   const dup = await checkDuplicate(assembled.caption, mediaPaths, kind === "reel");
   if (dup.duplicate) {
@@ -1447,7 +1572,16 @@ async function manageQueue(args = {}) {
     return { success: false, error: "action must be list, status, pause, resume, cancel, cancel_all, or reschedule" };
   }
   await setStorage({ ig_scheduled_jobs: pruneJobs(jobs) });
-  return { success: true, action, job_id: job.job_id, status: job.status };
+  return {
+    success: true,
+    action,
+    job_id: job.job_id,
+    status: job.status,
+    ...(action === "reschedule" && job.run_at_timestamp ? {
+      run_at_iso: new Date(job.run_at_timestamp * 1000).toISOString(),
+      run_at_local: new Date(job.run_at_timestamp * 1000).toLocaleString()
+    } : {})
+  };
 }
 
 async function processDueScheduledJobs() {
@@ -1998,13 +2132,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       case "ig_inspect_media": return await igInspectMedia(args);
 
       // ---- Full Instagram SEO, Cover/Thumbnail & Trend Studio ----
-      case "ig_seo_generate": return self.InstagramSeoStudio.generateInstagramSeo(args);
+      case "ig_seo_generate": return await self.InstagramSeoStudio.generateInstagramSeo(args);
       case "ig_audit_caption": return self.InstagramSeoStudio.auditInstagramCaption(args);
       case "ig_thumbnail_prompt": return self.InstagramSeoStudio.buildInstagramCoverPrompt(args);
       case "ig_thumbnail_ab_prompts": return self.InstagramSeoStudio.buildInstagramCoverABPrompts(args);
       case "ig_keyword_research": return await self.InstagramSeoStudio.keywordResearch(args);
       case "ig_trend_search": return await self.InstagramSeoStudio.trendSearch(args);
-      case "ig_carousel_plan": return self.InstagramSeoStudio.planCarousel(args);
+      case "ig_carousel_plan": return await self.InstagramSeoStudio.planCarousel(args);
       case "ig_content_plan": return self.InstagramSeoStudio.buildContentPlan(args);
 
       case "ig_profile_seo_audit": {

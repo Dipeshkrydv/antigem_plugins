@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.5.4), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.0.0).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.5.4), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -168,8 +168,8 @@
       "name": "instagram-automation",
       "source": "./instagram-automation",
       "displayName": "Instagram Automation, Cover & SEO Studio",
-      "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (v1.0.0): Smooth Desktop & Phone-in-AntiGem publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite native Planner (15m-29d), or Official Instagram Graph API. Built-in 2025-2026 IG Search SEO (<=125-char hooks, Alt Text SEO, 3-5 niche hashtags, banned-hashtag & engagement-bait firewall), Ironclad Account Safety Governor (4-week warm-up, hard daily caps, randomized jitter, SHA-256 anti-duplicate, instant Meta warning circuit breaker, zero spam/follow/DM bots), Phone Deep AI Screen Lock HUD, Proof Screenshots, and built-in DeepX Google Flow v1.2.9 (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite + Omni Flash 1.2).",
-      "version": "1.0.0",
+      "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.0): Fast, human-like Desktop & Phone Desktop Mode (980px collapsed-rail, natural touch/pointer taps, top-docked HUD, stale modal self-heal) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers (auto-dismissing Reels modals & detached cover upload), and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Pro 2026 Reels Video SEO (7-archetype 5 A/B <=125-char hooks in EN/Hinglish/HI, 5-Surface Search Entity Map, 0-40s Retention Script, 6-Dim Audit + Auto-Fix, Google+YouTube Suggest, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, and built-in DeepX Google Flow v1.2.9.",
+      "version": "1.1.0",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {

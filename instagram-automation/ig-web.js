@@ -1,5 +1,5 @@
 /**
- * Direct Instagram Web Automation Engine (www.instagram.com) for instagram-automation (v1.0.0)
+ * Direct Instagram Web Automation Engine (www.instagram.com) for instagram-automation (v1.1.0)
  *
  * Pre-Trained for Desktop, Phone-in-Desktop-Mode, and Mobile WebView inside AntiGem.
  * Strictly limited to user's OWN content publishing, cover uploads, SEO metadata (Alt Text,
@@ -26,6 +26,50 @@
   async function igExec(tabId, func, args = []) {
     const [r] = await chrome.scripting.executeScript({ world: "MAIN", target: { tabId }, func, args });
     return r ? r.result : undefined;
+  }
+
+  // Installs a lightweight, natural human pointer/tap helper once per page (never fires robotic 0,0 clicks!)
+  async function igEnsureHumanHelpers(tabId) {
+    await igExec(tabId, () => {
+      if (typeof window.__agHumanTap === "function") return true;
+      window.__agHumanTap = function (el) {
+        if (!el) return false;
+        try {
+          const r0 = el.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          if (r0.top < 36 || r0.bottom > vh - 36) {
+            el.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+          }
+          const r = el.getBoundingClientRect();
+          const cx = Math.round(r.left + r.width * (0.3 + Math.random() * 0.4));
+          const cy = Math.round(r.top + r.height * (0.32 + Math.random() * 0.36));
+          const isTouch = "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
+          const common = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, view: window };
+          if (typeof PointerEvent === "function") {
+            const pCommon = { ...common, pointerId: 1, isPrimary: true, pointerType: isTouch ? "touch" : "mouse", width: isTouch ? 18 : 1, height: isTouch ? 18 : 1 };
+            el.dispatchEvent(new PointerEvent("pointerover", pCommon));
+            el.dispatchEvent(new PointerEvent("pointerdown", { ...pCommon, buttons: 1, pressure: 0.5 }));
+          }
+          if (typeof MouseEvent === "function") {
+            el.dispatchEvent(new MouseEvent("mouseover", common));
+            el.dispatchEvent(new MouseEvent("mousedown", { ...common, buttons: 1 }));
+          }
+          if (typeof el.focus === "function") try { el.focus({ preventScroll: true }); } catch (_) {}
+          if (typeof PointerEvent === "function") {
+            const pCommon = { ...common, pointerId: 1, isPrimary: true, pointerType: isTouch ? "touch" : "mouse" };
+            el.dispatchEvent(new PointerEvent("pointerup", pCommon));
+          }
+          if (typeof MouseEvent === "function") {
+            el.dispatchEvent(new MouseEvent("mouseup", common));
+          }
+          el.click();
+          return true;
+        } catch (_) {
+          try { el.click(); return true; } catch (__) { return false; }
+        }
+      };
+      return true;
+    }).catch(() => {});
   }
 
   async function igWaitFor(tabId, func, args = [], timeoutMs = 15000, every = 450) {
@@ -77,17 +121,20 @@
     if (!tab || /\/accounts\/login|\/challenge\//i.test(tab.url || "")) return { skipped: "auth_or_challenge" };
     const isMobileHost = await igIsAndroidPlatform();
     return await igExec(tabId, (opts) => {
+      if (document.querySelector('input[type="password"],input[name="pass"],input[name="password"]')) {
+        return { skipped: "login_form_visible" };
+      }
       const touchCapable = "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
       const uaMobile = /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "");
       const vw = window.innerWidth || 1024;
       const isMobile = Boolean(opts.isMobileHost) || vw < 760 || uaMobile || touchCapable;
       const isPhoneDesktopMode = isMobile && vw >= 760;
-      const hudScale = isPhoneDesktopMode ? Math.min(2.1, Math.max(1.3, vw / 480)) : 1;
+      const hudScale = isPhoneDesktopMode ? Math.min(1.45, Math.max(1.15, vw / 700)) : 1;
 
       const state = window.__agIgDeepLock || {
         pausedByUser: false,
         unlockedByUser: false,
-        dockPosition: "bottom",
+        dockPosition: isPhoneDesktopMode ? "top" : "bottom",
         uploadActive: false,
         stage: opts.stage
       };
@@ -121,16 +168,18 @@
       if (!frame && document.documentElement) {
         frame = document.createElement("div");
         frame.id = "ag-ig-lock-frame";
-        frame.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483645;border:${Math.round(2 * hudScale)}px solid rgba(225,48,108,0.55);box-sizing:border-box;transition:border-color 0.25s;`;
+        frame.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483645;border:${Math.max(1.5, Math.round(1.5 * hudScale))}px solid rgba(225,48,108,0.42);box-sizing:border-box;transition:border-color 0.25s;`;
         document.documentElement.appendChild(frame);
       }
 
       const applyPos = (el, pos) => {
         if (!el) return;
-        if (pos === "top") { el.style.bottom = "auto"; el.style.top = `${Math.round(8 * hudScale)}px`; }
-        else { el.style.top = "auto"; el.style.bottom = `${Math.round(14 * hudScale)}px`; }
+        const sc = Math.min(1.45, hudScale);
+        if (pos === "top") { el.style.bottom = "auto"; el.style.top = `${Math.round(8 * sc)}px`; }
+        else { el.style.top = "auto"; el.style.bottom = `${Math.round(12 * sc)}px`; }
         el.style.left = "50%";
-        el.style.transform = `translateX(-50%) scale(${Math.min(1.45, hudScale).toFixed(2)})`;
+        el.style.maxWidth = `${Math.floor(92 / sc)}vw`;
+        el.style.transform = `translateX(-50%) scale(${sc.toFixed(2)})`;
         el.style.transformOrigin = pos === "top" ? "top center" : "bottom center";
       };
 
@@ -261,7 +310,8 @@
     await igExec(tabId, () => {
       if (window.__agIgDeepLock) {
         window.__agIgDeepLock.uploadActive = false;
-        window.__agIgDeepLock.unlockedByUser = true;
+        window.__agIgDeepLock.pausedByUser = false;
+        window.__agIgDeepLock.unlockedByUser = false;
       }
       try { window.__agIgShieldObs && window.__agIgShieldObs.disconnect(); } catch (_) {}
       document.getElementById("ag-ig-lock-blocker")?.remove();
@@ -305,7 +355,7 @@
         await chrome.antigem.automation({ tabId, busy: true, locked: true });
       }
     } catch (_) {}
-    await igInstallShield(tabId, { stage, uploadActive: true });
+    await igInstallShield(tabId, { stage, uploadActive: true, paused: false });
     const hb = setInterval(() => {
       if (chrome.antigem && chrome.antigem.automation) {
         chrome.antigem.automation({ tabId, busy: true }).catch(() => {});
@@ -348,7 +398,9 @@
   }
 
   async function igDismissBenignPopups(tabId) {
+    await igEnsureHumanHelpers(tabId);
     await igExec(tabId, () => {
+      const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
       const dialogs = [...document.querySelectorAll('div[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 40);
       for (const d of dialogs) {
         const txt = (d.innerText || "").toLowerCase();
@@ -356,7 +408,17 @@
           const btn = [...d.querySelectorAll('button,div[role="button"]')].find((b) =>
             /^(not now|cancel|maybe later|close)$/i.test((b.innerText || b.getAttribute("aria-label") || "").trim())
           );
-          if (btn) btn.click();
+          if (btn) tap(btn);
+        } else if (/allow (all |essential and optional )?cookies|use of cookies/i.test(txt)) {
+          const btn = [...d.querySelectorAll('button,div[role="button"]')].find((b) =>
+            /allow all cookies|allow essential|accept all/i.test((b.innerText || b.getAttribute("aria-label") || "").trim())
+          );
+          if (btn) tap(btn);
+        } else if (/video posts are now shared as reels|introducing reels|try posting as a reel/i.test(txt)) {
+          const btn = [...d.querySelectorAll('button,div[role="button"]')].find((b) =>
+            /^(ok|got it|continue)$/i.test((b.innerText || b.getAttribute("aria-label") || "").trim())
+          );
+          if (btn) tap(btn);
         }
       }
     }).catch(() => {});
@@ -412,7 +474,7 @@
 
     const pageState = await igExec(tab.id, () => {
       const u = location.href;
-      const onLogin = /\/accounts\/login|\/accounts\/emailsignup/i.test(u) || Boolean(document.querySelector('input[name="username"],input[name="password"]'));
+      const onLogin = /\/accounts\/login|\/accounts\/emailsignup/i.test(u) || Boolean(document.querySelector('input[name="username"],input[name="password"],input[name="email"],input[name="pass"],input[type="password"]'));
       const onChallenge = /\/challenge\/|\/accounts\/suspended\//i.test(u);
       const hasCreateBtn = Boolean(
         document.querySelector('svg[aria-label="New post"], svg[aria-label="Create"], a[aria-label="New post"], [aria-label="Create"]') ||
@@ -562,7 +624,7 @@
           await igCdp(tabId, "DOM.setFileInputFiles", { objectId, files: bindPaths });
           const check = await igCdp(tabId, "Runtime.callFunctionOn", {
             objectId,
-            functionDeclaration: "function(){ const f = this.files && this.files[0]; return { count: this.files ? this.files.length : 0, size: f ? f.size : 0 }; }",
+            functionDeclaration: "function(){ const f = this.files && this.files[0]; const cnt = this.files ? this.files.length : 0; const sz = f ? f.size : 0; if (cnt > 0 && sz > 0 && !this.isConnected) { try { this.dispatchEvent(new Event('input', { bubbles: true, composed: true })); this.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } catch (_) {} } return { count: cnt, size: sz }; }",
             returnByValue: true
           }).catch(() => null);
           const val = check && check.result && check.result.value;
@@ -617,7 +679,7 @@
         const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
         const all = [...dlg.querySelectorAll('input[type="file"]')];
         const inp = isCover
-          ? (all.find((i) => /image/i.test(i.accept || "") && !/video/i.test(i.accept || "")) || all[all.length - 1])
+          ? (window.__agIgCoverInp || all.find((i) => /image/i.test(i.accept || "") && !/video/i.test(i.accept || "")) || all[all.length - 1])
           : (all.find((i) => i.multiple || /image|video/i.test(i.accept || "")) || all[all.length - 1]);
         if (!inp) return { ok: false, error: "no_file_input_found" };
         const dt = new DataTransfer();
@@ -640,27 +702,54 @@
   // ==========================================================================
 
   async function igOpenCreateModal(tabId) {
-    // Check if Create dialog is already open
-    const already = await igExec(tabId, () => {
-      const dlg = [...document.querySelectorAll('div[role="dialog"]')].find((d) =>
-        /create new post|drag photos and videos|select from computer/i.test(d.innerText || "")
-      );
-      return Boolean(dlg);
+    await igEnsureHumanHelpers(tabId);
+    // Check if Create dialog is already open on the initial file-picker step
+    const dlgState = await igExec(tabId, () => {
+      const dlgs = [...document.querySelectorAll('div[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 80);
+      const picker = dlgs.find((d) => /create new post|drag photos and videos|select from computer/i.test(d.innerText || "") && Boolean(d.querySelector('input[type="file"]')));
+      if (picker) return { status: "ready" };
+      const stale = dlgs.find((d) => /crop|edit|create new (post|reel)|share/i.test(d.innerText || ""));
+      return stale ? { status: "stale" } : { status: "none" };
     });
-    if (already) return { ok: true, already_open: true };
+    if (dlgState && dlgState.status === "ready") return { ok: true, already_open: true };
+
+    // Self-heal stale half-open Create modal from an earlier dry_run / cancelled upload!
+    if (dlgState && dlgState.status === "stale") {
+      await igExec(tabId, () => {
+        const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
+        const closeSvg = document.querySelector('svg[aria-label="Close"]');
+        if (closeSvg) tap(closeSvg.closest('button,div[role="button"]') || closeSvg.parentElement);
+      }).catch(() => {});
+      await humanPause(260, 440);
+      await igExec(tabId, () => {
+        const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
+        const discard = [...document.querySelectorAll('div[role="dialog"] button, div[role="dialog"] div[role="button"]')].find((b) =>
+          /^Discard$/i.test((b.innerText || "").trim())
+        );
+        if (discard) tap(discard);
+      }).catch(() => {});
+      await humanPause(260, 440);
+    }
 
     for (let attempt = 0; attempt < 5; attempt++) {
       await igDismissBenignPopups(tabId);
       const clicked = await igExec(tabId, () => {
+        const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
         const vis = (el) => {
           const r = el.getBoundingClientRect();
           return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== "hidden";
         };
-        // Primary: SVG icon with aria-label="New post" or "Create"
-        const svg = [...document.querySelectorAll('svg[aria-label="New post"], svg[aria-label="Create"]')].find(vis);
+        // Primary: Works on Desktop, Phone Desktop Mode (980px collapsed icon-only rail), & Mobile nav!
+        const svg = [...document.querySelectorAll('svg[aria-label="New post"], svg[aria-label="Create"], svg[aria-label="New Post"]')].find(vis);
         if (svg) {
           const btn = svg.closest('a,button,div[role="button"]') || svg.parentElement;
-          if (btn) { btn.click(); return { clicked: true, via: svg.getAttribute("aria-label") }; }
+          if (btn) { tap(btn); return { clicked: true, via: svg.getAttribute("aria-label") }; }
+        }
+        // Secondary: direct /create/ link or aria-label on nav control
+        const ariaBtn = [...document.querySelectorAll('a[href*="/create"], [aria-label="New post"], [aria-label="Create"]')].find(vis);
+        if (ariaBtn) {
+          tap(ariaBtn);
+          return { clicked: true, via: "aria_create" };
         }
         // Fallback: text label "Create" or "New post" in nav/sidebar
         const navEl = [...document.querySelectorAll('a,button,div[role="button"],span')].filter(vis).find((el) =>
@@ -668,23 +757,23 @@
         );
         if (navEl) {
           const btn = navEl.closest('a,button,div[role="button"]') || navEl;
-          btn.click();
+          tap(btn);
           return { clicked: true, via: "text_create" };
         }
         return { clicked: false };
       });
 
       if (clicked && clicked.clicked) {
-        await humanPause(650, 1100);
-        // If clicking "Create" opened a sub-menu (Post / Live video / Ad / AI), click "Post"
+        await humanPause(240, 420);
+        // If clicking "Create" opened a sub-menu (Post / Live video / Ad / AI), tap "Post"
         await igExec(tabId, () => {
+          const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
           const items = [...document.querySelectorAll('div[role="menuitem"],a[role="link"],button,div[role="button"],span')].filter((el) => {
             const r = el.getBoundingClientRect();
             return r.width > 10 && r.height > 10 && /^(Post|Create post)$/i.test((el.innerText || "").trim());
           });
-          // Prefer menu item that isn't inside an existing feed article
           const pick = items.find((el) => !el.closest("article") && !el.closest("header"));
-          if (pick) { (pick.closest('a,button,div[role="button"],div[role="menuitem"]') || pick).click(); return true; }
+          if (pick) { tap(pick.closest('a,button,div[role="button"],div[role="menuitem"]') || pick); return true; }
           return false;
         }).catch(() => {});
 
@@ -693,16 +782,18 @@
             /create new post|select from computer|drag photos|crop/i.test(d.innerText || "") || Boolean(d.querySelector('input[type="file"]'))
           );
           return dlg ? { ok: true } : null;
-        }, [], 7000, 400);
+        }, [], 7000, 220);
         if (opened && opened.ok) return { ok: true, via: clicked.via };
       }
-      await humanPause(700, 1100);
+      await humanPause(350, 620);
     }
-    throw new Error("Could not open Instagram's 'Create new post' modal. Make sure instagram.com is in Desktop layout or refresh the tab.");
+    throw new Error("Could not open Instagram's 'Create new post' modal. Make sure instagram.com is in Desktop layout (or Phone Desktop Mode) and refresh the tab.");
   }
 
   async function igClickDialogHeaderButton(tabId, labelRegex) {
+    await igEnsureHumanHelpers(tabId);
     return await igExec(tabId, (src) => {
+      const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
       const re = new RegExp(src, "i");
       const dlgs = [...document.querySelectorAll('div[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 80);
       const dlg = dlgs[dlgs.length - 1] || document;
@@ -710,20 +801,22 @@
         const r = b.getBoundingClientRect();
         return r.width > 4 && r.height > 4 && b.getAttribute("aria-disabled") !== "true" && !b.disabled;
       });
-      // Header action buttons (Next / Share) sit near the top-right of the Create dialog
+      // Header action buttons (Next / Share / Done) sit near the top-right of the Create dialog
       const matches = btns.filter((b) => re.test((b.innerText || b.getAttribute("aria-label") || "").trim()));
       matches.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
       const pick = matches[0];
       if (!pick) return { clicked: false };
-      pick.click();
+      tap(pick);
       return { clicked: true, label: (pick.innerText || "").trim() };
     }, [labelRegex]);
   }
 
   async function igSelectAspectCrop(tabId, aspectCrop = "original") {
+    await igEnsureHumanHelpers(tabId);
     const mode = String(aspectCrop || "original").toLowerCase();
     const labelMap = {
       original: "^Original$",
+      "9:16": "^(9:16|Original)$",
       "4:5": "^4:5$",
       portrait: "^4:5$",
       "1:1": "^1:1$",
@@ -733,20 +826,22 @@
     };
     const wantRe = labelMap[mode] || "^Original$";
 
-    // Click "Select crop" icon button inside Create modal
+    // Tap "Select crop" icon button inside Create modal
     const openedCrop = await igExec(tabId, () => {
+      const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
       const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
       const svg = dlg.querySelector('svg[aria-label="Select crop"], svg[aria-label*="crop" i]');
       const btn = svg ? (svg.closest('button,div[role="button"]') || svg.parentElement) : [...dlg.querySelectorAll('button,div[role="button"]')].find((b) => /select crop/i.test(b.getAttribute("aria-label") || ""));
       if (!btn) return false;
-      btn.click();
+      tap(btn);
       return true;
     }).catch(() => false);
 
     if (!openedCrop) return { applied: false, reason: "crop_control_not_shown" };
-    await humanPause(450, 800);
+    await humanPause(220, 400);
 
     const picked = await igExec(tabId, (src) => {
+      const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
       const re = new RegExp(src, "i");
       const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
       const btns = [...dlg.querySelectorAll('button,div[role="button"],span')].filter((b) => {
@@ -755,11 +850,11 @@
       });
       const hit = btns[0];
       if (!hit) return false;
-      (hit.closest('button,div[role="button"]') || hit).click();
+      tap(hit.closest('button,div[role="button"]') || hit);
       return true;
     }, [wantRe]).catch(() => false);
 
-    await humanPause(350, 650);
+    await humanPause(180, 320);
     return { applied: Boolean(picked), mode };
   }
 
@@ -788,18 +883,31 @@
     });
 
     try {
+      // Ensure "Cover photo" tab is active if Instagram split Cover/Trim into tabs
+      await igEnsureHumanHelpers(tabId);
+      await igExec(tabId, () => {
+        const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
+        const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
+        const tab = [...dlg.querySelectorAll('[role="tab"],button,div[role="button"]')].find((el) =>
+          /^Cover photo$/i.test((el.innerText || "").trim()) && el.getAttribute("aria-selected") !== "true"
+        );
+        if (tab) tap(tab);
+      }).catch(() => {});
+      await humanPause(180, 320);
+
       const clickedBtn = await igExec(tabId, () => {
+        const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
         const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
         const btn = [...dlg.querySelectorAll('button,div[role="button"],label,span')].find((el) =>
           /select from computer|upload cover|choose cover/i.test((el.innerText || el.getAttribute("aria-label") || "").trim())
         );
         if (!btn) return false;
-        (btn.closest('button,div[role="button"],label') || btn).click();
+        tap(btn.closest('button,div[role="button"],label') || btn);
         return true;
       });
       if (!clickedBtn) return { ok: false, applied: false, status: "cover_button_not_found" };
 
-      await humanPause(500, 900);
+      await humanPause(260, 460);
       const bindRes = await igBindFilesToInput(tabId, [coverFile], {
         inputExpr: `window.__agIgCoverInp || (() => {
           const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
@@ -808,7 +916,7 @@
         })()`,
         coverOnly: true
       });
-      await humanPause(1100, 1700);
+      await humanPause(450, 750);
       return { ok: Boolean(bindRes && bindRes.ok), applied: Boolean(bindRes && bindRes.ok), method: bindRes && bindRes.method, status: bindRes && bindRes.ok ? "cover_uploaded" : "cover_upload_failed" };
     } finally {
       await igExec(tabId, () => {
@@ -817,7 +925,7 @@
     }
   }
 
-  async function igWriteCaptionInDialog(tabId, captionText) {
+  async function igWriteCaptionInDialog(tabId, captionText, { replace = false } = {}) {
     if (!captionText) return { ok: true, skipped: true };
     const norm = (s) => String(s || "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\s+/g, " ").trim();
     const lines = captionText.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -866,7 +974,7 @@
       );
 
     // Strategy 1: Synthetic Clipboard Paste (preserves blank lines & Lexical paragraph nodes cleanly)
-    await igExec(tabId, (t) => {
+    await igExec(tabId, (t, shouldReplace) => {
       const el = document.querySelector("[data-ag-ig-caption]");
       if (!el) return;
       el.focus();
@@ -876,26 +984,48 @@
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
       } else {
+        if (shouldReplace) {
+          try {
+            if (typeof window.getSelection === "function" && typeof document.createRange === "function") {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const sel = window.getSelection();
+              if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+            }
+          } catch (_) {}
+          try { document.execCommand("selectAll", false, null); } catch (_) {}
+        }
         const dt = new DataTransfer();
         dt.setData("text/plain", t);
         el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
       }
-    }, [/#[^\s#]+$/.test(captionText) ? captionText + " " : captionText]);
+    }, [/#[^\s#]+$/.test(captionText) ? captionText + " " : captionText, Boolean(replace)]);
 
     await humanPause(550, 900);
     let current = await readBox();
-    if (head && current.includes(head) && (!tail || current.includes(tail))) {
+    const expectedNorm = norm(captionText);
+    const exactEnough = !replace || current === expectedNorm || current.length <= expectedNorm.length + 12;
+    if (head && current.includes(head) && (!tail || current.includes(tail)) && exactEnough) {
       await igExec(tabId, () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))).catch(() => {});
       return { ok: true, method: "clipboard_paste", verified: true };
     }
 
-    // Strategy 2: CDP Keyboard Input (clears first to guarantee zero duplication)
+    // Strategy 2: CDP Keyboard Input (clears cleanly across macOS Cmd+A AND Linux/Win/Android Ctrl+A)
     const attached = await ensureDebuggerAttached(tabId);
     if (attached) {
       try {
         await findAndFocus();
+        await igExec(tabId, () => {
+          const el = document.querySelector("[data-ag-ig-caption]");
+          if (!el) return;
+          el.focus();
+          try { document.execCommand("selectAll", false, null); } catch (_) {}
+        }).catch(() => {});
+        // Send both Ctrl+A (modifiers: 2) and Meta+A (modifiers: 4) before Backspace so both macOS and Linux/Android clear cleanly
         await igCdp(tabId, "Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2, windowsVirtualKeyCode: 65 });
         await igCdp(tabId, "Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2, windowsVirtualKeyCode: 65 });
+        await igCdp(tabId, "Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 4, windowsVirtualKeyCode: 65 });
+        await igCdp(tabId, "Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 4, windowsVirtualKeyCode: 65 });
         await igKey(tabId, "Backspace");
         const rawLines = captionText.split("\n");
         for (let i = 0; i < rawLines.length; i++) {
@@ -937,18 +1067,23 @@
     if (!filled) return { applied: false, reason: "location_input_not_found" };
 
     await humanPause(1100, 1600);
-    const picked = await igExec(tabId, () => {
-      const opts = [...document.querySelectorAll('div[role="button"],button,li')].filter((el) => {
+    const picked = await igExec(tabId, (query) => {
+      const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
+      const inp = dlg.querySelector('input[name="creation-location-input"], input[placeholder*="Add location" i], input[aria-label*="Add location" i]');
+      const inpRect = inp ? inp.getBoundingClientRect() : null;
+      const needle = String(query || "").split(",")[0].trim().toLowerCase();
+      const opts = [...dlg.querySelectorAll('div[role="button"],button,li,[role="option"]')].filter((el) => {
         const r = el.getBoundingClientRect();
-        return r.width > 60 && r.height > 20 && el.closest('div[role="dialog"]') && !/^(Share|Back|Next|Accessibility|Advanced settings)$/i.test((el.innerText || "").trim());
+        const txt = (el.innerText || "").trim();
+        return r.width > 60 && r.height > 20 && txt.length > 0 && !/^(Share|Back|Next|Accessibility|Advanced settings|Add location|Add collaborators)$/i.test(txt);
       });
-      const locOpt = opts.find((el) => {
-        const p = el.closest('div');
-        return p && /location|km|miles|,/i.test(el.innerText || "");
-      });
+      const locOpt =
+        opts.find((el) => needle && (el.innerText || "").toLowerCase().includes(needle)) ||
+        opts.find((el) => /location|km|miles|,/i.test(el.innerText || "")) ||
+        (inpRect ? opts.find((el) => el.getBoundingClientRect().top >= inpRect.top && el.getBoundingClientRect().top <= inpRect.bottom + 240) : null);
       if (locOpt) { locOpt.click(); return (locOpt.innerText || "").split("\n")[0].trim(); }
       return null;
-    }).catch(() => null);
+    }, [locationQuery]).catch(() => null);
     await humanPause(350, 600);
     return { applied: Boolean(picked), selected: picked || null };
   }
@@ -957,25 +1092,29 @@
     const list = (Array.isArray(altTexts) ? altTexts : [altTexts]).map((s) => String(s || "").trim()).filter(Boolean);
     if (!list.length) return { applied: false, skipped: true };
 
-    // Expand Accessibility accordion inside Create dialog
+    // Expand Accessibility accordion inside Create dialog (human-tap + smooth scroll for Phone Desktop Mode)
+    await igEnsureHumanHelpers(tabId);
     await igExec(tabId, () => {
+      const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
       const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
       const btn = [...dlg.querySelectorAll('div[role="button"],button,span')].find((el) => /^Accessibility$/i.test((el.innerText || "").trim()));
-      if (btn) (btn.closest('div[role="button"],button') || btn).click();
+      if (btn) tap(btn.closest('div[role="button"],button') || btn);
     }).catch(() => {});
-    await humanPause(500, 850);
+    await humanPause(220, 400);
 
     const res = await igExec(tabId, (texts) => {
       const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
-      const inputs = [...dlg.querySelectorAll('input[placeholder*="alt text" i], input[aria-label*="alt text" i], textarea[placeholder*="alt text" i]')];
+      const inputs = [...dlg.querySelectorAll('input[placeholder*="alt text" i], input[aria-label*="alt text" i], textarea[placeholder*="alt text" i], textarea[aria-label*="alt text" i]')];
       if (!inputs.length) return { applied: false, count: 0 };
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      const areaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
       let n = 0;
       for (let i = 0; i < inputs.length; i++) {
         const val = texts[i] || texts[0];
         if (!val) continue;
         inputs[i].scrollIntoView({ block: "center" });
         inputs[i].focus();
+        const setter = inputs[i].tagName === "TEXTAREA" ? areaSetter : inputSetter;
         setter.call(inputs[i], val.slice(0, 100));
         inputs[i].dispatchEvent(new Event("input", { bubbles: true }));
         inputs[i].dispatchEvent(new Event("change", { bubbles: true }));
@@ -987,27 +1126,44 @@
     return res || { applied: false, count: 0 };
   }
 
-  async function igConfigureAdvancedSettings(tabId, { hideLikes = false, turnOffComments = false } = {}) {
-    if (!hideLikes && !turnOffComments) return { applied: false, skipped: true };
+  async function igConfigureAdvancedSettings(tabId, { hideLikes = false, turnOffComments = false, shareToFeed = true } = {}) {
+    if (!hideLikes && !turnOffComments && shareToFeed !== false) return { applied: false, skipped: true };
+    await igEnsureHumanHelpers(tabId);
     await igExec(tabId, () => {
+      const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
       const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
       const btn = [...dlg.querySelectorAll('div[role="button"],button,span')].find((el) => /^Advanced settings$/i.test((el.innerText || "").trim()));
-      if (btn) (btn.closest('div[role="button"],button') || btn).click();
+      if (btn) tap(btn.closest('div[role="button"],button') || btn);
     }).catch(() => {});
-    await humanPause(450, 750);
+    await humanPause(220, 400);
 
-    return await igExec(tabId, (hl, tc) => {
+    return await igExec(tabId, (hl, tc, stf) => {
       const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop() || document;
       const switches = [...dlg.querySelectorAll('input[type="checkbox"],[role="switch"]')];
       const toggled = [];
+      const rowTextOf = (sw) => {
+        const ownAria = sw.getAttribute("aria-label") || "";
+        let cur = sw.parentElement;
+        let text = ownAria;
+        for (let depth = 0; depth < 6 && cur && cur !== dlg; depth++) {
+          const t = (cur.innerText || "").trim();
+          if (/hide like|turn off commenting|also share to feed|share to feed/i.test(t) && t.length < 320) {
+            text = `${ownAria} ${t}`;
+            break;
+          }
+          cur = cur.parentElement;
+        }
+        return text;
+      };
       for (const sw of switches) {
-        const box = sw.closest("div") && sw.closest("div").parentElement ? sw.closest("div").parentElement.innerText || "" : "";
+        const box = rowTextOf(sw);
         const checked = sw.checked === true || sw.getAttribute("aria-checked") === "true";
         if (hl && /hide like and view counts/i.test(box) && !checked) { sw.click(); toggled.push("hide_likes"); }
         if (tc && /turn off commenting/i.test(box) && !checked) { sw.click(); toggled.push("turn_off_comments"); }
+        if (stf === false && /also share to feed|share to feed/i.test(box) && checked) { sw.click(); toggled.push("share_to_feed_off"); }
       }
       return { applied: toggled.length > 0, toggled };
-    }, [Boolean(hideLikes), Boolean(turnOffComments)]).catch(() => ({ applied: false }));
+    }, [Boolean(hideLikes), Boolean(turnOffComments), shareToFeed]).catch(() => ({ applied: false }));
   }
 
   /**
@@ -1035,11 +1191,17 @@
         throw err;
       }
 
-      // 1. Open Create Modal
+      // Pre-validate custom cover BEFORE touching Instagram UI so uploads never abort mid-modal!
+      const coverPath = args.cover_path || args.thumbnail_path || null;
+      if (coverPath && (kind === "reel" || files.some((f) => isVideoPath(f.path)))) {
+        await resolveLocalFile(coverPath, false);
+      }
+
+      // 1. Open Create Modal (auto-heals stale modal & supports Phone Desktop Mode icon rail!)
       await igInstallShield(tabId, { stage: "Opening Create modal", uploadActive: true });
       await igOpenCreateModal(tabId);
       steps.push("create_modal_opened");
-      await humanPause(550, 950);
+      await humanPause(200, 360);
 
       // 2. Attach Media (1-10 files)
       await igAssertNotUserPaused(tabId);
@@ -1050,60 +1212,67 @@
       }
       steps.push(`media:${attached.method}(${attached.count})`);
 
-      // Wait for Crop step ("Crop" header + "Next" button)
+      // Wait for Crop step ("Crop" header + enabled "Next" button) while auto-dismissing the
+      // "Video posts are now shared as reels" info modal that pops ON TOP of the Crop dialog!
       const cropReady = await igWaitFor(tabId, () => {
-        const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop();
-        if (!dlg) return null;
-        const hasNext = [...dlg.querySelectorAll('div[role="button"],button')].some((b) => /^Next$/i.test((b.innerText || "").trim()));
+        const tap = (el) => (typeof window.__agHumanTap === "function" ? window.__agHumanTap(el) : el.click());
+        const dlgs = [...document.querySelectorAll('div[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 50);
+        if (!dlgs.length) return null;
+        for (const d of dlgs) {
+          if (/video posts are now shared as reels|shared as reels|introducing reels/i.test(d.innerText || "")) {
+            const okBtn = [...d.querySelectorAll('button,div[role="button"]')].find((b) => /^(OK|Got it)$/i.test((b.innerText || "").trim()));
+            if (okBtn) { tap(okBtn); return null; }
+          }
+        }
+        const top = dlgs[dlgs.length - 1];
+        const hasNext = [...top.querySelectorAll('div[role="button"],button')].some((b) =>
+          /^Next$/i.test((b.innerText || "").trim()) && b.getAttribute("aria-disabled") !== "true" && !b.disabled
+        );
         return hasNext ? { ok: true } : null;
-      }, [], 35000, 600);
+      }, [], 35000, 260);
       if (!cropReady) throw new Error("Instagram did not advance to the Crop preview step after attaching media.");
-      await humanPause(650, 1100);
+      await humanPause(220, 420);
 
-      // Handle Instagram "Video posts are now shared as reels" info modal if it pops up!
-      await igExec(tabId, () => {
-        const btns = [...document.querySelectorAll('div[role="dialog"] button, div[role="dialog"] div[role="button"]')];
-        const okBtn = btns.find((b) => /^OK$/i.test((b.innerText || "").trim()));
-        if (okBtn && /reels/i.test((okBtn.closest('div[role="dialog"]') || {}).innerText || "")) okBtn.click();
-      }).catch(() => {});
-      await humanPause(350, 600);
+      // Double-check no delayed "Video posts are now shared as reels" modal appeared
+      await igDismissBenignPopups(tabId);
 
       // 3. Preserve Aspect Ratio Crop (defaults to Original so 4:5 photos & 9:16 Reels aren't cropped to 1:1!)
       const cropRes = await igSelectAspectCrop(tabId, args.aspect_crop || "original");
       steps.push(`crop:${cropRes.mode}${cropRes.applied ? "" : "_default"}`);
 
-      // Click Next -> Edit / Filters / Reel Cover Step
+      // Tap Next -> Edit / Filters / Reel Cover Step
       await igAssertNotUserPaused(tabId);
       const next1 = await igClickDialogHeaderButton(tabId, "^Next$");
       if (!next1 || !next1.clicked) throw new Error("Could not click 'Next' on Instagram Crop step.");
       steps.push("step_edit");
-      await humanPause(900, 1400);
+      await humanPause(280, 520);
 
       // 4. Custom Reel Cover Upload (when Reel/Video + cover_path/thumbnail_path provided)
       let coverStatus = null;
-      const coverPath = args.cover_path || args.thumbnail_path || null;
       if (coverPath && (kind === "reel" || files.some((f) => isVideoPath(f.path)))) {
         await igInstallShield(tabId, { stage: "Uploading custom Reel cover", uploadActive: true });
         coverStatus = await igUploadReelCover(tabId, coverPath);
         steps.push(`cover:${coverStatus.status}`);
-        await humanPause(600, 1000);
+        await humanPause(260, 460);
       }
 
-      // Click Next -> Final Caption / SEO / Share Step
+      // Tap Next -> Final Caption / SEO / Share Step
       await igAssertNotUserPaused(tabId);
       const next2 = await igClickDialogHeaderButton(tabId, "^Next$");
       if (!next2 || !next2.clicked) throw new Error("Could not click 'Next' on Instagram Edit step.");
       steps.push("step_caption_seo");
 
-      // Wait for Caption box & Share button
+      // Wait for Caption box & enabled Share button
       const shareReady = await igWaitFor(tabId, () => {
         const dlg = [...document.querySelectorAll('div[role="dialog"]')].pop();
         if (!dlg) return null;
-        const hasShare = [...dlg.querySelectorAll('div[role="button"],button')].some((b) => /^Share$/i.test((b.innerText || "").trim()));
+        const hasShare = [...dlg.querySelectorAll('div[role="button"],button')].some((b) =>
+          /^Share$/i.test((b.innerText || "").trim()) && b.getAttribute("aria-disabled") !== "true" && !b.disabled
+        );
         return hasShare ? { ok: true } : null;
-      }, [], 20000, 500);
+      }, [], 20000, 240);
       if (!shareReady) throw new Error("Instagram Caption & Share screen did not appear.");
-      await humanPause(600, 1000);
+      await humanPause(220, 420);
 
       // 5. Populate Caption, Location, Accessibility Alt Text SEO, and Advanced Settings
       const caption = String(args.final_caption || args.caption || "").trim();
@@ -1111,7 +1280,7 @@
         await igInstallShield(tabId, { stage: "Writing formatted SEO caption", uploadActive: true });
         const capRes = await igWriteCaptionInDialog(tabId, caption);
         steps.push(`caption:${capRes.method}`);
-        await humanPause(450, 800);
+        await humanPause(200, 380);
       }
 
       let locationRes = null;
@@ -1127,10 +1296,11 @@
         if (altRes.applied) steps.push(`alt_text:${altRes.count}`);
       }
 
-      if (args.hide_like_counts || args.turn_off_commenting) {
+      if (args.hide_like_counts || args.turn_off_commenting || args.share_to_feed === false) {
         const adv = await igConfigureAdvancedSettings(tabId, {
           hideLikes: Boolean(args.hide_like_counts),
-          turnOffComments: Boolean(args.turn_off_commenting)
+          turnOffComments: Boolean(args.turn_off_commenting),
+          shareToFeed: args.share_to_feed !== false
         });
         if (adv.applied) steps.push(`advanced:${adv.toggled.join(",")}`);
       }
@@ -1143,13 +1313,15 @@
         throw err;
       }
 
-      if (args.dry_run) {
-        const shot = await igCaptureScreenshot(tabId, `ig_dryrun_${Date.now()}`);
+      if (args.dry_run || args.save_draft) {
+        const shot = await igCaptureScreenshot(tabId, `ig_${args.save_draft ? "draft_preview" : "dryrun"}_${Date.now()}`);
         return {
           success: true,
-          dry_run: true,
+          dry_run: Boolean(args.dry_run),
+          save_draft_preview: Boolean(args.save_draft),
           via: "instagram_web",
           kind,
+          status: args.save_draft ? "draft_not_shared" : "dry_run",
           username: login.username,
           steps,
           cover: coverStatus || undefined,
@@ -1157,7 +1329,8 @@
           location: locationRes || undefined,
           caption,
           screenshot: shot,
-          show_user: shot ? `![Instagram Dry Run Preview](${shot})` : undefined,
+          show_user: shot ? `![Instagram Preview](${shot})` : undefined,
+          note: args.save_draft ? "Stopped before clicking Share so this Reel was NOT published live. Connect Meta Business Suite for server-side Draft saving." : undefined,
           ms: Date.now() - t0
         };
       }
@@ -1330,7 +1503,7 @@
       if (!editClicked) throw new Error("'Edit' option not found — make sure you own this Instagram post.");
       await humanPause(800, 1300);
 
-      await igWriteCaptionInDialog(tabId, new_caption);
+      await igWriteCaptionInDialog(tabId, new_caption, { replace: true });
       await humanPause(500, 800);
 
       const saved = await igClickDialogHeaderButton(tabId, "^Done$");
@@ -1519,7 +1692,18 @@
         if (items.length >= max) break;
       }
       const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(vis).map((d) => (d.innerText || "").replace(/\s+/g, " ").slice(0, 160));
-      return { url: location.href, title: document.title, viewport: [innerWidth, innerHeight], dialogs, items };
+      const touchCapable = "ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0;
+      const uaMobile = /Android|Mobile|iPhone|iPad/i.test(navigator.userAgent || "");
+      const phoneDesktopMode = (touchCapable || uaMobile) && innerWidth >= 760;
+      return {
+        url: location.href,
+        title: document.title,
+        viewport: [innerWidth, innerHeight],
+        phone_desktop_mode: phoneDesktopMode,
+        sidebar_mode: innerWidth < 768 ? "mobile_bottom_bar" : innerWidth < 1264 ? "collapsed_icon_rail" : "expanded_desktop_rail",
+        dialogs,
+        items
+      };
     }, [filter, Math.min(250, +args.max || 100)]);
     return { success: true, tab_id: tab.id, ...data };
   }

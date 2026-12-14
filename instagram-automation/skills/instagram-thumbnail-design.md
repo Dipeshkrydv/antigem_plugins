@@ -1,10 +1,10 @@
 ---
 name: instagram-thumbnail-design
-description: "Complete Instagram Cover & Thumbnail Design Guide (v1.0.0): 9:16 Reel Covers with strict center 4:5/3:4/1:1 Profile Grid Safe-Zone Lock, 4:5 Carousel Cover Hooks, Story Safe Zones, A/B cover testing concepts, and built-in DeepX Google Flow Nano Banana 3 generation."
-version: 1.0.0
+description: "Complete Instagram Cover & Thumbnail Design Guide (v1.1.0): 9:16 Reel Covers with strict center 4:5/3:4/1:1 Profile Grid Safe-Zone Lock, numeric #1 ranking preservation, 4:5 Carousel Cover Hooks with accurate Slide N prompts, Story Safe Zones, A/B cover testing concepts, and built-in DeepX Google Flow Nano Banana 3 generation."
+version: 1.1.0
 ---
 
-# Instagram Cover & Thumbnail Design Studio (v1.0.0)
+# Instagram Cover & Thumbnail Design Studio (v1.1.0)
 
 Your Instagram Cover/Thumbnail does **two jobs at once**: stopping fast scroll in Reels/Explore AND keeping your **Instagram Profile Grid** looking cohesive, editorial, and clickable at tiny `110px` mobile widths.
 

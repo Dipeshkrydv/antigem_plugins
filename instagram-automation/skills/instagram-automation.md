@@ -1,10 +1,10 @@
 ---
 name: instagram-automation
-description: "Meta-Safe Instagram Automation, Cover/Thumbnail & SEO Studio (v1.0.0): smoothly publish and safely schedule Instagram Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite native Planner (15m-29d), or Official Instagram Graph API. Includes 1-round user approval (timing, cover, exact caption + Alt Text), 2025-2026 IG Search SEO, banned-hashtag & engagement-bait firewall, Ironclad Account Safety Governor, Phone Deep AI Screen Lock HUD, live Proof Screenshots, and built-in DeepX Google Flow v1.2.9."
-version: 1.0.0
+description: "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.0): fast, human-like Desktop & Phone Desktop Mode (980px) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers, and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Includes 1-round user approval, Pro 2026 5-Surface Reels SEO (5 A/B hooks in EN/Hinglish/HI, 0-40s blueprint, 6-dim audit + auto-fix, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, top-docked Phone Lock HUD, Proof Screenshots, and built-in DeepX Google Flow v1.2.9."
+version: 1.1.0
 ---
 
-# Instagram Automation, Cover & SEO Studio (v1.0.0)
+# Instagram Automation, Cover & SEO Studio (v1.1.0)
 
 Manage and grow your own Instagram account smoothly on **Android Phone & Desktop inside AntiGem** — with **100% Meta Policy Safety**, **Profile-Grid-Safe Custom Covers**, **2025–2026 Instagram Search SEO**, and **Proof Screenshots after every publish**.
 
@@ -66,4 +66,4 @@ The tools enforce this automatically via `needs_user_input: true` + `ask_user`. 
 4. Poll `deepx_job_status { job_id, wait_seconds: 30 }` until `done`, then pass `files[0].path` straight into `cover_path` or `media_paths`.
 5. Nano Banana 3 -> 2.1 -> Pro -> 2 Lite fallback and Standard -> Agent unusual-activity fallback are handled automatically.
 
-For detailed rules, read `instagram-upload-rules.md`, `instagram-seo.md`, `instagram-thumbnail-design.md`, and `instagram-meta-safety.md`.
+For detailed rules, read `instagram-reels-video-seo.md`, `instagram-upload-rules.md`, `instagram-seo.md`, `instagram-thumbnail-design.md`, and `instagram-meta-safety.md`.

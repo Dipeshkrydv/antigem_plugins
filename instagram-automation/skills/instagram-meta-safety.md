@@ -1,10 +1,10 @@
 ---
 name: instagram-meta-safety
-description: "Ironclad Meta & Instagram Account Safety, Anti-Ban & Policy Compliance Architecture (v1.0.0): zero prohibited automation (no follow/unfollow/auto-like/mass-DM/scraping), hard daily/hourly safety ceilings, 4-week gradual warm-up ramp, randomized human jitter, SHA-256 anti-duplicate ledger, banned-hashtag & engagement-bait firewall, and instant Meta warning circuit breaker."
-version: 1.0.0
+description: "Ironclad Meta & Instagram Account Safety, Anti-Ban & Policy Compliance Architecture (v1.1.0): zero prohibited automation, hard daily/hourly safety ceilings, 4-week gradual warm-up ramp, natural bell-curve human pacing & off-center touch/pointer taps, SHA-256 anti-duplicate ledger, banned-hashtag & engagement-bait firewall on both publish and schedule, safe save_draft guard, and instant Meta warning circuit breaker."
+version: 1.1.0
 ---
 
-# Meta Rules, Account Safety & Anti-Ban Shield (v1.0.0)
+# Meta Rules, Account Safety & Anti-Ban Shield (v1.1.0)
 
 Protecting your Instagram account's long-term health, trust score, and reach is **non-negotiable**. Every tool in `instagram-automation` is engineered around Meta's Terms of Use, Community Standards, and Instagram's automated-behavior defenses.
 
