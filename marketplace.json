@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v3.1.0), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
+  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.0.0), 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v3.1.0), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -202,6 +202,40 @@
         "scheduler"
       ],
       "toolCount": 62
+    },
+    {
+      "name": "trendy-3d-animation",
+      "source": "./trendy-3d-animation",
+      "displayName": "Trendy 3D Animation",
+      "description": "Trendy 3D Animation (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio): Direct viral story-driven 2.5D/3D animated shorts and ALL 16 Official 3D Styles — led by Hand-Inked Story Shorts (2D bean-head actors + screen-space WorldInkPass + two-tone hand-painted cel worlds + firing cannons, collapsing bridges, giant storm waves, comic explosions & film-director camera.keys + 7-frame impact flip-kicks), Body Anatomy X-Ray, Psychology Mind Chamber, Fern/Hoog Documentary Maps, Movie Explain Cinema Plaza, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 34 Packed Worlds (Zero Empty Space), 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, 1:1 Reference Video Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+      "version": "1.0.0",
+      "logo": "icon.png",
+      "icon": "icon.png",
+      "author": {
+        "name": "Dipesh Kr Yadav"
+      },
+      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+      "keywords": [
+        "trendy-3d-animation",
+        "3d-animation",
+        "animated-shorts",
+        "hand-inked-3d",
+        "world-ink-pass",
+        "threejs-cinema",
+        "shot-director",
+        "still-to-film",
+        "boom-camera-3d",
+        "anatomy-3d",
+        "psychology-3d",
+        "documentary-3d",
+        "anime-scenes",
+        "mythology-3d",
+        "stickman-3d",
+        "blender-glb",
+        "google-flow-router",
+        "critique-qa-agent"
+      ],
+      "toolCount": 7
     }
   ]
 }

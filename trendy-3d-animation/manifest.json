@@ -1,0 +1,234 @@
+{
+  "author": "Dipesh Kr Yadav",
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "description": "Trendy 3D Animation (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio): Direct viral story-driven 2.5D/3D animated shorts and ALL 16 Official 3D Styles — led by Hand-Inked Story Shorts (2D bean-head actors + screen-space WorldInkPass + two-tone hand-painted cel worlds + firing cannons, collapsing bridges, giant storm waves, comic explosions & film-director camera.keys + 7-frame impact flip-kicks), Body Anatomy X-Ray, Psychology Mind Chamber, Fern/Hoog Documentary Maps, Movie Explain Cinema Plaza, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 34 Packed Worlds (Zero Empty Space), 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, 1:1 Reference Video Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "entrypoint": "studio.py",
+  "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "icon": "icon.png",
+  "icons": {
+    "128": "icon.png",
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png"
+  },
+  "id": "trendy-3d-animation",
+  "keywords": [
+    "trendy-3d-animation",
+    "3d-animation",
+    "animated-shorts",
+    "hand-inked-3d",
+    "world-ink-pass",
+    "threejs-cinema",
+    "shot-director",
+    "still-to-film",
+    "boom-camera-3d",
+    "anatomy-3d",
+    "psychology-3d",
+    "documentary-3d",
+    "anime-scenes",
+    "mythology-3d",
+    "stickman-3d",
+    "blender-glb",
+    "google-flow-router",
+    "critique-qa-agent"
+  ],
+  "manifest_version": 3,
+  "mcp_tools": [
+    {
+      "description": "Trendy 3D Animation v1.0.0 status: lists all 16 official 3D/2.5D animation styles (led by Hand-Inked Story Short with WorldInkPass), 8 rigs (toon2d, sculpted/X-ray, chibi, stickman, puppet, sticker, voxel, blocky), 34 packed worlds, 55 cast presets, 62 animated props (+ Blender/Sculta .glb), 9 in-world action FX, film-director camera.keys + 15 boom cameras, Still-to-Film depthshot.js, and 1:1 Reference Video Watcher.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "trendy3d_status"
+    },
+    {
+      "description": "List all 16 official Trendy 3D Animation styles (Hand-Inked Story Short, Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Mythology, Live Painterly Anime, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival, Roblox), rigs, palettes, moods, boom cameras, sets, props, and worldFx.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "style": {
+            "description": "Optional style id (toon_short_3d, anatomy_3d, psychology_3d, documentary_3d, movie_explain_3d, mythology_3d, anime_3d, stickman_3d, puppet_3d, sticker_3d, vox_3d, doodle_3d, noir_3d, arcade_3d, survival_3d, blocky_story).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "trendy3d_list_styles"
+    },
+    {
+      "description": "Plan a high-energy, word-by-word 2.5D/3D cinema storyboard with film-director camera moves, style-locked rigs, packed worlds, props, worldFx, and SFX across any of the 16 styles and 4 engines.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "description": "Aspect ratio: 9:16 (Shorts/Reels), 16:9 (YouTube widescreen), or 1:1.",
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "engine": {
+            "description": "Target production engine: code_3d (default), ai_image (deepdoc + depthshot.js), ai_video_flow (Google Flow), or hybrid_3d (Blender/Sculta GLB).",
+            "enum": [
+              "code_3d",
+              "ai_image",
+              "ai_video_flow",
+              "hybrid_3d"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "description": "Optional list of short narration phrases (~3-6 words per visual beat).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "style": {
+            "description": "3D animation style id (default toon_short_3d).",
+            "type": "string"
+          },
+          "topic": {
+            "description": "Topic or story concept title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "trendy3d_plan_short"
+    },
+    {
+      "description": "Route a Trendy 3D Animation project to any of the 4 unified engines (code_3d Three.js + WorldInkPass, ai_image deepdoc + depthshot.js, ai_video_flow deepx-google-flow, hybrid_3d Blender/Sculta .glb) and return exact CLI commands.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "engine": {
+            "description": "Engine mode: code_3d, ai_image, ai_video_flow, or hybrid_3d.",
+            "enum": [
+              "code_3d",
+              "ai_image",
+              "ai_video_flow",
+              "hybrid_3d"
+            ],
+            "type": "string"
+          },
+          "project_dir": {
+            "description": "Path to the video project directory.",
+            "type": "string"
+          },
+          "style": {
+            "description": "3D style id (default toon_short_3d).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_dir"
+        ],
+        "type": "object"
+      },
+      "name": "trendy3d_route_engine"
+    },
+    {
+      "description": "Validate an existing Trendy 3D Animation project's story.json against all 34 sets, 55 cast presets, 62 props, film-director camera.keys / boom-* energy, expressions, and creative variety budget.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "project_dir": {
+            "description": "Absolute path to the 3D project directory containing story.json.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_dir"
+        ],
+        "type": "object"
+      },
+      "name": "trendy3d_validate_story"
+    },
+    {
+      "description": "Return exact CLI commands to voice/align, check, preview contact sheet, run 13-Gate Critique QA (--fix --strict), mix (-14 LUFS), and render a Trendy 3D Animation MP4 on desktop GPU or Android Termux.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mobile": {
+            "type": "boolean"
+          },
+          "preview_only": {
+            "type": "boolean"
+          },
+          "project_dir": {
+            "type": "string"
+          },
+          "preset": {
+            "enum": [
+              "draft",
+              "turbo",
+              "fast",
+              "1080p"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_dir"
+        ],
+        "type": "object"
+      },
+      "name": "trendy3d_render_command"
+    },
+    {
+      "description": "Return the exact CLI command & 1:1 reverse-engineering workflow (`studio.py watch`) to inspect any local reference video or YouTube/Shorts/Reel URL into scene cuts, LUFS telemetry, numbered ref_sheet.jpg, and ref_blueprint.json.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "max_dur": {
+            "description": "Optional duration cap in seconds (e.g. 60 for long videos).",
+            "type": "number"
+          },
+          "out_dir": {
+            "description": "Output directory for ref_sheet.jpg and ref_blueprint.json (default ref_study).",
+            "type": "string"
+          },
+          "source": {
+            "description": "Local MP4/MOV path or YouTube/Shorts/TikTok/Reel URL.",
+            "type": "string"
+          },
+          "threshold": {
+            "description": "Scene-change detection threshold (default 0.28).",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "trendy3d_watch_reference"
+    }
+  ],
+  "name": "Trendy 3D Animation",
+  "permissions": [
+    "antigemFiles"
+  ],
+  "skills": "skills",
+  "version": "1.0.0",
+  "worker": "worker.js"
+}

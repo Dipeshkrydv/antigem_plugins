@@ -1,6 +1,7 @@
 # 🎬 Deepesh Autonomous Studios & AntiGem Plugins Repository
 
 [![AntiGem Compatible](https://img.shields.io/badge/AntiGem-Plugins_Ready-brightgreen.svg)](https://github.com/Dipeshkrydv/2d-video-editing-skill)
+[![Trendy 3D Animation](https://img.shields.io/badge/Trendy_3D_Animation-v1.0.0_(16_Styles_%26_WorldInkPass)-ff4d6d.svg)](./trendy-3d-animation)
 [![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.5.9_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
 [![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.8.9-blue.svg)](./facebook-automation)
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v2.9.9-purple.svg)](./meta-suite-automation)
@@ -10,13 +11,18 @@
 [![Instagram Automation](https://img.shields.io/badge/Instagram_Automation-v1.1.0_(Meta--Safe_%26_Pro_Reels_SEO)-E1306C.svg)](./instagram-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **DeepDoc (`v3.1.0`: Universal 14-Genre Cinema, Unbreakable Character DNA, Viral Hook Scripting & Beat-Mapped SFX + Image Story Director v3.1.0)**, **Instagram Automation, Cover & SEO Studio (v1.1.0)**, **YouTube Automation (v3.2.0)**, **2D Video Editing Studio (v3.5.9)**, **Facebook Automation & SEO Studio (v1.8.9)**, **Meta Suite Page Management (v2.9.9)**, and **DeepX Google Flow Studio (v1.2.9)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **Trendy 3D Animation (`v1.0.0`: Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio — 16 Official 3D/2.5D Styles, `WorldInkPass`, Film-Director `camera.keys`, Still-to-Film `depthshot.js` & `studio.py watch`)**, **DeepDoc (`v3.1.0`)**, **Instagram Automation, Cover & SEO Studio (v1.1.0)**, **YouTube Automation (v3.2.0)**, **2D Video Editing Studio (v3.5.9)**, **Facebook Automation & SEO Studio (v1.8.9)**, **Meta Suite Page Management (v2.9.9)**, and **DeepX Google Flow Studio (v1.2.9)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. DeepDoc (`v3.1.0`) + Image Story Director (`v3.1.0`) — Universal 14-Genre Cinema, Unbreakable Character Consistency, Viral Hook Scripting & Beat-Mapped SFX
+### NEW. Trendy 3D Animation (`trendy-3d-animation v1.0.0`) — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio
+- **Hand-Inked 2.5D/3D Story Short Engine (`toon_short_3d` + `WorldInkPass` + Two-Tone Cel Worlds)**: Expressive 600×1000 hand-inked 2D bean-head story actors (`rig: "toon2d"`, 15 outfits, 20 auto-blinking faces, held props) staged inside hand-painted, cel-shaded 3D worlds (`pirate_ship`, `bridge_town` with live bouncing/collapsing iron suspension bridge, `memory_alley`) wrapped in a screen-space pure-black `#09070e` `WorldInkPass` outline shader, paired with interactive physical props (`cannon_3d`, `furnace_3d`, `cauldron_3d`, `giant_wave_3d`) and 9 in-world 3D comic action FX (`explosion`, `splash`, `fire`, `smoke`, `burst`, `creak`, `stars`, `notes`, `ring`).
+- **16 Official Universal 3D/2.5D Styles, 8 Rigs & 34 Packed 360° Worlds (Zero Roblox Bias, Zero Empty Space)**: Covers Hand-Inked Story Shorts (`toon_short_3d`), Body Anatomy X-Ray (`anatomy_3d` + `anatomy_tunnel` + beating `heart_3d`), Psychology Mind Chamber (`psychology_3d` + `mind_chamber`), Fern/Hoog Documentary Maps (`documentary_3d` + `fern_diorama`), Movie Explain Cinema Plaza (`movie_explain_3d` + `movie_set_3d`), Live CodeFrames Painterly Anime (`anime_3d` across 6 wind-swept presets), Mythology (`mythology_3d`), Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Voxel Arcade, Survival, and Roblox Blocky.
+- **Hollywood Film-Director Cameras, Still-to-Film `depthshot.js` & 1:1 Reference Watcher (`studio.py watch`)**: Multi-beat `camera.keys` smootherstep glides + anti-freeze `creep` + 7-frame alternating impact flip-kicks (`kick`) + 15 crazy `boom-*` presets + bundled WebGL2 `engine/js/depthshot.js` + 10 camera-directing guides + `studio.py watch` (auto scene-cut detection, LUFS telemetry, numbered `ref_sheet.jpg`, `ref_blueprint.json`), unified 4-Engine Router (`code_3d`, `ai_image`, `ai_video_flow`, `hybrid_3d` `.glb`), 7 dedicated `trendy3d_*` MCP tools, and 13-Gate Critique QA (including Gate 13 Zero Empty Space verification).
+
+### PREV. DeepDoc (`v3.1.0`) + Image Story Director (`v3.1.0`) — Universal 14-Genre Cinema, Unbreakable Character Consistency, Viral Hook Scripting & Beat-Mapped SFX
 - **Universal Crazy Cinema Across 14 Story Genres & 10 Visual Styles (`core/niches.py`, `core/script_agent.py`, `core/prompt_architect.py`)**:
   - Expands beyond documentaries to **14 complete genres** (`moral_story`, `drama_emotional`, `thriller_horror`, `mythology_epic`, `sci_fi_fantasy`, `psychology_mind`, `finance`, `crime`, `biography`, `history`, `geopolitics`, `tech_science`, `business`, `commercial`) and **10 visual styles** (adding `anime_cinema` alongside `sunlit_2d_illustrated`, `cinematic_2d`, `photoreal_cinematic`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `watercolor_storybook`, `comic_noir`, `pixel_8bit`).
   - **Viral Hook & Retention `engine.py script-audit` (0–100 Score)**: Scores opening 3-second hook strength, bans cliché openers (*"Ek gaon mein..."*, *"Once upon a time..."*), enforces mid-story open-loop pivots, verifies spoken word-to-duration pacing (`1.8s–3.2s` visual cuts — zero 5s static slideshows!), and checks narration for SFX-triggerable action cues before a single image is generated.

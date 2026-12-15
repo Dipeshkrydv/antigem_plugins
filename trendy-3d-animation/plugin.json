@@ -1,0 +1,34 @@
+{
+  "name": "trendy-3d-animation",
+  "displayName": "Trendy 3D Animation",
+  "version": "1.0.0",
+  "description": "Trendy 3D Animation (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio): 16 Official 3D/2.5D Styles led by Hand-Inked Story Shorts (2D bean-head actors + screen-space WorldInkPass + two-tone hand-painted cel worlds + firing cannons, collapsing bridges, giant storm waves, comic explosions & film-director camera.keys + 7-frame impact flip-kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 34 Packed Worlds (Zero Empty Space), 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Video Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "logo": "icon.png",
+  "icon": "icon.png",
+  "author": {
+    "name": "Dipesh Kr Yadav",
+    "url": "https://github.com/Dipeshkrydv/antigem_plugins"
+  },
+  "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "repository": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "keywords": [
+    "trendy-3d-animation",
+    "3d-animation",
+    "animated-shorts",
+    "hand-inked-3d",
+    "world-ink-pass",
+    "threejs-cinema",
+    "shot-director",
+    "still-to-film",
+    "boom-camera-3d",
+    "anatomy-3d",
+    "psychology-3d",
+    "documentary-3d",
+    "anime-scenes",
+    "mythology-3d",
+    "stickman-3d",
+    "blender-glb",
+    "google-flow-router",
+    "critique-qa-agent"
+  ]
+}

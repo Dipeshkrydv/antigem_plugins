@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="6" x2="120" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0F1028"/>
+      <stop offset="0.55" stop-color="#22194A"/>
+      <stop offset="1" stop-color="#0E2A4A"/>
+    </linearGradient>
+    <linearGradient id="topFace" x1="28" y1="24" x2="100" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE066"/>
+      <stop offset="1" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="leftFace" x1="26" y1="48" x2="64" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="rightFace" x1="64" y1="48" x2="102" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F43F5E"/>
+      <stop offset="1" stop-color="#9333EA"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="3"/>
+  <!-- Isometric 3D Cinema Cube with Hand-Inked Outline -->
+  <polygon points="64,22 102,44 64,66 26,44" fill="url(#topFace)" stroke="#09070E" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="26,44 64,66 64,106 26,84" fill="url(#leftFace)" stroke="#09070E" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="102,44 64,66 64,106 102,84" fill="url(#rightFace)" stroke="#09070E" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Crisp Play Triangle in Center -->
+  <path d="M55 56L79 70L55 84V56Z" fill="#FFFFFF" stroke="#09070E" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Trendy Cinema Sparkle -->
+  <path d="M97 22L100 30L108 33L100 36L97 44L94 36L86 33L94 30Z" fill="#FDE047"/>
+  <circle cx="31" cy="27" r="4.5" fill="#38BDF8"/>
+</svg>

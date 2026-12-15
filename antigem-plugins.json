@@ -68,6 +68,16 @@
       "icon": "icon.png",
       "logo": "assets/logo.png",
       "toolCount": 62
+    },
+    {
+      "path": "trendy-3d-animation",
+      "id": "trendy-3d-animation",
+      "name": "Trendy 3D Animation",
+      "version": "1.0.0",
+      "description": "Trendy 3D Animation (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio): Direct viral story-driven 2.5D/3D animated shorts and ALL 16 Official 3D Styles — led by Hand-Inked Story Shorts (2D bean-head actors + screen-space WorldInkPass + two-tone hand-painted cel worlds + firing cannons, collapsing bridges, giant storm waves, comic explosions & film-director camera.keys + 7-frame impact flip-kicks), Body Anatomy X-Ray, Psychology Mind Chamber, Fern/Hoog Documentary Maps, Movie Explain Cinema Plaza, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 34 Packed Worlds (Zero Empty Space), 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, 1:1 Reference Video Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+      "icon": "icon.png",
+      "logo": "icon.png",
+      "toolCount": 7
     }
   ]
 }

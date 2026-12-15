@@ -1,0 +1,10 @@
+3D VIDEO EDITING STUDIO -- QUICK REFERENCE
+==========================================
+1. Mobile / Desktop setup:       bash setup_mobile.sh
+2. Self-test everything:         python3 studio.py selftest
+3. List 6 official 3D styles:    python3 studio.py styles
+4. Live viral topic scanner:     python3 studio.py trends
+5. New 3D project:               python3 studio.py new ~/videos/my_3d
+6. Build storyboard from TSV:    python3 studio.py plan -p ~/videos/my_3d --style blocky_story
+7. Free Edge-TTS + Full Render:  python3 studio.py autopilot -p ~/videos/my_3d --provider edge --fast
+8. Mobile 1-command runner:      python3 mobile_run.py -p ~/videos/my_3d --fast
