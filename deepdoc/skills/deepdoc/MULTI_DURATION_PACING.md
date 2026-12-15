@@ -10,7 +10,7 @@ This specification defines exact narration word budgets, timestamp slicing, hybr
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`3s`** | `3.0s` | `9 – 11 words` | `7 – 9 words` | `240 beats` | `500 beats` | Pure Video Project hyper-retention, rapid cold opens, financial panics, countdown sequences |
 | **`4s`** | `4.0s` | `12 – 14 words` | `10 – 11 words` | `180 beats` | `375 beats` | **Default Balanced Documentary** — natural breathing room for character actions & V-Zoom |
-| **`10s`** | `10.0s` | `30 – 34 words` | `25 – 28 words` | `72 clips` *(with 3.3s sub-beats)* | `150 clips` | Extended Omni 1.1 Flash continuous tracking shots, dialogues, and layered storytelling |
+| **`10s`** | `10.0s` | `30 – 34 words` | `25 – 28 words` | `72 clips` *(with 3.3s sub-beats)* | `150 clips` | Extended Omni Flash 1.2 continuous tracking shots, dialogues, and layered storytelling |
 | **`15s`** | `15.0s` | `45 – 52 words` | `37 – 42 words` | `48 clips` *(with 3.75s sub-beats)* | `100 clips` | Master cinematic long takes (extended via `flow_extend_video` / `deepx_auto_chain_scene`) + smooth multi-stage V-Zoom reframing |
 
 ---

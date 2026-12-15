@@ -296,6 +296,47 @@ NICHE_BIBLES: Dict[str, Dict[str, Any]] = {
         },
         "keywords": ["waterproof", "commercial", "warranty", "guarantee", "service", "contact", "call", "offer", "book", "discount", "construction", "clinic", "product", "customer", "promo", "brand"],
     },
+    "moral_story": {
+        "display_name": "Moral Stories, Rural Life & Emotional Human Tales",
+        "color_grade": "warm golden-hour sunrise amber, earthy terracotta and lush crop green, soft mist highlights, soulful natural skin fidelity",
+        "color_palette_bible": {
+            "palette_id": "PALETTE_MORAL_GOLDEN_SUNRISE",
+            "shadow_hex": "#1D1A16",
+            "midtone_hex": "#4E4639",
+            "surface_hex": "#EFE6D4",
+            "key_highlight_hex": "#F4B956",
+            "single_accent_hex": "#C26D2E",
+            "temperature_lock": "warm 3400K golden sunrise/sunset key vs soft earthy green-umber shadows",
+            "palette_lock_prompt": "Unified Palette [PALETTE_MORAL_GOLDEN_SUNRISE]: deep earthy shadows (#1D1A16), warm soil-umber midtones (#4E4639), natural cream surfaces (#EFE6D4), golden sunrise amber key (#F4B956), terracotta accent (#C26D2E)",
+            "ffmpeg_balance": "rs=0.010:gs=0.004:bs=-0.012:rm=0.008:gm=0.004:bm=-0.010:rh=0.022:gh=0.010:bh=-0.018",
+        },
+        "lighting_signature": "warm natural golden-hour dawn and late-afternoon sunlight filtering through trees, mist, and open courtyards with gentle rim light",
+        "camera_vocabulary": "intimate 50mm-85mm human close-ups, gentle golden-hour establishing wides, tactile macro inserts on hands and nature, empathetic slow push-ins",
+        "aerial_landmarks": "sunlit village fields, quiet earthen lanes, palm groves, courtyards, and distant morning horizons",
+        "environment_props": "terracotta clay pots, village wells, wooden charpoys, brass vessels, farm tools, lanterns, leafy trees, and songbirds",
+        "cutout_style": {
+            "card_bg": "#F7F2E7",
+            "card_ink": "#1C1917",
+            "accent_hex": "#C26D2E",
+            "highlight_hex": "#F4B956",
+            "header_label": "MORAL STORY",
+            "preferred_cutouts": ["editorial_frosted_callout", "minimal_type_pin", "speech_bubble"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/acoustic.mp3",
+            "act_1_2": "audio/music/acoustic.mp3",
+            "act_3_4": "audio/music/documentary.mp3",
+            "act_5": "audio/music/acoustic.mp3",
+            "act_6": "audio/music/acoustic.mp3",
+        },
+        "keywords": [
+            "moral", "kahani", "story", "neki", "kindness", "kisan", "farmer", "gaon", "village",
+            "khet", "tubewell", "matka", "pakshi", "chidiya", "bird", "ped", "tree", "garib", "poor",
+            "kaka", "baba", "dadi", "karma", "seekh", "lesson", "sacrifice", "honest", "imaandar",
+            "insaniyat", "madad", "help", "pyaase", "paani", "water", "fasal", "harvest", "seed", "beej",
+            "किसान", "गांव", "कहानी", "नेकी", "मदद", "सीख", "गरीब", "पक्षी", "मटका", "पेड़", "पानी",
+        ],
+    },
 }
 
 
@@ -325,6 +366,12 @@ def detect_niche(text: str, explicit_niche: str = "auto") -> str:
         "ads": "commercial",
         "promo": "commercial",
         "brand_ad": "commercial",
+        "moral": "moral_story",
+        "story": "moral_story",
+        "kahani": "moral_story",
+        "rural": "moral_story",
+        "emotional": "moral_story",
+        "fable": "moral_story",
     }
     if cleaned in aliases:
         return aliases[cleaned]
@@ -355,9 +402,8 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
             "NEVER photorealistic live-action film, NEVER 3D CGI render shine, NEVER chibi/cartoon)"
         ),
         "turnaround_style": (
-            "consistent 2D graphic-novel character turnaround sheet with uniform crisp black ink outlines (1.5-2.5px), "
-            "clean two-tone cel shading, flat matte color fills, and realistic facial anatomy (strictly 2D cel-shaded ink "
-            "illustration matching STYLE_REF_01 — NEVER photorealistic photo, NEVER soft oil brushwork, NEVER 3D CGI)"
+            "single clean full-bleed 3/4 medium-close 2D graphic-novel hero character portrait with uniform crisp black ink outlines (1.5-2.5px), "
+            "clean two-tone cel shading, flat matte color fills, and realistic facial anatomy (strictly single continuous portrait matching @STYLE_REF_01 — NEVER 4-panel turnaround collage, NEVER split screen, NEVER photorealistic photo, NEVER 3D CGI)"
         ),
         "environment_style": (
             "consistent 2D graphic-novel establishing plate with uniform crisp black ink architectural linework (1.5-2.5px), "
@@ -395,8 +441,8 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
             "(NEVER photorealistic live-action film or stock photography)"
         ),
         "turnaround_style": (
-            "Portrait-Office semi-realistic 2D illustrated documentary character turnaround sheet with crisp dark ink "
-            "linework and hand-painted gouache brushwork (strictly 2D illustration, NOT photorealistic photo)"
+            "single clean full-bleed 3/4 medium-close semi-realistic 2D illustrated hero character portrait with crisp dark ink "
+            "linework and hand-painted gouache brushwork (strictly single continuous portrait, NEVER 4-panel turnaround grid, NOT photorealistic photo)"
         ),
         "environment_style": (
             "cinematic semi-realistic 2D illustrated documentary establishing plate, hand-painted graphic novel "
@@ -427,7 +473,7 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
             "halftone ink subjects layered against bold giant geometric color orbs, pinned archival map fragments, "
             "cut-paper edges, and subtle projector light-cone overlays (strictly editorial collage illustration, NOT live-action)"
         ),
-        "turnaround_style": "editorial paper-collage portrait sheet, crisp halftone ink shading over warm archival paper",
+        "turnaround_style": "single clean full-bleed 3/4 medium-close editorial paper-collage hero portrait, crisp halftone ink shading over warm archival paper (NEVER multi-panel grid)",
         "environment_style": "editorial paper-collage 2.5D documentary environment plate, tactile paper grain, geometric accent blocks",
         "style_anchor_cue": "Master Vox Paper-Collage Style Anchor: tactile off-white paper grain, halftone B&W cutouts, and bold geometric spot color orbs",
         "composition_cue": "editorial Swiss collage framing with tactile paper edges, selective monochrome isolation, and generous negative space",
@@ -451,7 +497,7 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
             "dramatic single-bulb interrogation contrast, and restrained forensic crimson highlights "
             "(strictly inked noir 2D graphic-novel illustration, NOT photorealistic film)"
         ),
-        "turnaround_style": "chiaroscuro documentary thriller 2D graphic-novel portrait sheet with crisp black ink outlines and dramatic rim light",
+        "turnaround_style": "single clean full-bleed 3/4 medium-close chiaroscuro thriller 2D graphic-novel hero portrait with crisp black ink outlines and dramatic rim light (NEVER multi-panel grid)",
         "environment_style": "chiaroscuro documentary thriller 2D environment plate with crisp black ink linework, moody shadows and atmospheric light rays",
         "style_anchor_cue": "Master Noir Graphic-Novel Style Anchor: crisp black ink contours, heavy chiaroscuro cel shadows, wet sodium amber vs indigo night",
         "composition_cue": "tight shadows, low-key rim silhouette framing, and red-string investigative evidence focus",
@@ -476,7 +522,7 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
             "clean expressive uniform ink linework, restrained two-tone slate and spot-amber palette, expansive clean negative space "
             "(strictly ink-and-gouache 2D illustration, NOT photorealistic photo)"
         ),
-        "turnaround_style": "architectural ink and gouache portrait sheet on matte warm-ivory canvas with clean expressive linework",
+        "turnaround_style": "single clean full-bleed 3/4 medium-close architectural ink and gouache hero portrait on matte warm-ivory canvas with clean expressive linework (NEVER multi-panel grid)",
         "environment_style": "architectural ink and gouache 2.5D environment plate on warm-ivory paper with restrained slate and amber palette",
         "style_anchor_cue": "Master Architectural Ink Style Anchor: clean uniform ink linework on warm-ivory paper with two-tone slate and spot-amber accents",
         "composition_cue": "minimalist architectural balance with a single high-contrast focal anchor and clean uncluttered margins",
@@ -501,8 +547,8 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
             "NEVER blurry anti-aliased scaling, NEVER photorealistic film, NEVER 3D CGI)"
         ),
         "turnaround_style": (
-            "crisp 16-bit pixel art character sprite sheet with sharp pixel-aligned outlines, consistent proportions, "
-            "multi-angle clean pixel shading (strictly pixel art matching STYLE_REF_01 — NEVER smooth 3D or live-action)"
+            "single clean full-bleed 3/4 medium-close 16-bit pixel art hero character portrait with sharp pixel-aligned outlines, consistent proportions, "
+            "and clean pixel shading (strictly single continuous pixel art portrait matching @STYLE_REF_01 — NEVER multi-panel sprite sheet, NEVER smooth 3D or live-action)"
         ),
         "environment_style": (
             "crisp 16-bit pixel art side-scrolling documentary environment plate with clean pixel tilework, layered "
@@ -525,20 +571,73 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
         "qa_marker": "pixel art",
     },
     "photoreal_commercial": {
-        "display_name": "Photorealistic Commercial & Brand Ad Cinema",
+        "display_name": "Photorealistic Cinema, Documentary & Brand Ad",
         "style_lock": (
-            "photorealistic high-clarity commercial cinematography shot on Sony FX3 35mm-90mm cinema lenses, "
-            "natural 5600K daylight and warm late-afternoon skin tones, sharp real-world surface textures, "
-            "clean lower-third negative space for overlays, zero baked-in AI text or distorted labels"
+            "photorealistic natural documentary cinema shot on 35mm-85mm prime lenses, "
+            "authentic natural daylight or golden-hour lighting, organic skin and surface textures, "
+            "subtle film grain, balanced negative space for overlays, zero baked-in AI text or distorted labels"
         ),
-        "turnaround_style": "photorealistic commercial casting reference sheet, clean neutral studio backdrop, natural wardrobe consistency",
-        "environment_style": "photorealistic architectural commercial location plate, crisp daylight exposure, balanced negative space",
-        "style_anchor_cue": "Master Commercial Cinema Style Anchor: Sony FX3 5600K crisp daylight, natural skin fidelity, clean architectural surfaces",
-        "composition_cue": "clean commercial rule-of-thirds framing with dedicated lower-third CTA clearance and zero on-screen gibberish text",
-        "cutout_designs": ["metric_badge", "polaroid_pin", "newspaper_strip", "redacted_dossier"],
-        "qa_marker": "photorealistic high-clarity commercial",
+        "turnaround_style": "single clean full-bleed photorealistic 3/4 medium-close hero character reference portrait, crisp natural lighting, authentic facial structure and exact wardrobe (NEVER split-panel collage or grid)",
+        "environment_style": "photorealistic architectural or natural location establishing plate, crisp exposure, authentic atmosphere, balanced negative space",
+        "style_anchor_cue": "Master Photorealistic Cinema Style Anchor: authentic 35mm-85mm optical depth, natural skin and environment textures, cohesive color science",
+        "composition_cue": "clean cinematic rule-of-thirds framing with dedicated caption-safe clearance and zero on-screen gibberish text",
+        "cutout_designs": ["editorial_frosted_callout", "minimal_type_pin", "speech_bubble", "metric_badge", "polaroid_pin"],
+        "qa_marker": "photorealistic",
+    },
+    "photoreal_cinematic": {
+        "display_name": "Photorealistic Cinematic Storytelling (Reference-Locked)",
+        "style_lock": (
+            "photorealistic candid cinema photography shot on 35mm-85mm prime lenses, "
+            "authentic golden-hour and natural environmental lighting, organic textures and subtle 35mm film grain, "
+            "consistent real-world facial anatomy and wardrobe, zero baked-in AI text or watermarks"
+        ),
+        "turnaround_style": "single clean full-bleed photorealistic 3/4 medium-close hero character portrait in natural ambient light, clear face, hair, and exact wardrobe (STRICTLY single continuous frame, NEVER split-panel collage or grid)",
+        "environment_style": "photorealistic full-bleed establishing location photograph, authentic geography, natural depth of field, zero people",
+        "style_anchor_cue": "Master Photorealistic Storytelling Style Anchor: candid natural-light cinema optics, consistent color science, authentic texture",
+        "composition_cue": "natural cinematic rule-of-thirds staging with uncluttered lower-third caption clearance",
+        "cutout_designs": ["editorial_frosted_callout", "minimal_type_pin", "speech_bubble", "thought_bubble"],
+        "qa_marker": "photorealistic",
+    },
+    "sunlit_2d_illustrated": {
+        "display_name": "Sunlit 2D Graphic-Storybook Illustration (Sparrow / Train Benchmark)",
+        "style_lock": (
+            "clean warm 2D illustrated graphic-storybook artwork with crisp organic dark forest-olive ink contours "
+            "(#385F27), luminous sunlit daylight atmosphere, painterly two-tone matte cel shading, soft sage-teal to "
+            "golden-cream sky gradients, grounded natural South Asian or universal human proportions, clean uncluttered "
+            "lower-third caption clearance (strictly 2D graphic-storybook illustration — NEVER gritty noir shadows, "
+            "NEVER photorealistic live-action photo, NEVER 3D plastic CGI, NEVER split panels)"
+        ),
+        "turnaround_style": (
+            "single clean full-bleed 3/4 medium-close sunlit 2D graphic-storybook hero character portrait with crisp organic "
+            "dark forest-olive ink outlines, warm sunlit matte cel shading, expressive clear eyes, hair, and exact wardrobe "
+            "(strictly single continuous portrait frame matching @STYLE_REF_01 — NEVER 4-panel turnaround grid, NEVER split screen, NEVER photorealistic photo)"
+        ),
+        "environment_style": (
+            "sunlit 2D graphic-storybook establishing location illustration with crisp organic dark ink architectural and "
+            "botanical linework, airy sage-teal to golden-cream atmospheric sky depth, warm sandstone/earth highlights, and "
+            "dappled foliage shadows (strictly 2D graphic-storybook illustration matching @STYLE_REF_01 — NEVER photorealistic photo, NEVER 3D CGI)"
+        ),
+        "style_anchor_cue": (
+            "Master Sunlit 2D Graphic-Storybook Style Anchor: crisp organic forest-olive ink outlines, luminous sunlit "
+            "daylight wash, warm cream-ochre highlights, sage-teal sky depth, and clean matte two-tone cel shading"
+        ),
+        "composition_cue": "clean sunlit rule-of-thirds storybook staging with expressive sky breathing room and uncluttered bottom 22% caption-safe margin",
+        "cutout_designs": ["minimal_type_pin", "speech_bubble", "thought_bubble"],
+        "qa_marker": "graphic-storybook",
+        "preserve_palette_default": True,
     },
 }
+
+
+def is_photoreal_style(style_key: str, custom_style: str = "") -> bool:
+    sk = (style_key or "").strip().lower()
+    cs = (custom_style or "").strip().lower()
+    if sk in ("photoreal_commercial", "photoreal_cinematic", "photoreal"):
+        return True
+    if cs and any(k in cs for k in ("photoreal", "real photo", "live-action", "live action", "candid photograph", "dslr", "35mm photo", "naturalistic cinema")):
+        if not any(neg in cs for neg in ("never photoreal", "not photoreal", "no photoreal")):
+            return True
+    return False
 
 
 def resolve_visual_style(style: str = "cinematic_2d") -> str:
@@ -570,8 +669,21 @@ def resolve_visual_style(style: str = "cinematic_2d") -> str:
         "retro": "pixel_8bit",
         "retro_pixel": "pixel_8bit",
         "commercial": "photoreal_commercial",
-        "photoreal": "photoreal_commercial",
+        "photoreal": "photoreal_cinematic",
+        "photorealistic": "photoreal_cinematic",
+        "realistic": "photoreal_cinematic",
+        "cinema_photo": "photoreal_cinematic",
+        "live_action": "photoreal_cinematic",
         "ad": "photoreal_commercial",
+        "sunlit": "sunlit_2d_illustrated",
+        "sunlit_2d": "sunlit_2d_illustrated",
+        "storybook": "sunlit_2d_illustrated",
+        "storybook_2d": "sunlit_2d_illustrated",
+        "sparrow": "sunlit_2d_illustrated",
+        "train": "sunlit_2d_illustrated",
+        "moral_2d": "sunlit_2d_illustrated",
+        "pastel_2d": "sunlit_2d_illustrated",
+        "illustrated_2d": "sunlit_2d_illustrated",
     }
     s = aliases.get(s, s)
     return s if s in VISUAL_STYLES else "cinematic_2d"

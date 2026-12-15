@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
 """
-Video Project — Unified Multi-Niche Backend CLI Orchestrator (v1.3.0).
+Video Project / DeepDoc — Unified Multi-Niche Backend CLI Orchestrator (v2.7.0 — Android + Desktop Universal).
 
 Subcommands:
+  doctor           1-second readiness check for Android Phone (Termux/proot), macOS, Linux & Windows
   setup            Initialize project workspace & DeepX Google Flow setup blueprint
   voice            Synthesize neural VO (Cartesia / Gemini AI Studio / ElevenLabs / OpenAI / edge-tts) + word-match sync
   script           Run Multi-Niche 7-Act Script, Character/Environment Bible & Zero-Loss Slicer
   prompts          Run Detailed Cinema Video/Image Prompt Architect + Anti-Dummy-Error Sanitizer
-  deepx-plan       Build 4-Pass DeepX Google Flow MCP Batch Queue (Agent <=24/part & Standard)
-  verify-media     Verify all downloaded DeepX video/image files exist & are non-corrupt
+  deepx-plan       Build Schema-Exact 2-Wave DeepX Google Flow Batch Queue (Agent <=24/part & Parallel Standard)
+  verify-media     Verify all downloaded DeepX files + run quantitative Consistency Proof Contact Sheet
   timeline         Generate Die-Cut Cutout PNGs + Multi-Layer ASS Captions + V-Zoom + SFX/BGM
   preview          Export interactive HTML storyboard & pacing preview
-  qa               Execute strict 12-Gate Quality Assurance Audit
-  render           Parallel FFmpeg Autopilot (w/ ASS caption burn) OR Clip Polish MCP v1
+  qa               Execute strict 18-Gate Quality Assurance Audit (G01–G18)
+  render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/x264) OR Clip Polish MCP v1
   autopilot        Run setup -> (optional voice) -> script -> prompts -> deepx-plan -> timeline -> preview -> qa -> render
-  niches           List all 7 supported documentary niches
-  styles           List all 4 supported visual style presets
-  caption-styles   List all 7 supported documentary animated caption presets
+  niches           List all 9 supported documentary/story/commercial niches
+  styles           List all 8 supported visual style presets
+  caption-styles   List all 20 supported documentary animated caption presets
   voice-providers  Inspect configured TTS providers (Cartesia, Gemini AI Studio, ElevenLabs, OpenAI, Edge, macOS)
 """
 
@@ -31,6 +32,7 @@ from core.captions import CAPTION_STYLES, resolve_caption_style
 from core.consistency_audit import generate_consistency_contact_sheet
 from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, verify_downloaded_media
 from core.niches import list_niches, list_visual_styles
+from core.platform_env import BUNDLED_ROOT, extract_reference_palette, run_environment_doctor
 from core.prompt_architect import build_prompt_pack, build_visual_storyboard_template
 from core.render_pipeline import build_master_timeline, execute_render, export_storyboard_preview_html, run_12_gate_qa
 from core.script_agent import run_script_agent
@@ -38,7 +40,7 @@ from core.trends import get_trending_topics, search_topic_realtime
 from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, format_google_ai_studio_script, generate_voiceover, get_voice_provider_status, probe_audio_duration
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
-STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial"]
+STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial", "photoreal_cinematic", "sunlit_2d_illustrated"]
 PIPELINE_CHOICES = ["image_plus_video", "image_only"]
 SCENE_GAP_PRESETS = [0.5, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]
 EDITORIAL_MODE_CHOICES = ["auto", "anidoc_cinema", "editorial_25d"]
@@ -58,20 +60,35 @@ def save_json(path: Path, data: Dict[str, Any]) -> None:
 
 
 def resolve_assets_root(path_str: str | None) -> Path | None:
-    """Resolve the shared audio/fonts asset library automatically when --assets-root is omitted."""
+    """Resolve the studio audio/fonts library automatically (standalone bundled DeepDoc kit first/fallback for Android)."""
     if path_str:
         return Path(path_str).expanduser().resolve()
     here = Path(__file__).resolve().parent
     candidates = [
-        here,
         here.parent / "2d-video-editing-studio",
         Path.home() / "extensions" / "2d-video-editing-studio",
         Path.home() / ".gemini" / "config" / "skills" / "2d-video-editing-studio",
+        BUNDLED_ROOT,
+        here,
     ]
     for c in candidates:
         if (c / "audio").is_dir() and (c / "fonts").is_dir():
             return c
-    return None
+    return BUNDLED_ROOT if BUNDLED_ROOT.is_dir() else None
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    info = run_environment_doctor(assets_root=resolve_assets_root(getattr(args, "assets_root", None)))
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0 if info.get("ready") else 1
+
+
+def cmd_palette_extract(args: argparse.Namespace) -> int:
+    imgs = [Path(p) for p in args.images]
+    out_p = Path(args.output) if getattr(args, "output", None) else None
+    res = extract_reference_palette(imgs, output_json=out_p, palette_id=args.palette_id)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
 
 
 def resolve_manifest(path_str: str | None) -> Dict[str, Any]:
@@ -255,7 +272,9 @@ def cmd_verify_media(args: argparse.Namespace) -> int:
     print(
         f"[verify-media] expected={res['total_expected']} present={res['present_count']} "
         f"missing={res['missing_count']} corrupt={res['corrupt_count']} duplicates={res.get('duplicate_count', 0)} "
-        f"refs_locked={res.get('references_locked_file', False)} contact_sheet={cs.get('path') if cs.get('created') else 'none'} "
+        f"refs_locked={res.get('references_locked_file', False)} "
+        f"coherence={cs.get('overall_coherence_score', 'n/a')}% flagged={cs.get('flagged_count', 0)} "
+        f"contact_sheet={cs.get('path') if cs.get('created') else 'none'} "
         f"ready={res['ready_for_render']}"
     )
     return 0 if res["ready_for_render"] else 1
@@ -403,7 +422,7 @@ TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Video Project Multi-Niche Autopilot Engine Backend CLI (v1.4.0)")
+    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Autopilot Engine Backend CLI (v2.7.0 — Android + Desktop Universal)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
@@ -577,6 +596,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp_ai.add_argument("--language", default="hinglish", choices=["hindi", "hinglish", "english", "nepali"])
     sp_ai.add_argument("--output", default=None)
     sp_ai.set_defaults(func=cmd_aistudio_script)
+
+    sp_doc = sub.add_parser("doctor")
+    sp_doc.add_argument("--assets-root", default=None)
+    sp_doc.set_defaults(func=cmd_doctor)
+
+    sp_pal = sub.add_parser("palette-extract")
+    sp_pal.add_argument("--images", nargs="+", required=True, help="1..N reference image paths to sample exact hex swatches")
+    sp_pal.add_argument("--palette-id", default="PALETTE_USER_REFERENCE")
+    sp_pal.add_argument("--output", default=None)
+    sp_pal.set_defaults(func=cmd_palette_extract)
     return p
 
 

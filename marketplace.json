@@ -114,8 +114,8 @@
       "name": "deepdoc",
       "source": "./deepdoc",
       "displayName": "DeepDoc · Documentary & Ad Video Studio",
-      "description": "DeepDoc v2.5.4: documentary and commercial video engine with 16:9 12-shot camera tracking choreography (Pan/PushIn/OTS/WhipPan/SideTracking/SCurveTracking/LowAngle/POV/PushOut/ReverseTracking/TwoShot/CraneOut), subject-adjacent bubble placement inside active 16:9 scenes, smart art-director clutter auto-upgrade, librosa onset dynamics, Whisper DP sync, and 18-Gate strict QA.",
-      "version": "2.5.4",
+      "description": "DeepDoc v2.7.0 (Android Phone & Desktop Universal Consistency-Proof Edition): standalone documentary, moral story, and commercial video studio with 14 bundled FLAT studio fonts (zero Android libass subdir bugs or Devanagari tofu), bundled studio BGM & SFX audio kit, Android Anti-LMK Memory Shield (h264_mediacodec / ARM64 NEON veryfast + h264_videotoolbox), schema-exact DeepX Google Flow parallel batching (Image-Only 2-Wave Anchor-Pilot & Image+Video Start-Frame Lock), single-frame hero portraits, official Google AI Studio TTS formatting, 9:16 & 16:9 auto-placed typography/bubbles, quantitative Consistency Contact Sheet audit, reference palette extractor, and 18-Gate Strict QA.",
+      "version": "2.7.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"
@@ -124,6 +124,8 @@
       "keywords": [
         "deepdoc",
         "documentary",
+        "moral-story",
+        "android-termux",
         "commercial-ads",
         "google-flow",
         "deepx",

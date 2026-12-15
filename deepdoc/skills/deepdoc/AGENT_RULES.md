@@ -15,43 +15,46 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
 
 ## 2. Exact DeepX Google Flow Execution Rules
 
-1. **Zero Guessing of Tool Names**: ALWAYS call **`extension_deepx-google-flow` MCP** (`call_mcp_tool` with `ServerName="extension_deepx-google-flow"`) using verified `deepx_*` and `flow_*` tool names (documented in `GOOGLE_FLOW_DEEPX_PIPELINE.md`). Always honor orderly image model quota fallback: **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`**.
-2. **Polling Discipline (`wait_seconds: 30`)**:
-   - NEVER poll `deepx_job_status` faster than once every **30 seconds**.
-   - Always pass `{"job_id": "<id>", "wait_seconds": 30}` so the worker handles server-side backoff cleanly without flooding the browser tab.
-3. **Agent Mode Batch Cap (`max_per_part <= 24`)**:
-   - Google Flow Agent degrades or drops items if a single message exceeds 24 prompts.
-   - Always split batches cleanly (`max_per_part: 24`, e.g., a 15-minute `4s` documentary with 225 beats splits into 10 clean parts of ≤24 items).
-   - Use `deepx_flow_agent_batch_queue` or `deepx_generate { generation_mode: "agent", max_per_part: 24, autopilot: true }`.
+1. **Zero Guessing of Tool Names or Schema Keys**: ALWAYS call **`extension_deepx-google-flow` MCP** (`call_mcp_tool` with `ServerName="extension_deepx-google-flow"`) using exact verified parameters from `GOOGLE_FLOW_DEEPX_PIPELINE.md`. NEVER pass illegal keys (`strict_reference_lock`, `auto_fallback_model`, `start_frame` on `deepx_generate`, or string `"4s"` duration) — `deepx_generate` enforces `additionalProperties: false`!
+2. **Fast Polling & Parallel Execution Discipline (`wait_seconds: 45`)**:
+   - Always pass `wait_seconds: 45` on `flow_generate_image`, `flow_generate_video`, `deepx_generate`, `flow_get_job`, and `deepx_job_status` so most jobs return finished in 1–2 tool calls without polling chatter.
+   - In **Standard Mode**, NEVER call `flow_generate_image` or `flow_generate_video` serially one prompt at a time — ALWAYS pass up to 24 items in **`items: [...]`** so Flow generates them in parallel (5x–10x faster!).
+3. **Agent Mode Batch Cap (`max_per_part <= 24`, NO 1-Shot Fragmentation!)**:
+   - Run **Wave 1 Pilot (3–4 shots)** -> visually verify -> rename best hero shot as **`ANCHOR_SCENE_01`**.
+   - Run **Wave 2** in clean batches of **`<= 12`** (Image-Only high consistency) or **`<= 20–24`** (Keyframes / Start-Frame Videos) with `hero_references`, `references`, `download_concurrency: 12`, `autopilot: true`. Never split a 15-scene project into 12 separate 1-prompt Agent calls!
 4. **Mandatory Zero-Padded Chronological Prompt Tagging**:
    - Every prompt sent to Google Flow MUST start with an exact zero-padded identifier matching its beat ledger index:
      - Format: `#001_scene_001` through `#600_scene_600` (3-digit zero-padding for 12–30 minute documentaries with >99 beats).
    - Never use unpadded `#1`, `#2`, `#10` because lexicographical sorting scrambles `#10` before `#2`.
-5. **Character & Reference Attachment Order**:
-   - Generate and upload ALL recurring `CHAR_01..N` turnarounds and `LOC_01..N` master frames **before** queuing scene beats.
-   - Verify assets exist in the Flow project via `deepx_search_assets { query: "CHAR_01", project_id }` (uses Nov 2026 semantic search returning `exact[]` + `similar[]`).
-   - Attach references via `deepx_attach_library_reference` or `deepx_generate { references: ["CHAR_01", "LOC_01"] }`.
-   - For scenes without recurring characters, omit character references but retain the style anchor and any relevant location/prop references. Do not set `no_references: true` when a style reference is required.
+5. **Single-Frame Hero Portraits & Reference Attachment Order**:
+   - Generate ALL `CHAR_01..N` (SINGLE full-bleed 3/4 hero portraits — NEVER 4-panel split turnaround collages!) and `LOC_01..N` plates in ONE parallel `flow_generate_image { items }` call before scene beats.
+   - Rename every master via `flow_rename_media { media_id, title }` and save all real IDs in `plans/flow_references.json`.
+   - For scenes without recurring characters, omit character references but ALWAYS retain `STYLE_REF_01`, relevant `LOC_XX`, and verified `ANCHOR_SCENE_01`.
 6. **Automatic Retry & Rate-Limit Recovery**:
-   - On `429 Too Many Requests` or transient generation failure: exponential backoff `30s -> 60s -> 120s`, max 3 retries per beat.
-   - On Google block (`unusual activity`, `captcha`, `PUBLIC_ERROR_UNUSUAL`, `PERMISSION_DENIED`, HTTP `403`): immediately trigger `auto_fallback: true` → switches to Google Flow Agent Mode via `deepx_flow_agent_toggle { active: true }` for a 15-minute cooldown window.
-   - On real-person name rejection by the safety filter: automatically swap the real name for the pre-authored `name_rejection_descriptor` from the Character Bible and retry once without interrupting the batch.
-7. **Deterministic Chronological Download**:
-   - Use `deepx_download_media` with `concurrency: 8`, `prefix: "scene_"`, `start_index: 1` so downloaded files land cleanly as `001_scene_001.mp4` / `002_scene_002.png` in the project media directory.
+   - On `429 Too Many Requests` or transient generation failure: exponential backoff `30s -> 60s -> 120s`, max 2–3 retries per beat.
+   - On Google block (`unusual activity`, `captcha`, `PUBLIC_ERROR_UNUSUAL`, `PERMISSION_DENIED`, HTTP `403`): switch blocked items to Agent Mode (`deepx_flow_agent_toggle { active: true }`) preserving all `references` & `hero_references`.
+   - On real-person name rejection by the safety filter: swap the real name for the `safe_physical_descriptor` and retry once without interrupting the batch.
+7. **Deterministic Chronological Download & Consistency Proof**:
+   - Use `download_concurrency: 12` (Agent) or `deepx_download_media { concurrency: 12 }` so files land cleanly in `media/clips/` (`001_scene_001.mp4` / `.png` / `.jpg`).
+   - Run `python3 engine.py verify-media --project <dir>` and inspect `plans/consistency_contact_sheet.jpg` + `plans/consistency_report.json` BEFORE rendering!
 
 ---
 
-## 3. Anti-Offline Server Shield & Memory Discipline (12–30 Min Renders)
+## 3. Android Phone Anti-LMK Shield & Memory Discipline (Phone + 12–30 Min Desktop Renders)
 
-Inherited directly from `2d-video-editing-studio` v3.5.8 to prevent Termux, Android, and cloud container timeouts during long renders:
+Built natively into `core/platform_env.py` & `core/render_pipeline.py` (v2.7.0) so **Android Phones (AntiGem Mobile / Termux / proot-Ubuntu / ARM64)** get the exact same consistency, studio fonts, animations, and crash-free speed as Desktop Macs:
 
-1. **Zero MoviePy Frame-Buffer Bloat**: Never load an entire 20–30 minute video into Python RAM via MoviePy/PIL composite arrays. `autopilot_editor.py` drives **native FFmpeg subprocesses** with chunked segment rendering (`segment_size = 30 beats` per chunk → concat demuxer) keeping peak RAM under **140 MB**.
-2. **GIL Micro-Yielding**: Inside Python coordination loops (`sync_narration_ledger.py`, `build_timeline_plan.py`, `autopilot_editor.py`), yield every 10 iterations (`time.sleep(0.001)`) and run periodic `gc.collect()` so the MCP server heartbeat stays responsive.
-3. **Render Preset Ladder**:
-   - `--preset turbo`: `960x540` @ 24fps, `ultrafast` — rapid 60-second structural review.
-   - `--preset fast`: `1280x720` @ 24fps, `veryfast` — fast mobile/preview master.
-   - `--preset 1080p`: `1920x1080` @ 24fps, `medium`, CRF 18, `yuv420p`, `aac 192k` — **YouTube Documentary Master (Default)**.
-   - `--preset 4k`: `3840x2160` @ 24fps, `slow`, CRF 17 — archival cinema master.
+1. **Zero MoviePy Frame-Buffer Bloat & Bundled Flat Studio Kit**: Never load full videos into Python RAM. DeepDoc ships with **14 authentic static Bold `.ttf` fonts FLAT in `skills/deepdoc/fonts/`** (preventing Android/Linux `libass` `Read failed, 21: Is a directory` errors & Devanagari tofu) plus **13 bundled BGM/SFX tracks in `skills/deepdoc/audio/`** so standalone phone installs never render silent or ugly!
+2. **Automatic Android Anti-LMK Memory Shield (`is_android_mobile()`)**:
+   - Auto-detects Termux / Android / proot / `<= 6.2 GB` RAM (`DEEPDOC_MOBILE=1` to test manually).
+   - Caps concurrent FFmpeg workers to **`2`** (`-threads 2` per worker) and caps Smooth V-Zoom oversample to **`1.55x`** (prevents 8-core Android phones from triggering LMK `SIGKILL` exit 137 while cutting render time by ~2.5x–3.5x!).
+   - Runs `gc.collect()` every 3 segments on mobile (every 10 on desktop), and auto-downgrades Whisper alignment cleanly (`base -> tiny -> acoustic DP`) on `<= 4.5 GB` RAM phones instead of crashing.
+3. **Cross-Platform Hardware-Accelerated Encoder Cascade (`h264_videotoolbox` -> `h264_mediacodec` -> `h264_nvenc` -> ARM64 NEON `libx264`)**:
+   - `--preset turbo`: `960x540` @ 24fps, `ultrafast` — rapid 10-second structural review.
+   - `--preset fast`: `1280x720` @ 30fps, `veryfast` / HW `7M` — super-fast Android phone / preview master.
+   - `--preset 1080p`: `1920x1080` (or `1080x1920`) @ 30fps, sub-pixel Smooth V-Zoom (`1.85x` desktop / `1.55x` Android), HW `12M` or `libx264` (`veryfast CRF 19` + `ultrafast` intermediates on Android / `fast CRF 18` on desktop), `yuv420p`, `aac 192k` — **YouTube/Shorts Broadcast Master (Default)**.
+   - `--preset 4k`: `3840x2160` @ 30fps, HW `24M` / `libx264 medium CRF 17` — archival cinema master.
+   - Run `python3 engine.py doctor` before first render on any phone to verify FFmpeg, `libass`, encoders, bundled fonts, and audio in <1s!
 
 ---
 

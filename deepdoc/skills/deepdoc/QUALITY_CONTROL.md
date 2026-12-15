@@ -1,53 +1,46 @@
-# QUALITY CONTROL & AUTOMATED QA GATES
+# QUALITY CONTROL, CONSISTENCY PROOF & 18-GATE AUTOMATED QA (v2.6.0)
 
-Every Video Project Autopilot production must pass **10 Story/Visual QA Gates** AND **8 Automated Technical/Render QA Checks** enforced programmatically by `scripts/qa_validator.py`. If ANY critical gate fails in `--strict` mode, `qa_validator.py` exits non-zero and blocks rendering until fixed.
-
----
-
-## 1. The 10-Point Video Project Documentary Quality Gates
-
-| Gate # | Gate Name | Pass Criteria | Automated Check in `qa_validator.py` |
-| :---: | :--- | :--- | :--- |
-| **G01** | **Timestamped Cold Open** | First beat opens with Date/Time/Location/Crisis + curiosity hook (zero *"Hello friends"* filler) | Checks Act 0 opening text against banned filler patterns & verifies intro sting presence |
-| **G02** | **Multi-Duration Beat Density** | Every beat stays within its mode's target window (`3s`/`4s`/`10s`/`15s` ±25%); `10s`/`15s` beats include `>=3` internal sub-beats | Validates `duration_sec` bounds & `sub_beats` array on all beats |
-| **G03** | **Zero Narration Loss** | `100.0%` of original script words appear sequentially across beats with zero omitted or reordered words | Exact normalized token sequence equality (`ledger_tokens == script_tokens`) |
-| **G04** | **Shot Variety & Anti-Portrait Cap** | Never more than **2 consecutive character portraits**; rotates wide, aerial, medium, close-up, OTS, insert, map, crowd | Scans consecutive `shot_type` run lengths; fails if portrait streak > 2 |
-| **G05** | **Hybrid Video + Smooth V-Zoom Balance** | For `>=12 min` documentaries: `hero_video` share between `35%` and `75%`; max `3` consecutive `vzoom_image` beats; zero consecutive identical V-Zoom profiles | Validates `media_role` ratio, max consecutive image run, and adjacent `motion_profile` diversity |
-| **G06** | **2D/2.5D Layered Style Lock** | Every visual prompt carries the semi-realistic 2D/2.5D style anchor & negative guards (`NO baked-in text`, `NOT flat vector`, `NOT plastic 3D`) | Scans prompt payloads for mandatory style/negative guards |
-| **G07** | **Lip-Sync & Living Motion Discipline** | Off-screen VO beats explicitly forbid lip movement (`lip_sync: false`); on-screen dialogue beats enable `lip_sync: true` and route to `hero_video` | Verifies every `lip_sync: true` beat uses `media_role == "hero_video"` and every `lip_sync: false` beat has motion cue |
-| **G08** | **Continuity IDs Locked** | Recurring characters carry permanent `CHAR_XX` tags and locations carry `LOC_XX` tags | Validates non-empty `location_id` and character reference formatting (`CHAR_\d+`) |
-| **G09** | **Clean White Typography Discipline** | Only `intro_center` (Act 0 only), `bottom_left` (date/location jumps only), or `none` (default on >=80% of beats); zero neon/multi-color styles | Checks overlay enum, confirms `intro_center` only in Act 0, and verifies `none` ratio >= 75% |
-| **G10** | **Audio Ducking, Assets & Circular Close** | All referenced SFX, BGM, and Font files exist in `assets_manifest.json`; BGM ducking configured (`-24 dB` under VO, `-12 dB` pause, `-14 LUFS` master); Act 6 closes cleanly | Verifies every asset path against `assets_manifest.json`, checks audio standards, and verifies Act 6 completion |
+Every DeepDoc production (both **`image_only`** and **`image_plus_video`**, across **2D**, **photorealistic**, and **custom reference** styles) must pass **18 Automated QA Gates (`G01–G18`)** via `engine.py qa --strict` PLUS the **Consistency Proof Visual & Palette Audit** (`engine.py verify-media`) and **Post-Render `ffprobe` / Loudness Audit** before delivery.
 
 ---
 
-## 2. Post-Render Verification Checks (After FFmpeg / Clip Polish Render)
+## 1. The 18-Gate Automated QA Matrix (`engine.py qa --project <dir> --strict`)
 
-When `--video output/final_master.mp4` is passed to `qa_validator.py`:
-1. **Container & Stream Health (`ffprobe`)**: Confirms valid H.264 (`yuv420p`) video stream + AAC stereo audio stream, zero corrupted frames.
-2. **Exact Resolution & FPS**: Matches requested preset (`1920x1080` @ `24 fps` for `1080p`, etc.) and aspect ratio (`16:9` or `9:16`).
-3. **A/V Duration Sync**: Verifies total rendered video duration matches planned timeline duration within `±0.50 seconds`.
-4. **Broadcast Loudness Check**: Confirms `loudnorm` target (`-14.0 LUFS ± 1.5 LU`, true peak `<= -1.0 dBTP`).
-5. **Zero Black-Frame Stalls**: Confirms no unintentional black-frame freeze exceeding `1.2s` outside Act dip-to-black transitions.
+| Gate # | Gate Name | Pass Criteria |
+| :---: | :--- | :--- |
+| **G01** | **Timestamped Cold Open** | Opens directly inside story/conflict (zero *"Hello friends"* / *"Aaj ki is video mein"* filler) |
+| **G02** | **Multi-Duration Clause Pacing** | Every beat respects its target pacing window (`3s`/`4s`/`10s`/`15s` or custom `--scene-gap`), honoring natural real-VO sentence endings; `10s`/`15s` video beats carry `>=3` sub-beats |
+| **G03** | **100% Zero Narration Loss** | Exact normalized spoken token sequence matches original script 100.0% |
+| **G04** | **Shot Variety & Max 2 Portraits** | Never more than 2 consecutive portrait close-ups; rotates wides, mediums, inserts, OTS, tracking |
+| **G05** | **Pipeline Cadence (`Image-Only` or `3:1` Hybrid)** | `image_only`: 100% still beats with zero duplicate adjacent V-Zoom profiles. `image_plus_video`: balanced mix with max 3 consecutive stills and zero duplicate adjacent V-Zoom profiles |
+| **G06** | **Visual Style Lock & NO-Text Guard** | 100% of prompts carry `STRICTLY NO text` + active style marker or `@STYLE_REF_01` custom style lock |
+| **G07** | **Lip-Sync & Living Motion** | Off-screen VO beats forbid lip movement; dialogue beats route to `hero_video` (or character-locked scenes in `image_only`) |
+| **G08** | **Permanent Continuity IDs (`CHAR_XX` + `LOC_XX`)** | Every recurring character & location carries permanent IDs + single-frame master prompts |
+| **G09** | **Clean White Typography** | Lower-third/title overlays stay crisp `#FFFFFF` without clutter |
+| **G10** | **Manifest Integrity & Clip Polish v1** | All referenced SFX/BGM/Font assets exist in `assets_manifest.json` and Clip Polish v1 contract is valid |
+| **G11** | **Anti-Dummy-Error Prompt Quality** | Zero hype adjectives, balanced char budgets (`200–2200` chars), camera & lighting clauses + safe fallbacks ready |
+| **G12** | **Need-Based Motion Graphics & Sparse Low-Sound SFX** | Restrained overlays (`<=55%` mixed / `<=68%` image-only) + low-sound SFX (`<= -19.0 dB`, cooldown-guarded) |
+| **G13** | **Zero Recycled Prompts & Unique Scene Direction** | Zero `"alternate angle #2"` filler and `<=10%` near-duplicate scene action overlap |
+| **G14** | **Strict `@CHAR_XX`/`@LOC_XX` Lock & Keyframe Readiness** | `>=95%` `@reference` coverage and 100% of `hero_video` beats have `expected_keyframe` + `keyframe_prompt` |
+| **G15** | **Style-Aware Medium Purity Lock** | **2D/Illustrated styles**: 100% guard against photorealism drift. **Photorealistic / Reference-Photo styles**: 100% guard against 2D cartoon, plastic 3D CGI, and split-panel collage drift |
+| **G16** | **Master Style Anchor (`STYLE_REF_01`) Lock** | `STYLE_REF_01` defined and 100% of beats carry real reference anchors |
+| **G17** | **Creative Prompting Agent & 4-Section Blueprint** | 4-section `plans/director_prompt_blueprint.md` present, 100% `vo_visual_bridge`, zero leaked Devanagari in visual prompts, density contrast + Signature Shot(s) |
+| **G18** | **Unified Color Palette & Zero Forgotten References** | 100% of prompts & keyframes lock `palette_id`, `@STYLE_REF_01`, and every visible `@CHAR_XX` / `@LOC_XX` |
 
 ---
 
-## 3. CLI Usage
+## 2. Consistency Proof Audit (`engine.py verify-media`)
 
-```bash
-# Pre-render strict validation (blocks bad timelines before burning render CPU)
-python3 skills/deepdoc/scripts/qa_validator.py \
-  --ledger project/beat_ledger.json \
-  --timeline project/timeline_plan.json \
-  --manifest skills/deepdoc/assets_manifest.json \
-  --strict \
-  --report project/output/qa_report.json
+Runs automatically BEFORE rendering and produces:
+1. **`plans/consistency_contact_sheet.jpg`**: Native-aspect grid (`9:16` portrait tiles for vertical Shorts/Reels, `16:9` widescreen tiles for landscape — zero cropped faces!) placing Row 1 (`STYLE_REF_01`, `CHAR_01..N`, `LOC_01..N`) directly above generated beats with green `OK 94%` or red `DRIFT 58%` badges.
+2. **`plans/consistency_report.json`**: Quantitative Palette/Luminance Coherence Score (`0–100%`) + Split-Grid Collage Artifact Detector + exact `flagged_beats[]` list. Visually inspect the contact sheet (`read_file`) and surgically regenerate ONLY flagged beats (max 2 retries) before rendering.
 
-# Post-render validation including ffprobe audit
-python3 skills/deepdoc/scripts/qa_validator.py \
-  --ledger project/beat_ledger.json \
-  --timeline project/timeline_plan.json \
-  --manifest skills/deepdoc/assets_manifest.json \
-  --video project/output/final_master.mp4 \
-  --strict
-```
+---
+
+## 3. Post-Render Verification Checks (`output/final_master.mp4`)
+
+1. **Stream & Resolution Check (`ffprobe`)**: Valid H.264 (`yuv420p`) + AAC `48kHz` stereo matching exact target dimensions (`1080x1920` or `1920x1080`) @ `30 fps`.
+2. **A/V Duration Sync**: Video and audio streams match within `±0.25s`.
+3. **Broadcast Loudness (`ebur128`)**: Integrated `-14.0 LUFS ± 1.5 LU`, True Peak `<= -0.8 dBTP`.
+4. **Zero Accidental Black Frames (`blackdetect`)**: No unexpected black stalls > `0.5s`.
+5. **Final Frame Visual Inspection (`read_file`)**: Extract a multi-beat preview grid from `final_master.mp4` and visually verify zero overlapping captions, crisp bubbles, and consistent characters!

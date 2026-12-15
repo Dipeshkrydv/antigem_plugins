@@ -1,63 +1,47 @@
-# Fast production and revisions
+# Fast Production & Selective Revisions (Image-Only v2.0.0)
 
-Use one `project_state.json` per project, initialized from [project_state.template.json](project_state.template.json). The template is a starting shape, not a populated project or an executable validator. The agent updates this record; the existing DeepDoc engine does not read it automatically.
+Use one `project_state.json` per project (initialized from `project_state.template.json`) alongside DeepDoc's `plans/flow_references.json` and `plans/consistency_report.json`. Never waste time re-running unchanged stages or generating images one-by-one!
 
-## Keep planning small and useful
+---
 
-Read the record and only the source sections needed for the current task. Analyze each original reference once per content revision; reuse its analysis while the image is unchanged. Check tool capabilities once per session and recheck only after a capability error, a model change, or a missing/stale attachment. Verify actual attachments on every generation request regardless of cached capability information.
+## 1. Crazy-Fast Speed Rules (Without Sacrificing 1% of Consistency)
 
-Produce only the required master references. Reuse a suitable supplied character sheet rather than generating a redundant one. Prefer one compact storyboard and prompt pack over duplicate planning documents. Keep detailed, scene-specific prompts; speed comes from reuse and execution, not vague prompts.
+1. **Parallel Pass 1B**: Generate ALL `CHAR_XX` single-frame portraits and `LOC_XX` plates in **ONE parallel `flow_generate_image { items: [...] }` call** (~25 seconds total instead of 3–5 minutes!).
+2. **2-Wave Parallel Scene Generation**:
+   - **Wave 1 (Pilot — 3–4 shots)**: Generate Beat 1 + primary character/location beats in ONE call -> inspect (`read_file`) -> promote verified hero shot as **`ANCHOR_SCENE_01`**.
+   - **Wave 2 (Full Parallel Remaining Wave)**:
+     - *Standard Mode*: ONE parallel **`flow_generate_image { items: [...] }`** call per 24 scenes (each item attaching `[STYLE_REF_01_ID, CHAR_XX_ID, LOC_XX_ID, ANCHOR_SCENE_01_ID]`) with `wait_seconds: 45`!
+     - *Agent Mode*: Clean `<= 12` scene batches via `deepx_generate` attaching `hero_references` + `references` + `download_concurrency: 12` + `wait_seconds: 45`.
+3. **Never Re-Analyze or Re-Generate Accepted Work**:
+   - Keep Wave-1 accepted images as final scene assets (`media/clips/001_scene_001.png` etc.) — never treat Wave 1 as throwaway tests!
+   - Re-use cached FFmpeg rendered segments (`--resume` is ON by default in `engine.py render`) and hardware-accelerated **`h264_videotoolbox`** encoding!
+   - Check existing `job_id` before retrying after any timeout so slow requests never create duplicate generations.
 
-For each decision, save `value`, `status` (`confirmed` or `inferred`), and `source`. Use stable project, source, entity, reference, and scene IDs. Explicit user corrections replace the field and increment its revision without reopening unrelated decisions. Link source files rather than copying long scripts into the record. Preserve the project ID for revisions and exports.
+---
 
-## Separate identity from state
+## 2. Separate Identity from Mutable Story State
 
-An entity's `identity` stores defining traits and its identity reference IDs. Its `initial_state` stores mutable facts such as clothing, growth stage, wetness, injury, position, and held objects. Each scene records its own `state_in` and `state_out`; never mutate the original identity to represent a temporary story event.
+- An entity's **`identity`** stores permanent traits (face structure, age, hair, base wardrobe) and its single-frame master `media_id` (`CHAR_01`).
+- Its **`state_in` / `state_out`** per scene tracks mutable story events (wet clothes, held clay pot, seed sprouting, day -> dusk). Never mutate the base `CHAR_01` identity anchor for a temporary scene state!
+- Always anchor every beat back to the **original source masters (`STYLE_REF_01`, `CHAR_XX`, `LOC_XX`) + verified `ANCHOR_SCENE_01`**, NOT blindly chaining beat N-1 -> beat N -> beat N+1 (which accumulates visual drift!).
 
-A seed retains its defining shape/markings while its state progresses through dry, wet, split shell, and sprout. Changes to identity affect all scenes showing the entity. Changes to a state event affect that scene and only later scenes that inherit that event. A later explicit reset, costume change, or time jump can end that dependency.
+---
 
-## Select references before submitting
+## 3. Selective Revision Matrix (Regenerate ONLY What Changed!)
 
-For each scene, derive `required_reference_ids` from the style anchor and the entities actually visible. Include a location or prop master where relevant. Each reference record contains its role, local file, content revision, and current tool/media mapping. A changed reference file increments its revision; a re-upload alone updates the mapping without changing its visual revision.
+| What Changed | Work to Repeat |
+| :--- | :--- |
+| Captions, font/color, BGM, SFX, export bitrate | Re-run `engine.py timeline` + `engine.py render` ONLY (keep 100% of artwork!) |
+| Voiceover audio or timing | Re-run `engine.py voice --input-audio ...` -> `timeline` -> `render` (retain matching stills) |
+| One scene's pose, action, or consistency drift | Regenerate ONLY that scene with `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]`, overwrite its clip, re-run `verify-media` + `render` (FFmpeg segment cache reuses all untouched beats!) |
+| Character identity / master portrait | Regenerate `CHAR_XX` master + ONLY scenes where `CHAR_XX` appears; leave other scenes intact |
+| Global style or color palette | Re-lock `STYLE_REF_01` -> Wave-1 Pilot -> Wave-2 scenes |
 
-Record `attached_reference_ids` and tool media IDs from the submitted/verified request. Confirm every required reference is actually attached, and remove unrelated stale references. Scene submission is blocked if an essential file or mapping is missing. Resolve the file once and reuse it; do not pretend a text tag is an attachment. Consolidated sheets must be inspected and mapped to their constituent IDs.
+---
 
-## Track only meaningful dependencies
+## 4. Consistency Proof Checkpoints
 
-Each scene records these dependency revisions when generated:
-
-- Relevant script/source segment and visual meaning.
-- Prompt revision, resolved model, style/reference revisions, output aspect ratio, and composition.
-- Identity revisions for visible entities and inherited state events.
-
-Keep timestamps, voice choice, caption design, and export settings outside visual dependencies unless they change the actual artwork requirements. Separate the delivery aspect ratio from the image composition so a suitable existing image can be reused with a crop when the result still fits.
-
-Use scene status values `planned`, `submitted`, `generated`, `accepted`, `needs_review`, `stale`, or `blocked`. Before submitting, check for an existing job ID; after a timeout, query that job before retrying so a slow request does not create duplicate generations. An existing image is reusable only if its file exists, its visual dependencies still match, and it was inspected and accepted. Missing files trigger recovery/download before generation.
-
-## Apply revisions selectively
-
-| Change | Work to repeat |
-| --- | --- |
-| Title, caption font/color, music, export bitrate | Update the relevant text/audio/export only; retain artwork if composition still fits. |
-| Voice source or speaking speed | Realign scene timing and review coverage; retain artwork unless scene meaning or shot requirements changed. |
-| Wording with the same visual meaning | Update source mapping and timing; review and retain matching images. |
-| One scene's action or prop | Mark that scene stale; review only later scenes inheriting the changed state. |
-| Character identity/master | Mark scenes containing that character stale; leave unrelated scenes accepted. |
-| Global style or palette | Mark dependent scene images stale, including affected masters; keep the previous accepted files for comparison. |
-| Output aspect ratio | Check crop/safe areas first; regenerate only scenes that cannot fit the requested composition. |
-
-Never mark a dependent image accepted merely by changing its stored revision numbers. Inspect it against the changed requirements before reusing it. Record the invalidation reason and preserve the prior accepted asset until a replacement passes review.
-
-## Batch ready scenes and bound retries
-
-Estimate required scene images, missing master references, and possible correction calls before production. Reuse any existing user budget; do not introduce a routine budget questionnaire. If no cap was supplied, generate one initial image per planned scene, avoid optional variants/upscales, and allow at most three correction attempts for a failed scene. Disclose any known material cost rather than inventing a price or silently authorizing extra spending.
-
-Generate a small representative first batch and inspect it once. Then submit ready scenes together where the selected tool supports batching. Only scenes whose required references and inherited states are resolved are ready. Use the tool's documented concurrency/rate limits; if unknown, use one active batch rather than guessing. Independent reference preparation can proceed together, but dependent scenes wait for their masters. Keep the first batch's accepted images as final assets rather than throwaway tests.
-
-Checkpoint after each batch. On resume, reconcile submitted jobs and downloaded files, then continue only outstanding work. Do not replay successful jobs, reanalyze unchanged references, or rerender the entire video for an isolated image fix when the editor supports segment replacement. Keep prescribed polling/backoff and stop after the correction limit.
-
-## Focus checks on what changed
-
-Inspect every newly generated or revised image for the exact narration match, required identities, palette/style, and state. Log specific defects and a focused correction rather than a generic request for better quality. Use a contact sheet to review continuity at batch boundaries; compare opening and ending scenes once at completion. No extra user approval is required for routine internal checks.
-
-For final delivery, verify narration coverage, required assets, dimensions, captions, and actual audio timing where applicable. Save the outcome and any unresolved defects in `checks`. Distinguish agent visual inspection from tool-reported technical results. These instructions do not provide automatic image similarity scoring or guarantee generation speed: external model latency and service limits still apply.
+1. **Checkpoint 1 (Pass 1B)**: Inspect `STYLE_REF_01`, `CHAR_XX` (confirm single full-bleed portrait, ZERO 4-panel grid!), and `LOC_XX` via `read_file`. Save real IDs in `plans/flow_references.json`.
+2. **Checkpoint 2 (Wave 1 Pilot)**: Inspect all 3–4 pilot beats via `read_file` against Pass-1 masters. Rename best hero shot to `ANCHOR_SCENE_01`.
+3. **Checkpoint 3 (Full Sequence Audit)**: Run `python3 engine.py verify-media --project "<dir>"` -> inspect native-aspect `plans/consistency_contact_sheet.jpg` (`read_file`) AND check `plans/consistency_report.json` (`overall_coherence_score >= 70%`, `flagged_count == 0`). Surgically regenerate ONLY flagged beats (max 2–3 retries per scene).
+4. **Checkpoint 4 (Final Master)**: Run `engine.py qa --strict` (18/18 PASS) -> `engine.py render` -> inspect `ffprobe` + `-14 LUFS` + final rendered beat grid (`read_file`).

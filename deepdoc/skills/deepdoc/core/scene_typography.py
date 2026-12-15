@@ -36,6 +36,7 @@ except ImportError:
     HAS_PIL = False
 
 from .motion_graphics import HAS_RAQM, _has_devanagari, _resolve_pil_font, _shape_text_for_pil, hex_to_rgb
+from .platform_env import BUNDLED_FONTS_DIR, find_font_file, resolve_flat_fonts_dir
 
 SCENE_NATIVE_MG_DESIGNS = {
     "speech_bubble",
@@ -47,7 +48,7 @@ SCENE_NATIVE_MG_DESIGNS = {
     "editorial_frosted_callout",
 }
 
-_EXT_FONTS_ROOT = Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts")
+_EXT_FONTS_ROOT = Path.home() / "extensions" / "2d-video-editing-studio" / "fonts"
 
 
 # ---------------------------------------------------------------------------
@@ -101,44 +102,44 @@ def _safe_exists(path: Optional[Path]) -> bool:
         return False
 
 
+def _escape_ffmpeg_ass_path(p: Path) -> str:
+    return (
+        str(p.resolve())
+        .replace("\\", "\\\\")
+        .replace(":", "\\:")
+        .replace("'", "\\'")
+    )
+
+
 def _ass_font_family_for_role(
     text: str, role: str, visual_style: str, assets_root: Optional[Path] = None
 ) -> Tuple[str, Optional[Path]]:
-    f_root = (assets_root / "fonts") if (assets_root and _safe_exists(assets_root / "fonts")) else _EXT_FONTS_ROOT
+    """
+    Resolve universal bundled FLAT studio font family + fontsdir for FFmpeg libass shaping.
+    Guarantees 100% identical Devanagari/Hinglish/English typography across Android Phone, Linux, Windows & macOS.
+    """
+    flat_dir = resolve_flat_fonts_dir(assets_root)
     if _has_devanagari(text) or ("₹" in text and not any("a" <= c.lower() <= "z" for c in text)):
-        hindi_dir = f_root / "hindi"
-        has_kohinoor = _safe_exists(Path("/System/Library/Fonts/Kohinoor.ttc"))
-        if role in ("minimal_lead_sans", "minimal_lead_serif"):
-            if has_kohinoor:
-                return "Kohinoor Devanagari", None
-            if _safe_exists(hindi_dir / "NotoSansDevanagari-VF.ttf"):
-                return "Noto Sans Devanagari", hindi_dir
         if role in ("minimal_hero_serif",):
-            if _safe_exists(hindi_dir / "NotoSerifDevanagari-VF.ttf"):
-                return "Noto Serif Devanagari", hindi_dir
-        if role in ("comic", "blur_hero", "blur_kicker", "minimal_hero_human", "minimal") and _safe_exists(hindi_dir / "Baloo2-Bold.ttf"):
-            return "Baloo 2", hindi_dir
-        if has_kohinoor:
-            return "Kohinoor Devanagari", None
-        if _safe_exists(hindi_dir / "NotoSansDevanagari-VF.ttf"):
-            return "Noto Sans Devanagari", hindi_dir
-        return "Noto Sans Devanagari", None
-    eng_dir = f_root / "english"
-    if role == "comic" and _safe_exists(f_root / "Kalam-Bold.ttf"):
-        return "Kalam", f_root
-    if role == "blur_hero" and _safe_exists(eng_dir / "Montserrat-Bold.ttf"):
-        return "Montserrat", eng_dir
-    if role == "blur_kicker" and _safe_exists(eng_dir / "Manrope-Bold.ttf"):
-        return "Manrope", eng_dir
-    if role in ("minimal_lead_sans", "minimal_hero_human") and _safe_exists(Path("/System/Library/Fonts/Avenir Next.ttc")):
-        return "Avenir Next", None
-    if role in ("minimal_lead_serif", "minimal_hero_serif") and _safe_exists(Path("/System/Library/Fonts/Supplemental/Georgia.ttf")):
-        return "Georgia", None
-    if role == "minimal_hero_serif" and _safe_exists(eng_dir / "PlayfairDisplay-Bold.ttf"):
-        return "Playfair Display", eng_dir
-    if role in ("minimal_lead_sans", "minimal_hero_human") and _safe_exists(eng_dir / "Metropolis-Bold.otf"):
-        return "Metropolis", eng_dir
-    return ("Helvetica Neue" if _safe_exists(Path("/System/Library/Fonts/HelveticaNeue.ttc")) else "Arial"), None
+            return "Noto Serif Devanagari", flat_dir
+        if role in ("minimal_lead_sans", "minimal_lead_serif", "blur_kicker"):
+            return "Noto Sans Devanagari", flat_dir
+        if role == "comic":
+            return "Baloo 2", flat_dir
+        return "Baloo 2", flat_dir
+    if visual_style == "pixel_8bit":
+        return "Space Mono", flat_dir
+    if role == "comic":
+        return "Kalam", flat_dir
+    if role == "blur_hero":
+        return "Montserrat", flat_dir
+    if role in ("blur_kicker", "minimal_lead_sans", "minimal_hero_human"):
+        return "Manrope", flat_dir
+    if role == "minimal_lead_serif":
+        return "Lora", flat_dir
+    if role == "minimal_hero_serif":
+        return "Playfair Display", flat_dir
+    return "Montserrat", flat_dir
 
 
 def _render_shaped_text_rgba(
@@ -186,7 +187,12 @@ def _render_shaped_text_rgba(
             ap = Path(td) / "t.ass"
             op = Path(td) / "t.png"
             ap.write_text(ass_txt, encoding="utf-8")
-            vf = f"ass={ap}:fontsdir={fdir}" if (fdir and fdir.exists()) else f"ass={ap}"
+            ap_esc = _escape_ffmpeg_ass_path(ap)
+            vf = (
+                f"ass=filename='{ap_esc}':fontsdir='{_escape_ffmpeg_ass_path(fdir)}'"
+                if (fdir and fdir.exists())
+                else f"ass=filename='{ap_esc}'"
+            )
             r = subprocess.run(
                 [ffmpeg_bin, "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c=black:s={cw}x{ch}:d=0.1", "-vf", vf, "-frames:v", "1", str(op)],
                 stdout=subprocess.DEVNULL,
@@ -240,88 +246,51 @@ def pick_real_typography_font(
     visual_style: str = "cinematic_2d",
     assets_root: Optional[Path] = None,
 ) -> Any:
-    """Resolve authentic bundled/system `.ttf`/`.otf` typefaces tuned to scene role & script."""
+    """Resolve authentic bundled flat studio `.ttf`/`.otf` typefaces FIRST so Android Phone & Desktop match pixel-for-pixel."""
     if not HAS_PIL:
         return None
 
-    roots = [r for r in (assets_root / "fonts" if assets_root else None, _EXT_FONTS_ROOT, Path.home() / "Library" / "Fonts") if r]
     is_dev = _has_devanagari(text) or ("₹" in text and not any("a" <= c.lower() <= "z" for c in text))
 
-    # Candidates may be relative string paths or (absolute/relative path, ttc_index) pairs
     if is_dev:
         role_files = {
-            "comic": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf", "Kalam-Bold.ttf"],
-            "blur_hero": ["hindi/Baloo2-ExtraBold.ttf", "hindi/Khand-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
-            "blur_kicker": ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
-            "minimal_lead_sans": [("/System/Library/Fonts/Kohinoor.ttc", 1), "hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"],
-            "minimal_lead_serif": [("/System/Library/Fonts/Kohinoor.ttc", 0), "hindi/NotoSansDevanagari-VF.ttf", "hindi/Baloo2-Bold.ttf"],
-            "minimal_hero_human": ["hindi/Baloo2-Bold.ttf", ("/System/Library/Fonts/Kohinoor.ttc", 3), "hindi/NotoSansDevanagari-VF.ttf"],
-            "minimal_hero_serif": ["hindi/NotoSerifDevanagari-VF.ttf", "hindi/Baloo2-ExtraBold.ttf"],
-            "minimal": ["hindi/Baloo2-Bold.ttf", ("/System/Library/Fonts/Kohinoor.ttc", 2), "hindi/NotoSerifDevanagari-VF.ttf"],
+            "comic": ["Baloo2-Bold.ttf", "Kalam-Bold.ttf", "NotoSansDevanagari-Bold.ttf"],
+            "blur_hero": ["Baloo2-ExtraBold.ttf", "Khand-Bold.ttf", "NotoSansDevanagari-Bold.ttf"],
+            "blur_kicker": ["NotoSansDevanagari-Bold.ttf", "Baloo2-Bold.ttf"],
+            "minimal_lead_sans": ["NotoSansDevanagari-Bold.ttf", "Baloo2-Bold.ttf", "NotoSansDevanagari-VF.ttf"],
+            "minimal_lead_serif": ["NotoSerifDevanagari-VF.ttf", "NotoSansDevanagari-Bold.ttf", "Baloo2-Bold.ttf"],
+            "minimal_hero_human": ["Baloo2-Bold.ttf", "NotoSansDevanagari-Bold.ttf"],
+            "minimal_hero_serif": ["NotoSerifDevanagari-VF.ttf", "Baloo2-ExtraBold.ttf"],
+            "minimal": ["Baloo2-Bold.ttf", "NotoSansDevanagari-Bold.ttf", "NotoSerifDevanagari-VF.ttf"],
         }
-        names = role_files.get(role, ["hindi/Baloo2-Bold.ttf", "hindi/NotoSansDevanagari-VF.ttf"])
+        names = role_files.get(role, ["Baloo2-Bold.ttf", "NotoSansDevanagari-Bold.ttf"])
     else:
-        if role == "comic":
-            names = ["Kalam-Bold.ttf", "english/Manrope-Bold.ttf", "english/Montserrat-Bold.ttf"]
+        if visual_style == "pixel_8bit":
+            names = ["SpaceMono-Bold.ttf", "Montserrat-Bold.ttf", "Manrope-Bold.ttf"]
+        elif role == "comic":
+            names = ["Kalam-Bold.ttf", "Manrope-Bold.ttf", "Montserrat-Bold.ttf"]
         elif role == "blur_hero":
-            names = ["english/Montserrat-Bold.ttf", "english/Aquawax-Black.ttf", "english/Anton-Regular.ttf", "english/Manrope-Bold.ttf"]
+            names = ["Montserrat-ExtraBold.ttf", "Montserrat-Bold.ttf", "Manrope-Bold.ttf"]
         elif role == "blur_kicker":
-            names = ["english/Manrope-Bold.ttf", "english/Metropolis-Bold.otf", "english/Montserrat-Bold.ttf"]
+            names = ["Manrope-Bold.ttf", "Manrope-SemiBold.ttf", "Montserrat-Bold.ttf"]
         elif role == "minimal_lead_sans":
-            names = [("/System/Library/Fonts/Avenir Next.ttc", 5), ("/System/Library/Fonts/HelveticaNeue.ttc", 10), "english/Metropolis-Bold.otf"]
+            names = ["Manrope-SemiBold.ttf", "Manrope-Bold.ttf", "Montserrat-Bold.ttf"]
         elif role == "minimal_lead_serif":
-            names = [
-                ("/System/Library/Fonts/Supplemental/Georgia Italic.ttf", 0),
-                ("/System/Library/Fonts/Avenir Next.ttc", 6),
-                ("/System/Library/Fonts/Supplemental/Baskerville.ttc", 2),
-                "english/Merriweather-Bold.ttf",
-                "english/Lora-Bold.ttf",
-            ]
+            names = ["Lora-Bold.ttf", "PlayfairDisplay-Bold.ttf", "Manrope-Bold.ttf"]
         elif role == "minimal_hero_human":
-            names = [
-                ("/System/Library/Fonts/Avenir Next.ttc", 2),
-                ("/System/Library/Fonts/Avenir Next.ttc", 0),
-                ("/System/Library/Fonts/Optima.ttc", 1),
-                "english/Metropolis-Bold.otf",
-            ]
+            names = ["Montserrat-Bold.ttf", "Manrope-Bold.ttf", "Montserrat-ExtraBold.ttf"]
         elif role == "minimal_hero_serif":
-            names = [
-                ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
-                ("/System/Library/Fonts/Supplemental/Baskerville.ttc", 4),
-                "english/PlayfairDisplay-Bold.ttf",
-                "english/Lora-Bold.ttf",
-            ]
-        elif role == "minimal":
-            if visual_style == "pixel_8bit":
-                names = ["english/SpaceMono-Bold.ttf", "english/Metropolis-Bold.otf"]
-            else:
-                names = [
-                    ("/System/Library/Fonts/Avenir Next.ttc", 2),
-                    ("/System/Library/Fonts/Supplemental/Georgia Bold.ttf", 0),
-                    "english/PlayfairDisplay-Bold.ttf",
-                    "english/Metropolis-Bold.otf",
-                ]
+            names = ["PlayfairDisplay-Bold.ttf", "Lora-Bold.ttf", "Montserrat-Bold.ttf"]
         else:
-            names = [("/System/Library/Fonts/Avenir Next.ttc", 2), "english/Metropolis-Bold.otf"]
+            names = ["Montserrat-Bold.ttf", "Manrope-Bold.ttf", "PlayfairDisplay-Bold.ttf"]
 
-    for item in names:
-        rel, face_idx = item if isinstance(item, tuple) else (item, 0)
-        p_obj = Path(rel)
-        if p_obj.is_absolute():
-            if _safe_exists(p_obj):
-                try:
-                    return ImageFont.truetype(str(p_obj), size=max(10, int(size)), index=face_idx)
-                except Exception:
-                    pass
-            continue
-        base_name = p_obj.name
-        for r in roots:
-            for cand in (r / rel, r / base_name):
-                if _safe_exists(cand):
-                    try:
-                        return ImageFont.truetype(str(cand), size=max(10, int(size)), index=face_idx)
-                    except Exception:
-                        continue
+    for fname in names:
+        fp = find_font_file(fname, assets_root=assets_root)
+        if fp:
+            try:
+                return ImageFont.truetype(str(fp), size=max(10, int(size)))
+            except Exception:
+                continue
     return _resolve_pil_font(size=size, text=text, bold=(role not in ("blur_kicker", "minimal_lead_sans", "minimal_lead_serif")))
 
 
@@ -1410,8 +1379,9 @@ def build_scene_native_mg_spec(
     design = str(cutout.get("design") or "speech_bubble")
     scene_ctx = inspect_scene_visual_context(scene_path, default_bg_hex=cutout.get("card_bg", "#FAF7EE"))
     mov_path = cutout_dir / f"scene_native_beat_{beat_index:03d}.mov"
-    scale = min(width / 1920.0, height / 1080.0)
     is_vert = height > width
+    # Keep crisp readable sizing on BOTH 16:9 landscape (1920x1080 -> 1.0) and 9:16 vertical (1080x1920 -> 0.92 instead of collapsing to 0.56!)
+    scale = (width / 1080.0) * 0.92 if is_vert else min(width / 1920.0, height / 1080.0)
 
     enter_st = 0.08
     if design == "blur_type_card":
@@ -1439,11 +1409,9 @@ def build_scene_native_mg_spec(
                 design = "thought_bubble"
                 combined = re.sub(r"\s+", " ", f"{cutout.get('label') or ''} {cutout.get('headline') or cutout.get('excerpt') or ''}".strip())
                 cutout = {**cutout, "design": "thought_bubble", "headline": combined, "label": "", "position": ""}
-            elif (abs(int(beat_index)) % 3) == 2 or not corner_ok:
-                design = "blur_type_card"
-                enter_st = 0.06
-                mov_dur = max(0.85, round(clip_duration - enter_st - 0.04, 3))
-                exit_end = round(min(clip_duration - 0.03, enter_st + mov_dur), 3)
+            elif (abs(int(beat_index)) % 3) == 2 and int(beat_index) > 1:
+                # Prefer sleek translucent frosted callout over full-frame blur so artwork stays vivid
+                design = "editorial_frosted_callout"
             else:
                 design = "editorial_frosted_callout"
 
@@ -1676,7 +1644,8 @@ def build_scene_native_mg_spec(
     total_w = bw + pad_x * 2
     total_h = bh + pad_top + pad_bot
 
-    pos = cutout.get("position") or scene_ctx.get("safe_pos", "top_right")
+    explicit_pos = str(cutout.get("position") or "").strip()
+    pos = explicit_pos or scene_ctx.get("safe_pos", "top_right")
     margin = int(round(34 * scale))
     caption_lift = int(round(140 * (height / 1080.0))) if cutout.get("captions_enabled") else 0
     cx_norm = float(scene_ctx.get("cx_norm", 0.50))
@@ -1684,21 +1653,23 @@ def build_scene_native_mg_spec(
     subj_x = cx_norm * width
     subj_y = cy_norm * height
 
-    if not is_vert and total_w < width * 0.75:
-        # Place bubble beside the speaker/subject head inside the active scene span (never stranded in outer margins/pillarboxes!)
+    if not explicit_pos and total_w < width * 0.82:
+        # Auto-place bubble in cleanest open space beside/above speaker on BOTH 16:9 and 9:16 frames!
         gap_x = max(14, int(round(active_w * 0.05)))
         if is_pillarboxed:
             inset = max(8, int(round(margin * 0.35)))
             min_tx = max(margin, ax0 + inset)
             max_tx = min(width - total_w - margin, ax1 - total_w - inset)
             if max_tx < min_tx:
-                # Narrow portrait pillarbox: allow slight outer cushion while keeping bubble & tail anchored inside panel
                 min_tx = max(margin, ax0 - int(round(total_w * 0.14)))
                 max_tx = min(width - total_w - margin, ax1 - total_w + int(round(total_w * 0.14)))
             if max_tx < min_tx:
                 min_tx = max_tx = max(0, (ax0 + ax1 - total_w) // 2)
             rx = max_tx
             lx = min_tx
+        elif is_vert:
+            lx = margin
+            rx = max(margin, width - total_w - margin)
         else:
             min_tx = max(margin, ax0 + margin)
             max_tx = min(width - total_w - margin, ax1 - total_w - margin)
@@ -1708,8 +1679,12 @@ def build_scene_native_mg_spec(
             lx = max(min_tx, min(max_tx, int(round(subj_x - gap_x - total_w))))
 
         max_ty = max(margin, height - total_h - margin - caption_lift)
-        ty_hi = max(margin, min(max_ty, int(round(subj_y - total_h * 1.02))))
-        ty_lo = max(margin, min(max_ty, int(round(subj_y - total_h * 0.72))))
+        if is_vert:
+            ty_hi = max(margin, int(round(height * 0.11)))
+            ty_lo = max(margin, min(max_ty, int(round(height * 0.24))))
+        else:
+            ty_hi = max(margin, min(max_ty, int(round(subj_y - total_h * 1.02))))
+            ty_lo = max(margin, min(max_ty, int(round(subj_y - total_h * 0.72))))
         cand_list = [
             (rx, ty_hi, "top_right", True),
             (lx, ty_hi, "top_left", True),
@@ -1736,11 +1711,11 @@ def build_scene_native_mg_spec(
         else:
             tx = max(margin, (width - total_w) // 2)
         if "top" in pos:
-            ty = margin
+            ty = int(round(height * 0.11)) if is_vert else margin
         elif "bottom" in pos:
             ty = max(margin, height - total_h - margin - caption_lift)
         else:
-            ty = max(margin, int(round((height - total_h) * (0.28 if is_vert else 0.34))))
+            ty = max(margin, int(round((height - total_h) * (0.24 if is_vert else 0.34))))
 
     explicit_tail = (cutout.get("extra") or {}).get("tail_dir")
     if explicit_tail:

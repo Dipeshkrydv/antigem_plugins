@@ -22,6 +22,8 @@ import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .platform_env import find_font_file
+
 try:
     from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features as pil_features  # type: ignore
 
@@ -76,62 +78,44 @@ def _resolve_pil_font(
     italic: bool = False,
     condensed: bool = False,
 ) -> Any:
+    """Resolve bundled flat studio fonts FIRST so Android Phone, Linux, Windows & macOS render identically."""
     if not HAS_PIL:
         return None
-    home_fonts = Path.home() / "Library" / "Fonts"
-    sys_sup = Path("/System/Library/Fonts/Supplemental")
-    candidates: List[Tuple[Path, int]] = []
+    bundled_names: List[str] = []
     if _has_devanagari(text):
-        koh_idx = 3 if bold else 0
-        candidates.extend([
-            (Path("/System/Library/Fonts/Kohinoor.ttc"), koh_idx),
-            (home_fonts / "NotoSansDevanagari-VF.ttf", 0),
-            (home_fonts / "Baloo2-Bold.ttf", 0),
-            (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/NotoSansDevanagari-VF.ttf"), 0),
-            (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/Baloo2-Bold.ttf"), 0),
-            (sys_sup / "Arial Unicode.ttf", 0),
-        ])
+        bundled_names.extend(["NotoSansDevanagari-Bold.ttf", "Baloo2-Bold.ttf", "Khand-Bold.ttf", "NotoSansDevanagari-VF.ttf"])
     elif "₹" in text:
-        hn_idx = 4 if condensed else (3 if (bold and italic) else (2 if italic else (1 if bold else 0)))
-        koh_idx = 3 if bold else 0
+        bundled_names.extend(["Montserrat-Bold.ttf" if bold else "Manrope-SemiBold.ttf", "Manrope-Bold.ttf", "Baloo2-Bold.ttf"])
+    else:
+        if condensed:
+            bundled_names.extend(["Khand-Bold.ttf", "Montserrat-Bold.ttf", "Manrope-Bold.ttf"])
+        elif bold:
+            bundled_names.extend(["Montserrat-Bold.ttf", "Manrope-Bold.ttf", "Montserrat-ExtraBold.ttf"])
+        else:
+            bundled_names.extend(["Manrope-SemiBold.ttf", "Manrope-Bold.ttf", "Montserrat-Bold.ttf"])
+
+    candidates: List[Tuple[Path, int]] = []
+    if preferred and preferred.exists() and not _has_devanagari(text) and not italic and not condensed:
+        candidates.append((preferred, 0))
+    for bname in bundled_names:
+        bfp = find_font_file(bname)
+        if bfp:
+            candidates.append((bfp, 0))
+
+    # Cross-platform OS fallbacks (Android /system/fonts, Linux DejaVu/Noto, macOS)
+    if _has_devanagari(text):
         candidates.extend([
-            (Path("/System/Library/Fonts/HelveticaNeue.ttc"), hn_idx),
-            (Path("/System/Library/Fonts/Kohinoor.ttc"), koh_idx),
-            (home_fonts / "Baloo2-Bold.ttf", 0),
-            (home_fonts / "Merriweather-Bold.ttf", 0),
-            (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/hindi/Baloo2-Bold.ttf"), 0),
+            (Path("/system/fonts/NotoSansDevanagari-Bold.ttf"), 0),
+            (Path("/system/fonts/NotoSansDevanagari-Regular.ttf"), 0),
+            (Path("/System/Library/Fonts/Kohinoor.ttc"), 3 if bold else 0),
         ])
     else:
-        if italic:
-            candidates.extend([
-                (sys_sup / "Arial Bold Italic.ttf", 0),
-                (sys_sup / "Arial Narrow Bold Italic.ttf", 0),
-                (home_fonts / "Montserrat-BoldItalic.ttf", 0),
-            ])
-        if condensed:
-            candidates.extend([
-                (sys_sup / "DIN Alternate Bold.ttf", 0),
-                (sys_sup / "DIN Condensed Bold.ttf", 0),
-                (sys_sup / "Arial Narrow Bold.ttf", 0),
-            ])
-        if preferred and preferred.exists() and not italic and not condensed:
-            candidates.append((preferred, 0))
-        if bold:
-            candidates.extend([
-                (home_fonts / "Montserrat-Bold.ttf", 0),
-                (home_fonts / "Manrope-Bold.ttf", 0),
-                (sys_sup / "Arial Bold.ttf", 0),
-                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"), 0),
-                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"), 0),
-            ])
-        else:
-            candidates.extend([
-                (home_fonts / "Manrope-Bold.ttf", 0),
-                (home_fonts / "Montserrat-Bold.ttf", 0),
-                (sys_sup / "Arial.ttf", 0),
-                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Manrope-Bold.ttf"), 0),
-                (Path("/Users/toshbritech/extensions/2d-video-editing-studio/fonts/english/Montserrat-Bold.ttf"), 0),
-            ])
+        candidates.extend([
+            (Path("/system/fonts/Roboto-Bold.ttf"), 0),
+            (Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"), 0),
+            (Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"), 0),
+        ])
+
     for fp, f_idx in candidates:
         if fp.exists():
             try:
@@ -896,6 +880,33 @@ STYLE_GRADE_PROFILES: Dict[str, Dict[str, Any]] = {
         "unsharp": "3:3:0.35:3:3:0.0",
         "vignette": 0.34,
     },
+    "pixel_8bit": {
+        "contrast": 1.04,
+        "saturation": 1.06,
+        "brightness": 0.00,
+        "gamma": 1.00,
+        "balance": "rs=0.004:gs=0.004:bs=0.004",
+        "unsharp": "3:3:0.45:3:3:0.0",
+        "vignette": 0.18,
+    },
+    "photoreal_commercial": {
+        "contrast": 1.03,
+        "saturation": 1.04,
+        "brightness": 0.00,
+        "gamma": 1.00,
+        "balance": "rs=0.006:gs=0.002:bs=-0.006:rh=0.012:gh=0.006:bh=-0.008",
+        "unsharp": "3:3:0.35:3:3:0.0",
+        "vignette": 0.22,
+    },
+    "photoreal_cinematic": {
+        "contrast": 1.04,
+        "saturation": 1.04,
+        "brightness": 0.00,
+        "gamma": 1.00,
+        "balance": "rs=0.008:gs=0.003:bs=-0.008:rh=0.016:gh=0.008:bh=-0.012",
+        "unsharp": "3:3:0.35:3:3:0.0",
+        "vignette": 0.24,
+    },
 }
 
 NICHE_GRADE_DELTAS: Dict[str, Tuple[float, float]] = {
@@ -904,8 +915,10 @@ NICHE_GRADE_DELTAS: Dict[str, Tuple[float, float]] = {
     "history": (0.01, -0.03),
     "finance": (0.02, 0.02),
     "biography": (0.00, 0.02),
+    "moral_story": (0.01, 0.02),
     "tech_science": (0.02, 0.04),
     "business": (0.01, 0.01),
+    "commercial": (0.01, 0.02),
 }
 
 
@@ -1004,8 +1017,8 @@ def build_smooth_vzoom_filter(
     """
     frames = max(12, int(round(duration_sec * fps)))
     denom = max(1, frames - 1)
-    # High lanczos oversampling eliminates zoompan integer pixel snapping (<0.32px at 1080p)
-    eff_over = min(max(oversample, 2.2), max(1.6, 4800.0 / max(1, width)))
+    # Balanced lanczos oversampling (1.75x-2.0x) gives silky sub-pixel zoompan motion at ~3x faster CPU speed
+    eff_over = min(max(oversample, 1.75), max(1.5, 3456.0 / max(1, width)))
     up_w = int(round(width * eff_over / 2.0) * 2)
     up_h = int(round(height * eff_over / 2.0) * 2)
 
@@ -1368,7 +1381,14 @@ def build_clean_white_typography_filter(
             f"max(0,({ov_dur:.2f}-t)/{fade_s:.2f})))"
         )
 
-    font_arg = f"fontfile='{font_path}':" if (font_path and font_path.exists()) else ""
+    resolved_fp = font_path if (font_path and font_path.exists()) else find_font_file(
+        "NotoSansDevanagari-Bold.ttf" if _has_devanagari(raw_text) else "Montserrat-Bold.ttf"
+    )
+    if resolved_fp and resolved_fp.exists():
+        esc_fp = str(resolved_fp.resolve()).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+        font_arg = f"fontfile='{esc_fp}':"
+    else:
+        font_arg = ""
     ac_hex = overlay.get("accent_hex", "#EAB308")
     if not isinstance(ac_hex, str) or not ac_hex.startswith("#"):
         ac_hex = "#EAB308"

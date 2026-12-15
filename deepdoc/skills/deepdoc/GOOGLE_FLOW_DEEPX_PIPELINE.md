@@ -1,170 +1,199 @@
-# GOOGLE FLOW & DEEPX MCP PIPELINE (DEEPDOC WORKFLOW)
+# GOOGLE FLOW & DEEPX MCP PIPELINE (DEEPDOC v2.6.0 — SCHEMA-EXACT & ULTRA-FAST)
 
-Every tool name, parameter key, model name, and execution rule below invokes **`extension_deepx-google-flow`** via `call_mcp_tool` (`deepx_*` / `flow_*` tools — use `flow_agent_set_instructions` & `flow_analyze_script` to stay within the 64-char MCP limit), OR falls back to **`deepx-flow`** (`deepx_status`, `deepx_generate_image`, `deepx_generate_video`, `deepx_batch_generate`, `flow_agent_dispatch`, `deepx_check_status`, `deepx_download_media`) when `extension_deepx-google-flow` is unmounted in `<mcp_servers>`. **Never guess or invent tool names, and never tell users to open Flow manually.**
+Every tool name, parameter key, model name, and execution rule below invokes **`extension_deepx-google-flow`** via `call_mcp_tool` (or **`deepx-flow`** fallback only if `extension_deepx-google-flow` is unmounted). **NEVER invent parameters — `deepx_generate` enforces `"additionalProperties": false` and rejects undocumented keys!**
+
+> **BANNED ILLEGAL KEYS (NEVER PASS TO `deepx_generate`):**
+> `strict_reference_lock`, `auto_fallback_model`, `start_frame`, `mode`, `fallback_prompt_no_real_names`, or string `duration: "4s"` (always pass **integer** `duration: 4`!).
+>
+> **BANNED RETIRED MODELS (RETIRED DEC 5, 2026):**
+> Never request `Veo 3.1 - Fast`, `Veo 3.1 - Quality`, or `Omni 1.1 Flash`. Always use **`Omni Flash 1.2`** (primary video) or **`Veo 3.1 - Lite`** (budget video) and **`Nano Banana 3`** (default image — Flow auto-cascades `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite` on quota!).
 
 ---
 
-## 1. Verified Google Flow Model Registry & Quota Fallback
+## 1. Verified Google Flow Model Registry (Dec 2026+)
 
 | Category | Exact Verified Model Name | Duration / Resolution | Best DeepDoc Role |
 | :--- | :--- | :--- | :--- |
-| **Image Model (Default)** | `Nano Banana 3` | `16:9` / `9:16` / `1:1` / `4:3` / `3:4` | **Flagship default** for `STYLE_REF_01`, `CHAR_XX` / `LOC_XX` masters, `Image-Only` scenes, and Smooth V-Zoom keyframes |
-| **Image Quota Fallback #1** | `Nano Banana 2.1` | `16:9` / `9:16` | Automatic first quota fallback if `Nano Banana 3` hits daily/rate quota |
-| **Image Quota Fallback #2** | `Nano Banana Pro` | `16:9` / `9:16` | Automatic second quota fallback (`GEM_PIX_2`) |
-| **Image Quota Fallback #3** | `Nano Banana 2 Lite` | `16:9` / `9:16` | Fast low-cost / final free quota fallback (`HARBOR_SEAL`) |
-| **Video Model (Primary)** | `Omni Flash 1.2` | `3s`–`15s`, `360p` / `720p` / `1080p` | **Primary DeepDoc video engine** (ingredients, start/end frames, Omni Extend) |
-| **Video Model (Low-Cost B-Roll)** | `Veo 3.1 - Lite` | `4s` / `6s` / `8s`, `720p` / `1080p` | Low-cost ambient motion B-roll |
-
-**Orderly Automatic Quota Cascade**: `Nano Banana 3` -> `Nano Banana 2.1` -> `Nano Banana Pro` -> `Nano Banana 2 Lite` (pass `auto_fallback_model: true` and query `deepx_model_status` / `flow_report_quota_and_fallback`).
+| **Image Model (Default)** | `Nano Banana 3` | `16:9` / `9:16` / `1:1` / `4:3` / `3:4` | **Flagship default** for `STYLE_REF_01`, single-frame `CHAR_XX` portraits, `LOC_XX` plates, `Image-Only` scenes, and Keyframes |
+| **Image Quota Fallback #1** | `Nano Banana 2.1` | `16:9` / `9:16` | Automatic first quota fallback if `Nano Banana 3` hits quota |
+| **Image Quota Fallback #2** | `Nano Banana Pro` | `16:9` / `9:16` | Automatic second quota fallback |
+| **Image Quota Fallback #3** | `Nano Banana 2 Lite` | `16:9` / `9:16` | Final low-cost quota fallback |
+| **Video Model (Primary)** | `Omni Flash 1.2` | `3–15` (int sec), `360p` / `720p` / `1080p` | **Primary DeepDoc video engine** (start-frame locked animation & extensions) |
+| **Video Model (Budget B-Roll)** | `Veo 3.1 - Lite` | `4` / `6` / `8` (int sec), `720p` / `1080p` | Low-cost ambient B-roll |
 
 ---
 
-## 2. Exact Verified MCP Tool Mapping (`extension_deepx-google-flow`)
+## 2. The 4-Pass Consistency-Proof & Crazy-Speed MCP Workflow
 
-### Step A — Check Login & Model Status
+### Step A — Pre-Flight Login, Options & Clean Project
 ```json
-// Tool: deepx_check_login (extension_deepx-google-flow)
+// 1. deepx_check_login (extension_deepx-google-flow)
 {}
 
-// Tool: deepx_model_status (extension_deepx-google-flow)
+// 2. deepx_model_status
 {}
+
+// 3. flow_create_project (keeps library handles 100% isolated per project)
+{ "title": "<project_slug>" }
 ```
-- If `logged_in: false` → stop immediately and tell the user to sign in once inside the AntiGem Google Flow browser tab.
+- If `logged_in: false` -> stop immediately and ask the user to sign in once inside the AntiGem Google Flow browser tab.
 
-### Step B — Lock Permanent Character & Location Bible (`CHAR_01..N`, `LOC_01..N`)
-Use `deepx_auto_character_pipeline` / `deepx_generate` (`Nano Banana 3`) to generate all recurring character turnaround sheets and location plates and register them in the Google Flow project library:
+### Step B — Pass 1A & 1B: Lock Single-Frame Master References IN PARALLEL (~25s total!)
+1. **If the user supplied reference images**: upload them ALL in ONE call, then rename each with `flow_rename_media { media_id, title }`:
 ```json
-// Tool: deepx_auto_character_pipeline
+// Tool: flow_upload_media
 {
   "project_id": "<flow_project_id>",
-  "aspect_ratio": "16:9",
-  "characters": [
+  "file_paths": ["/abs/path/references/STYLE_REF_01.jpg", "/abs/path/references/LOC_02.jpg"]
+}
+
+// Tool: flow_rename_media (uses `title`, NOT `name`!)
+{ "media_id": "<id_1>", "title": "STYLE_REF_01" }
+```
+2. **Generate missing `CHAR_01..N` + `LOC_01..N` ALL AT ONCE IN ONE PARALLEL CALL** using **`flow_generate_image { items: [...] }`**:
+   - **CRITICAL ANTI-CONTAMINATION RULE**: Every `CHAR_XX` prompt MUST request a **SINGLE clean full-bleed 3/4 medium-close hero portrait** — **NEVER a 4-panel split turnaround collage** (4-panel grids leak split-screens into generated scenes and videos!).
+```json
+// Tool: flow_generate_image (ALL masters generated simultaneously in ~25 seconds!)
+{
+  "project_id": "<flow_project_id>",
+  "model": "Nano Banana 3",
+  "aspect_ratio": "9:16",
+  "count": 1,
+  "wait_seconds": 45,
+  "items": [
     {
-      "name": "CHAR_01",
-      "prompt": "Character turnaround reference sheet (Front View, Three-Quarter View, Side Profile, Close-Up Portrait) in Portrait-Office 2D illustrated documentary style: 37-year-old Indian male stockbroker in Mumbai 1992, neat mustache, dark hair parted left, crisp white shirt, charcoal blazer, silk tie, soft rim lighting..."
+      "prompt": "Master hero character portrait (single clean 3/4 medium-close chest-up frame, clear face, hair, and clothing) matching @STYLE_REF_01: ...",
+      "references": ["<STYLE_REF_01_MEDIA_ID>"]
+    },
+    {
+      "prompt": "LOC_01 master empty establishing location plate matching @STYLE_REF_01: ... NO people, STRICTLY NO text",
+      "references": ["<STYLE_REF_01_MEDIA_ID>"]
     }
-  ],
-  "wait_seconds": 30,
-  "wait_for_completion": true
+  ]
 }
 ```
-Supporting character & asset tools (all verified):
-- `deepx_generate_character` — generate single character sheet
-- `deepx_upload_character` — upload local reference image as locked character
-- `deepx_list_characters` — audit all registered character IDs
-- `deepx_rename_character` — normalize asset tag to `CHAR_XX`
-- `deepx_search_assets` — Nov 2026 semantic asset search returning `{ exact: [...], similar: [...] }`
-- `deepx_attach_library_reference` — attach a single `CHAR_XX` / `LOC_XX` to prompt composer
-- `deepx_attach_references_batch` — batch-attach multiple library assets
+3. Visually inspect the downloaded master images (`read_file`), rename each in Flow (`flow_rename_media { media_id, title: "CHAR_01" }`), copy them to `media/characters/CHAR_01.jpg` & `media/environments/LOC_01.jpg`, and record ALL real IDs in **`plans/flow_references.json`**.
 
-### Step C — Generate Hybrid Video Clips & Smooth V-Zoom Keyframes
-After completing the Pre-Generation Gate (`deepx_check_login` + confirmed parameters + explicit Agent vs Standard Mode choice), invoke `deepx_generate`:
+### Step C — Pass 2: 2-Wave Consistency-Proof Images (BOTH `image_only` scenes AND `image_plus_video` Keyframes!)
 
-#### Option 1: Agent Mode (`generation_mode: "agent"`, Best for 12–30 Min Batches)
+**NEVER skip Pass 2 keyframes in Agent Mode!** Generating consistent images first makes BOTH `Image-Only` AND `Image + Video` 100% consistency-proof.
+
+#### Wave 1 — Pilot Consistency Anchor (3–4 Representative Shots)
+Generate Beat 1 + 2–3 primary character/location beats first, visually inspect (`read_file`), and rename the sharpest verified hero beat to **`ANCHOR_SCENE_01`** via `flow_rename_media { media_id, title: "ANCHOR_SCENE_01" }`.
+
+#### Wave 2 — Full Parallel Remaining Scenes (Attaching `ANCHOR_SCENE_01`!)
+
+##### Option 1: Standard Mode — ONE Parallel `flow_generate_image { items: [...] }` Call (5x–10x Faster!)
 ```json
-// Tool: deepx_generate
+// Tool: flow_generate_image (up to 24 scenes generated IN PARALLEL in ONE call!)
+{
+  "project_id": "<flow_project_id>",
+  "model": "Nano Banana 3",
+  "aspect_ratio": "9:16",
+  "count": 1,
+  "wait_seconds": 45,
+  "items": [
+    {
+      "prompt": "#002_scene_002 ... matching @STYLE_REF_01, @CHAR_01, @LOC_01 ...",
+      "references": ["<STYLE_REF_01_ID>", "<CHAR_01_ID>", "<LOC_01_ID>", "<ANCHOR_SCENE_01_ID>"]
+    },
+    {
+      "prompt": "#003_scene_003 ... matching @STYLE_REF_01, @LOC_02 ...",
+      "references": ["<STYLE_REF_01_ID>", "<LOC_02_ID>", "<ANCHOR_SCENE_01_ID>"]
+    }
+  ]
+}
+```
+- Poll unfinished batches with **`flow_get_job { job_ids: [...], wait_seconds: 45 }`** — NEVER call `flow_generate_image` one prompt at a time!
+
+##### Option 2: Agent Mode — Sync Instructions ONCE, Then Fast Batched `deepx_generate` (NO 1-Shot Fragmentation!)
+```json
+// 1. Sync persistent character/style lock ONCE (flow_agent_set_instructions)
+{
+  "title": "DeepDoc Continuity Lock",
+  "instructions_text": "DEEPDOC CONSISTENCY LOCK: Match @STYLE_REF_01, @CHAR_01, @LOC_01, @ANCHOR_SCENE_01. Exact identical face, age, hair, wardrobe, and color palette on every shot. Single full-bleed frame per prompt, ZERO text, ZERO split panels."
+}
+
+// 2. Configure Agent ONCE (flow_agent_configure)
+{
+  "autopilot": true,
+  "media_type": "image",
+  "image_model": "Nano Banana 3",
+  "video_model": "Omni Flash 1.2",
+  "aspect_ratio": "9:16",
+  "quality": "720p"
+}
+
+// 3. Dispatch Wave 2 in clean <=12 (Image-Only) or <=20 (Keyframes) batches (deepx_generate — 100% VALID SCHEMA!)
+{
+  "generation_mode": "agent",
+  "media_type": "image",
+  "image_model": "Nano Banana 3",
+  "aspect_ratio": "9:16",
+  "max_per_part": 12,
+  "autopilot": true,
+  "download": true,
+  "download_concurrency": 12,
+  "project_id": "<flow_project_id>",
+  "hero_references": ["<STYLE_REF_01_ID>", "<CHAR_01_ID>", "<ANCHOR_SCENE_01_ID>"],
+  "references": ["<STYLE_REF_01_ID>", "<CHAR_01_ID>", "<LOC_01_ID>", "<LOC_02_ID>", "<ANCHOR_SCENE_01_ID>"],
+  "character_names": ["STYLE_REF_01", "CHAR_01", "LOC_01", "LOC_02", "ANCHOR_SCENE_01"],
+  "style_lock": "...",
+  "prompts": [
+    "#002_scene_002 [REFS: @STYLE_REF_01, @CHAR_01, @LOC_01, @ANCHOR_SCENE_01] ...",
+    "#003_scene_003 [REFS: @STYLE_REF_01, @LOC_02, @ANCHOR_SCENE_01] ..."
+  ],
+  "wait_seconds": 45
+}
+```
+- Poll with **`deepx_job_status { job_id: "<job_id>", wait_seconds: 45 }`**.
+- Stage all accepted stills into `media/clips/` (for `image_only` & still beats) and `media/keyframes/` (for `hero_video` opening keyframes), then run `python3 engine.py contact-sheet --project <dir>` and visually inspect `plans/consistency_contact_sheet.jpg`! Regenerate ONLY flagged outlier beats before Pass 3.
+
+### Step D — Pass 3: Start-Frame Locked All-At-Once Video Clips (`image_plus_video` ONLY)
+
+- **Agent Mode (Proven Ultra-Fast — 10+ clips in ~90–120s!)**:
+  Rename/upload locked keyframes (`001_scene_001_KF` .. `0NN_scene_0NN_KF`) and dispatch **ALL hero videos AT ONCE (`max_per_part: 24`)**:
+```json
+// Tool: deepx_generate (100% VALID SCHEMA — integer duration!)
 {
   "generation_mode": "agent",
   "media_type": "video",
   "video_model": "Omni Flash 1.2",
-  "image_model": "Nano Banana 3",
-  "auto_fallback_model": true,
-  "aspect_ratio": "16:9",
-  "duration": "4s",
+  "aspect_ratio": "9:16",
+  "duration": 4,
+  "resolution": "720p",
   "max_per_part": 24,
   "autopilot": true,
   "download": true,
+  "download_concurrency": 12,
   "project_id": "<flow_project_id>",
-  "style_lock": "cinematic semi-realistic 2D illustrated documentary animation, detailed hand-drawn 2D artwork, 3-layer depth, dramatic lighting, NO baked-in text",
+  "references": ["<KF_001_ID>", "<KF_002_ID>", "<KF_003_ID>"],
+  "custom_instructions": "For EVERY numbered prompt, use ONLY its named attached keyframe (@00X_scene_00X_KF) as the EXACT start frame. Animate subtle realistic physical motion without changing face, clothing, or lighting.",
   "prompts": [
-    "#001_scene_001 [VIDEO|4s|CHAR_01|LOC_01] Aerial wide establishing shot of Dalal Street Mumbai early 1992 morning mist...",
-    "#002_scene_002 [VIDEO|4s|CHAR_01|LOC_01] Medium shot of CHAR_01 striding across crowded trading floor, natural breathing, mouth closed, NO lip movement..."
+    "#001_scene_001 Use attached @001_scene_001_KF as the exact start frame. Slow golden-dawn push-in...",
+    "#002_scene_002 Use attached @002_scene_002_KF as the exact start frame. Water sparkles from tubewell pipe..."
   ],
-  "wait_seconds": 30,
-  "download_concurrency": 8
+  "wait_seconds": 45
 }
 ```
-- **Automatic Batch Splitting**: If `prompts.length > 24`, DeepX Agent Mode splits into parts of `<= 24` items, pastes them back-to-back into Google Flow Agent, auto-approves credit cards (`deepx_flow_agent_approve_all`), and downloads chronologically.
-- Direct Agent Mode controls if manual tuning is needed:
-  - `deepx_flow_agent_status`
-  - `deepx_flow_agent_toggle` (`{ "active": true }`)
-  - `deepx_flow_agent_configure` (`{ "autopilot": true, "media_type": "video", "video_model": "Omni Flash 1.2", "image_model": "Nano Banana 3", "aspect_ratio": "16:9", "quality": "720p" }`)
-  - `deepx_flow_agent_batch_queue`
-
-#### Option 2: Standard Mode (`generation_mode: "standard"`, Exact Per-Beat Control)
+- **Standard Mode (ONE Parallel `flow_generate_video { items: [...] }` Call!)**:
+  **NEVER combine `references` with `start_frame` inside an item!** Pass ONLY `start_frame` per item:
 ```json
-// Tool: deepx_generate
+// Tool: flow_generate_video
 {
-  "generation_mode": "standard",
-  "media_type": "image",
-  "image_model": "Nano Banana 3",
-  "auto_fallback_model": true,
-  "aspect_ratio": "16:9",
-  "count": 1,
-  "references": ["STYLE_REF_01", "CHAR_01", "LOC_01"],
-  "strict_reference_lock": true,
-  "auto_fallback": true,
-  "download": true,
   "project_id": "<flow_project_id>",
-  "prompt": "#003_scene_003 [IMAGE|VZOOM_IN|CHAR_01] Close-up Portrait-Office illustration of CHAR_01 staring at stamped bank receipt, warm tungsten desk lamp, cool window rain, NO text",
-  "wait_seconds": 30
-}
-```
-- **ZERO FORGOTTEN REFERENCES LAW (v2.2.0)**: NEVER emit `"no_references": true` on story beats. EVERY beat MUST attach `["STYLE_REF_01", ...CHAR_XX, LOC_XX]` with `"strict_reference_lock": true` (non-character maps/inserts still lock `["STYLE_REF_01"]` or `["STYLE_REF_01", "LOC_XX"]` so the color palette & ink weight NEVER drift). Always group Agent Mode batches into `<=6` items sharing the EXACT SAME `(STYLE_REF_01, CHAR_XX, LOC_XX)` reference signature — never mix disparate characters/locations into one Agent prompt batch.
-- `auto_fallback: true` guarantees automatic switch to Agent Mode for 15 minutes if Google triggers `unusual activity`, `captcha`, `PUBLIC_ERROR_UNUSUAL`, `PERMISSION_DENIED`, or HTTP `403`.
-
-### Step D — Seamless 10s / 15s Continuous Scene Chaining & Extension
-When Clip Duration Mode is `10s` or `15s`:
-- **`10s` mode**: Generate directly with `Omni Flash 1.2` (`duration: "10s"`).
-- **`15s` mode**: Generate directly with `Omni Flash 1.2` (`duration: "15s"`), OR chain Segment A (`8s`) + Segment B (`8s`) cleanly:
-```json
-// 1. Extract exact last frame and upload to Flow library
-// Tool: deepx_extract_last_frame
-{ "media_id": "<seg_a_id>", "upload": true, "project_id": "<flow_project_id>" }
-
-// 2. Extend or chain seamlessly into Segment B
-// Tool: flow_extend_video
-{ "media_id": "<seg_a_id>", "prompt": "Continue smooth camera push-in as CHAR_01 opens the red ledger folder...", "wait_seconds": 30 }
-
-// OR use deepx_auto_chain_scene for multi-angle chained takes
-// Tool: deepx_auto_chain_scene
-{
-  "next_prompt": "#014_scene_014_part2 Close-up reaction of CHAR_02 realizing the missing 500 crore entry...",
-  "aspect_ratio": "16:9",
-  "duration": "8s",
   "model": "Omni Flash 1.2",
-  "reference_assets": ["CHAR_02"],
-  "project_id": "<flow_project_id>"
+  "aspect_ratio": "9:16",
+  "duration": 4,
+  "resolution": "720p",
+  "count": 1,
+  "wait_seconds": 45,
+  "items": [
+    { "prompt": "Slow golden-dawn push-in...", "start_frame": "/abs/path/media/keyframes/001_scene_001_kf.png" },
+    { "prompt": "Water sparkles from tubewell pipe...", "start_frame": "/abs/path/media/keyframes/002_scene_002_kf.png" }
+  ]
 }
 ```
 
-### Step E — Poll, Upscale (Optional), & Chronological Download
-```json
-// Poll job status (STRICTLY >= 30 seconds between calls)
-// Tool: deepx_job_status
-{ "job_id": "<job_id>", "wait_seconds": 30 }
-
-// Optional upscale for hero thumbnails or 4K archival frames
-// Tool: deepx_upscale_media
-{ "media_id": "<thumb_media_id>" }
-
-// Parallel chronological download (saves 001_scene_001.mp4, 002_scene_002.png ...)
-// Tool: deepx_download_media
-{
-  "media_ids": ["<id1>", "<id2>"],
-  "folder": "projects/<slug>/media/clips",
-  "prefix": "scene_",
-  "start_index": 1,
-  "concurrency": 8
-}
-```
-
----
-
-## 3. Two-Pass Hybrid Batch Optimization (12–30 Min Documentaries)
-
-For a 20-minute documentary in `4s` mode (`300` beats = `165` video beats + `135` V-Zoom image beats):
-1. **Pass 1 — Style, Character & Location Anchors** (`4–10` images via `Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite` in Standard Mode).
-2. **Pass 2 — V-Zoom Image Keyframes / Image-Only Scenes** (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`, ref-locked to `[STYLE_REF_01, CHAR_XX, LOC_XX]`).
-3. **Pass 3 — Hero Video Clips** (`Omni Flash 1.2` `3s–15s` / `Veo 3.1 - Lite` start-frame locked clips, zero-padded `#001_scene_001` tags preserve exact timeline order).
-4. **Pass 4 — Thumbnails** (`3–5` `16:9` hero concepts via `Nano Banana 3` with locked `CHAR_01` reference).
+### Step E — Verification & Consistency Proof Gate
+Run `python3 engine.py verify-media --project "<project_dir>"` -> verifies zero missing/corrupt/duplicate files, builds native-aspect `plans/consistency_contact_sheet.jpg` (`9:16` or `16:9` with zero cropped faces!), and writes quantitative `plans/consistency_report.json` (`overall_coherence_score`, `flagged_beats`). Inspect the contact sheet via `read_file` before rendering!

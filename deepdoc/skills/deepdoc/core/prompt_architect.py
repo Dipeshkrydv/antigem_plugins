@@ -26,7 +26,7 @@ import time
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
-from .niches import get_niche_bible, get_visual_style
+from .niches import get_niche_bible, get_visual_style, is_photoreal_style
 
 # ---------------------------------------------------------------------------
 # Technical Camera & Staging Vocabulary (Zero Vague Adjectives)
@@ -360,7 +360,13 @@ RECYCLED_FILLER_RE = re.compile(
 STRICT_NEGATIVE_GUARDS = (
     "STRICTLY NO text, NO letters, NO numbers, NO watermarks, NO logos, NO subtitles; "
     "NEVER photorealistic live-action film, NEVER real camera photo, NEVER 3D CGI, "
-    "NEVER split screen, NEVER deformed hands"
+    "NEVER split screen, NEVER multi-panel collage, NEVER deformed hands"
+)
+
+PHOTOREAL_NEGATIVE_GUARDS = (
+    "STRICTLY NO text, NO letters, NO numbers, NO watermarks, NO logos, NO subtitles; "
+    "NEVER 2D cartoon, NEVER anime, NEVER plastic 3D CGI, "
+    "NEVER split screen, NEVER multi-panel turnaround collage, NEVER deformed hands"
 )
 
 STYLE_NEGATIVE_GUARDS: Dict[str, str] = {
@@ -370,6 +376,8 @@ STYLE_NEGATIVE_GUARDS: Dict[str, str] = {
     "noir_dossier": STRICT_NEGATIVE_GUARDS + ", NEVER bright saturated cartoon flat fills",
     "minimal_editorial": STRICT_NEGATIVE_GUARDS + ", NEVER cluttered photorealistic textures",
     "pixel_8bit": STRICT_NEGATIVE_GUARDS + ", NEVER blurry anti-aliased paintbrush strokes or vector gradients",
+    "photoreal_commercial": PHOTOREAL_NEGATIVE_GUARDS,
+    "photoreal_cinematic": PHOTOREAL_NEGATIVE_GUARDS,
 }
 
 STYLE_REF_CLAUSES: Dict[str, str] = {
@@ -379,14 +387,20 @@ STYLE_REF_CLAUSES: Dict[str, str] = {
     "noir_dossier": "anchored to @STYLE_REF_01 for uniform chiaroscuro contrast, grain, and palette",
     "minimal_editorial": "anchored to @STYLE_REF_01 for uniform fine linework, wash, and palette",
     "pixel_8bit": "anchored to @STYLE_REF_01 for uniform 16-bit pixel density and palette",
+    "photoreal_commercial": "anchored to @STYLE_REF_01 for uniform photographic color science, lens optics, natural lighting, and texture",
+    "photoreal_cinematic": "anchored to @STYLE_REF_01 for uniform photographic color science, natural lighting, film grain, and atmosphere",
 }
 
 
-def _style_negative_guards(style_key: str) -> str:
+def _style_negative_guards(style_key: str, custom_style: str = "") -> str:
+    if is_photoreal_style(style_key, custom_style):
+        return PHOTOREAL_NEGATIVE_GUARDS
     return STYLE_NEGATIVE_GUARDS.get(style_key, STRICT_NEGATIVE_GUARDS)
 
 
-def _style_ref_clause(style_key: str) -> str:
+def _style_ref_clause(style_key: str, custom_style: str = "") -> str:
+    if is_photoreal_style(style_key, custom_style):
+        return STYLE_REF_CLAUSES["photoreal_cinematic"]
     return STYLE_REF_CLAUSES.get(style_key, STYLE_REF_CLAUSES["cinematic_2d"])
 
 CONFLICTING_CAMERA_PAIRS = [
@@ -452,8 +466,23 @@ VISUAL_STORYTELLING_LIBRARY: List[Tuple[Tuple[str, ...], str, str]] = [
      "cluttered nocturnal intelligence briefing table lit by a single overhead cone lamp, covered with grainy surveillance photographs linked by taut crimson string",
      "Visualizes covert intelligence tracking and hidden connections narrated in the beat"),
     (("village", "courtyard", "haveli", "rural", "road", "jeep", "गांव", "हवेली", "जीप", "सड़क"),
-     "sun-baked terracotta village courtyard framed by mud-brick roofs and banyan trees as a dusty olive utility jeep rolls slowly along the narrow lane",
+     "sun-baked terracotta village courtyard framed by mud-brick roofs, green fields, and old shade trees bathed in warm morning light",
      "Establishes authentic regional village geography matching the story setting"),
+    (("tubewell", "well", "water", "stream", "pond", "paani", "dhaar", "taalaab", "kund", "पानी", "तालाब", "कुआं"),
+     "weathered metal irrigation pipe pouring a sparkling clear stream of cool water into a damp earthen basin beside lush morning fields against a golden sunrise",
+     "Directly depicts the life-giving water source described in the voiceover"),
+    (("matka", "pot", "clay", "palm", "tree", "khajoor", "ped", "मटका", "पेड़", "खजूर"),
+     "terracotta clay water pot tied securely with hemp rope onto the rough trunk of a tall date palm tree overlooking sunlit green village fields",
+     "Visualizes the exact act of tying a clay water pot onto the tree from the narration"),
+    (("bird", "birds", "myna", "sparrow", "pakshi", "chidiya", "jhund", "पक्षी", "चिड़िया"),
+     "pair of warm-brown Indian myna birds perched delicately on the damp rim of a terracotta clay pot, dipping their beaks toward shimmering water under soft dawn sky",
+     "Captures the thirsty birds finding water exactly as narrated"),
+    (("farmer", "kisan", "crop", "harvest", "fasal", "khet", "seed", "beej", "किसान", "फसल", "खेत", "बीज"),
+     "humble rural farmer standing peacefully at the edge of lush emerald sunlit crop rows inspecting healthy dewy leaves in golden sunrise light",
+     "Shows the farmer's thriving harvest and quiet devotion matching the narration"),
+    (("kindness", "neki", "help", "madad", "karma", "seekh", "lesson", "नेकी", "मदद", "सीख", "कर्म"),
+     "warm sunlit wide vista of a thriving village morning where neighbors gather calmly beneath shady trees hung with terracotta pots while birds glide across golden sky",
+     "Visually lands the moral payoff showing quiet kindness multiplying across the community"),
     (("election", "votes", "rally", "crowd", "speech", "leader", "चुनाव", "वोट", "रैली", "भीड़", "नेता"),
      "dense sea of period supporters waving cloth banners down a narrow town bazaar as a lead vehicle edges forward through showered marigold petals",
      "Captures political momentum and public spectacle directly referenced in the voiceover"),
@@ -920,6 +949,8 @@ def sanitize_prompt_anti_dummy_error(
     prompt: str,
     lip_sync: bool,
     has_character: bool,
+    style_key: str = "cinematic_2d",
+    custom_style: str = "",
 ) -> Tuple[str, List[str]]:
     """
     Sanitize Flow prompts BEFORE generation:
@@ -960,7 +991,8 @@ def sanitize_prompt_anti_dummy_error(
             fixes.append(f"resolved_camera_conflict_{move_a}_vs_{move_b}")
 
     head, sep, tail = cleaned.partition(" — STRICTLY NO text")
-    suffix = (sep + tail) if sep else f" — {STRICT_NEGATIVE_GUARDS}"
+    default_neg = _style_negative_guards(style_key, custom_style)
+    suffix = (sep + tail) if sep else f" — {default_neg}"
     if not sep:
         fixes.append("appended_strict_negative_guards")
 
@@ -1101,20 +1133,29 @@ def build_prompt_pack(
     palette_lock_prompt = color_palette_bible.get("palette_lock_prompt") or f"Unified Palette: {niche_bible['color_grade']}"
     palette_id = color_palette_bible.get("palette_id") or f"PALETTE_{niche.upper()}"
     style_key = script_pkg.get("visual_style", "cinematic_2d")
-    style_profile = get_visual_style(style_key)
+    custom_style = str(script_pkg.get("custom_style") or "").strip()
+    custom_palette = str(script_pkg.get("custom_palette") or "").strip()
+    custom_bg = str(script_pkg.get("custom_bg") or "").strip()
+    style_profile = get_visual_style(
+        style_key,
+        custom_style=custom_style,
+        custom_palette=custom_palette,
+        custom_bg=custom_bg,
+    )
     style_lock = style_profile["style_lock"]
     style_marker = style_profile["qa_marker"]
     # Compact style clause anchored by exact style marker (zero premature truncation, zero conflicting style leaks)
     style_lock_compact = style_lock.split("—")[0].split("(")[0].strip().rstrip(".,;")
-    if style_key == "cinematic_2d":
+    if style_key == "cinematic_2d" and not custom_style:
         style_lock_compact = "Uniform 2D cel-shaded graphic-novel illustration, crisp black ink outlines, clean matte two-tone cel shading"
-    elif style_marker not in style_lock_compact:
+    elif style_marker not in style_lock_compact.lower():
         style_lock_compact = f"{style_marker}: {style_lock_compact}"
-    if len(style_lock_compact) > 135:
-        style_lock_compact = style_lock_compact[:135].rsplit(" ", 1)[0]
+    if len(style_lock_compact) > 155:
+        style_lock_compact = style_lock_compact[:155].rsplit(" ", 1)[0]
     style_lock_compact = style_lock_compact.rstrip(".,;: ")
-    style_neg_guards = _style_negative_guards(style_key)
-    style_ref_suffix = _style_ref_clause(style_key)
+    style_neg_guards = _style_negative_guards(style_key, custom_style)
+    style_ref_suffix = _style_ref_clause(style_key, custom_style)
+    is_image_only = str(script_pkg.get("generation_pipeline") or "").strip().lower() == "image_only"
     # Compact palette string retains palette_id and 5 calibrated swatches while freeing prompt budget for action.
     if color_palette_bible.get("shadow_hex"):
         compact_palette_clause = (
@@ -1329,13 +1370,19 @@ def build_prompt_pack(
             )
         else:
             img_cam_clause = (
-                f"Camera & Lens: {staging['lens']}; 16:9 camera tracking — {staging['camera_image']}. "
-                if is_16_9
-                else f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                if is_image_only
+                else (
+                    f"Camera & Lens: {staging['lens']}; 16:9 camera tracking — {staging['camera_image']}. "
+                    if is_16_9
+                    else f"Camera & Lens: {staging['lens']}; {staging['camera_image']}. "
+                )
             )
+            still_lock = "Single frozen cinematic frame, 100% consistent character face, clothing, lighting, and world with @STYLE_REF_01. " if is_image_only else ""
             raw_prompt = (
                 f"{beat['prompt_tag']} "
                 f"{action}.{sig_clause} "
+                f"{still_lock}"
                 f"Visual Intent: {vo_visual_bridge}. "
                 f"{char_clause}"
                 f"Setting {loc_ref_tag}({loc_desc}; props: {short_props}). "
@@ -1349,8 +1396,12 @@ def build_prompt_pack(
         raw_fallback = raw_prompt.replace(char_clause, safe_char_clause) if char_clause else raw_prompt
         raw_fallback = re.sub(r"\s{2,}", " ", raw_fallback).strip()
 
-        final_prompt, fixes = sanitize_prompt_anti_dummy_error(raw_prompt, lip_sync=lip_sync, has_character=has_char)
-        safe_fallback, _ = sanitize_prompt_anti_dummy_error(raw_fallback, lip_sync=lip_sync, has_character=has_char)
+        final_prompt, fixes = sanitize_prompt_anti_dummy_error(
+            raw_prompt, lip_sync=lip_sync, has_character=has_char, style_key=style_key, custom_style=custom_style
+        )
+        safe_fallback, _ = sanitize_prompt_anti_dummy_error(
+            raw_fallback, lip_sync=lip_sync, has_character=has_char, style_key=style_key, custom_style=custom_style
+        )
         total_auto_fixes += len(fixes)
         if "stripped_vague_hype_adjectives" in fixes:
             hype_adjectives_stripped += 1
@@ -1377,7 +1428,9 @@ def build_prompt_pack(
                 f"— {style_neg_guards}"
             )
             raw_kf = re.sub(r"\s{2,}", " ", raw_kf).strip()
-            keyframe_prompt, _ = sanitize_prompt_anti_dummy_error(raw_kf, lip_sync=False, has_character=has_char)
+            keyframe_prompt, _ = sanitize_prompt_anti_dummy_error(
+                raw_kf, lip_sync=False, has_character=has_char, style_key=style_key, custom_style=custom_style
+            )
 
         prompts.append({
             "beat_index": beat["beat_index"],

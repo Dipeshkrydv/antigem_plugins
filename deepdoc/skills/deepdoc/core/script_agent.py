@@ -21,7 +21,7 @@ import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from .niches import detect_niche, get_niche_bible, get_visual_style, resolve_visual_style
+from .niches import detect_niche, get_niche_bible, get_visual_style, is_photoreal_style, resolve_visual_style
 from .voice_director import _align_tokens_dp, probe_audio_duration, strip_expression_tags
 
 MODE_SPECS: Dict[str, Dict[str, Any]] = {
@@ -153,9 +153,16 @@ NON_PERSON_WORDS = {
     "network", "agency", "council", "treasury", "foundation", "union", "federation",
     "league", "party", "county", "province", "region", "town", "village", "united",
     "flat", "office", "offices", "building", "tower", "towers", "valley", "city", "island",
+    # Common Hinglish/Hindi & English sentence-initial conjunctions/prepositions/time words (prevent false names like "Par Kaka")
+    "par", "lekin", "aur", "phir", "jab", "tab", "tabhi", "ek", "is", "us", "har", "subah",
+    "shaam", "raat", "din", "gaon", "bina", "pehle", "unhin", "log", "woh", "yeh", "agar",
+    "magar", "kyunki", "ab", "kal", "aaj", "kisi", "sab", "sabse", "poora", "thandi", "sookhe",
+    "pyaase", "chhoti", "badi", "apne", "apni", "uske", "unke", "the", "this", "that", "then",
+    "when", "while", "after", "before", "every", "only", "once", "one", "first", "last",
+    "there", "here", "even", "still", "but", "and", "because", "with", "without", "from", "into",
 }
 
-FEMALE_ROLE_HINTS = ("journalist", "reporter", "she ", "her ", "woman", "female", "actress", "wife", "mother", "sister", "sucheta", "indira", "priya", "neha", "kavya")
+FEMALE_ROLE_HINTS = ("journalist", "reporter", "she ", "her ", "woman", "female", "actress", "wife", "mother", "sister", "sucheta", "indira", "priya", "neha", "kavya", "dadi", "nani", "maa", "beti", "behen", "ladki", "chachi", "mausi")
 
 
 def _is_likely_person_name(phrase: str) -> bool:
@@ -172,10 +179,35 @@ def _is_likely_person_name(phrase: str) -> bool:
 def _infer_char_context(script_text: str, name: str, idx: int) -> Tuple[str, str]:
     low = script_text.lower()
     pos = low.find(name.lower())
-    window = low[max(0, pos - 60): min(len(low), pos + len(name) + 80)] if pos != -1 else low
-    is_female = any(h in window for h in FEMALE_ROLE_HINTS) or any(h in name.lower() for h in ("sucheta", "indira", "priya", "meera", "kavya", "neha"))
+    window = low[max(0, pos - 90): min(len(low), pos + len(name) + 120)] if pos != -1 else low
+    is_female = any(h in window for h in FEMALE_ROLE_HINTS) or any(h in name.lower() for h in ("sucheta", "indira", "priya", "meera", "kavya", "neha", "dadi", "nani", "maa", "radha", "sita"))
     gender_word = "woman" if is_female else "man"
 
+    if any(k in low for k in ("kisan", "farmer", "khet", "tubewell", "fasal", "gaon", "village", "किसान", "खेत", "गांव")):
+        if any(k in name.lower() or k in window for k in ("kaka", "baba", "dada", "dadi", "elder", "old", "budha", "budhe")):
+            if is_female:
+                return (
+                    "Elderly Village Woman",
+                    "elderly 62-year-old village woman with kind weathered eyes, silver-streaked tied hair, worn cotton saree in muted earthy ochre, warm grounded dignity",
+                )
+            return (
+                "Elderly Village Farmer",
+                "humble 60-year-old rural Indian farmer with warm weathered sun-tanned face, gentle eyes, short white-grey mustache and cropped grey hair, wearing a faded off-white cotton kurta, rolled dhoti, and a muted checkered cotton gamcha towel draped over one shoulder",
+            )
+        return (
+            "Village Resident",
+            f"grounded 40s rural {gender_word} with warm sun-tanned skin and honest expressive eyes, wearing modest everyday handloom cotton village attire",
+        )
+    if any(k in window for k in ("teacher", "master", "guru", "professor", "school", "शिक्षक", "मास्टर")):
+        return (
+            "Teacher / Mentor",
+            f"warm 45-year-old {gender_word} with calm expressive eyes, simple wire-rim glasses, neat cotton kurta or modest collared shirt",
+        )
+    if any(k in window for k in ("boy", "girl", "child", "baccha", "ladka", "ladki", "student", "बच्चा", "लड़का", "लड़की")):
+        return (
+            "Young Protagonist",
+            f"earnest 12-year-old {'girl' if is_female else 'boy'} with expressive wide eyes, neatly combed dark hair, wearing simple everyday cotton clothes",
+        )
     if any(k in window for k in ("journalist", "reporter", "editor", "press", "times")):
         return (
             "Investigative Journalist",
@@ -194,16 +226,16 @@ def _infer_char_context(script_text: str, name: str, idx: int) -> Tuple[str, str
     if idx == 0:
         return (
             "Protagonist / Central Figure",
-            f"late 30s {gender_word}, sharp focused eyes, composed authoritative posture, tailored period blazer over crisp collared shirt",
+            f"late 30s {gender_word}, expressive grounded features, calm natural posture, authentic everyday period attire matching the story setting",
         )
     if idx == 1:
         return (
-            "Investigator / Counterpart",
-            f"early 40s {gender_word}, observant analytical expression, subtle tortoiseshell glasses, structured jacket with ledger notebook",
+            "Counterpart / Supporting Figure",
+            f"early 40s {gender_word}, observant natural expression, authentic everyday attire contrasting slightly in color with the protagonist",
         )
     return (
-        "Key Insider / Witness",
-        f"early 30s {gender_word}, tense guarded expression, modest professional period office attire",
+        "Key Supporting Character",
+        f"early 30s {gender_word}, expressive natural posture, modest everyday attire matching the story setting",
     )
 
 
@@ -227,10 +259,12 @@ def detect_region_and_era(script_text: str, niche: str) -> Tuple[str, str]:
     low = script_text.lower()
     if any(k in low for k in (
         "mumbai", "delhi", "india", "rupaye", "crore", "rbi", "siachen", "dalal",
-        "calcutta", "kolkata", "bengaluru", "bharat", "मुंबई", "दिल्ली", "भारत",
-        "रुपये", "रुपए", "करोड़", "लाख", "यूपीआई", "पैसा", "पैसे", "जेब", "खाते",
+        "calcutta", "kolkata", "bengaluru", "bharat", "gaon", "kisan", "khet", "kaka",
+        "matka", "tubewell", "subah", "paani", "pakshi", "chidiya", "fasal", "garib", "neki",
+        "मुंबई", "दिल्ली", "भारत", "रुपये", "रुपए", "करोड़", "लाख", "यूपीआई", "पैसा", "पैसे",
+        "जेब", "खाते", "गांव", "किसान", "खेत", "कहानी", "पानी", "मटका", "पक्षी",
     )):
-        region = "India (authentic South Asian architecture, signage, attire, and regional facial anatomy)"
+        region = "India (authentic South Asian architecture, landscape, attire, and regional facial anatomy)"
     elif any(k in low for k in ("silicon valley", "wall street", "new york", "california", "usa", "america", "pentagon", "washington")):
         region = "United States (authentic American period architecture, signage, attire, and diverse regional anatomy)"
     elif any(k in low for k in ("london", "britain", "british", "europe", "berlin", "paris", "moscow", "rome")):
@@ -255,31 +289,43 @@ def build_style_anchor(
     era: str,
     style_profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Build Pass-1 Master Style Anchor (STYLE_REF_01) locking identical pen linework & unified Color Palette Bible across 100% of beats."""
+    """Build Pass-1 Master Style Anchor (STYLE_REF_01) locking identical medium, lighting & unified Color Palette Bible across 100% of beats."""
     bible = get_niche_bible(niche)
     palette_bible = bible.get("color_palette_bible", {})
     palette_lock = palette_bible.get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     sp = style_profile or {}
+    style_id = str(sp.get("id") or "cinematic_2d")
+    photoreal = is_photoreal_style(style_id, str(sp.get("style_lock") or ""))
     style_lock = sp.get("style_lock", "")
     anchor_cue = sp.get(
         "style_anchor_cue",
         "Master 2D Graphic-Novel Ink & Cel-Shading Style Anchor: uniform crisp 2px black ink contours, clean two-tone matte cel shading",
     )
+    if photoreal:
+        medium_guard = (
+            "STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY authentic natural-light cinema photography, "
+            "NEVER 2D cartoon, NEVER anime, NEVER plastic 3D CGI, NEVER split panels"
+        )
+        anchor_name = "Master Photorealistic Cinema, Optics & Unified Color Palette Anchor"
+    else:
+        medium_guard = (
+            "STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY uniform 2D illustrated documentary artwork, "
+            "NEVER photorealistic photo, NEVER soft oil painting smudge, NEVER 3D CGI, NEVER split panels"
+        )
+        anchor_name = "Master Ink, Shading & Unified Color Palette Anchor"
     prompt = (
-        f"STYLE_REF_01 master art-direction & unified color-palette reference sheet — {anchor_cue}. "
+        f"STYLE_REF_01 master art-direction & unified color-palette reference frame — {anchor_cue}. "
         f"Style Lock: {style_lock}. "
         f"{palette_lock}. Lighting temperature: {palette_bible.get('temperature_lock', bible['lighting_signature'])}. "
-        f"Setting mood showcase: {region.split('(')[0].strip()}, {era}, featuring atmospheric architecture, "
-        f"period props ({bible['environment_props'].split(',')[0].strip()}), and natural lighting contrast "
+        f"Setting mood showcase: {region.split('(')[0].strip()}, {era}, featuring authentic architecture/environment, "
+        f"key props ({bible['environment_props'].split(',')[0].strip()}), and natural lighting contrast "
         f"({bible['lighting_signature']}). "
-        f"No main protagonist close-up — pure master ink-weight, cel-shading, and locked color-palette calibration frame — "
-        f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY uniform 2D cel-shaded graphic-novel ink illustration, "
-        f"NEVER photorealistic photo, NEVER soft oil painting, NEVER 3D CGI"
+        f"Single continuous full-bleed master color, lighting, and texture calibration frame — {medium_guard}"
     )
     return {
         "id": "STYLE_REF_01",
         "handle": "STYLE_REF_01",
-        "name": "Master Ink, Cel-Shading & Unified Color Palette Anchor",
+        "name": anchor_name,
         "palette_id": palette_bible.get("palette_id", "LOCKED_PALETTE"),
         "prompt": prompt,
     }
@@ -293,13 +339,26 @@ def build_character_bible(
     custom_characters: Optional[List[Dict[str, Any]]] = None,
     style_profile: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
-    """Build locked Character Bible (CHAR_01..N + age/outfit variants) with identity anchors & strict 2D turnaround prompts."""
+    """Build locked Character Bible (CHAR_01..N) with single-frame hero portraits (NEVER 4-panel grids that leak split-screens!)."""
     bible = get_niche_bible(niche)
     palette_lock = bible.get("color_palette_bible", {}).get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
-    style_turnaround = (style_profile or {}).get(
+    sp = style_profile or {}
+    style_id = str(sp.get("id") or "cinematic_2d")
+    photoreal = is_photoreal_style(style_id, str(sp.get("style_lock") or ""))
+    style_turnaround = sp.get(
         "turnaround_style",
-        "consistent 2D graphic-novel character turnaround sheet with uniform crisp black ink outlines (1.5-2.5px) and clean two-tone cel shading (strictly 2D illustration, NEVER photorealistic photo)",
+        "single clean full-bleed hero character reference portrait matching @STYLE_REF_01",
     )
+    if photoreal:
+        char_guard = (
+            "STRICTLY single continuous full-bleed medium-close portrait frame — STRICTLY NO text, NO labels, NO letters, "
+            "NEVER multi-panel grid, NEVER split-screen turnaround collage, NEVER 2D cartoon, NEVER plastic 3D CGI"
+        )
+    else:
+        char_guard = (
+            "STRICTLY single continuous full-bleed medium-close 3/4 character portrait frame — STRICTLY NO text, NO labels, NO letters, "
+            "NEVER multi-panel grid, NEVER split-screen collage, STRICTLY uniform 2D illustrated artwork, NEVER photorealistic photo, NEVER plastic 3D"
+        )
     if custom_characters:
         enriched: List[Dict[str, Any]] = []
         for idx, c in enumerate(custom_characters):
@@ -314,11 +373,10 @@ def build_character_bible(
             desc = c.get("safe_physical_descriptor") or c.get("description") or c.get("wardrobe_default") or f"{c.get('name', cid)}, {era}"
             parent_note = f" Age/outfit variant derived directly from @{parent_ref} — preserve 100% identical bone structure, nose, brow, eyes, and facial identity." if parent_ref else ""
             turnaround = c.get("turnaround_prompt") or (
-                f"Character turnaround reference sheet (Front View, Three-Quarter View, Side Profile, Close-Up Portrait) "
+                f"Master hero character reference portrait (single clean 3/4 medium-close chest-up frame, looking naturally toward camera) "
                 f"in {style_turnaround} matching @STYLE_REF_01: {desc}.{anchor_clause}{parent_note} "
                 f"Lighting: {bible['lighting_signature']}. {palette_lock}. "
-                f"Clean neutral slate studio backdrop, 100% consistent facial structure, hair, ink line weight, unified color palette, and exact wardrobe across all 4 angles — "
-                f"STRICTLY NO text, NO labels, NO letters, STRICTLY 2D cel-shaded graphic-novel ink illustration, NEVER photorealistic photo, NEVER live-action, NEVER plastic 3D"
+                f"Soft uncluttered story-matched background, crisp clear facial features, hair, eyes, and exact wardrobe — {char_guard}"
             )
             enriched.append({
                 "id": cid,
@@ -367,11 +425,10 @@ def build_character_bible(
 
         safe_descriptor = f"{ethnicity} {role_title.lower()}, {phys}, era {era}"
         turnaround = (
-            f"Character turnaround reference sheet (Front View, Three-Quarter View, Side Profile, Close-Up Portrait) "
+            f"Master hero character reference portrait (single clean 3/4 medium-close chest-up frame, clear face and clothing) "
             f"in {style_turnaround} matching @STYLE_REF_01: {safe_descriptor}. "
             f"Lighting: {bible['lighting_signature']}. {palette_lock}. "
-            f"Clean neutral slate studio backdrop, consistent facial structure, ink line weight, unified color palette, and exact wardrobe across all 4 angles — "
-            f"STRICTLY NO text, NO labels, NO letters, STRICTLY 2D illustrated documentary art, NOT photorealistic photo, NOT live-action, NOT plastic 3D, NOT flat vector"
+            f"Soft uncluttered story-matched background, crisp facial structure, hair, and exact wardrobe — {char_guard}"
         )
         characters.append(
             {
@@ -400,9 +457,17 @@ def build_environment_library(
 ) -> List[Dict[str, Any]]:
     bible = get_niche_bible(niche)
     palette_lock = bible.get("color_palette_bible", {}).get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
-    style_env = (style_profile or {}).get(
+    sp = style_profile or {}
+    style_id = str(sp.get("id") or "cinematic_2d")
+    photoreal = is_photoreal_style(style_id, str(sp.get("style_lock") or ""))
+    style_env = sp.get(
         "environment_style",
-        "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer 2.5D depth (strictly 2D illustration, NOT live-action)",
+        "cinematic semi-realistic 2D illustrated documentary establishing plate, painterly 3-layer 2.5D depth",
+    )
+    loc_guard = (
+        "STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY authentic natural-light location photograph, NEVER 2D cartoon, NEVER plastic 3D CGI, NEVER split panels"
+        if photoreal
+        else "STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY uniform 2D illustrated documentary artwork, NEVER photorealistic photo, NEVER live-action, NEVER split panels"
     )
     if custom_locations:
         enriched_locs: List[Dict[str, Any]] = []
@@ -418,8 +483,7 @@ def build_environment_library(
             est = loc.get("establishing_prompt") or (
                 f"{lid} master establishing location plate in {style_env} matching @STYLE_REF_01: "
                 f"{reg_era}.{parent_note} Lighting: {lighting}. {palette_lock}. "
-                f"Key props: {props}. Empty architectural/environmental scene with NO people — "
-                f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, STRICTLY 2D cel-shaded graphic-novel ink illustration, NEVER photorealistic photo, NEVER live-action"
+                f"Key props: {props}. Empty architectural/environmental scene with NO people — {loc_guard}"
             )
             enriched_locs.append({
                 "id": lid,
@@ -442,10 +506,23 @@ def build_environment_library(
             script_places.append(m)
 
     is_digital_consumer = any(k in low for k in ("app", "phone", "subscription", "trial", "screen", "स्क्रीन", "फोन", "ट्रायल", "ऐप", "ऑटो", "जेब"))
+    is_rural_story = any(k in low for k in ("gaon", "village", "khet", "kisan", "farmer", "tubewell", "matka", "fasal", "ped", "गांव", "किसान", "खेत"))
 
-    hub_name = script_places[0] if len(script_places) >= 1 else ("Contemporary Urban Apartment & Skyline" if is_digital_consumer else "Primary Financial / Civic Avenue")
-    interior_name = script_places[1] if len(script_places) >= 2 else ("Warm Study Desk & Night Bedroom" if is_digital_consumer else "Executive / Investigation Desk")
-    climax_name = script_places[2] if len(script_places) >= 3 else ("Rainy City Cafe & Symbolic Labyrinth" if is_digital_consumer else "High-Stakes Institutional Arena")
+    hub_name = script_places[0] if len(script_places) >= 1 else (
+        "Sunlit Village Fields & Irrigation Well" if is_rural_story else (
+            "Contemporary Urban Apartment & Skyline" if is_digital_consumer else "Primary Financial / Civic Avenue"
+        )
+    )
+    interior_name = script_places[1] if len(script_places) >= 2 else (
+        "Date Palm Grove & Earthen Courtyard" if is_rural_story else (
+            "Warm Study Desk & Night Bedroom" if is_digital_consumer else "Executive / Investigation Desk"
+        )
+    )
+    climax_name = script_places[2] if len(script_places) >= 3 else (
+        "Dry Village Pond & Green Harvest Horizon" if is_rural_story else (
+            "Rainy City Cafe & Symbolic Labyrinth" if is_digital_consumer else "High-Stakes Institutional Arena"
+        )
+    )
 
     if len(script_places) < 1:
         if any(k in low for k in ("dalal street", "stock exchange", "trading", "sensex")):
@@ -490,7 +567,7 @@ def build_environment_library(
             "handle": "LOC_03",
             "name": climax_name,
             "region_era": f"{climax_name} in {region}, {era}",
-            "lighting": "high-contrast dramatic directional rim light with storm clouds or emergency interior glow",
+            "lighting": bible["lighting_signature"] if is_rural_story else "high-contrast dramatic directional rim light with storm clouds or emergency interior glow",
             "props": bible["environment_props"],
             "palette": bible["color_grade"],
         },
@@ -500,8 +577,7 @@ def build_environment_library(
         env["establishing_prompt"] = (
             f"{env['id']} master establishing location plate in {style_env} matching @STYLE_REF_01: "
             f"{short_region}, {era}. Lighting: {env['lighting']}. {palette_lock}. "
-            f"Key props: {env['props']}. Empty architectural/environmental scene with NO people — "
-            f"STRICTLY NO text, NO letters, NO numbers, NO watermarks, NOT photorealistic photo, NOT flat vector"
+            f"Key props: {env['props']}. Empty architectural/environmental scene with NO people — {loc_guard}"
         )
     return envs
 
@@ -1340,7 +1416,8 @@ def run_script_agent(
 
     spec = MODE_SPECS[mode]
     preferred_video_model = video_model or spec["video_model"]
-    clip_sec = float(eff_gap) if eff_gap is not None else float(spec["sec"])
+    # Image-only default clause pacing is 3.0s (~20 crisp consistent scenes/min) unless user specifies custom scene_gap
+    clip_sec = float(eff_gap) if eff_gap is not None else (3.0 if is_image_only else float(spec["sec"]))
     wpm = WPM_BY_LANG[language]
     aligned_vo_words = _align_vo_words_to_tokens(raw_words, vo_words, total_audio_dur=vo_duration_sec)
     if aligned_vo_words and len(aligned_vo_words) == len(raw_words):
@@ -1456,7 +1533,7 @@ def run_script_agent(
             video_count += 1
             image_streak = 0
             videos_since_image += 1
-            deepx_model = "Veo 3.1 - Fast" if (act_num in (0, 5) or dialogue) and preferred_video_model != "Omni Flash 1.2" else preferred_video_model
+            deepx_model = "Omni Flash 1.2" if preferred_video_model in ("Omni Flash 1.2", "Veo 3.1 - Fast", "Omni 1.1 Flash") else preferred_video_model
             ext = "mp4"
             if is_16_9 and shot_type in SHOT_TO_TRACKING_VZOOM:
                 motion_profile = SHOT_TO_TRACKING_VZOOM[shot_type]

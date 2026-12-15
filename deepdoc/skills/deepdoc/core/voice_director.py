@@ -33,6 +33,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .platform_env import _linux_total_ram_gb, is_android_mobile
+
 VOICE_PROVIDERS: Tuple[str, ...] = (
     "auto", "cartesia", "elevenlabs", "gemini", "google", "openai", "edge", "macos", "custom_audio"
 )
@@ -47,13 +49,23 @@ _EXPRESSION_CUE_RULES: List[Tuple[Tuple[str, ...], str]] = [
 
 
 def strip_expression_tags(text: str) -> str:
-    """Remove Google AI Studio style headers and inline bracketed expression cues for clean alignment."""
+    """Remove Google AI Studio style headers, turn labels, angle-bracket vocal cues (<short pause>, <breath>, <sigh>) and legacy [bracket] tags for clean alignment."""
     lines = []
     for ln in str(text or "").splitlines():
-        if re.match(r"^\s*(?:Audio\s+Style\s+Direction|Style\s+Direction|Speaker\s+Style)\s*:", ln, re.IGNORECASE):
+        s = ln.strip()
+        if not s:
+            continue
+        if re.match(r"^[=\-]{4,}$", s):
+            continue
+        if re.match(
+            r"^(?:Audio\s+Style\s+Direction|Style\s+Direction|Speaker\s+Style|IMPORTANT|OPTION\s+[AB]|\[Style\s+instructions\s+field\]|\[Script\s*/\s*Text\s+field\]|Turn\s+\d+\s*\|\s*Style|Text\s*:|GOOGLE\s+AI\s+STUDIO)\b",
+            s,
+            re.IGNORECASE,
+        ):
             continue
         lines.append(ln)
     body = " ".join(lines)
+    body = re.sub(r"<[^>]{1,42}>", " ", body)
     body = re.sub(r"\[[^\]]{1,48}\]", " ", body)
     return re.sub(r"\s+", " ", body).strip()
 
@@ -64,55 +76,125 @@ def format_google_ai_studio_script(
     language: str = "hinglish",
 ) -> Dict[str, Any]:
     """
-    Format raw script into Google AI Studio expressive narration with:
-      - High-depth Audio Style Direction header
-      - Contextual inline emotional expression & pause cues on every beat/sentence
-      - Recommended silence removal tip for crisp pacing
+    Format raw script into the OFFICIAL Google AI Studio Speech Playground (Gemini TTS) format:
+      - Separate `[Style instructions field]` (NEVER pasted inside the Script box!)
+      - Clean `[Script / Text field]` using ONLY official angle-bracket vocal cues
+        (`<short pause>`, `<breath>`, `<sigh>`) — strictly ZERO `[square brackets]`
+      - Includes BOTH Option A (Single-Turn 1-copy-paste) AND Option B (Multi-Turn per-act style)
     """
     clean_spoken = strip_expression_tags(script_text)
-    if str(style_tone or "deep").lower() in ("deep", "dramatic", "noir", "mystery"):
-        style_header = (
-            "Audio Style Direction: Deep, gravelly-warm baritone documentary narrator speaking "
-            f"in natural {language}. Pacing starts with slow magnetic intrigue, builds intense crisp contrast "
-            "during reversals, drops to an intimate near-whisper on secrets, and swells with authoritative depth on revelations."
+    tone_low = str(style_tone or "deep").lower()
+    if tone_low in ("warm", "moral", "emotional", "story", "soulful", "rural"):
+        style_instructions = (
+            f"warm, soulful, expressive storyteller speaking natural {language}, "
+            "calm nostalgia with gentle emotional shifts, authentic conversational cadence, and heartfelt closing warmth"
         )
+        turn_styles = [
+            "calm, intimate, gentle opening warmth",
+            "concerned, slightly heavy, empathetic",
+            "quietly determined, warm, hopeful",
+            "uplifting, heartfelt, lingering gentle close",
+        ]
+    elif tone_low in ("deep", "dramatic", "noir", "mystery", "documentary"):
+        style_instructions = (
+            f"deep, gravelly-warm baritone documentary narrator speaking natural {language}, "
+            "measured magnetic intrigue, crisp contrast on twists, intimate lower voice on secrets, and authoritative depth on revelations"
+        )
+        turn_styles = [
+            "low, magnetic, calm documentary intrigue",
+            "focused, escalating tension, crisp articulation",
+            "urgent, gripping, intense revelation",
+            "measured, reflective, resonant closing authority",
+        ]
     else:
-        style_header = (
-            f"Audio Style Direction: Expressive, warm, articulate storyteller speaking in natural {language} "
-            "with crisp emotional contrast, lively emphasis on key words, and natural breathing rhythm."
+        style_instructions = (
+            f"expressive, warm, articulate storyteller speaking natural {language} "
+            "with crisp emotional contrast, clear emphasis on key moments, and natural breathing rhythm"
         )
+        turn_styles = [
+            "engaging, clear, natural opening warmth",
+            "curious, building momentum, expressive cadence",
+            "dramatic, focused turning-point energy",
+            "warm, confident, memorable closing takeaway",
+        ]
 
     raw_sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", clean_spoken) if s.strip()]
     if not raw_sentences:
         raw_sentences = [clean_spoken]
 
-    tagged_lines: List[str] = []
+    tagged_sentences: List[str] = []
     tag_count = 0
     for idx, sent in enumerate(raw_sentences):
         low = sent.lower()
-        chosen_tag = "[deep engaging tone]" if idx == 0 else ""
-        for kws, tag in _EXPRESSION_CUE_RULES:
-            if any(k in low for k in kws):
-                chosen_tag = tag
-                break
-        if not chosen_tag:
-            chosen_tag = "[warm authoritative cadence]" if idx % 2 == 0 else "[steady intrigued reflection]"
-        pause = " [short dramatic pause]" if (idx < len(raw_sentences) - 1 and (sent.endswith("?") or "..." in sent or idx % 3 == 0)) else ""
-        tagged_lines.append(f"{chosen_tag} {sent}{pause}".strip())
-        tag_count += 1 + (1 if pause else 0)
+        prefix = ""
+        if idx > 0 and any(k in low for k in ("sad", "lost", "sookh", "pyaas", "taras", "dukh", "grief", "ruin", "bina", "khatam", "बर्बाद", "दुख", "प्यास", "अकेला")):
+            prefix = "<sigh> "
+            tag_count += 1
+        suffix = ""
+        if idx < len(raw_sentences) - 1:
+            if (idx + 1) % 3 == 0:
+                suffix = " <breath>"
+                tag_count += 1
+            elif sent.endswith("?") or "..." in sent or idx % 2 == 0:
+                suffix = " <short pause>"
+                tag_count += 1
+        tagged_sentences.append(f"{prefix}{sent}{suffix}".strip())
 
-    formatted_script = f"{style_header}\n\n" + "\n\n".join(tagged_lines)
+    # Group into natural 3-sentence paragraphs for readability in Single-Turn mode
+    paragraphs: List[str] = []
+    for i in range(0, len(tagged_sentences), 3):
+        paragraphs.append(" ".join(tagged_sentences[i : i + 3]))
+    single_turn_script = "\n\n".join(paragraphs)
+
+    # Split into up to 4 emotional turns for Multi-Turn mode
+    turn_count = min(4, max(1, len(raw_sentences)))
+    chunk_sz = max(1, (len(tagged_sentences) + turn_count - 1) // turn_count)
+    multi_turn_blocks: List[str] = []
+    for ti in range(turn_count):
+        seg = tagged_sentences[ti * chunk_sz : (ti + 1) * chunk_sz]
+        if not seg:
+            continue
+        t_style = turn_styles[min(ti, len(turn_styles) - 1)]
+        multi_turn_blocks.append(f"Turn {ti + 1} | Style: {t_style}\nText:\n{' '.join(seg)}")
+
+    formatted_script = "\n".join([
+        "====================================================================",
+        "GOOGLE AI STUDIO SPEECH PLAYGROUND (Gemini TTS Official Format)",
+        "====================================================================",
+        "",
+        "IMPORTANT:",
+        "- Paste Style instructions ONLY in the separate \"Style\" / \"Style instructions\" field (NEVER inside the Script box).",
+        "- Paste ONLY the spoken text + angle-bracket vocal cues (<short pause>, <breath>, <sigh>) in the Script box. Never use [square brackets].",
+        "",
+        "--------------------------------------------------------------------",
+        "OPTION A: SINGLE-TURN (1 Copy-Paste — Recommended)",
+        "--------------------------------------------------------------------",
+        "[Style instructions field]:",
+        style_instructions,
+        "",
+        "[Script / Text field]:",
+        single_turn_script,
+        "",
+        "--------------------------------------------------------------------",
+        "OPTION B: MULTI-TURN (Per-Act Style Metadata for Max Emotion)",
+        "--------------------------------------------------------------------",
+        "\n\n".join(multi_turn_blocks),
+    ])
+
     return {
-        "schema": "video-project-aistudio-script/v1",
+        "schema": "video-project-aistudio-script/v2",
         "style_tone": style_tone,
         "language": language,
-        "style_header": style_header,
+        "style_instructions": style_instructions,
+        "style_header": style_instructions,
+        "script_box_text": single_turn_script,
         "formatted_script": formatted_script,
         "clean_spoken_script": clean_spoken,
         "tag_count": tag_count,
+        "uses_square_brackets": False,
         "silence_removal_suggestion": (
-            "Recommended: enable silence removal on the generated Google AI Studio audio "
-            "(`silenceremove` is automatic unless `--no-trim-silence` is passed) so dead-air pauses never slow scene flow."
+            "Recommended: keep silence removal enabled when ingesting the Google AI Studio WAV/MP3 "
+            "(`silenceremove` runs automatically on `--input-audio` unless `--no-trim-silence` is passed)."
         ),
     }
 
@@ -707,7 +789,8 @@ def _transcribe_faster_whisper(
 ) -> List[Tuple[str, float, float]]:
     from faster_whisper import WhisperModel  # type: ignore
 
-    threads = 1
+    max_t = 4 if is_android_mobile() else 6
+    threads = max(2, min(max_t, (os.cpu_count() or 4) // 2))
     try:
         model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads, local_files_only=True)
     except Exception:
@@ -750,14 +833,18 @@ def _align_whisper(
     if speech_spans is None and audio_path.exists():
         speech_spans = _detect_acoustic_speech_spans(audio_path, total_dur)
 
-    # Prefer small first: tiny/base hallucinate frequently on Hindi/Hinglish narration.
-    model_order = ("small", "base", "tiny")
+    # Prefer small first on desktop/high-RAM; on <=4.5GB Android phones try base -> tiny -> small to avoid LMK OOM.
+    ram_gb = _linux_total_ram_gb()
+    if is_android_mobile() and ram_gb is not None and ram_gb <= 4.5:
+        model_order = ("base", "tiny", "small")
+    else:
+        model_order = ("small", "base", "tiny")
     best_result: Optional[Tuple[List[Dict[str, Any]], str, float]] = None
 
     for model_name in model_order:
         try:
             asr_words = _transcribe_faster_whisper(audio_path, model_name, lang_code, local_only=local_only)
-        except Exception:
+        except (MemoryError, OSError, Exception):
             asr_words = []
         if len(asr_words) < max(3, len(tokens) // 3):
             continue
@@ -1333,7 +1420,11 @@ def _synthesize_edge(script_text: str, out_mp3: Path, language: str) -> Tuple[bo
     edge_bin = shutil.which("edge-tts")
     if not edge_bin:
         return False, []
-    voice = EDGE_VOICES.get(language, EDGE_VOICES["english"])
+    has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in script_text)
+    if language == "hinglish" and not has_devanagari:
+        voice = "en-IN-PrabhatNeural"
+    else:
+        voice = EDGE_VOICES.get(language, EDGE_VOICES["english"])
     out_mp3.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vp_edge_") as tmp:
         vtt_path = Path(tmp) / "vo.vtt"

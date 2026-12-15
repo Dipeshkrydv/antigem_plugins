@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .niches import get_niche_bible
+from .platform_env import resolve_audio_asset_file
 
 LOW_SOUND_SFX_PROFILE: Dict[str, Dict[str, Any]] = {
     "cutout_highlight_soft": {
@@ -355,10 +356,8 @@ def build_ffmpeg_audio_master_cmd(
 
     bgm_labels: List[str] = []
     for bi, bed in enumerate(audio_plan.get("bgm_track", [])):
-        if not assets_root:
-            continue
-        p = assets_root / bed["asset_path"]
-        if not p.exists():
+        p = resolve_audio_asset_file(bed["asset_path"], assets_root=assets_root, role="bgm")
+        if not p:
             continue
         dur = max(0.6, float(bed["end_sec"]) - float(bed["start_sec"]))
         delay_ms = int(round(float(bed["start_sec"]) * 1000))
@@ -378,10 +377,8 @@ def build_ffmpeg_audio_master_cmd(
 
     sfx_labels: List[str] = []
     for si, sfx in enumerate(audio_plan.get("sfx_track", [])):
-        if not assets_root:
-            continue
-        p = assets_root / sfx["asset_path"]
-        if not p.exists():
+        p = resolve_audio_asset_file(sfx["asset_path"], assets_root=assets_root, role="sfx")
+        if not p:
             continue
         delay_ms = int(round(float(sfx["at_sec"]) * 1000))
         lp_hz = int(sfx.get("lowpass_hz", 4200))

@@ -1,92 +1,110 @@
 ---
 name: image-story-director
-description: Create documentaries and short or long stories from consistent AI still images, using supplied visual references and a script or voiceover. Use when the user requests image-model-only storytelling, including a requested Nano Banana 3 workflow.
-version: 1.1.0
+description: Create consistency-proof documentaries, moral stories, and short or long narratives on BOTH Android Phones (Termux/AntiGem Mobile) and Desktop using ONLY AI still-image models (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite) with Single-Frame Master Anchors, 2-Wave Pilot + Parallel ANCHOR_SCENE_01 Reinjection, Quantitative Consistency Proof Audit, 14 bundled flat studio fonts + BGM/SFX kit, and Android Anti-LMK / Hardware Smooth V-Zoom video assembly.
+version: 2.1.0
 ---
 
-# Image Story Director
+# Image Story Director (v2.1.0 — Android & Desktop Consistency-Proof)
 
-Create a coherent visual story from still images. Generate all scene artwork with the user's selected image model; do not call video-generation models. An edited video may use still holds, crops, pans, gentle zooms, transitions, captions, narration, and sound. These are editing operations, not generated character animation. Deliver only the requested artifact: storyboard/prompt pack, generated images, or a finished video when an available editing tool supports it.
+Create a visual story that looks shot by ONE artist / ONE camera lens from Scene 1 to the final frame — using **ONLY image generation models** (never call video-generation models). Smooth camera motion (sub-pixel V-Zoom, pans, mixed `xfade` transitions), voiceover sync, captions, and sound design are rendered deterministically in post via DeepDoc's `engine.py --generation-pipeline image_only` hardware-accelerated pipeline.
 
-Read [FAST_WORKFLOW.md](FAST_WORKFLOW.md) before starting production or applying a revision. Use its structured record, per-scene reference selection, identity/state split, and dependency rules. Optimize by reusing accepted work and batching independent scenes; do not trade continuity checks for speed. These are agent workflow instructions, not a new runtime implementation.
+Read [FAST_WORKFLOW.md](FAST_WORKFLOW.md) and [PROJECT_INTAKE.md](../deepdoc/PROJECT_INTAKE.md) before starting. Optimize speed through **parallel batching, hardware rendering, and reusing accepted anchors** — NEVER by skipping reference locking or visual inspection!
 
-## 1. Brief and source of truth
+---
 
-Read [the shared intake and reference contract](../deepdoc/PROJECT_INTAKE.md) before asking questions. Reuse the current project and all supplied details. Use simple labels: project/title, topic, sources, visual style, captions, duration, aspect ratio, language, and voice. Save confirmed choices and current stage in `project_state.json` within the project's own directory. Do not run an intake for each chapter or revision.
+## 1. Brief, Pacing & Source of Truth
 
-Distinguish documentary facts, user-approved script, fictional invention, and visual metaphors. Make a compelling angle and clear hook without inventing factual claims, dates, quotations, statistics, or sources. If audio is supplied, it is the timing authority; preserve the spoken sequence. If only a script is supplied, estimate timing until audio exists. Do not claim word-level synchronization from text alone.
+- Read `project_state.json` and supplied files first; ask ONLY missing items in one clean pass and save confirmed choices immediately.
+- **Smart Image-Only Scene Pacing (Anti-Drift & Anti-Flicker Rule)**:
+  - Default to **`3.0s` clause-synced scenes** (`~18–22` consistent scenes per minute — crisp pacing where viewers absorb character emotion & artwork cleanly while keeping generation blazing fast).
+  - Support `2.0s`, `2.5s`, `3.5s`, `4.0s`, `4.5s`, or `0.5s–1.5s` ONLY when the user explicitly requests a rapid-fire montage.
+- **Voiceover Authority**: If user audio is supplied (read-only! never modify/move original files), align exact words via `engine.py voice --input-audio <path> --align match`. If Google AI Studio VO is requested, format via `engine.py aistudio-script` (separate `[Style instructions field]` + clean `[Script / Text field]` using ONLY `<short pause>`, `<breath>`, `<sigh>`, ZERO `[square brackets]`).
 
-## 2. Model and available tools
+---
 
-Record the requested model label, including `"Nano Banana 3"` when requested. Execute Google Flow calls via **`extension_deepx-google-flow` MCP** (`deepx_check_login`, `deepx_model_status`, `deepx_generate`, `deepx_job_status`), which natively enforces the orderly quota cascade **`Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite`** (`auto_fallback_model: true`) without switching to video models. Inspect available generation tools and their current model options first; never claim a fallback silently if the user disabled model fallback (`auto_fallback_model: false`). Save the resolved model and reuse it.
+## 2. Schema-Exact Image-Only Google Flow Tools (Zero Validation Errors!)
 
-Use only tools actually present and their documented schemas. Reference images must be submitted through real reference inputs. If using Flow, obey that tool's login, mode, attachment, polling, and batch rules while reusing project choices. This skill does not add a second Flow-mode question. If references cannot be attached, do not claim locked image generation. A prompt mentioning `STYLE_REF_01` is not an attached file.
+Execute Google Flow calls via **`extension_deepx-google-flow` MCP** using ONLY verified schema parameters:
+- **Default Model**: `Nano Banana 3` (Google Flow automatically cascades `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite` on quota).
+- **STRICTLY BANNED ILLEGAL KEYS**: NEVER pass `auto_fallback_model`, `strict_reference_lock`, `start_frame`, or `mode` to `deepx_generate` (schema enforces `"additionalProperties": false`!).
+- **Recommended Mode for Maximum Image-Only Consistency + Crazy Speed**:
+  - **Standard Mode (`flow_generate_image { items: [...] }`)**: Fastest AND tightest per-scene lock! Passes up to **24 scenes in ONE parallel call** where **EACH item** carries its OWN exact `references: [STYLE_REF_01_ID, CHAR_XX_ID, LOC_XX_ID, ANCHOR_SCENE_01_ID]`, finishing 15–24 scenes in ~30–45 seconds! Poll via `flow_get_job { job_ids: [...], wait_seconds: 45 }`.
+  - **Agent Mode (`deepx_generate { generation_mode: "agent", media_type: "image" }`)**: Sync `flow_agent_set_instructions` + `flow_agent_configure` ONCE -> dispatch clean `<= 12` scene batches with `hero_references`, `references`, `character_names`, `download_concurrency: 12`, `wait_seconds: 45`. Poll via `deepx_job_status { job_id, wait_seconds: 45 }`.
+  - If Standard Mode ever hits Google `unusual activity` / `captcha`, automatically switch blocked items to Agent Mode while preserving ALL `references` and `hero_references`.
 
-This is an agent-directed workflow, not a new `engine.py` command or a claim that the existing Python renderer supports all-image stories. Do not send these projects through DeepDoc's mixed-video planner/QA expecting its 3:1 ratio or video choreography checks to accept still-only work. Use available image and editing tools directly, and state any real generation or export blocker.
+---
 
-## 3. Original references and continuity bible
+## 3. The 4-Lock Consistency-Proof Architecture (NEVER SKIP ANY LOCK!)
 
-Inspect supplied images in detail following the shared contract. Save `plans/reference_analysis.md`, original reference paths, tool media IDs, and a `plans/continuity_bible.md` before dependent scene generation. Keep style and identity roles distinct. A character example must remain the identity anchor in every scene where that character appears; a style-only example must not introduce its character into unrelated scenes.
+Why do ordinary image-only AI stories look inconsistent (changing faces, shifting clothes, drifting color palettes, or leaking split-grids)? Because they rely on text descriptions alone or pass 4-panel collages. Enforce ALL FOUR locks:
 
-The continuity bible records:
+### Lock 1 — Single-Frame Full-Bleed Master Anchors (`STYLE_REF_01`, `CHAR_XX`, `LOC_XX`, `PROP_XX`)
+1. Inspect any user-supplied references deeply and write `plans/reference_analysis.md` (medium, texture, sampled/estimated hex palette, lighting direction, facial/costume details, world geography). Their style & palette ALWAYS override generic niche defaults!
+2. Upload supplied reference images in ONE call (`flow_upload_media { file_paths: [...], project_id }`) and rename each with `flow_rename_media { media_id, title: "STYLE_REF_01" }`.
+3. Generate ALL missing `CHAR_01..N`, `LOC_01..N`, and key `PROP_01..N` masters **IN PARALLEL in ONE `flow_generate_image { items: [...] }` call (~25s total)** referencing `STYLE_REF_01`:
+   - **CRITICAL SINGLE-FRAME PORTRAIT LAW**: Every `CHAR_XX` master MUST be a **SINGLE clean full-bleed 3/4 medium-close hero portrait** showing clear face, hair, age, and exact wardrobe (`"STRICTLY single continuous portrait frame — NEVER 4-panel turnaround collage, NEVER split screen"`). Never generate multi-panel turnaround sheets — they leak grid seams into downstream scenes!
+   - Every `LOC_XX` master is an empty establishing plate (`NO people`).
+   - Every recurring hero object/animal/plant (`PROP_01`, e.g., terracotta matka, golden seed, antique watch) gets its own clean reference master if it appears in `>= 3` scenes.
+4. Visually inspect every master (`read_file`), rename each in Flow (`flow_rename_media { media_id, title }`), save copies under `media/characters/` & `media/environments/`, and write ALL real `media_id`s into **`plans/flow_references.json`**.
 
-- `STYLE_REF_01`: medium, outlines, shading, texture, depth, detail density, framing language, lighting treatment, and reference-derived palette with color roles. Distinguish sampled hex values from visual estimates.
-- `CHAR_XX`: stable facial structure, skin tone, hair, proportions, age cues, costume colors, fabric, accessories, distinctive marks, and original/master image IDs. Preserve visible specifics instead of saying only "same person."
-- `LOC_XX`: geography, architecture, layout, landmarks, recurring background objects, lighting direction, and master plates.
-- `PROP_XX`: recurring objects, animals, or plants, their silhouette, dimensions relative to subjects, colors, markings, materials, and master images. Give narratively important seeds or objects their own identity.
-- Scene-state ledger: time/place, subject positions, clothing condition, held objects, growth/aging/injuries, weather, and every motivated change. Track what happened before the current scene and what must remain true afterward.
+### Lock 2 — Wave-1 Pilot Anchor Gate (3–4 Representative Shots First)
+1. Before generating the whole film, generate **Wave 1 (3–4 representative shots)**:
+   - Beat 1 (opening establishing world shot)
+   - First close/medium shot of `CHAR_01`
+   - Primary secondary location or `CHAR_02` / `PROP_01` shot
+2. **Visually inspect ALL Wave-1 images (`read_file`)** side-by-side against `STYLE_REF_01` and `CHAR_01`:
+   - Verify exact face, hair, age, wardrobe colors, art medium/photo lens, and color temperature match 100%.
+   - If any Wave-1 shot drifts, fix its prompt/references immediately BEFORE spending time on Wave 2!
+3. Promote the cleanest, sharpest verified Wave-1 hero shot (showing `CHAR_01` in-world) as **`ANCHOR_SCENE_01`** (`flow_rename_media { media_id, title: "ANCHOR_SCENE_01" }`) and record its ID in `plans/flow_references.json`!
 
-Create missing master sheets/plates with the selected image model, anchored to the supplied reference. Review these before using them. Reuse source masters, not only the immediately previous generated image, so drift does not accumulate. Attach style plus the relevant masters and, when useful, the preceding accepted scene. Maintain those attachments on regeneration, retries, chapter changes, and mode switches. Resolve reference limits using a verified consolidated sheet or a smaller generation group; never silently drop a required identity.
+### Lock 3 — Wave-2 Full Parallel Generation with `ANCHOR_SCENE_01` Reinjection
+- Generate ALL remaining scenes in fast parallel batches (`flow_generate_image { items: [...] }` up to 24/call in Standard Mode, or `deepx_generate` `<= 12`/part in Agent Mode):
+  - **Mandatory Per-Scene Reference Stack**: Attach **`[STYLE_REF_01, ...visible CHAR_XX, visible LOC_XX, ANCHOR_SCENE_01]`** (plus visible `PROP_XX`, up to 6 refs in Nano Banana 3). Never attach an unrelated character face to an object/landscape-only scene, and NEVER drop `STYLE_REF_01` or `ANCHOR_SCENE_01`!
+  - **Frozen Single-Moment Still Prompt Contract**: Every still prompt describes **ONE frozen photographic/illustrated frame** (NOT a 0s->end multi-step video sequence!), front-loading:
+    1. Exact zero-padded beat tag (`#004_scene_004`) + visible frozen moment, expression, gesture, and prop state (`state_in -> visible moment`),
+    2. Compact repeated character identity & exact wardrobe anchor (`@CHAR_01 (exact face, white-grey mustache, faded off-white kurta, checkered gamcha...)`),
+    3. Location & lighting continuity (`Setting @LOC_01... Match lighting, lens, and color palette of @STYLE_REF_01 and @ANCHOR_SCENE_01`),
+    4. Exact lens, shot size, depth layers, and uncluttered caption-safe lower third,
+    5. Style-appropriate negative guard (`STRICTLY NO text, NO watermarks, NEVER split screen, NEVER multi-panel collage` + anti-photorealism for 2D OR anti-cartoon/CGI for photorealistic styles!).
 
-## 4. Script to scene mapping
+### Lock 4 — Quantitative Consistency Proof Audit (`verify-media` + Surgical Fix)
+1. Stage all accepted stills into `media/clips/001_scene_001.png` (or `.jpg` — both `.png` and `.jpg` are natively supported!).
+2. Run **`python3 engine.py verify-media --project "<project_dir>"`**:
+   - Verifies zero missing, corrupt (`<2KB`), or accidentally duplicated files.
+   - Generates a **native-aspect (`9:16` vertical OR `16:9` widescreen — zero cropped faces!)** **`plans/consistency_contact_sheet.jpg`** showing Row 1 Masters directly above every beat with `OK 94%` / `DRIFT 58%` badges.
+   - Writes **`plans/consistency_report.json`** with quantitative Palette/Luminance Coherence Score (`0–100%`) and automatic **Split-Grid Collage Leak Detector**.
+3. **Visually inspect `plans/consistency_contact_sheet.jpg` (`read_file`)** comparing Row 1 Masters against Beat 1, mid-story beats, and the final beat.
+4. **Surgical Regeneration ONLY**: Regenerate ONLY beats that failed visual inspection or were flagged (`coherence < 62%` or `split_panel_collage_suspect`) using the exact same source masters (`STYLE_REF_01`, `CHAR_XX`, `LOC_XX`, `ANCHOR_SCENE_01`) with a targeted fix note. Stop after 2–3 retries on any stubborn beat and report transparently.
 
-Write `plans/image_storyboard.md` with one stable, zero-padded scene ID per beat and the exact narration in order. Derive the scene count from meaning, pacing, requested duration, and actual audio, rather than fixing every scene to four seconds. Split a line only when the visual idea changes. Do not omit, duplicate, or reorder narration to fit an arbitrary shot count.
+---
 
-For every scene specify:
+## 4. End-to-End Video Assembly (Android Phone & Desktop), 18-Gate QA & Fast Render
 
-1. Exact voiceover line and known start/end time; label estimates clearly.
-2. A concrete one-sentence explanation of what the image communicates and why it matches this line.
-3. The visible subject, event, gesture, expression, and story state. Use a justified visual metaphor for abstract ideas, not unrelated decorative artwork.
-4. Character/location/prop IDs, relevant master image IDs, palette roles, and continuity entering/leaving the scene.
-5. Framing, camera height/angle, perspective, foreground/midground/background, focal hierarchy, depth treatment, lighting, and caption-safe space appropriate to the requested aspect ratio.
-6. A meaningful link to neighboring scenes: a matched object, gaze direction, location, cause/effect, contrast, or time change. Vary close-ups, wide views, inserts, and cutaways while keeping the same visual world.
+Once `verify-media` passes and `consistency_contact_sheet.jpg` is visually approved, assemble the broadcast master directly with DeepDoc's native `image_only` engine (NO manual brittle ffmpeg glue scripts!). DeepDoc automatically detects Android phones (`python3 engine.py doctor`), loads its **14 bundled flat studio fonts** (`Baloo 2`, `Noto Sans Devanagari`, `Montserrat`, `Manrope`, `Kalam`, `Playfair Display`, `Lora`, `Space Mono`) + **bundled BGM/SFX kit**, and engages the **Android Anti-LMK Shield** (`2` parallel workers, `1.55x` oversample, `h264_mediacodec` / ARM64 NEON `veryfast`) for zero-crash, pixel-identical 1080p quality on phones AND Macs:
 
-For a seed story, identity continuity includes the seed's shape/markings as it falls, lands, gets wet, and sprouts; the state changes because the script describes growth. Do not keep a seed visually unchanged when the narration says it has germinated. For scientific/factual cutaways, preserve explanatory accuracy and use a metaphor only when presented as such.
+```bash
+# 1. Script & Storyboard (image_only, 0.0 video_ratio, 3.0s clause-synced default or user's chosen gap)
+python3 engine.py script --project "<dir>" --script "<dir>/script.txt" \
+  --niche auto --style "<style>" --generation-pipeline image_only --scene-gap 3.0 \
+  --video-ratio 0.0 --language "<lang>" --aspect "<9:16|16:9>" --vo-words "<dir>/plans/vo_words.json"
 
-## 5. Detailed still-image prompt contract
+# 2. Author plans/visual_storyboard.json -> compile prompts & 2-Wave DeepX plan
+python3 engine.py prompts --project "<dir>" --storyboard "<dir>/plans/visual_storyboard.json"
+python3 engine.py deepx-plan --project "<dir>" --generation-mode "<standard|agent>"
 
-Write `plans/image_prompt_pack.md`. Each prompt describes one finished frame, not a 0-second-to-end video action. Include these fields with concrete scene-specific details, never unfilled placeholders:
+# 3. After Lock 1–3 image generation, run Lock 4 Consistency Proof Audit:
+python3 engine.py verify-media --project "<dir>"
 
-```text
-SCENE ID / OUTPUT FILE / ASPECT RATIO
-EXACT NARRATION / KNOWN TIMING OR ESTIMATE
-VO-TO-VISUAL REASON
-ACTUAL ATTACHED REFERENCES AND THEIR ROLES
-IDENTITY LOCK: visible defining character/prop features and exact costume colors
-LOCATION AND STATE LOCK: geography, layout, time, previous event, current changes
-SINGLE VISIBLE MOMENT: subject, action captured, expression, interaction, physical detail
-COMPOSITION: shot size, perspective, focal hierarchy, foreground/midground/background
-STYLE AND PALETTE: reference-derived medium, outline, shading, texture, color roles
-LIGHT: direction, softness, contrast, temperature, continuity with adjacent scenes
-FINISHING SPACE: crop allowance and caption-safe region
-AVOID: concrete likely identity/style/anatomy/state errors; no unwanted text/UI/logos
-CONTINUITY HANDOFF: what the next scene inherits
+# 4. Build Master Timeline (sub-pixel Smooth V-Zoom, mixed xfade, restrained overlays, warm gold captions, -14 LUFS BGM/SFX)
+python3 engine.py timeline --project "<dir>" --preset 1080p \
+  --caption-style cinema_clean --cutout-anim slide_fade_up --transition-mode mixed
+python3 engine.py preview --project "<dir>"
+
+# 5. Run Style-Aware 18-Gate Strict QA (supports image_only + photorealistic + 2D -> 18/18 PASS!)
+python3 engine.py qa --project "<dir>" --strict
+
+# 6. Hardware-Accelerated Parallel 30fps Render (VideoToolbox on macOS / fast multi-worker x264)
+python3 engine.py render --project "<dir>" --backend ffmpeg
 ```
 
-Repeat essential identity/style details and actual reference attachments in each tool request. Do not rely on an image service remembering earlier prompts or a text nickname. Avoid contradictory style language, generic adjectives, filler alternate angles, and excessive tiny detail that obscures the narration's central idea. Use an explicit frozen action such as "a single amber seed suspended below an open hand" rather than requesting falling, landing, and germinating inside one still.
-
-Keep the script and voiceover in the chosen language. Write generation instructions in the selected image tool's effective prompt language, ordinarily English, without baking the narration into the artwork. Captions are separate editorial text unless requested. Request no app interface, borrowed watermark, or accidental lettering.
-
-## 6. Generate, inspect, correct
-
-Generate a small first batch containing representative close/wide shots and recurring identities, inspect it against the original references, and correct drift before continuing. This is an agent QA step, not a mandatory extra user approval. Save scene IDs, prompt revisions, dependencies, attachments, generated media IDs, accepted local paths, and status in the `scenes` collection of `project_state.json`. Do not maintain a second writable `plans/scene_manifest.json`; migrate an existing manifest once, preserving its records.
-
-Inspect every scene and batch contact sheet for narration match, identity, palette, art treatment, lighting continuity, location/prop geometry, anatomy, unintended text, and state progression. Re-anchor chapters to the original masters. Compare the final scene to the opening and a full-sequence contact sheet. Regenerate only failed scenes with a focused correction and the same source masters. After three unsuccessful corrections to the same scene, record the unresolved defect, stop retrying that scene, and report the precise limitation; never call it accepted or silently replace the model.
-
-Reference locking and inspection improve consistency; they do not guarantee perfect outputs. Do not claim a visual review happened unless the images were actually inspected.
-
-## 7. Assemble and verify the requested deliverable
-
-For an image pack, deliver accepted ordered images, the narration/scene mapping, and prompt/reference manifests. Do not add an audio-generation intake to a request for images only. For a finished video, use actual narration timing to build a continuous timeline, add separate captions in the chosen language, and apply restrained still-image motion that does not crop out the subject or imply generated full-body animation. Keep narration intelligible over music and effects. Honor the user's chosen recording or voice source; offer setup only if the selected voice path is unavailable.
-
-Verify output dimensions/aspect ratio, readable captions and safe margins, ordered scene coverage with no narration gaps or accidental repeats, actual duration and audio synchronization, and absence of missing assets/black frames. State what was actually generated, inspected, and exported, and identify estimated timing or unresolved defects. These are workflow review criteria; do not claim the existing DeepDoc QA script automatically enforces them.
+Verify final `output/final_master.mp4` via `ffprobe`, `ebur128` (`-14 LUFS`), `blackdetect`, and a visual beat-grid inspection (`read_file`), and report the exact Consistency Coherence Score (`plans/consistency_report.json`) alongside the rendered video!

@@ -100,12 +100,12 @@ Before rendering, `engine.py qa` runs **18 strict gates**, including **G17** and
 5. Contrast-driven density variety (`>= 2` of `HIGH`/`MEDIUM`/`LOW` on 6+ beat videos) + `>= 1` Signature Visual Effect shot.
 6. `plans/director_prompt_blueprint.md` present with all 4 mandatory sections.
 
-### G18 — Unified Color Palette Lock & Zero Forgotten References Gate
-1. **ONE Locked 5-Hex Color Palette Bible (`color_palette_bible`)**: Every project locks a single niche palette (`shadow_hex`, `midtone_hex`, `surface_hex`, `key_highlight_hex`, `single_accent_hex`, `temperature_lock`) injected verbatim into Pass-1A `STYLE_REF_01`, Pass-1B `CHAR_XX` & `LOC_XX`, Pass-2 Keyframes, Pass-3 Videos, Pass-4 Thumbnails, and uniform FFmpeg color harmonization (`build_style_grade_filter`). Two shots NEVER look like different color worlds.
-2. **`@STYLE_REF_01` ALWAYS Locked (100% of Beats)**: `STYLE_REF_01` is ALWAYS index 0 in `scene_refs` alongside `CHAR_XX` and `LOC_XX` (up to 4 chips) — NEVER dropped on character+location beats.
-3. **Zero Forgotten Character or Scene References**: Every beat's `character_refs` (`@CHAR_XX`) and non-map `location_id` (`@LOC_XX`) MUST appear in `scene_refs`, `final_prompt`, AND `keyframe_prompt`.
-4. **Hard Reference Enforcement in Google Flow (`strict_reference_lock: true`)**:
-   - Pass-1A/1B references are automatically renamed and registered in Flow's library (`flow_register_reference`).
-   - Standard Mode NEVER scrapes duplicate raw `@CHAR_XX` handles on top of already-resolved Flow `media_id`s.
-   - Agent Mode clears stale chips from prior scenes, verifies **ALL** required chips attached (3 retries), and ABORTS loudly (`REFERENCE_RESOLVE_FAILED` / `REFERENCES_NOT_ATTACHED`) instead of silently generating unreferenced beats.
-   - Standard-to-Agent `auto_fallback` groups redo beats by identical reference signature and preserves `references` + `strict_reference_lock: true`.
+### G18 — Unified Color Palette Lock, Single-Frame Portraits & Zero Forgotten References Gate
+1. **ONE Locked Color Palette Bible (`color_palette_bible`)**: Every project locks a single palette derived from user references (`--custom-palette` / `plans/reference_analysis.md`) OR the matched niche bible (`shadow_hex`, `midtone_hex`, `surface_hex`, `key_highlight_hex`, `single_accent_hex`) injected verbatim into Pass-1A `STYLE_REF_01`, Pass-1B `CHAR_XX` & `LOC_XX`, Pass-2 Images/Keyframes, Pass-3 Videos, Pass-4 Thumbnails, and uniform FFmpeg color harmonization (`build_style_grade_filter`).
+2. **Single-Frame Hero Character Portraits (NO Split-Panel Turnaround Grids!)**: Every `CHAR_XX` master is generated as ONE clean full-bleed 3/4 medium-close portrait so Flow never leaks 4-panel collage grids into scenes or videos.
+3. **`@STYLE_REF_01` ALWAYS Locked (100% of Beats) + `ANCHOR_SCENE_01` Reinjection**: `STYLE_REF_01` is ALWAYS index 0 in `scene_refs` alongside `CHAR_XX` and `LOC_XX`. After Wave-1 Pilot inspection, Wave 2 also attaches verified `ANCHOR_SCENE_01` so color temperature, lens, and facial identity stay 100% locked across BOTH Image-Only and Image+Video pipelines!
+4. **Schema-Exact Reference Attachment in Google Flow**:
+   - Pass-1A/1B references are renamed via `flow_rename_media { media_id, title }` and saved to `plans/flow_references.json`.
+   - Standard Mode uses parallel `flow_generate_image { items }` (with per-item `references: [media_ids...]`) and parallel `flow_generate_video { items }` (with per-item `start_frame` ONLY — never combined with `references`).
+   - Agent Mode syncs `flow_agent_set_instructions` + `flow_agent_configure` ONCE, then passes real `hero_references` + `references` + `character_names` (NEVER illegal keys like `strict_reference_lock` or `auto_fallback_model`!).
+   - Style Purity Parity (**G15**): 2D styles guard against photorealism drift; `photoreal_cinematic` / `photoreal_commercial` / photorealistic reference styles guard against 2D cartoon, plastic 3D CGI, and split-panel collage drift!
