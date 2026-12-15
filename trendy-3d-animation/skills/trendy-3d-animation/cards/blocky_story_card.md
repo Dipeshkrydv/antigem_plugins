@@ -1,7 +1,7 @@
 ---
 name: Blocky 3D Storytime
 description: 3D style card for Blocky 3D Storytime (blocky_story).
-version: 2.0.0
+version: 1.2.0
 ---
 
 # Blocky 3D Storytime (`blocky_story`)

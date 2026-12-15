@@ -4,7 +4,7 @@
 // + Still-to-Film depthshot.js + Reference Video Watcher (`studio.py watch`) + AI Image/Flow Router + 13-Gate Critique QA.
 
 const PLUGIN_ID = 'trendy-3d-animation';
-const PLUGIN_VERSION = '1.1.0';
+const PLUGIN_VERSION = '1.2.0';
 
 const SETS = [
   'pirate_ship', 'bridge_town', 'memory_alley',

@@ -1,7 +1,7 @@
 ---
 name: 3D Puppet, Felt & Clay Studio
 description: 3D style card for 3D Puppet, Felt & Clay Studio (puppet_3d).
-version: 2.0.0
+version: 1.2.0
 ---
 
 # 3D Puppet, Felt & Clay Studio (`puppet_3d`)

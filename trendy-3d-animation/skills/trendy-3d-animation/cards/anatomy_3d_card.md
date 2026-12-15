@@ -1,7 +1,7 @@
 ---
 name: 3D Body & Medical Anatomy
 description: 3D style card for 3D Body & Medical Anatomy (anatomy_3d).
-version: 2.0.0
+version: 1.2.0
 ---
 
 # 3D Body & Medical Anatomy (`anatomy_3d`)

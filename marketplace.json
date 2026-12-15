@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.1.0), 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v3.1.0), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
+  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.2.0), 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v3.1.0), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -207,10 +207,10 @@
       "name": "trendy-3d-animation",
       "source": "./trendy-3d-animation",
       "displayName": "Trendy 3D Animation",
-      "description": "Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. Directs viral story-driven shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
-      "version": "1.1.0",
+      "description": "Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. Directs viral story-driven shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+      "version": "1.2.0",
       "logo": "icon.png",
-      "icon": "icon.png",
+      "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"
       },

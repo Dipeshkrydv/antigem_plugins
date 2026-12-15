@@ -165,7 +165,10 @@ def _write_styles_doc():
     print(f"✓ wrote {path}")
 
     cards = {name: f"{name}_card.md" for name in s3d.OFFICIAL}
-    os.makedirs(os.path.join(ROOT, "skills"), exist_ok=True)
+    detail_dir = os.path.join(ROOT, "skills", "trendy-3d-animation")
+    cards_dir = os.path.join(detail_dir, "cards")
+    os.makedirs(cards_dir, exist_ok=True)
+    shutil.copy2(path, os.path.join(detail_dir, "STYLES.md"))
     for name, fn in cards.items():
         spec, st = s3d.SPECS[name], s3d.STYLES[name]
         pal = ", ".join(f"{r} `{v['hex']}`" for r, v in spec["PALETTE"].items() if isinstance(v, dict))
@@ -174,7 +177,7 @@ def _write_styles_doc():
             "---",
             f"name: {spec['LABEL']}",
             f"description: 3D style card for {spec['LABEL']} ({name}).",
-            "version: 2.0.0",
+            "version: 1.2.0",
             "---",
             "",
             f"# {spec['LABEL']} (`{name}`)",
@@ -185,9 +188,9 @@ def _write_styles_doc():
             f"- **Recipes:** {recs}",
             f"- **Avoid:** {', '.join(spec['MOTION'].get('never', []))}",
         ]
-        with open(os.path.join(ROOT, "skills", fn), "w", encoding="utf-8") as f:
+        with open(os.path.join(cards_dir, fn), "w", encoding="utf-8") as f:
             f.write("\n".join(body) + "\n")
-    print(f"✓ regenerated {len(cards)} style cards in skills/")
+    print(f"✓ regenerated {len(cards)} style cards in skills/trendy-3d-animation/cards/")
 
 
 def cmd_recipes(args):

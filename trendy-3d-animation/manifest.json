@@ -4,10 +4,10 @@
     "service_worker": "worker.js",
     "type": "module"
   },
-  "description": "Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. Directs viral story-driven shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "description": "Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. Directs viral story-driven shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
   "entrypoint": "studio.py",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "icons": {
     "128": "icon.png",
     "16": "icon.png",
@@ -229,6 +229,6 @@
     "antigemFiles"
   ],
   "skills": "skills",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "worker": "worker.js"
 }

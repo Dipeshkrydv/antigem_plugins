@@ -1,4 +1,4 @@
-# Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency Android & Desktop AntiGem Plugin)
+# Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android & Desktop AntiGem Plugin)
 
 A complete, universal **2.5D/3D Cinema Director Studio** built for **1,000,000+ creators across Android Phones (Termux / AntiGem Mobile), Windows, macOS, and Linux** — with **ZERO `numpy`, ZERO Chrome, ZERO Node.js, ZERO `npm install`, ZERO API keys required**, and **ZERO flat box style**. Automatically scales from **Tier 1 Desktop GPU WebGL2 + `WorldInkPass`** down to **Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM)** + a **5-Tier Offline-Safe Voiceover Waterfall**.
 

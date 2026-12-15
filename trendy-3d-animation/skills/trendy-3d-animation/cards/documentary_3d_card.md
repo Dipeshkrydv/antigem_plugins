@@ -1,7 +1,7 @@
 ---
 name: 3D Documentary, Maps & Engineering
 description: 3D style card for 3D Documentary, Maps & Engineering (documentary_3d).
-version: 2.0.0
+version: 1.2.0
 ---
 
 # 3D Documentary, Maps & Engineering (`documentary_3d`)

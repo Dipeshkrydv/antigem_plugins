@@ -1,7 +1,7 @@
 ---
 name: Hand-Inked 2.5D/3D Animated Story Short
 description: 3D style card for Hand-Inked 2.5D/3D Animated Story Short (toon_short_3d).
-version: 2.0.0
+version: 1.2.0
 ---
 
 # Hand-Inked 2.5D/3D Animated Story Short (`toon_short_3d`)

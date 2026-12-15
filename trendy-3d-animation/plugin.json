@@ -1,8 +1,8 @@
 {
   "name": "trendy-3d-animation",
   "displayName": "Trendy 3D Animation",
-  "version": "1.1.0",
-  "description": "Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d`), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ .glb), 9 In-World Action FX, Still-to-Film depthshot.js, `studio.py watch`, 4-Engine Router & 13-Gate Critique QA.",
+  "version": "1.2.0",
+  "description": "Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d`), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ .glb), 9 In-World Action FX, Still-to-Film depthshot.js, `studio.py watch`, 4-Engine Router & 13-Gate Critique QA.",
   "logo": "icon.png",
   "icon": "icon.png",
   "author": {
