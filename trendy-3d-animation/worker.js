@@ -4,7 +4,7 @@
 // + Still-to-Film depthshot.js + Reference Video Watcher (`studio.py watch`) + AI Image/Flow Router + 13-Gate Critique QA.
 
 const PLUGIN_ID = 'trendy-3d-animation';
-const PLUGIN_VERSION = '1.2.0';
+const PLUGIN_VERSION = '1.3.0';
 
 const SETS = [
   'pirate_ship', 'bridge_town', 'memory_alley',
@@ -380,6 +380,12 @@ async function execute(tool, args = {}) {
       ],
       mobile_support: {
         termux_android: true,
+        eco_friendly_mode: true,
+        peak_ram_eco_mb: 55,
+        hw_mediacodec_probe: true,
+        battery_thermal_pacing: true,
+        auto_scratch_cleanup: true,
+        clean_command: 'python3 studio.py clean --project <dir>',
         zero_dependency_mode: true,
         zero_numpy_required: true,
         zero_chrome_fallback: true,
@@ -387,7 +393,7 @@ async function execute(tool, args = {}) {
         anti_lmk_pipe_mode: true,
         software_3d_cinema_engine: true,
         doctor_command: 'python3 studio.py doctor',
-        render_presets: ['draft (540p phone software 3D)', 'turbo (540p fast)', 'fast (720p HD)', '1080p (full HD master)']
+        render_presets: ['eco (480p 24fps <55MB RAM cool-SoC Android default)', 'draft (540p phone software 3D)', 'turbo (540p fast)', 'fast (720p HD)', '1080p (full HD master)']
       }
     };
   }
@@ -478,7 +484,7 @@ async function execute(tool, args = {}) {
 
   if (tool === 'trendy3d_render_command') {
     const projectDir = String(args.project_dir || 'projects/my_trendy_3d_short').trim();
-    const preset = args.preset || (args.mobile ? 'fast' : '1080p');
+    const preset = args.preset || (args.mobile ? 'eco' : '1080p');
     const previewOnly = Boolean(args.preview_only);
     const mobileFlags = args.mobile ? ' --workers 1 --renderer auto' : '';
 
@@ -492,11 +498,13 @@ async function execute(tool, args = {}) {
         check_and_events: `python3 studio.py check --project "${projectDir}"`,
         preview_sheet: `python3 studio.py preview --project "${projectDir}" --every 1.0 --cols 5`,
         critique_qa: `python3 studio.py critique --project "${projectDir}" --fix --strict`,
-        mix_audio: `python3 studio.py mix --project "${projectDir}"`,
+        mix_audio: `python3 studio.py mix --project "${projectDir}"${args.mobile || preset === 'eco' ? ' --eco' : ''}`,
+        render_eco: `python3 studio.py render --project "${projectDir}" --eco`,
         render_draft: `python3 studio.py render --project "${projectDir}" --draft --renderer software`,
         render_turbo: `python3 studio.py render --project "${projectDir}" --turbo${mobileFlags}`,
         render_fast: `python3 studio.py render --project "${projectDir}" --fast${mobileFlags}`,
-        render_1080p: `python3 studio.py render --project "${projectDir}" --1080p`
+        render_1080p: `python3 studio.py render --project "${projectDir}" --1080p`,
+        clean_scratch: `python3 studio.py clean --project "${projectDir}"`
       },
       recommended: previewOnly
         ? `python3 studio.py preview --project "${projectDir}" --every 1.0 --cols 5`

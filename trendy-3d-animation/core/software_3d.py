@@ -17,13 +17,14 @@ WITHOUT Node.js, and WITHOUT numpy — parsing the exact same `story.json` + `bu
   - Full `check`, `preview` (`build/preview/sheet.jpg`), and direct RGB24 -> FFmpeg pipe `render`!
 """
 import argparse
+import gc
 import json
 import math
 import os
-import platform
 import re
 import subprocess
 import sys
+import time
 
 CORE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(CORE)
@@ -31,7 +32,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from core import align
-from core.mobile_config import get_ffmpeg_threads, resolve_font_path
+from core.mobile_config import apply_eco_nice, get_video_encoder_args, is_mobile, resolve_font_path
 
 INK = (26, 18, 34)
 
@@ -117,14 +118,30 @@ PRESET_COLORS = {
 }
 
 
-def _has_videotoolbox():
-    if platform.system() != "Darwin":
-        return False
-    try:
-        out = subprocess.check_output(["ffmpeg", "-hide_banner", "-encoders"], stderr=subprocess.DEVNULL, text=True)
-        return "h264_videotoolbox" in out
-    except Exception:
-        return False
+class _LazyBgCache:
+    """On-demand 2-slot LRU background cache (<55 MB peak RAM on 2-4 GB Android phones!)."""
+
+    def __init__(self, width, height, theme, max_items=2):
+        self.width = width
+        self.height = height
+        self.theme = theme
+        self.max_items = max(1, int(max_items))
+        self._items = {}
+        self._order = []
+
+    def get(self, mood, fallback="day"):
+        key = mood if mood in MOOD_BG else fallback
+        if key in self._items:
+            return self._items[key]
+        mvals = MOOD_BG.get(key, MOOD_BG["day"])
+        c_top, c_hor, c_gnd = self.theme["bg_override"] if (self.theme["bg_override"] and key in ("day", "studio_dark")) else mvals
+        im = _make_grad_bg(self.width, self.height, c_top, c_hor, c_gnd)
+        self._items[key] = im
+        self._order.append(key)
+        while len(self._order) > self.max_items:
+            old = self._order.pop(0)
+            self._items.pop(old, None)
+        return im
 
 
 def _hex_to_rgb(hx, fallback=(225, 38, 44)):
@@ -838,7 +855,7 @@ def _render_frame_pil(story, tl, t, width, height, fps, bg_cache, f_cap, f_sign,
     lt = max(0.0, t - sh["start"])
     u = min(1.0, max(0.0, lt / max(0.1, sh["end"] - sh["start"])))
     mood = sh.get("mood", "toon_day" if story.get("studio_style") == "toon_short_3d" else "day")
-    img = bg_cache.get(mood, bg_cache["day"]).copy()
+    img = bg_cache.get(mood, "day").copy()
     draw = ImageDraw.Draw(img, "RGBA")
 
     focal = height * (0.82 if height > width else 0.96)
@@ -929,10 +946,7 @@ def _prepare_renderer_context(story, width, height):
     font_path = resolve_font_path("InterDisplay") or resolve_font_path("Anton") or resolve_font_path("Roboto") or resolve_font_path("Bold")
     f_cap = ImageFont.truetype(font_path, max(18, int(height * (0.048 if height > width else 0.056)))) if font_path else ImageFont.load_default()
     f_sign = ImageFont.truetype(font_path, max(12, int(height * (0.026 if height > width else 0.032)))) if font_path else ImageFont.load_default()
-    bg_cache = {}
-    for mname, mvals in MOOD_BG.items():
-        c_top, c_hor, c_gnd = theme["bg_override"] if (theme["bg_override"] and mname in ("day", "studio_dark")) else mvals
-        bg_cache[mname] = _make_grad_bg(width, height, c_top, c_hor, c_gnd)
+    bg_cache = _LazyBgCache(width, height, theme, max_items=2)
     return theme, hl_rgb, cap_rgb, lb_ratio, f_cap, f_sign, bg_cache
 
 
@@ -971,10 +985,12 @@ def render_software_preview(proj, every=1.0, cols=5):
     return out
 
 
-def render_software_mp4(proj, width=540, height=960, fps=24, out_path=None):
+def render_software_mp4(proj, width=540, height=960, fps=24, out_path=None, eco=False):
+    if eco:
+        apply_eco_nice(10)
     story = align.load_story(proj)
     _, tl = write_check_files(proj)
-    fps = int(fps or tl["fps"])
+    fps = int(fps or (24 if eco else tl["fps"]))
     frames_n = max(1, int(round(tl["duration"] * fps)))
     theme, hl_rgb, cap_rgb, lb_ratio, f_cap, f_sign, bg_cache = _prepare_renderer_context(story, width, height)
 
@@ -983,35 +999,42 @@ def render_software_mp4(proj, width=540, height=960, fps=24, out_path=None):
     os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
     os.makedirs(os.path.join(proj, "build"), exist_ok=True)
     with open(os.path.join(proj, "build", "render.json"), "w", encoding="utf-8") as rf:
-        json.dump({"fps": fps, "frames": frames_n, "duration": tl["duration"], "width": width, "height": height}, rf)
+        json.dump({"fps": fps, "frames": frames_n, "duration": tl["duration"], "width": width, "height": height, "eco": bool(eco)}, rf)
 
     mix_wav = os.path.join(proj, "build", "mix.wav")
     has_audio = os.path.exists(mix_wav)
-    use_vt = _has_videotoolbox()
-    vcodec_args = (
-        ["-c:v", "h264_videotoolbox", "-b:v", "6500k", "-pix_fmt", "yuv420p"]
-        if use_vt
-        else ["-threads", get_ffmpeg_threads(), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
-    )
+    vcodec_args = get_video_encoder_args(width, height, eco=eco)
+    aac_br = "128k" if eco else "192k"
     cmd = [
         "ffmpeg", "-v", "error", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
         *(["-i", mix_wav] if has_audio else []),
         *vcodec_args, "-movflags", "+faststart",
-        *(["-c:a", "aac", "-b:a", "192k", "-shortest"] if has_audio else []),
+        *(["-c:a", "aac", "-b:a", aac_br, "-shortest"] if has_audio else []),
         out_mp4,
     ]
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    mobile_yield = bool(eco and is_mobile())
+    prev_si = -1
     for fi in range(frames_n):
-        fr = _render_frame_pil(story, tl, fi / fps, width, height, fps, bg_cache, f_cap, f_sign, theme, hl_rgb, cap_rgb, lb_ratio)
+        ts = fi / fps
+        fr = _render_frame_pil(story, tl, ts, width, height, fps, bg_cache, f_cap, f_sign, theme, hl_rgb, cap_rgb, lb_ratio)
         ff.stdin.write(fr.tobytes())
+        if eco:
+            cur_si = next((s["si"] for s in tl["shots"] if ts < s["end"]), prev_si)
+            if cur_si != prev_si:
+                prev_si = cur_si
+                gc.collect()
+            if mobile_yield and fi > 0 and fi % 15 == 0:
+                time.sleep(0.012)
 
     ff.stdin.close()
     rc = ff.wait()
     if rc:
         raise RuntimeError(f"ffmpeg exited with code {rc}")
-    print(f"✓ video (software 3D cinema pipe): {out_mp4} ({width}x{height} @ {fps}fps, {tl['duration']:.2f}s)")
+    mode_lbl = "eco software 3D pipe" if eco else "software 3D cinema pipe"
+    print(f"✓ video ({mode_lbl}): {out_mp4} ({width}x{height} @ {fps}fps, {tl['duration']:.2f}s)")
     return out_mp4
 
 
@@ -1025,6 +1048,7 @@ def main():
     ap.add_argument("--every", type=float, default=1.0)
     ap.add_argument("--cols", type=int, default=5)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--eco", action="store_true", help="Battery/thermal/ultra-low-RAM eco render mode")
     a = ap.parse_args()
     proj = os.path.abspath(a.project)
     if a.cmd == "check":
@@ -1032,7 +1056,7 @@ def main():
     elif a.cmd == "preview":
         render_software_preview(proj, every=a.every, cols=a.cols)
     else:
-        render_software_mp4(proj, width=a.width, height=a.height, fps=a.fps, out_path=a.out)
+        render_software_mp4(proj, width=a.width, height=a.height, fps=a.fps, out_path=a.out, eco=a.eco)
 
 
 if __name__ == "__main__":

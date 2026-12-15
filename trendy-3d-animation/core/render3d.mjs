@@ -182,7 +182,10 @@ class MiniWS {
     this.sock.on('close', () => this._emit('close', {}));
   }
   addEventListener(ev, fn) { (this._h[ev] ||= []).push(fn); }
-  _emit(ev, data) { for (const fn of this._h[ev] || []) fn(data); }
+  _emit(ev, data) {
+    if (typeof this['on' + ev] === 'function') this['on' + ev](data);
+    for (const fn of this._h[ev] || []) fn(data);
+  }
   _sendRaw(op, data) {
     const p = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
     const mask = crypto.randomBytes(4);
@@ -214,7 +217,7 @@ async function launch(chrome, gpu) {
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-background-networking', '--disable-component-update',
     '--no-default-browser-check', '--disable-sync', '--ignore-gpu-blocklist',
-    ...(mobile ? ['--renderer-process-limit=1', '--single-process', '--js-flags=--expose-gc --max-old-space-size=512'] : []),
+    ...(mobile || opt.eco ? ['--renderer-process-limit=1', '--single-process', '--disable-gpu-shader-disk-cache', '--js-flags=--expose-gc --max-old-space-size=320'] : []),
     'about:blank'
   ];
   if (!gpu) args.unshift('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
@@ -265,23 +268,38 @@ async function launch(chrome, gpu) {
   return { send, sessionId, evaluate, close };
 }
 
-let _hasVT = null;
-function hasVideoToolbox() {
-  if (_hasVT !== null) return _hasVT;
-  if (process.platform !== 'darwin') return (_hasVT = false);
+let _hwEnc = null;
+function probeHwEncoder() {
+  if (_hwEnc !== null) return _hwEnc;
+  if (opt.encoder === 'libx264' || opt.x264 || opt.crf || opt.preset) return (_hwEnc = 'libx264');
+  const cand = process.platform === 'darwin' ? ['h264_videotoolbox'] : (isMobile() ? ['h264_mediacodec'] : []);
+  if (!cand.length) return (_hwEnc = 'libx264');
   try {
     const out = execSync('ffmpeg -hide_banner -encoders', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-    _hasVT = /\bh264_videotoolbox\b/.test(out);
-  } catch { _hasVT = false; }
-  return _hasVT;
+    for (const enc of cand) {
+      if (!new RegExp(`\\b${enc}\\b`).test(out)) continue;
+      try {
+        execSync(`ffmpeg -v error -y -f lavfi -i color=c=black:s=256x256:d=0.05 -frames:v 1 -c:v ${enc} -pix_fmt yuv420p -f null -`, { stdio: 'ignore', timeout: 4000 });
+        return (_hwEnc = enc);
+      } catch {}
+    }
+  } catch {}
+  return (_hwEnc = 'libx264');
 }
 
 function videoEncoderArgs(w, h) {
-  const useVT = hasVideoToolbox() && !opt.crf && !opt.preset && opt.encoder !== 'libx264' && !opt.x264;
-  if (useVT) {
-    const side = Math.max(w || 720, h || 1280);
-    const br = side >= 1800 ? '12000k' : (side >= 1200 ? '8000k' : '5000k');
+  const enc = probeHwEncoder();
+  const side = Math.max(w || 720, h || 1280);
+  if (enc === 'h264_videotoolbox') {
+    const br = opt.eco ? '3200k' : (side >= 1800 ? '12000k' : (side >= 1200 ? '8000k' : '5000k'));
     return ['-c:v', 'h264_videotoolbox', '-b:v', br, '-pix_fmt', 'yuv420p'];
+  }
+  if (enc === 'h264_mediacodec') {
+    const br = opt.eco ? '2400k' : (side >= 1200 ? '4500k' : '3200k');
+    return ['-c:v', 'h264_mediacodec', '-b:v', br, '-pix_fmt', 'yuv420p'];
+  }
+  if (opt.eco) {
+    return ['-threads', '1', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-tune', 'fastdecode', '-pix_fmt', 'yuv420p'];
   }
   return [
     '-threads', isMobile() ? '2' : '4',
@@ -321,7 +339,8 @@ async function openEngine(chrome, port, q = '') {
 const shortSide = Math.min(STORY.width || 720, STORY.height || 1280);
 function quality(extra = {}) {
   const p = {};
-  if (opt.draft) Object.assign(p, { scale: 540 / shortSide, shadow: 'low', post: 0, blur: 0, q: 0.80, fps: 24 });
+  if (opt.eco) Object.assign(p, { scale: 480 / shortSide, shadow: 'low', post: 1, blur: 0, q: 0.78, fps: 24 });
+  else if (opt.draft) Object.assign(p, { scale: 540 / shortSide, shadow: 'low', post: 0, blur: 0, q: 0.80, fps: 24 });
   else if (opt.turbo || opt.preview) Object.assign(p, { scale: 540 / shortSide, shadow: 'low', post: 0, blur: 0, q: 0.85, fps: 30 });
   else if (opt['1080p'] || opt.full) Object.assign(p, { scale: 1080 / shortSide, shadow: 'high', post: 1, blur: 1, q: 0.92, fps: 30 });
   else Object.assign(p, { scale: 720 / shortSide, shadow: 'high', post: 1, blur: 0, q: 0.88, fps: 30 }); // --fast mobile HD default
@@ -394,8 +413,9 @@ try {
     const mix = path.join(BUILD, 'mix.wav');
     const hasAudio = fs.existsSync(mix) && !opt['no-audio'];
     const encArgs = videoEncoderArgs(info.renderWidth, info.renderHeight);
-    const maxW = isMobile() ? 1 : Math.min(3, Math.max(2, Math.floor((os.cpus()?.length || 4) / 3)));
+    const maxW = (isMobile() || opt.eco) ? 1 : Math.min(3, Math.max(2, Math.floor((os.cpus()?.length || 4) / 3)));
     const workers = opt.workers ? Math.max(1, Math.min(4, Number(opt.workers))) : (info.frames < 120 ? 1 : maxW);
+    const aacBitrate = opt.eco ? '128k' : '192k';
     const t0 = Date.now();
     let doneCount = 0;
 
@@ -405,7 +425,7 @@ try {
         ...(audioFile ? ['-i', audioFile] : []),
         ...encArgs,
         '-movflags', '+faststart',
-        ...(audioFile ? ['-c:a', 'aac', '-b:a', '192k', '-shortest'] : []),
+        ...(audioFile ? ['-c:a', 'aac', '-b:a', aacBitrate, '-shortest'] : []),
         segPath
       ];
       const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'inherit', 'inherit'] });

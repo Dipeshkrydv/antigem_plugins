@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""selftest.py: Full 9-Gate Universal Release Verification for Trendy 3D Animation v1.1.0.
+"""selftest.py: Full 9-Gate Universal Release Verification for Trendy 3D Animation v1.3.0 (Mobile Eco Edition).
 
-Verifies BOTH Desktop GPU WebGL2 (Three.js + WorldInkPass) AND Zero-Dependency Android Phone
-(IS_MOBILE=1, NO numpy, NO Chrome, NO API keys, offline voice -> preview -> mix -> MP4 -> 13-Gate Critique).
+Verifies BOTH Desktop GPU WebGL2 (Three.js + WorldInkPass) AND Mobile Eco-Friendly Zero-Dependency Android Phone
+(IS_MOBILE=1, TRENDY3D_ECO=1, NO numpy, NO Chrome, NO API keys, offline voice -> preview -> eco mix w/ auto-cleanup
+ -> eco software 3D MP4 -> 13-Gate Critique -> `studio.py clean` storage reclaim).
 """
 import argparse
 import os
@@ -23,7 +24,7 @@ from core import critique, mix, mobile_config, planner, router, software_3d, tre
 
 def run_selftest(quick=False):
     print("=" * 78)
-    print("  TRENDY 3D ANIMATION v1.1.0 -- UNIVERSAL 9-GATE RELEASE VERIFICATION")
+    print("  TRENDY 3D ANIMATION v1.3.0 -- MOBILE ECO 9-GATE RELEASE VERIFICATION")
     print("=" * 78)
 
     # 1. All 16 Official 3D/2.5D Style Specs Lint + HARD ZERO box_3d / box_studio Check!
@@ -41,12 +42,17 @@ def run_selftest(quick=False):
     trends.selfcheck()
     print("[2/9] ✓ Trend analyzer & 3D concept generator verified")
 
-    # 3. Mobile Safe Zones, Windows/Android Fonts & Chrome Detection
+    # 3. Mobile Safe Zones, Eco Profile, HW Encoder Probe & Chrome Detection
     sz = mobile_config.MobileSafeZone(1080, 1920, "9:16")
     assert sz.top == 160 and sz.bottom == 300 and sz.right == 130
+    ew, eh = mobile_config.get_dimensions("9:16", preset="eco")
+    assert ew == 480 and eh % 2 == 0, f"Eco dimensions must be even 480p, got {ew}x{eh}"
     assert mobile_config.get_safe_workers() >= 1
+    assert mobile_config.get_available_ram_mb() >= 256
+    assert mobile_config.get_eco_profile("eco") == "eco"
+    hw_enc = mobile_config.probe_hw_encoder()
     chrome = mobile_config.find_chrome()
-    print(f"[3/9] ✓ Mobile safe zones verified | Chrome: {chrome or 'none (phone software 3D active)'}")
+    print(f"[3/9] ✓ Mobile Eco config verified (480p={ew}x{eh}, encoder={hw_enc}, Chrome={chrome or 'software 3D'})")
 
     # 4. Unified 4-Engine Router Check
     backends = router.detect_backends()
@@ -78,33 +84,42 @@ def run_selftest(quick=False):
         assert os.path.exists(p_img) and os.path.exists(p_vid) and os.path.exists(p_hyb)
         print("[5/9] ✓ 11 core styles planned, linted, critiqued (>=88/100) + spaces-in-path + Router verified")
 
-        # 6. ANDROID PHONE ZERO-DEPENDENCY SIMULATION (IS_MOBILE=1 + NO NUMPY + NO CHROME + NO API KEY + OFFLINE VOICE!)
+        # 6. ANDROID PHONE ECO ZERO-DEPENDENCY SIMULATION (IS_MOBILE=1 + ECO + NO NUMPY + NO CHROME + NO API KEY!)
         phone_dir = os.path.join(space_dir, "toon_short_3d")
         env_phone = dict(os.environ)
         env_phone["IS_MOBILE"] = "1"
+        env_phone["TRENDY3D_ECO"] = "1"
         env_phone.pop("CARTESIA_API_KEY", None)
         code = (
-            "import sys; sys.modules['numpy'] = None; "
+            "import os, sys; sys.modules['numpy'] = None; "
             f"sys.path.insert(0, {ROOT!r}); "
             "from core import voice, software_3d, mix, critique; "
             f"p = {phone_dir!r}; "
             "voice.synth_project(p, provider='silent'); "
             "software_3d.write_check_files(p); "
             "sheet = software_3d.render_software_preview(p, every=1.0, cols=3); "
-            "mix.mix_project(p, music='action'); "
-            "mp4 = software_3d.render_software_mp4(p, width=360, height=640, fps=15); "
+            "mix.mix_project(p, music='action', eco=True); "
+            "assert not os.path.exists(os.path.join(p, 'build', 'mix_raw.wav')), 'mix_raw.wav was not auto-cleaned!'; "
+            "mp4 = software_3d.render_software_mp4(p, width=480, height=854, fps=24, eco=True); "
             "rep = critique.critique_project(p); "
-            "assert rep['passed'] and rep['score'] >= 88, f'Phone critique failed: {rep}'; "
-            "print(f'ANDROID_ZERO_DEP_OK score={rep[\"score\"]}/100 sheet={sheet} mp4={mp4}')"
+            "assert rep['passed'] and rep['score'] >= 88, f'Phone eco critique failed: {rep}'; "
+            "print(f'ANDROID_ECO_OK score={rep[\"score\"]}/100 sheet={sheet} mp4={mp4}')"
         )
         res_ph = subprocess.run([sys.executable, "-c", code], env=env_phone, capture_output=True, text=True)
-        assert res_ph.returncode == 0 and "ANDROID_ZERO_DEP_OK" in res_ph.stdout, f"Android zero-dep test failed:\n{res_ph.stdout}\n{res_ph.stderr}"
-        print(f"[6/9] ✓ Android Phone Zero-Dependency (IS_MOBILE=1, NO numpy, NO Chrome, NO API key) PASSED 13-Gate Critique!")
+        assert res_ph.returncode == 0 and "ANDROID_ECO_OK" in res_ph.stdout, f"Android eco zero-dep test failed:\n{res_ph.stdout}\n{res_ph.stderr}"
+        print("[6/9] ✓ Android Phone ECO Zero-Dep (IS_MOBILE=1, eco=True, NO numpy, mix_raw auto-cleaned) PASSED 13-Gate Critique!")
 
-        # 7. Doctor CLI self-check
+        # 7. Doctor & Clean CLI self-check
         res_doc = subprocess.run([sys.executable, os.path.join(ROOT, "studio.py"), "doctor"], capture_output=True, text=True)
-        assert res_doc.returncode == 0 and "Box Style 3D    : REMOVED" in res_doc.stdout, f"doctor failed: {res_doc.stdout}\n{res_doc.stderr}"
-        print("[7/9] ✓ `studio.py doctor` universal diagnostics verified")
+        assert res_doc.returncode == 0 and "Box Style 3D    : REMOVED" in res_doc.stdout and "Eco Profile" in res_doc.stdout and "Video Encoder" in res_doc.stdout, f"doctor failed: {res_doc.stdout}\n{res_doc.stderr}"
+        clean_dir = os.path.join(space_dir, "anatomy_3d")
+        os.makedirs(os.path.join(clean_dir, "build"), exist_ok=True)
+        os.makedirs(os.path.join(clean_dir, "out"), exist_ok=True)
+        open(os.path.join(clean_dir, "build", "dummy.wav"), "wb").write(b"\x00" * 65536)
+        open(os.path.join(clean_dir, "out", "demo.mp4"), "wb").write(b"\x00" * 1024)
+        res_cln = subprocess.run([sys.executable, os.path.join(ROOT, "studio.py"), "clean", "--project", clean_dir], capture_output=True, text=True)
+        assert res_cln.returncode == 0 and not os.path.exists(os.path.join(clean_dir, "build", "dummy.wav")), f"clean failed: {res_cln.stdout}\n{res_cln.stderr}"
+        print("[7/9] ✓ `studio.py doctor` (RAM/Battery/Eco/Encoder) & `studio.py clean` scratch reclaim verified")
 
         # 8. Desktop Three.js WebGL2 Chrome + WorldInkPass + Preview + Pipe Render
         gl_dir = os.path.join(space_dir, "anatomy_3d")
@@ -113,9 +128,9 @@ def run_selftest(quick=False):
             assert res.returncode == 0, f"check failed: {res.stderr}\n{res.stdout}"
             res_prev = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "preview", phone_dir, "--every", "1.0", "--cols", "3"], capture_output=True, text=True)
             assert res_prev.returncode == 0, f"preview failed: {res_prev.stderr}\n{res_prev.stdout}"
-            res_p = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", phone_dir, "--draft", "--out", os.path.join(phone_dir, "out", "gl_test.mp4")], capture_output=True, text=True)
+            res_p = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", phone_dir, "--eco", "--out", os.path.join(phone_dir, "out", "gl_test.mp4")], capture_output=True, text=True)
             assert res_p.returncode == 0 and os.path.exists(os.path.join(phone_dir, "out", "gl_test.mp4")), f"pipe failed: {res_p.stderr}\n{res_p.stdout}"
-            print(f"[8/9] ✓ Three.js WebGL2 WorldInkPass Chrome render + preview sheet verified ({os.path.getsize(os.path.join(phone_dir, 'out', 'gl_test.mp4'))} bytes)")
+            print(f"[8/9] ✓ Three.js WebGL2 WorldInkPass Chrome --eco render + preview sheet verified ({os.path.getsize(os.path.join(phone_dir, 'out', 'gl_test.mp4'))} bytes)")
 
             # 9. Post-Render 13-Gate Critique QA on Live WebGL MP4 + Preview Sheet
             rep_final = critique.critique_project(phone_dir)
@@ -128,7 +143,7 @@ def run_selftest(quick=False):
         shutil.rmtree(tmp, ignore_errors=True)
 
     print("=" * 78)
-    print("  ALL 9 GATES PASSED -- TRENDY 3D ANIMATION v1.1.0 (1M+ USER READY!)")
+    print("  ALL 9 GATES PASSED -- TRENDY 3D ANIMATION v1.3.0 (MOBILE ECO READY!)")
     print("=" * 78)
 
 

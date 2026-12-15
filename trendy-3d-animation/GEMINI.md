@@ -1,18 +1,18 @@
 ---
 name: trendy-3d-animation
-description: Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio). Works smoothly on Android phones (Termux / AntiGem Mobile), Windows, macOS & Linux with ZERO numpy, ZERO Chrome, ZERO Node.js, and ZERO API keys required. Directs viral story-driven animated shorts across 16 pure volumetric 3D/2.5D styles (NO flat box style!), led by Hand-Inked Story Shorts (`toon_short_3d` + WorldInkPass + firing cannons, collapsing bridges, storm waves, comic explosions, film-director `camera.keys` & 7-frame kicks), Body Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox, plus Still-to-Film `depthshot.js`, 1:1 Reference Video Watcher (`studio.py watch`), `studio.py doctor` & 13-Gate Critique QA.
-version: 1.2.0
+description: Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly & Zero-Dependency Android Phone + Desktop 2.5D/3D Cinema Studio). ~50% smaller download, <55 MB peak RAM, Battery/Thermal `--eco` mode (`h264_mediacodec` live HW probe + `os.nice(10)` + thermal pacing + auto scratch cleanup + `studio.py clean`), ZERO numpy, ZERO Chrome, ZERO Node.js, and ZERO API keys required. Directs viral story-driven animated shorts across 16 pure volumetric 3D/2.5D styles (NO flat box style!), led by Hand-Inked Story Shorts (`toon_short_3d` + WorldInkPass + firing cannons, collapsing bridges, storm waves, comic explosions, film-director `camera.keys` & 7-frame kicks), Body Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox, plus Still-to-Film `depthshot.js`, 1:1 Reference Video Watcher (`studio.py watch`), `studio.py doctor` & 13-Gate Critique QA.
+version: 1.3.0
 ---
 
-# Trendy 3D Animation (v1.2.0 — New AntiGem Skill Plugin)
+# Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly AntiGem Skill Plugin)
 
-**Direct real, crazy, story-driven 2.5D/3D animated shorts** on **Android Phones (Termux / AntiGem Mobile), Windows, macOS, and Linux** with **ZERO heavy dependencies, ZERO API keys, ZERO Chrome required, ZERO flat box style**, and **ZERO boring turntable demos**.
+**Direct real, crazy, story-driven 2.5D/3D animated shorts** on **Android Phones (2–4 GB RAM Termux / AntiGem Mobile), Windows, macOS, and Linux** with **~50% smaller footprint, <55 MB RAM Eco Mode, cool battery-friendly hardware encoding (`h264_mediacodec` / `h264_videotoolbox`), ZERO heavy dependencies, ZERO API keys, ZERO Chrome required, ZERO flat box style**, and **ZERO boring turntable demos**.
 
 ## Detail Files (read with `get_skill_file`, name `trendy-3d-animation`)
 | File | When to read |
 | --- | --- |
 | `STYLES.md` | Full specs, hex palettes, camera recipes & visual locks for all 16 official 3D/2.5D styles |
-| `MOBILE_GUIDE.md` | Android Termux / low-RAM phone setup, Anti-LMK `<80 MB` mode & offline tips |
+| `MOBILE_GUIDE.md` | Android Termux / 2–4 GB phone `--eco` mode (`<55 MB` RAM, MediaCodec HW probe, thermal pacing, `studio.py clean`) |
 | `cinema_director/ANIMATED_SHORT_STYLE_BIBLE.md` | Hand-inked 2.5D/3D story-short framing, ink rules, cel lighting & action staging |
 | `cinema_director/cheat-sheets.md` | Fast 22-move Hollywood camera grammar & 6-layer shot-spec cheat sheet |
 | `cinema_director/moves.md` | Detailed camera move choreography, lenses & blocking |
@@ -34,16 +34,21 @@ python3 "$STUDIO" doctor
 # 2. Optional: reverse-engineer any reference video or URL 1:1 into ref_sheet.jpg + ref_blueprint.json
 python3 "$STUDIO" watch https://youtube.com/shorts/... --out ref_study --max-dur 60
 
-# 3. Direct & build a full 2.5D/3D short on autopilot (auto-picks GPU WebGL2 or Phone Software 3D!)
+# 3. Direct & build a full 2.5D/3D short on autopilot (use --eco on Android phones for <55 MB RAM & cool SoC!)
 python3 "$STUDIO" autopilot --project projects/my_short --style toon_short_3d --aspect 9:16 --fast
+# On Android / low-battery phones:
+python3 "$STUDIO" autopilot --project projects/my_short --style toon_short_3d --aspect 9:16 --eco --clean
 
 # 4. Always visually inspect preview sheet & verify 13-Gate Critique QA (incl. Gate 13 Zero Empty Space!)
 python3 "$STUDIO" preview --project projects/my_short --every 1.0 --cols 5
 python3 "$STUDIO" critique --project projects/my_short --fix --strict
+
+# 5. Reclaim phone storage after rendering (deletes heavy build/ WAV scratch, keeps out/*.mp4)
+python3 "$STUDIO" clean --project projects/my_short
 ```
 
-- **Tier 1 (Desktop / Chrome + Node):** Full Three.js WebGL2 PBR + screen-space `#09070e` `WorldInkPass` + two-tone hand-painted cel shading + live GPU `codeframes-anime-scenes` + zero-`npm` embedded RFC-6455 WebSocket (`MiniWS`).
-- **Tier 2 (Android Phone / Zero-Chrome / Zero-`numpy`):** Automatic seamless fallback to pure-Python + PIL **Phone-First 2.5D/3D Cinema Engine** (`core/software_3d.py`, `<80 MB` RAM) rendering all 16 styles, hand-inked bean-head actors, X-Ray skeletons, firing cannons, collapsing bridges, storm waves, all 9 `worldFx`, `camera.keys`, 7-frame `kick`, AND `build/preview/sheet.jpg`.
+- **Tier 1 (Desktop / Chrome + Node):** Full Three.js WebGL2 PBR + screen-space `#09070e` `WorldInkPass` + two-tone hand-painted cel shading + live GPU `codeframes-anime-scenes` + zero-`npm` embedded RFC-6455 WebSocket (`MiniWS`) + `--eco` 480p 24fps 320 MB V8 cap.
+- **Tier 2 (Android Phone / Zero-Chrome / Zero-`numpy`):** Automatic seamless fallback to pure-Python + PIL **Phone-First 2.5D/3D Cinema Engine** (`core/software_3d.py`, `<55 MB` RAM with lazy 2-slot LRU backgrounds, `h264_mediacodec` live HW probe, `os.nice(10)`, 12ms thermal pacing & auto scratch cleanup) rendering all 16 styles, hand-inked bean-head actors, X-Ray skeletons, firing cannons, collapsing bridges, storm waves, all 9 `worldFx`, `camera.keys`, 7-frame `kick`, AND `build/preview/sheet.jpg`.
 - **5-Tier Offline-Safe Voiceover Waterfall:** `Cartesia` (if `CARTESIA_API_KEY` set) → Free `edge-tts` → Offline Native Phone/OS TTS (`espeak-ng` / `espeak` / macOS `say` / Windows SAPI) → Offline Beat-Timed Track (never crashes offline).
 
 ## 2. All 16 Official Volumetric 3D/2.5D Styles (ZERO Flat Box Style!)

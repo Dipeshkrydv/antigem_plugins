@@ -123,7 +123,14 @@ def synth_cartesia(proj, lang: str = "en", voice: str = "barbershop", emotion: s
         wf.setsampwidth(2)
         wf.setframerate(sr)
         wf.writeframes(pcm16.tobytes())
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav_tmp, "-b:a", "192k", mp3_out], check=True)
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav_tmp, "-b:a", "192k", mp3_out], check=True)
+    finally:
+        try:
+            if os.path.exists(wav_tmp) and os.path.exists(mp3_out):
+                os.remove(wav_tmp)
+        except OSError:
+            pass
     word_json = os.path.join(proj, "build", "vo_words.json")
     with open(word_json, "w", encoding="utf-8") as f:
         json.dump({"source": "cartesia", "words": all_words}, f, ensure_ascii=False, indent=1)
@@ -146,8 +153,15 @@ def synth_native_offline(proj, text: str, lang: str = "en"):
     # 2. macOS built-in `say`
     if platform.system() == "Darwin" and shutil.which("say"):
         aiff_tmp = os.path.join(proj, "build", "vo_say.aiff")
-        subprocess.run(["say", "-r", "185", "-o", aiff_tmp, "-f", txt_file], check=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", aiff_tmp, "-ar", "44100", "-ac", "1", wav_out], check=True)
+        try:
+            subprocess.run(["say", "-r", "185", "-o", aiff_tmp, "-f", txt_file], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", aiff_tmp, "-ar", "44100", "-ac", "1", wav_out], check=True)
+        finally:
+            try:
+                if os.path.exists(aiff_tmp):
+                    os.remove(aiff_tmp)
+            except OSError:
+                pass
         if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
             return wav_out
     # 3. Windows built-in PowerShell SpeechSynthesizer

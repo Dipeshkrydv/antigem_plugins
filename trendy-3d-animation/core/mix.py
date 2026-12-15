@@ -150,17 +150,17 @@ def resolve_music(proj, music_arg=None, style=None):
     return default if os.path.exists(default) else None
 
 
-def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx_db, no_music, music, music_db, style):
+def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx_db, no_music, music, music_db, style, work_sr=SR):
     db = lambda x: 10.0 ** (float(x) / 20.0)
     mix = array("f", [0.0]) * n
     vo = None
     if vo_path and not no_vo:
-        vo = ffmpeg_decode(vo_path)
+        vo = ffmpeg_decode(vo_path, sr=work_sr)
         vg = db(vo_db)
         lim = min(n, len(vo))
         for i in range(lim):
             mix[i] += vo[i] * vg
-        print(f"VO: {os.path.relpath(vo_path, proj)} ({lim / SR:.2f}s)")
+        print(f"VO: {os.path.relpath(vo_path, proj)} ({lim / work_sr:.2f}s)")
 
     cache, rnd, missing, placed = {}, random.Random(7), set(), 0
     if not no_sfx:
@@ -169,13 +169,13 @@ def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx
             files = cache.get(sfx_name)
             if files is None:
                 paths = find_sfx(sfx_name, proj)
-                files = [ffmpeg_decode(p) for p in paths]
+                files = [ffmpeg_decode(p, sr=work_sr) for p in paths]
                 cache[sfx_name] = files
             if not files:
                 missing.add(sfx_name)
                 continue
             x = files[rnd.randrange(len(files))]
-            idx = max(0, min(n - 1, int(float(e["t"]) * SR)))
+            idx = max(0, min(n - 1, int(float(e["t"]) * work_sr)))
             g = float(e.get("gain", 1.0)) * db(sfx_db) * (0.55 if vo is not None else 0.8)
             lim = min(len(x), n - idx)
             for i in range(lim):
@@ -186,11 +186,11 @@ def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx
     if not no_music:
         mpath = resolve_music(proj, music, style=style)
         if mpath and os.path.exists(mpath):
-            m = ffmpeg_decode(mpath)
+            m = ffmpeg_decode(mpath, sr=work_sr)
             ml = len(m)
             if ml > 0:
                 mg = db(music_db)
-                hop = 441
+                hop = max(1, work_sr // 100)
                 env_blocks = []
                 if vo is not None:
                     vlen = len(vo)
@@ -201,7 +201,7 @@ def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx
                         val = 1.0 if mean_abs > 0.02 else 0.0
                         a = a + (val - a) * (0.5 if val > a else 0.06)
                         env_blocks.append(1.0 - 0.55 * a)
-                fade = min(n, int(SR * 1.0))
+                fade = min(n, int(work_sr * 1.0))
                 fade_start = n - fade
                 for i in range(n):
                     duck = env_blocks[i // hop] if env_blocks else 1.0
@@ -214,10 +214,10 @@ def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx
         inv_t = 1.0 / math.tanh(1.1)
         for i in range(n):
             mix[i] = math.tanh(mix[i] * 1.1) * inv_t
-    return mix[: int(dur * SR)]
+    return mix[: int(dur * work_sr)]
 
 
-def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=False, no_vo=False, no_music=False, style=None):
+def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=False, no_vo=False, no_music=False, style=None, eco=False):
     B = os.path.join(proj, "build")
     os.makedirs(B, exist_ok=True)
     ev_path = os.path.join(B, "events.json")
@@ -238,7 +238,8 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
         except Exception:
             pass
 
-    n = int(math.ceil(dur * SR)) + SR // 2
+    work_sr = 24000 if eco else SR
+    n = int(math.ceil(dur * work_sr)) + work_sr // 2
     vo_dir = os.path.join(proj, "audio")
     vo_path = None
     if os.path.isdir(vo_dir):
@@ -250,16 +251,16 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
 
     np = _try_numpy()
     if np is None:
-        final_pcm = _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx_db, no_music, music, music_db, style)
+        final_pcm = _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx_db, no_music, music, music_db, style, work_sr=work_sr)
     else:
         mix = np.zeros(n, dtype=np.float32)
         db = lambda x: 10.0 ** (float(x) / 20.0)
         vo = None
         if vo_path and not no_vo:
-            vo = ffmpeg_decode(vo_path) * db(vo_db)
+            vo = ffmpeg_decode(vo_path, sr=work_sr) * db(vo_db)
             vo = vo[:n]
             mix[:len(vo)] += vo
-            print(f"VO: {os.path.relpath(vo_path, proj)} ({len(vo) / SR:.2f}s)")
+            print(f"VO: {os.path.relpath(vo_path, proj)} ({len(vo) / work_sr:.2f}s)")
 
         cache, rnd, missing, placed = {}, random.Random(7), set(), 0
         if not no_sfx:
@@ -268,7 +269,7 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
                 files = cache.get(sfx_name)
                 if files is None:
                     paths = find_sfx(sfx_name, proj)
-                    files = [ffmpeg_decode(p) for p in paths]
+                    files = [ffmpeg_decode(p, sr=work_sr) for p in paths]
                     cache[sfx_name] = files
                 if not files:
                     missing.add(sfx_name)
@@ -277,7 +278,7 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
                 if len(files) == 1 and sfx_name in ("clap", "pop_small", "blip", "tick"):
                     r = rnd.uniform(0.93, 1.07)
                     x = np.interp(np.arange(0, len(x), r), np.arange(len(x)), x).astype(np.float32)
-                idx = max(0, min(n - 1, int(float(e["t"]) * SR)))
+                idx = max(0, min(n - 1, int(float(e["t"]) * work_sr)))
                 g = float(e.get("gain", 1.0)) * db(sfx_db) * (0.55 if vo is not None else 0.8)
                 seg = x[:max(0, n - idx)] * g
                 mix[idx:idx + len(seg)] += seg
@@ -287,12 +288,12 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
         if not no_music:
             mpath = resolve_music(proj, music, style=style)
             if mpath and os.path.exists(mpath):
-                m = ffmpeg_decode(mpath)
+                m = ffmpeg_decode(mpath, sr=work_sr)
                 reps = int(math.ceil(n / max(1, len(m))))
                 m = np.tile(m, reps)[:n] * db(music_db)
                 if vo is not None:
                     v = np.abs(np.pad(vo, (0, max(0, n - len(vo)))))[:n]
-                    hop = 441
+                    hop = max(1, work_sr // 100)
                     e_arr = np.array([v[i:i + hop].mean() for i in range(0, n, hop)])
                     on = (e_arr > 0.02).astype(float)
                     sm, a = np.zeros_like(on), 0.0
@@ -301,7 +302,7 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
                         sm[i] = a
                     env = np.repeat(sm, hop)[:n]
                     m *= (1.0 - 0.55 * env)
-                fade = min(len(m), int(SR * 1.0))
+                fade = min(len(m), int(work_sr * 1.0))
                 if fade > 0:
                     m[-fade:] *= np.linspace(1.0, 0.0, fade)
                 mix += m
@@ -310,18 +311,27 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
         peak = float(np.max(np.abs(mix))) + 1e-9
         if peak > 0.98:
             mix = np.tanh(mix * 1.1) / np.tanh(1.1)
-        final_pcm = mix[:int(dur * SR)]
+        final_pcm = mix[:int(dur * work_sr)]
 
     raw = os.path.join(B, "mix_raw.wav")
-    write_wav(raw, final_pcm)
+    write_wav(raw, final_pcm, sr=work_sr)
     out = os.path.join(B, "mix.wav")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR), out], check=True)
-    print(f"✓ mix: {os.path.relpath(out, proj)} ({dur:.2f}s, -14 LUFS)")
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR), out], check=True)
+    finally:
+        # Auto-clean uncompressed intermediate mix_raw.wav to save 10-40 MB phone storage!
+        try:
+            if os.path.exists(raw) and os.path.exists(out):
+                os.remove(raw)
+        except OSError:
+            pass
+    eco_tag = ", eco low-RAM 24kHz mix" if eco else ""
+    print(f"✓ mix: {os.path.relpath(out, proj)} ({dur:.2f}s, -14 LUFS{eco_tag})")
     return out
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Trendy 3D Animation Audio Mixer (Zero-Dependency)")
+    ap = argparse.ArgumentParser(description="Trendy 3D Animation Audio Mixer (Zero-Dependency & Mobile Eco)")
     ap.add_argument("project")
     ap.add_argument("--music", default=None)
     ap.add_argument("--music-db", type=float, default=-20.0)
@@ -330,6 +340,7 @@ def main():
     ap.add_argument("--no-sfx", action="store_true")
     ap.add_argument("--no-vo", action="store_true")
     ap.add_argument("--no-music", action="store_true")
+    ap.add_argument("--eco", action="store_true", help="Low-RAM 24kHz internal audio mix (auto-upsampled to 44.1kHz -14 LUFS)")
     a = ap.parse_args()
     mix_project(
         os.path.abspath(a.project),
@@ -340,6 +351,7 @@ def main():
         no_sfx=a.no_sfx,
         no_vo=a.no_vo,
         no_music=a.no_music,
+        eco=a.eco,
     )
 
 

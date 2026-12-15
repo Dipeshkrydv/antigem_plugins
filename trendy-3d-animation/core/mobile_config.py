@@ -1,13 +1,25 @@
 # -*- coding: utf-8 -*-
-"""mobile_config.py: Mobile-Responsive Architecture & Low-RAM Android Engine for 3D Studio.
+"""mobile_config.py: Mobile-Responsive & Battery/Thermal Eco-Friendly Engine for Trendy 3D Animation.
 
 Provides unified screen geometry (9:16 / 16:9 / 1:1 / 4:5), safe-zone bounding checks
-(TikTok/Reels/Shorts UI), Termux & Chrome discovery helpers, portable font discovery,
-and Anti-LMK worker/thread clamps for Android devices.
+(TikTok/Reels/Shorts UI), live Android RAM/battery eco detection, hardware H.264 encoder
+probing (`h264_mediacodec` / `h264_videotoolbox` / `h264_nvenc` -> `libx264`),
+Termux & Chrome discovery helpers, portable font discovery, and Anti-LMK worker/thread clamps.
 """
+import json
 import os
+import platform
 import shutil
-from typing import Tuple
+import subprocess
+from typing import List, Optional, Tuple
+
+
+_HW_ENCODER_CACHE: Optional[str] = None
+
+
+def _even(n: float) -> int:
+    v = max(2, int(round(n)))
+    return v if v % 2 == 0 else v + 1
 
 
 def is_mobile() -> bool:
@@ -20,6 +32,168 @@ def is_mobile() -> bool:
         or os.environ.get("TERMUX_VERSION") is not None
         or os.environ.get("ANTIGEM_MOBILE") is not None
     )
+
+
+def get_available_ram_mb() -> int:
+    """Returns available/total system RAM in MB (zero external deps, Android/Linux/macOS/Windows)."""
+    try:
+        if os.path.exists("/proc/meminfo"):
+            info = {}
+            with open("/proc/meminfo", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[0].endswith(":"):
+                        info[parts[0][:-1]] = int(parts[1]) // 1024
+            if "MemAvailable" in info:
+                return max(256, info["MemAvailable"])
+            if "MemTotal" in info:
+                return max(256, info["MemTotal"])
+    except Exception:
+        pass
+    if platform.system() == "Darwin":
+        try:
+            out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], stderr=subprocess.DEVNULL, text=True).strip()
+            return max(512, int(out) // (1024 * 1024))
+        except Exception:
+            pass
+    return 4096
+
+
+def get_battery_percent() -> Optional[int]:
+    """Read-only battery percentage check on Android/Linux/macOS (returns None if unavailable/desktop)."""
+    for p in (
+        "/sys/class/power_supply/battery/capacity",
+        "/sys/class/power_supply/BAT0/capacity",
+        "/sys/class/power_supply/BAT1/capacity",
+    ):
+        try:
+            if os.path.exists(p):
+                return max(0, min(100, int(open(p, encoding="utf-8").read().strip())))
+        except Exception:
+            pass
+    if shutil.which("termux-battery-status"):
+        try:
+            out = subprocess.check_output(["termux-battery-status"], stderr=subprocess.DEVNULL, text=True, timeout=1.5)
+            pct = json.loads(out).get("percentage")
+            if pct is not None:
+                return max(0, min(100, int(pct)))
+        except Exception:
+            pass
+    return None
+
+
+def get_eco_profile(requested: Optional[str] = None) -> str:
+    """Resolves thermal/battery/RAM eco profile: 'eco', 'balanced', or 'performance'."""
+    if requested and requested.lower() in ("eco", "balanced", "performance"):
+        return requested.lower()
+    if os.environ.get("TRENDY3D_ECO") in ("1", "true", "True"):
+        return "eco"
+    ram = get_available_ram_mb()
+    bat = get_battery_percent()
+    if is_mobile():
+        if ram <= 4500 or (bat is not None and bat <= 25):
+            return "eco"
+        return "balanced"
+    if ram <= 2500 or (bat is not None and bat <= 15):
+        return "eco"
+    return "performance"
+
+
+def apply_eco_nice(increment: int = 10) -> bool:
+    """Lowers CPU scheduling priority gently so Android phones stay responsive and cool."""
+    if not hasattr(os, "nice"):
+        return False
+    try:
+        os.nice(increment)
+        return True
+    except Exception:
+        return False
+
+
+def probe_hw_encoder(force_refresh: bool = False) -> str:
+    """Live 1-frame FFmpeg hardware H.264 probe (MediaCodec on Android, VideoToolbox on macOS, NVENC, or libx264)."""
+    global _HW_ENCODER_CACHE
+    if _HW_ENCODER_CACHE is not None and not force_refresh:
+        return _HW_ENCODER_CACHE
+    if os.environ.get("TRENDY3D_ENCODER") == "libx264" or not shutil.which("ffmpeg"):
+        _HW_ENCODER_CACHE = "libx264"
+        return _HW_ENCODER_CACHE
+
+    sys_name = platform.system()
+    candidates: List[str] = []
+    if sys_name == "Darwin":
+        candidates.append("h264_videotoolbox")
+    elif is_mobile():
+        candidates.append("h264_mediacodec")
+    elif sys_name in ("Linux", "Windows"):
+        candidates.append("h264_nvenc")
+
+    try:
+        enc_list = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-encoders"], stderr=subprocess.DEVNULL, text=True, timeout=4.0
+        )
+    except Exception:
+        _HW_ENCODER_CACHE = "libx264"
+        return _HW_ENCODER_CACHE
+
+    for enc in candidates:
+        if enc not in enc_list:
+            continue
+        try:
+            r = subprocess.run(
+                [
+                    "ffmpeg", "-v", "error", "-y",
+                    "-f", "lavfi", "-i", "color=c=black:s=256x256:d=0.05",
+                    "-frames:v", "1", "-c:v", enc, "-pix_fmt", "yuv420p", "-f", "null", "-",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=4.0,
+            )
+            if r.returncode == 0:
+                _HW_ENCODER_CACHE = enc
+                return _HW_ENCODER_CACHE
+        except Exception:
+            continue
+
+    _HW_ENCODER_CACHE = "libx264"
+    return _HW_ENCODER_CACHE
+
+
+def get_video_encoder_args(width: int = 720, height: int = 1280, eco: bool = False) -> List[str]:
+    """Returns battery- & thermal-friendly FFmpeg H.264 encoder flags."""
+    enc = probe_hw_encoder()
+    long_side = max(width, height)
+    if enc == "h264_videotoolbox":
+        br = "3200k" if eco else ("9000k" if long_side >= 1800 else ("6500k" if long_side >= 1200 else "4500k"))
+        return ["-c:v", "h264_videotoolbox", "-b:v", br, "-pix_fmt", "yuv420p"]
+    if enc == "h264_mediacodec":
+        br = "2400k" if eco else ("4500k" if long_side >= 1200 else "3200k")
+        return ["-c:v", "h264_mediacodec", "-b:v", br, "-pix_fmt", "yuv420p"]
+    if enc == "h264_nvenc":
+        br = "3200k" if eco else "6000k"
+        return ["-c:v", "h264_nvenc", "-preset", "p2" if eco else "p4", "-b:v", br, "-pix_fmt", "yuv420p"]
+    if eco:
+        return ["-threads", "1", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-tune", "fastdecode", "-pix_fmt", "yuv420p"]
+    return ["-threads", get_ffmpeg_threads(), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+
+
+def dir_size_mb(path: str) -> float:
+    """Computes total directory size in MB (safe on missing/symlink files)."""
+    total = 0
+    if not os.path.exists(path):
+        return 0.0
+    if os.path.isfile(path):
+        return os.path.getsize(path) / (1024 * 1024)
+    for r, _, files in os.walk(path):
+        for fn in files:
+            fp = os.path.join(r, fn)
+            try:
+                if not os.path.islink(fp):
+                    total += os.path.getsize(fp)
+            except OSError:
+                pass
+    return total / (1024 * 1024)
 
 
 def get_aspect_ratio(explicit: str = None) -> str:
@@ -36,22 +210,24 @@ def get_aspect_ratio(explicit: str = None) -> str:
 
 
 def get_dimensions(aspect: str = None, preset: str = "fast") -> Tuple[int, int]:
-    """Returns (width, height) scaled cleanly for preset (draft/turbo=540p, fast=720p, 1080p=1080p)."""
+    """Returns even (width, height) scaled cleanly for preset (eco=480p, draft/turbo=540p, fast=720p, 1080p=1080p)."""
     asp = get_aspect_ratio(aspect)
     p = (preset or "fast").lower()
-    if p in ("draft", "turbo", "preview"):
+    if p in ("eco", "battery", "lowram"):
+        short = 480
+    elif p in ("draft", "turbo", "preview"):
         short = 540
     elif p in ("1080p", "full", "hd1080", "master"):
         short = 1080
     else:
         short = 720
     if asp == "16:9":
-        return round(short * 16 / 9), short
+        return _even(short * 16 / 9), _even(short)
     if asp == "1:1":
-        return short, short
+        return _even(short), _even(short)
     if asp == "4:5":
-        return short, round(short * 5 / 4)
-    return short, round(short * 16 / 9)
+        return _even(short), _even(short * 5 / 4)
+    return _even(short), _even(short * 16 / 9)
 
 
 class MobileSafeZone:

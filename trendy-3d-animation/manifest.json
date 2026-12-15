@@ -4,7 +4,7 @@
     "service_worker": "worker.js",
     "type": "module"
   },
-  "description": "Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio): ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required on Android Termux/Windows/macOS/Linux — automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM) + 5-Tier Offline Voice Waterfall + `studio.py doctor`. Directs viral story-driven shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "description": "Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly & Zero-Dependency Android Phone + Desktop 2.5D/3D Cinema Studio): ~50% smaller download, <55 MB RAM on-demand Phone-First 3D engine, Battery/Thermal `--eco` mode (`h264_mediacodec` live HW probe + `os.nice(10)` + thermal pacing + auto scratch cleanup + `studio.py clean`), ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required + 5-Tier Offline Voice Waterfall + `studio.py doctor`. ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
   "entrypoint": "studio.py",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
@@ -38,7 +38,7 @@
   "manifest_version": 3,
   "mcp_tools": [
     {
-      "description": "Trendy 3D Animation v1.0.0 status: lists all 16 official 3D/2.5D animation styles (led by Hand-Inked Story Short with WorldInkPass), 8 rigs (toon2d, sculpted/X-ray, chibi, stickman, puppet, sticker, voxel, blocky), 34 packed worlds, 55 cast presets, 62 animated props (+ Blender/Sculta .glb), 9 in-world action FX, film-director camera.keys + 15 boom cameras, Still-to-Film depthshot.js, and 1:1 Reference Video Watcher.",
+      "description": "Trendy 3D Animation v1.3.0 status: lists Mobile Eco-Friendly metrics (<55 MB RAM, battery/thermal eco mode, MediaCodec HW probe), all 16 official 3D/2.5D animation styles (led by Hand-Inked Story Short with WorldInkPass), 8 rigs, 34 packed worlds, 55 cast presets, 62 animated props (+ Blender/Sculta .glb), 9 in-world action FX, film-director camera.keys + 15 boom cameras, Still-to-Film depthshot.js, and 1:1 Reference Video Watcher.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -179,6 +179,7 @@
           },
           "preset": {
             "enum": [
+              "eco",
               "draft",
               "turbo",
               "fast",
@@ -229,6 +230,6 @@
     "antigemFiles"
   ],
   "skills": "skills",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "worker": "worker.js"
 }

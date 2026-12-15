@@ -1,7 +1,7 @@
 ---
 name: 3D Movie Explain & Story Recap
 description: 3D style card for 3D Movie Explain & Story Recap (movie_explain_3d).
-version: 1.2.0
+version: 1.3.0
 ---
 
 # 3D Movie Explain & Story Recap (`movie_explain_3d`)

@@ -1,6 +1,6 @@
-# Trendy 3D Animation (v1.2.0 — Universal Zero-Dependency Android & Desktop AntiGem Plugin)
+# Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly & Zero-Dependency Android + Desktop AntiGem Plugin)
 
-A complete, universal **2.5D/3D Cinema Director Studio** built for **1,000,000+ creators across Android Phones (Termux / AntiGem Mobile), Windows, macOS, and Linux** — with **ZERO `numpy`, ZERO Chrome, ZERO Node.js, ZERO `npm install`, ZERO API keys required**, and **ZERO flat box style**. Automatically scales from **Tier 1 Desktop GPU WebGL2 + `WorldInkPass`** down to **Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM)** + a **5-Tier Offline-Safe Voiceover Waterfall**.
+A complete, universal **2.5D/3D Cinema Director Studio** built for **1,000,000+ creators across Android Phones (2–4 GB RAM Termux / AntiGem Mobile), Windows, macOS, and Linux** — with **~50% smaller download (~5.5 MB ZIP), `<55 MB` peak RAM, Battery/Thermal `--eco` mode (`h264_mediacodec` live HW probe + `os.nice(10)` + thermal pacing + auto scratch cleanup + `studio.py clean`), ZERO `numpy`, ZERO Chrome, ZERO Node.js, ZERO `npm install`, ZERO API keys required**, and **ZERO flat box style**. Automatically scales from **Tier 1 Desktop GPU WebGL2 + `WorldInkPass`** down to **Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (<55 MB RAM)** + a **5-Tier Offline-Safe Voiceover Waterfall**.
 
 ## Highlights
 - **Hand-Inked 2.5D/3D Animated Story Short Engine (`toon_short_3d`):**
@@ -21,5 +21,7 @@ python3 studio.py selftest
 python3 studio.py styles
 python3 studio.py watch reference.mp4 --out ref_study
 python3 studio.py autopilot --project projects/demo --style toon_short_3d --aspect 9:16 --provider edge --fast
+python3 studio.py autopilot --project projects/demo --style toon_short_3d --aspect 9:16 --eco --clean
 python3 studio.py critique --project projects/demo --fix --strict
+python3 studio.py clean --project projects/demo
 ```

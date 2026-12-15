@@ -12,12 +12,13 @@ Run from anywhere with `--project <dir>` or directly inside a project folder:
   python3 studio.py align [--audio audio/vo.mp3] [--srt subs.srt]
   python3 studio.py check [--renderer auto|chrome|software]
   python3 studio.py preview [--every 0.6] [--cols 6]
-  python3 studio.py mix [--music viral|tech|suspense|documentary|action]
-  python3 studio.py render [--draft|--turbo|--fast|--1080p] [--renderer auto|chrome|software] [--mode pipe|shots]
+  python3 studio.py mix [--music viral|tech|suspense|documentary|action] [--eco]
+  python3 studio.py render [--eco|--draft|--turbo|--fast|--1080p] [--renderer auto|chrome|software] [--mode pipe|shots]
+  python3 studio.py clean [--project <dir>] [--force]
   python3 studio.py critique [--project <dir>] [--fix] [--strict]
   python3 studio.py route <backends|export|convert-prompt> [...]
   python3 studio.py watch <video_or_url> [--out ref_study] [--threshold 0.28] [--max-dur 60]
-  python3 studio.py autopilot [--style S] [--engine code_3d|ai_image|ai_video_flow|hybrid_3d] [--aspect 9:16] [--provider edge|cartesia] [--fast|--turbo|--1080p]
+  python3 studio.py autopilot [--style S] [--engine code_3d|ai_image|ai_video_flow|hybrid_3d] [--aspect 9:16] [--provider edge|cartesia] [--eco|--draft|--turbo|--fast|--1080p] [--clean]
   python3 studio.py styles [--doc|--lint]
   python3 studio.py recipes <style> [recipe]
   python3 studio.py selftest [--quick]
@@ -47,11 +48,21 @@ def ensure_node_and_chrome():
 def cmd_doctor():
     import platform
     from core import mobile_config
-    print("=" * 72)
-    print("  TRENDY 3D ANIMATION — UNIVERSAL ZERO-DEPENDENCY DOCTOR")
-    print("=" * 72)
+    ram_mb = mobile_config.get_available_ram_mb()
+    bat = mobile_config.get_battery_percent()
+    eco_prof = mobile_config.get_eco_profile()
+    hw_enc = mobile_config.probe_hw_encoder()
+    plugin_mb = mobile_config.dir_size_mb(ROOT)
+    print("=" * 74)
+    print("  TRENDY 3D ANIMATION v1.3.0 — MOBILE ECO-FRIENDLY & ZERO-DEP DOCTOR")
+    print("=" * 74)
     print(f"  OS / Arch       : {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"  Android / Mobile: {mobile_config.is_mobile()} (workers={mobile_config.get_safe_workers()}, ffmpeg_threads={mobile_config.get_ffmpeg_threads()})")
+    bat_s = f"{bat}%" if bat is not None else "n/a (desktop/AC)"
+    print(f"  RAM / Battery   : {ram_mb} MB available | Battery: {bat_s}")
+    print(f"  Eco Profile     : {eco_prof.upper()} (use --eco for <55 MB RAM, 480p 24fps, cool SoC)")
+    print(f"  Video Encoder   : {hw_enc} (auto-probed live)")
+    print(f"  Plugin Storage  : {plugin_mb:.1f} MB total (compressed audio loops + zero bloat)")
     print(f"  Python          : {sys.version.split()[0]} (zero numpy/scipy required)")
     ff = shutil.which("ffmpeg")
     print(f"  FFmpeg          : {ff or 'MISSING (install via `pkg install ffmpeg` on Termux or brew/winget)'}")
@@ -66,7 +77,7 @@ def cmd_doctor():
     if chrome and node:
         print(f"  3D Renderer     : Tier 1 GPU/WebGL2 Three.js + WorldInkPass (Chrome={chrome})")
     else:
-        print(f"  3D Renderer     : Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (ZERO Chrome/Node needed!)")
+        print(f"  3D Renderer     : Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (<55 MB RAM, ZERO Chrome!)")
     # Voice tier detection
     tts_tiers = []
     if os.environ.get("CARTESIA_API_KEY"):
@@ -84,7 +95,41 @@ def cmd_doctor():
     print(f"  Voiceover Tiers : {', '.join(tts_tiers)}")
     print(f"  Font            : {mobile_config.resolve_font_path('InterDisplay') or 'built-in default'}")
     print("  Box Style 3D    : REMOVED (16 pure volumetric 3D/2.5D styles active)")
-    print("=" * 72)
+    print("=" * 74)
+
+
+def cmd_clean(args):
+    """Frees phone storage by removing build/ scratch files after final out/*.mp4 exists."""
+    from core import mobile_config
+    ap = argparse.ArgumentParser(prog="studio.py clean")
+    ap.add_argument("--project", "-p", default=None)
+    ap.add_argument("--force", action="store_true", help="Clean build/ even if out/*.mp4 is not yet rendered")
+    a, rem = ap.parse_known_args(args)
+    proj = resolve_project(a.project or (rem[0] if rem and not rem[0].startswith("-") else None))
+    bdir = os.path.join(proj, "build")
+    odir = os.path.join(proj, "out")
+    has_mp4 = os.path.isdir(odir) and any(f.lower().endswith(".mp4") for f in os.listdir(odir))
+    if not os.path.isdir(bdir):
+        print(f"✓ Nothing to clean in {proj} (0.0 MB)")
+        return
+    if not has_mp4 and not a.force:
+        print("ℹ No rendered out/*.mp4 found yet — pass --force to wipe build/ anyway.")
+        return
+    freed = mobile_config.dir_size_mb(bdir)
+    # Keep build/preview/sheet.jpg tiny visual reference if it exists; wipe heavy WAV/shot caches
+    for entry in os.listdir(bdir):
+        ep = os.path.join(bdir, entry)
+        if entry == "preview" and not a.force:
+            continue
+        if os.path.isdir(ep):
+            shutil.rmtree(ep, ignore_errors=True)
+        else:
+            try:
+                os.remove(ep)
+            except OSError:
+                pass
+    remaining = mobile_config.dir_size_mb(bdir)
+    print(f"✓ Cleaned scratch files in {proj}: freed {max(0.0, freed - remaining):.2f} MB (kept out/*.mp4)")
 
 
 def cmd_new(args):
@@ -177,7 +222,7 @@ def _write_styles_doc():
             "---",
             f"name: {spec['LABEL']}",
             f"description: 3D style card for {spec['LABEL']} ({name}).",
-            "version: 1.2.0",
+            "version: 1.3.0",
             "---",
             "",
             f"# {spec['LABEL']} (`{name}`)",
@@ -221,6 +266,8 @@ def main():
         cmd_new(rest)
     elif cmd == "doctor":
         cmd_doctor()
+    elif cmd == "clean":
+        cmd_clean(rest)
     elif cmd == "styles":
         cmd_styles(rest)
     elif cmd == "recipes":
@@ -272,10 +319,12 @@ def main():
         rem_flags = [x for x in rem if x != proj]
         subprocess.run([PY, os.path.join(CORE, "mix.py"), proj, *rem_flags], check=True)
     elif cmd in ("check", "preview", "render", "still"):
+        from core import mobile_config
         ap = argparse.ArgumentParser(add_help=False)
         ap.add_argument("--project", "-p", default=None)
         ap.add_argument("--renderer", default="auto", choices=["auto", "chrome", "software"])
         ap.add_argument("--mode", default="pipe", choices=["pipe", "shots"])
+        ap.add_argument("--eco", action="store_true")
         ap.add_argument("--draft", action="store_true")
         ap.add_argument("--turbo", action="store_true")
         ap.add_argument("--fast", action="store_true")
@@ -283,7 +332,10 @@ def main():
         a, rem = ap.parse_known_args(rest)
         proj = resolve_project(a.project or (rem[0] if rem and not rem[0].startswith("-") else None))
         rem_flags = [x for x in rem if x != proj]
-        use_chrome = (a.renderer == "chrome") or (a.renderer == "auto" and ensure_node_and_chrome() and not a.draft)
+        no_explicit_q = not (a.eco or a.draft or a.turbo or a.fast or a.hd1080)
+        auto_eco = no_explicit_q and mobile_config.get_eco_profile() == "eco"
+        is_eco = a.eco or auto_eco
+        use_chrome = (a.renderer == "chrome") or (a.renderer == "auto" and ensure_node_and_chrome() and not a.draft and not (is_eco and mobile_config.is_mobile()))
         if cmd == "check":
             if use_chrome:
                 try:
@@ -311,7 +363,7 @@ def main():
         elif cmd == "still":
             subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "still", proj, *rem_flags], check=True)
         else:
-            preset_flag = "--1080p" if a.hd1080 else ("--turbo" if a.turbo else ("--draft" if a.draft else "--fast"))
+            preset_flag = "--1080p" if a.hd1080 else ("--turbo" if a.turbo else ("--draft" if a.draft else ("--eco" if is_eco else "--fast")))
             sw_fallback = not use_chrome
             if use_chrome:
                 try:
@@ -326,13 +378,15 @@ def main():
                     print("⚠ Chrome WebGL render unavailable — falling back seamlessly to Phone-First Software 3D Cinema Engine...")
                     sw_fallback = True
             if sw_fallback:
-                from core import mobile_config, software_3d
+                from core import software_3d
                 import json
                 st = json.load(open(os.path.join(proj, "story.json"), encoding="utf-8"))
                 asp = "16:9" if st.get("width", 720) > st.get("height", 1280) else "9:16"
-                w, h = mobile_config.get_dimensions(asp, preset="draft" if a.draft else ("turbo" if a.turbo else ("1080p" if a.hd1080 else "fast")))
-                software_3d.render_software_mp4(proj, width=w, height=h, fps=24 if a.draft else 30)
+                sw_preset = "eco" if is_eco else ("draft" if a.draft else ("turbo" if a.turbo else ("1080p" if a.hd1080 else "fast")))
+                w, h = mobile_config.get_dimensions(asp, preset=sw_preset)
+                software_3d.render_software_mp4(proj, width=w, height=h, fps=24 if (is_eco or a.draft) else 30, eco=is_eco)
     elif cmd == "autopilot":
+        from core import mobile_config
         ap = argparse.ArgumentParser()
         ap.add_argument("--project", "-p", default=None)
         ap.add_argument("--style", default="toon_short_3d")
@@ -344,12 +398,16 @@ def main():
         ap.add_argument("--music", default=None)
         ap.add_argument("--renderer", default="auto", choices=["auto", "chrome", "software"])
         ap.add_argument("--mode", default="pipe", choices=["pipe", "shots"])
+        ap.add_argument("--eco", action="store_true")
         ap.add_argument("--draft", action="store_true")
         ap.add_argument("--turbo", action="store_true")
         ap.add_argument("--fast", action="store_true")
         ap.add_argument("--1080p", dest="hd1080", action="store_true")
+        ap.add_argument("--clean", action="store_true", help="Auto-clean build/ scratch files after rendering to save phone storage")
         a, _ = ap.parse_known_args(rest)
         proj = resolve_project(a.project)
+        no_explicit_q = not (a.eco or a.draft or a.turbo or a.fast or a.hd1080)
+        is_eco = a.eco or (no_explicit_q and mobile_config.get_eco_profile() == "eco")
         if a.engine in ("ai_image", "ai_video_flow"):
             print(f"▶ Routing project to {a.engine} engine (3D-converted style={a.style})...")
             subprocess.run([PY, os.path.join(CORE, "router.py"), "export", proj, "--engine", a.engine, "--style", a.style, "--aspect", a.aspect], check=True)
@@ -369,15 +427,17 @@ def main():
             from core import align
             align.align_project(proj)
         print("▶ [3/6] Validating 3D scene & boom sound events...")
-        preset = "--1080p" if a.hd1080 else ("--turbo" if a.turbo else ("--draft" if a.draft else "--fast"))
+        preset = "--1080p" if a.hd1080 else ("--turbo" if a.turbo else ("--draft" if a.draft else ("--eco" if is_eco else "--fast")))
         subprocess.run([PY, __file__, "check", "--project", proj, "--renderer", a.renderer], check=True)
         print("▶ [4/6] Mixing VO + 3D BOOM SFX + sidechain music (-14 LUFS)...")
-        margs = ["--project", proj] + (["--music", a.music] if a.music else [])
+        margs = ["--project", proj] + (["--music", a.music] if a.music else []) + (["--eco"] if is_eco else [])
         subprocess.run([PY, __file__, "mix", *margs], check=True)
         print("▶ [5/6] Rendering final 3D MP4...")
         subprocess.run([PY, __file__, "render", "--project", proj, "--renderer", a.renderer, "--mode", a.mode, preset], check=True)
-        print("▶ [6/6] Running 12-Gate 3D Critique QA Agent...")
+        print("▶ [6/6] Running 13-Gate 3D Critique QA Agent...")
         subprocess.run([PY, os.path.join(CORE, "critique.py"), proj], check=True)
+        if a.clean or is_eco:
+            cmd_clean(["--project", proj])
     else:
         sys.exit(f"Unknown command {cmd!r}. Run `python3 studio.py` for help.")
 
