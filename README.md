@@ -1,6 +1,7 @@
 # 🎬 Deepesh Autonomous Studios & AntiGem Plugins Repository
 
 [![AntiGem Compatible](https://img.shields.io/badge/AntiGem-Plugins_Ready-brightgreen.svg)](https://github.com/Dipeshkrydv/2d-video-editing-skill)
+[![Cutaway 3D Studio](https://img.shields.io/badge/Cutaway_3D_Studio-v1.1.0_(Desktop_%2B_Android_Web3D_%2B_QC)-10b981.svg)](./cutaway-3d-studio)
 [![Trendy 3D Animation](https://img.shields.io/badge/Trendy_3D_Animation-v1.3.0_(Mobile_Eco_%26_Zero--Dep)-ff4d6d.svg)](./trendy-3d-animation)
 [![2D Engine](https://img.shields.io/badge/2D_Video_Studio-v3.6.0_(6_Styles_%26_Curated_SFX)-blue.svg)](./2d-video-editing-studio)
 [![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.9.0-blue.svg)](./facebook-automation)
@@ -11,11 +12,19 @@
 [![Instagram Automation](https://img.shields.io/badge/Instagram_Automation-v1.1.1_(Meta--Safe_%26_Pro_Reels_SEO)-E1306C.svg)](./instagram-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **Trendy 3D Animation (`v1.3.0`: Mobile Eco-Friendly & Zero-Dependency Android Phone + Desktop 2.5D/3D Cinema Studio — ~50% smaller download, `<55 MB` RAM Eco Mode, `h264_mediacodec` HW probe, thermal pacing, auto scratch cleanup + `studio.py clean`, ZERO `numpy`/Chrome/API keys required, ZERO flat box style, 16 Pure Volumetric 3D/2.5D Styles & `WorldInkPass`)**, **DeepDoc (`v3.1.1`)**, **Instagram Automation, Cover & SEO Studio (v1.1.1)**, **YouTube Automation (v3.2.1)**, **2D Video Editing Studio (v3.6.0)**, **Facebook Automation & SEO Studio (v1.9.0)**, **Meta Suite Page Management (v3.0.0)**, and **DeepX Google Flow Studio (v1.3.0)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **Cutaway 3D Studio (`v1.1.0`: Universal Desktop Blender 4.x + Android Phone Three.js Web3D One-Take Cutaway Studio & Broadcast QC Suite — zero hardcoding via `film.json`, pure-math zero-Boolean 2D cutaway carver, calm `smootherstep` camera w/ Frame-0 loop-back, rigged 7-head characters, `180°` motion blur, in-world 3D teaching graphics, plus zero-numpy Visual/Loudness QC, Contact Sheet, SFX Sync-Check, WPM Pace Guard, Audio-Anchored `cue:` Binding, Copy-Lint, SRT/VTT & 16:9/1:1 Publish Kit)**, **Trendy 3D Animation (`v1.3.0`)**, **DeepDoc (`v3.1.1`)**, **Instagram Automation, Cover & SEO Studio (v1.1.1)**, **YouTube Automation (v3.2.1)**, **2D Video Editing Studio (v3.6.0)**, **Facebook Automation & SEO Studio (v1.9.0)**, **Meta Suite Page Management (v3.0.0)**, and **DeepX Google Flow Studio (v1.3.0)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
+
+### NEW. Cutaway 3D Studio (`cutaway-3d-studio v1.1.0`) — Universal Desktop Blender 4.x + Android Phone Web3D One-Take Cutaway Studio & Broadcast QC Suite
+- **Zero-Hardcoding Universal `film.json` Engine (`engine/cutaway_carver.py`, `engine/materials.py`, `engine/schema.py`)**: Builds ANY calm, silky vertical 9:16 one-take 3D cutaway video (underground shelters, submarines, castles, pyramids, dams, Mars bases, caves, `"If you..., you have built..."` explainers). Uses a pure-math **2D interval subdivision cutaway carver** (zero Booleans, seamless world-space shaders), **40+ built-in PBR materials**, and enforces **`calm_cinematic` pacing** (`≥45f` `smootherstep` camera glides, `≥12f` `smoothstep` build drops, exact Frame-0 loop-back).
+- **Desktop + Android Phone Dual Engine (`engine/blender_compiler.py`, `engine/web3d_compiler.py`)**:
+  - **Tier 1 (Desktop Blender 4.x):** Raytraced EEVEE Next / Cycles (Metal/CUDA/CPU), AgX tone map, `180°` shutter motion blur, MPFB 163-bone rigged characters (with procedural 7-head fallback), and live-drawing 3D cream tube outlines & bobbing block arrows.
+  - **Tier 2 (Android Phone / Mobile / Zero-Blender):** Compiles the exact same `film.json` into a self-contained Three.js WebGL PBR player (`player.html`) running smoothly at `30–60 fps` live on Android phones & AntiGem chat (`html_app`), plus deterministic `window.renderAt(t)` headless MP4 export.
+- **Zero-NumPy Broadcast QC, Timing, Sync & Repurposing Suite (`engine/qc_engine.py`, `contact_sheet.py`, `sync_check.py`, `pacing_sync.py`, `copy_lint.py`, `repurpose.py`)**:
+  - `cli.py doctor` (OS/Android tier, Blender, HW encoders), `cli.py lint` (AI-slop & cliché copy linter), `cli.py pace` (WPM guard + pitch-preserving `atempo` clamp + `"cue:<phrase>"` audio-anchored timeline binding), `cli.py qc --fix` (4×3 tile still-stretch, black-gap, Frame-0 cover, opening 2s hook + 2-pass `-14 LUFS / -1 dBTP` loudnorm), `cli.py contact-sheet`, `cli.py sync-check` (`±120ms` SFX-to-movement verifier), `cli.py repurpose` (`.srt`/`.vtt`, `16:9`/`1:1` cutdowns, `publish_kit.json`), 7 `cutaway3d_*` MCP tools, and a 10-point `cli.py self-test` release gate.
 
 ### NEW. DeepDoc (`v3.1.1`) + Image Story Director (`v3.1.1`) — Super-Fast 4–5 Min Production, 1-Command `finalize` & Android Phone Anti-OOM Shield
 - **5× Faster Google Flow & Post-Production (`core/deepx_bridge.py`, `engine.py`, `GOOGLE_FLOW_DEEPX_PIPELINE.md`, `deepdoc/README.md`)**:

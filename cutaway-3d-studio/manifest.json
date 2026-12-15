@@ -1,0 +1,134 @@
+{
+  "author": "Dipesh Kr Yadav",
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "description": "Cutaway 3D Studio (v1.1.0 — Universal Desktop Blender 4.x + Android Phone Three.js Web3D One-Take Cutaway Studio & Production QC Suite): Turn ANY concept into a calm, silky-smooth vertical 9:16 one-take 3D cutaway video with ZERO hardcoding (`film.json` + pure-math 2D cutaway carver, 40+ PBR materials, calm `smootherstep` camera w/ exact Frame-0 loop-back, rigged 7-head characters, 180° shutter motion blur, 3D cream outlines & arrows, 4 caption styles, -14 LUFS SFX), PLUS zero-numpy Visual/Loudness QC (`--fix`), Contact-Sheet Director, SFX `sync-check`, WPM Pace Clamping, Audio-Anchored `cue:` Binding, Copy Linter, SRT/VTT, 16:9/1:1 Cutdowns & Publish Kit.",
+  "entrypoint": "engine/cli.py",
+  "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "icon": "icon.svg",
+  "icons": {
+    "128": "icon.png",
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png"
+  },
+  "id": "cutaway-3d-studio",
+  "keywords": [
+    "cutaway-3d-studio",
+    "3d-cutaway",
+    "3d-if-you",
+    "one-take-3d",
+    "blender-4",
+    "threejs-web3d",
+    "android-mobile",
+    "cinematic-blur",
+    "video-qc",
+    "sync-check",
+    "contact-sheet"
+  ],
+  "manifest_version": 3,
+  "mcp_tools": [
+    {
+      "name": "cutaway3d_status",
+      "description": "Report Cutaway 3D Studio v1.1.0 status: dual Desktop Blender + Android Web3D engines, 40+ PBR materials, zero-Boolean 2D carver, calm pacing defaults, and integrated Agent Video Toolkit QC/sync/publish commands.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cutaway3d_list_presets",
+      "description": "List bundled universal film.json presets (underground_bunker, ocean_submarine), built-in PBR material names, character poses/tools, and supported object/animation primitives.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cutaway3d_plan_film",
+      "description": "Generate a calm-paced, clip-by-clip 3D cutaway production plan & skeleton film.json structure for ANY topic (underground shelter, submarine, castle, pyramid, dam, Mars base, volcano, machine, or 'If you...' short).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": { "type": "string", "description": "Subject or famous finished thing to build in 3D cutaway." },
+          "world_theme": {
+            "type": "string",
+            "enum": ["forest_clay", "ocean_deep", "desert_sand", "arctic_ice", "mountain_rock", "mars_red"],
+            "description": "Cutaway world environment preset."
+          },
+          "variant": { "type": "string", "enum": ["A", "B"], "description": "A = build is hero (calm default), B = person is hero." },
+          "duration_s": { "type": "number", "description": "Target video length in seconds (default 60s for full short, 18s for showcase)." }
+        },
+        "required": ["topic"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cutaway3d_validate_blueprint",
+      "description": "Validate a film.json blueprint against calm-pacing rules, Frame-0 loop-back, cavity bounds, and AI-slop copy-lint.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "blueprint_path": { "type": "string", "description": "Path to film.json." },
+          "brand_path": { "type": "string", "description": "Optional path to brand JSON (default brands/default.json)." }
+        },
+        "required": ["blueprint_path"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cutaway3d_render_command",
+      "description": "Return exact CLI commands to preview (Android Web3D player + Blender QA stills) or render a film.json on Desktop (Blender EEVEE Next/Cycles) or Android Phone (Web3D/Mobile).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "blueprint_path": { "type": "string", "description": "Path to film.json." },
+          "out_dir": { "type": "string", "description": "Output directory." },
+          "engine": { "type": "string", "enum": ["auto", "blender", "web3d"] },
+          "mobile": { "type": "boolean", "description": "Enable Android/Mobile safe RAM & thread caps." },
+          "vo_path": { "type": "string", "description": "Optional voiceover audio path." },
+          "captions_json": { "type": "string", "description": "Optional word-timestamp JSON for audio-anchored cue: resolution." }
+        },
+        "required": ["blueprint_path", "out_dir"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cutaway3d_qc_command",
+      "description": "Return exact commands for post-render visual/loudness QC (--fix 2-pass -14 LUFS), tiled contact-sheet generation, SFX-to-movement sync-check, and WPM voice pace clamping.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "video_path": { "type": "string", "description": "Path to rendered MP4." },
+          "sfx_path": { "type": "string", "description": "Optional SFX file to sync-check." },
+          "sfx_at_s": { "type": "number", "description": "Optional SFX timestamp in seconds." },
+          "audio_path": { "type": "string", "description": "Optional VO audio file for WPM pace clamping." }
+        },
+        "required": ["video_path"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cutaway3d_repurpose_command",
+      "description": "Return exact CLI command to export .srt/.vtt subtitles, 16:9 & 1:1 multi-aspect cutdowns, copy-linted DESCRIPTION.md, thumbnail strip, and publish_kit.json.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "blueprint_path": { "type": "string", "description": "Path to film.json." },
+          "video_path": { "type": "string", "description": "Path to master 9:16 MP4." },
+          "out_dir": { "type": "string", "description": "Output folder for publish kit and cutdowns." },
+          "aspects": { "type": "string", "description": "Comma-separated aspects (default '16:9,1:1')." }
+        },
+        "required": ["blueprint_path", "out_dir"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "name": "Cutaway 3D Studio",
+  "permissions": [],
+  "version": "1.1.0"
+}

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#355485"/>
+      <stop offset="100%" stop-color="#7ca6d6"/>
+    </linearGradient>
+    <linearGradient id="clay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a8532e"/>
+      <stop offset="78%" stop-color="#7c3a1f"/>
+      <stop offset="100%" stop-color="#483932"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="44" fill="url(#sky)"/>
+  <!-- Spruce silhouettes -->
+  <polygon points="48,96 68,52 88,96" fill="#134224"/>
+  <polygon points="168,96 190,46 212,96" fill="#184d2a"/>
+  <polygon points="108,96 128,58 148,96" fill="#134224"/>
+  <!-- Grass + Topsoil -->
+  <rect x="16" y="96" width="224" height="12" rx="3" fill="#72852f"/>
+  <rect x="16" y="108" width="224" height="10" fill="#472714"/>
+  <!-- Red Clay Cutaway Section -->
+  <path d="M16,118 H240 V212 A28,28 0 0 1 212,240 H44 A28,28 0 0 1 16,212 Z" fill="url(#clay)"/>
+  <!-- Open Cutaway Chamber -->
+  <rect x="52" y="132" width="152" height="58" rx="6" fill="#3a1d11"/>
+  <rect x="56" y="136" width="144" height="50" rx="4" fill="#c2562d" stroke="#fcc99c" stroke-width="5"/>
+  <!-- Warm Timber Floor + Glowing Lamp -->
+  <rect x="58" y="178" width="140" height="8" fill="#d8a263"/>
+  <circle cx="128" cy="148" r="7" fill="#fff5de"/>
+  <!-- Lower Sump + Blue Water -->
+  <rect x="82" y="198" width="92" height="28" rx="4" fill="#8f9290"/>
+  <rect x="88" y="208" width="80" height="14" rx="2" fill="#4e89a6"/>
+  <!-- 3D Blue Flow Arrow -->
+  <polygon points="122,162 134,162 134,180 144,180 128,196 112,180 122,180" fill="#82bce2"/>
+</svg>

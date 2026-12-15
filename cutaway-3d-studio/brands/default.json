@@ -1,0 +1,13 @@
+{
+  "name": "default",
+  "display_name": "Cutaway 3D Studio Default",
+  "caption_style": "A_bold",
+  "pacing_profile": "calm_cinematic",
+  "max_wpm": 155,
+  "avoid_phrases": [
+    "smash that like button",
+    "in today's fast-paced world",
+    "game-changer"
+  ],
+  "materials": {}
+}
