@@ -1,6 +1,11 @@
-# QUALITY CONTROL, 5-LOCK CONSISTENCY PROOF & 18-GATE AUTOMATED QA (v3.0.0)
+# QUALITY CONTROL, VIRAL SCRIPT AUDIT, 5-LOCK CONSISTENCY & 18-GATE QA (v3.1.0)
 
-Every DeepDoc production (both **`image_only`** and **`image_plus_video`**, across **2D**, **`sunlit_2d_illustrated`**, **photorealistic**, and **custom reference** styles on BOTH Android Phones and Desktops) must pass **18 Automated QA Gates (`G01–G18`)** via `engine.py qa --strict`, **Lock-4 Consistency Proof Visual & Palette Audit** (`engine.py verify-media`), AND **Lock-5 Post-Render `verify-output`** (`ffprobe` + `-14 LUFS` + `blackdetect` + `output/qa_frames_strip.jpg` visual inspection) before delivery.
+Every DeepDoc production (both **`image_only`** and **`image_plus_video`**, across ALL **14 universal genres** and **10 visual styles** on Android Phones, Windows, macOS, and Linux) must pass:
+1. **Viral Hook & Retention Script Audit (`engine.py script-audit`)** — `score >= 74/100`, zero cliché openers, open-loop pivots, SFX story triggers, and `2.0s–3.0s` beat density!
+2. **Lock-4 Consistency Proof Visual & Palette Audit (`engine.py verify-media`)** — `plans/consistency_contact_sheet.jpg` visually inspected via `read_file` across ALL backends (Flow Tier 1/2 AND Tier-3 Reference-Locked Fallback)!
+3. **18-Gate Strict Automated QA (`engine.py qa --strict`)** — `18/18 PASS` including Beat-Mapped Cinema SFX discipline (`G12`), Character DNA Fingerprint continuity (`G08`/`G14`/`G18`), and 4-Section Director Blueprint (`G17`).
+4. **Lock-5 Post-Render Broadcast & Visual Proof (`engine.py verify-output`)** — `ffprobe` A/V sync (`<= 0.40s`), `-14 LUFS`, `blackdetect`, and `output/qa_frames_strip.jpg` visually verified via `read_file`!
+5. **Pre-Release 8-Check Regression Gate (`engine.py self-test`)** — `8/8 PASS` covering Android Mobile, Windows path escaping, `deepx-flow` Chrome Bridge recovery, Viral Script Audit, Beat-Mapped Cinema SFX, and real FFmpeg renders!
 
 ---
 
@@ -19,7 +24,7 @@ Every DeepDoc production (both **`image_only`** and **`image_plus_video`**, acro
 | **G09** | **Clean White Typography** | Lower-third/title overlays stay crisp `#FFFFFF` without clutter |
 | **G10** | **Manifest Integrity & Clip Polish v1** | All referenced SFX/BGM/Font assets exist in `assets_manifest.json` and Clip Polish v1 contract is valid |
 | **G11** | **Anti-Dummy-Error Prompt Quality** | Zero hype adjectives, balanced char budgets (`200–2200` chars), camera & lighting clauses + safe fallbacks ready |
-| **G12** | **Need-Based Motion Graphics & Sparse Low-Sound SFX** | Restrained overlays (`<=55%` mixed / `<=68%` image-only) + low-sound SFX (`<= -19.0 dB`, cooldown-guarded) |
+| **G12** | **Need-Based Motion Graphics & Beat-Mapped Cinema SFX** | Restrained overlays (`<=55%` mixed / `<=68%` image-only) + Beat-Mapped Cinema SFX (`--sfx-intensity cinema|dynamic|subtle`, 10 allowed cues, gain & adaptive cooldown compliant) |
 | **G13** | **Zero Recycled Prompts & Unique Scene Direction** | Zero `"alternate angle #2"` filler and `<=10%` near-duplicate scene action overlap |
 | **G14** | **Strict `@CHAR_XX`/`@LOC_XX` Lock & Keyframe Readiness** | `>=95%` `@reference` coverage and 100% of `hero_video` beats have `expected_keyframe` + `keyframe_prompt` |
 | **G15** | **Style-Aware Medium Purity Lock** | **2D/Illustrated styles**: 100% guard against photorealism drift. **Photorealistic / Reference-Photo styles**: 100% guard against 2D cartoon, plastic 3D CGI, and split-panel collage drift |

@@ -183,6 +183,26 @@ def _infer_char_context(script_text: str, name: str, idx: int) -> Tuple[str, str
     is_female = any(h in window for h in FEMALE_ROLE_HINTS) or any(h in name.lower() for h in ("sucheta", "indira", "priya", "meera", "kavya", "neha", "dadi", "nani", "maa", "radha", "sita"))
     gender_word = "woman" if is_female else "man"
 
+    if any(k in window for k in ("mother", "mom", "maa", "ma ", "माँ", "मां", "dadi", "nani")):
+        return (
+            "Mother / Matriarch",
+            "warm 58-year-old South Asian mother with gentle weathered lines, silver-streaked dark hair tied in a low bun, compassionate tired eyes, wearing a soft cream cotton saree with subtle terracotta border",
+        )
+    if any(k in window for k in ("father", "dad", "pita", "bapu", "पिता", "पापा", "बापू")):
+        return (
+            "Father / Patriarch",
+            "dignified 62-year-old South Asian father with kind deep-set eyes, neatly trimmed silver-white mustache and greying hair, wearing a simple cream handloom cotton kurta and muted earthy trousers",
+        )
+    if any(k in window for k in ("brother", "son", "beta", "bhai", "बेटा", "भाई", "लड़का")):
+        return (
+            "Young Man / Son",
+            "expressive 25-year-old South Asian young man with sharp brows, neat short dark hair, clean-shaven jaw, wearing a casual rolled-sleeve mustard-ochre or slate-blue collared cotton shirt and dark trousers",
+        )
+    if any(k in window for k in ("daughter", "sister", "beti", "behen", "बेटी", "बहन")):
+        return (
+            "Young Woman / Daughter",
+            "expressive 24-year-old South Asian young woman with bright dark eyes, long dark hair braided neatly, wearing a warm terracotta cotton kurti with cream dupatta",
+        )
     if any(k in low for k in ("kisan", "farmer", "khet", "tubewell", "fasal", "gaon", "village", "किसान", "खेत", "गांव")):
         if any(k in name.lower() or k in window for k in ("kaka", "baba", "dada", "dadi", "elder", "old", "budha", "budhe")):
             if is_female:
@@ -388,6 +408,9 @@ def build_character_bible(
             elif isinstance(anchors, list) and anchors:
                 anchor_clause = " Identity Lock: " + "; ".join(str(x) for x in anchors if x) + "."
             desc = c.get("safe_physical_descriptor") or c.get("description") or c.get("wardrobe_default") or f"{c.get('name', cid)}, {era}"
+            dna_fp = str(c.get("character_dna_fingerprint") or "").strip()
+            if not dna_fp:
+                dna_fp = f"{desc}.{anchor_clause}".strip()
             parent_note = f" Age/outfit variant derived directly from @{parent_ref} — preserve 100% identical bone structure, nose, brow, eyes, and facial identity." if parent_ref else ""
             turnaround = c.get("turnaround_prompt") or (
                 f"Master hero character reference portrait (single clean 3/4 medium-close chest-up frame, looking naturally toward camera) "
@@ -404,6 +427,7 @@ def build_character_bible(
                 "ethnicity_lock": c.get("ethnicity_lock", region.split("(")[0].strip()),
                 "era_lock": c.get("era_lock", era),
                 "safe_physical_descriptor": desc,
+                "character_dna_fingerprint": dna_fp[:220],
                 "identity_anchors": anchors or {},
                 "parent_ref": parent_ref,
                 "wardrobe_default": c.get("wardrobe_default", desc),
@@ -457,6 +481,7 @@ def build_character_bible(
                 "ethnicity_lock": ethnicity,
                 "era_lock": era,
                 "safe_physical_descriptor": safe_descriptor,
+                "character_dna_fingerprint": safe_descriptor[:220],
                 "wardrobe_default": phys,
                 "turnaround_prompt": turnaround,
             }
@@ -1524,8 +1549,8 @@ def run_script_agent(
     req_editorial = str(sb.get("editorial_mode") or editorial_mode or "auto").strip().lower()
     if req_editorial not in ("anidoc_cinema", "editorial_25d", "cinema_story"):
         if is_image_only and (
-            resolved_niche == "moral_story"
-            or style_key in ("sunlit_2d_illustrated", "photoreal_cinematic", "photoreal_commercial")
+            resolved_niche in ("moral_story", "drama_emotional", "mythology_epic", "thriller_horror", "sci_fi_fantasy")
+            or style_key in ("sunlit_2d_illustrated", "anime_cinema", "photoreal_cinematic", "photoreal_commercial")
             or bool(eff_custom_palette)
         ):
             resolved_editorial = "cinema_story"
@@ -1870,6 +1895,7 @@ def run_script_agent(
                 "transition_hint": transition_hint,
                 **({"overlap_frames": int(explicit_ov_frames)} if explicit_ov_frames is not None else {}),
                 "frame_fx": frame_fx,
+                "sfx_cue": str(sb_beat.get("sfx_cue") or "").strip().lower(),
                 "visual_continuity_bridge": continuity_bridge,
                 "chapter_reset": (idx > 0 and int(cursor_sec // 210) > int(max(0.0, cursor_sec - duration_sec) // 210)),
                 "start_sec": start_sec,
@@ -1954,4 +1980,128 @@ def run_script_agent(
         "environment_library": locations,
         "original_script_tokens": raw_words,
         "beats": beats,
+    }
+
+
+_CLICHE_OPENERS = (
+    "hello friends", "welcome back", "hey guys", "hi everyone", "today we will",
+    "in this video", "once upon a time", "ek baar ki baat", "ek samay ki baat",
+    "aaj ki is video", "aaj hum baat karenge", "namaskar dosto", "dosto aaj",
+    "एक बार की बात है", "एक समय की बात है", "आज की इस वीडियो में", "नमस्कार दोस्तों",
+    "हेलो दोस्तों", "आज हम बात करेंगे",
+)
+
+_HOOK_POWER_CUES = (
+    "?", "!", "—", "...", "second", "minute", "midnight", "never", "secret", "nobody",
+    "shatter", "crash", "broke", "vanish", "cost", "dead", "wrong", "truth", "only",
+    "सिर्फ़", "सिर्फ", "तीस", "सेकंड", "मिनट", "आधी रात", "कभी", "अचानक", "राज़", "राज",
+    "टूट", "पटक", "गिर", "खो", "बदल", "सच", "धोखा", "गुस्से", "फेंक", "चौंका",
+)
+
+_REHOOK_PIVOTS = (
+    "but", "until", "suddenly", "then", "however", "years later", "the next morning", "nobody knew",
+    "what happened", "par ", "lekin", "tabhi", "achanak", "magar", "phir", "agle din", "saalon baad",
+    "पर ", "लेकिन", "तभी", "अचानक", "मगर", "फिर", "अगली सुबह", "सालों बाद", "दो घंटे बाद", "जब", "—", "?",
+)
+
+_SFX_STORY_MOMENT_CUES = (
+    "shatter", "broke", "slam", "crash", "shout", "yell", "cry", "tear", "hug", "diary",
+    "phone", "message", "call", "clock", "watch", "second", "door", "midnight", "box", "photo",
+    "पटक", "टूटा", "टूटी", "चकनाचूर", "फेंक", "चिल्ला", "क्रैश", "आँसू", "आंसू", "रो", "गले",
+    "डायरी", "फ़ोन", "फोन", "मैसेज", "कॉल", "घड़ी", "सेकंड", "बक्सा", "तस्वीर", "फ़ोटो", "अचानक",
+)
+
+
+def audit_story_script(
+    script_text: str,
+    language: str = "hindi",
+    target_sec: float = 45.0,
+    niche: str = "auto",
+) -> Dict[str, Any]:
+    """
+    Viral Hook, Retention Pacing, Emotional Escalation & SFX-Readiness Script Auditor (v3.1.0).
+    Catches flat/boring/cliché scripts BEFORE generating VO or images!
+    """
+    clean = strip_expression_tags(script_text) or script_text.strip()
+    words = normalize_tokens(clean)
+    word_count = len(words)
+    wpm = WPM_BY_LANG.get(language, 195.0)
+    est_sec = round((word_count / max(1.0, wpm)) * 60.0, 1)
+    resolved_niche = detect_niche(clean, niche)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", clean) if s.strip()]
+    first_sent = sentences[0] if sentences else clean
+    first_low = first_sent.lower()
+    full_low = clean.lower()
+
+    issues: List[str] = []
+    score = 100
+
+    # 1. Zero Cliché Opener Gate
+    cliche_hit = next((c for c in _CLICHE_OPENERS if c in first_low), None)
+    if cliche_hit:
+        score -= 28
+        issues.append(f"Cliché opener detected ('{cliche_hit}'): cut the intro and open mid-crisis, mid-conflict, or with a sharp paradox in sentence 1.")
+
+    # 2. First 3-Second Hook Punchiness
+    first_words = len(normalize_tokens(first_sent))
+    has_hook_energy = any(k in first_low for k in _HOOK_POWER_CUES) or bool(re.search(r"\d", first_sent))
+    if first_words > 24:
+        score -= 12
+        issues.append(f"Opening hook is too long ({first_words} words): tighten sentence 1 to <= 16-20 words so the scroll-stopper lands inside 0-3.5 seconds.")
+    if not has_hook_energy:
+        score -= 14
+        issues.append("Opening sentence lacks high-stakes hook energy (no number/time, sharp action verb, tension pause, or curiosity question).")
+
+    # 3. Open-Loop / Pivot Re-Hooks
+    pivot_hits = sum(1 for p in _REHOOK_PIVOTS if p in full_low)
+    min_pivots = 2 if target_sec <= 65 else max(3, int(target_sec // 25))
+    if pivot_hits < min_pivots:
+        score -= 14
+        issues.append(f"Low narrative escalation/pivots ({pivot_hits} found, want >= {min_pivots}): add sharp turning-point pivots ('तभी', 'लेकिन', 'सालों बाद', 'until', 'suddenly') every 8-12s.")
+
+    # 4. Duration Calibration & Recommended Beat Count (anti-5-second slideshow rule!)
+    target_w = int(round((target_sec / 60.0) * wpm))
+    min_w = max(28, int(round(target_w * 0.62)))
+    max_w = int(round(target_w * 1.45))
+    if word_count < min_w:
+        score -= 16
+        issues.append(f"Script too short for {target_sec:g}s ({word_count} words -> ~{est_sec}s; aim for ~{target_w} words at {wpm:g} WPM).")
+    elif word_count > max_w:
+        score -= 10
+        issues.append(f"Script may run long for {target_sec:g}s ({word_count} words -> ~{est_sec}s; tighten toward ~{target_w} words).")
+
+    # 5. SFX & Visual Action Richness
+    sfx_cues_found = [k for k in _SFX_STORY_MOMENT_CUES if k in full_low]
+    if len(sfx_cues_found) < 2:
+        score -= 12
+        issues.append("Low physical/sensory action density: add concrete visible/audible story beats (shattering, footsteps, clock tick, diary opening, phone ping, silence drop) for crazy SFX + visual impact.")
+
+    # 6. Ending Takeaway / Twist Check
+    last_sent = sentences[-1] if sentences else ""
+    if len(sentences) < 4:
+        score -= 12
+        issues.append(f"Only {len(sentences)} sentences: break narration into 6-14 punchy cinematic micro-beats for faster scene rhythm (2.0-3.0s/scene, NEVER 5s static slides!).")
+
+    rec_scene_gap = 2.2 if target_sec <= 45 else (2.5 if target_sec <= 75 else 3.0)
+    rec_beats = max(8 if target_sec <= 45 else 12, int(round(max(est_sec, target_sec) / rec_scene_gap)))
+    score = max(0, min(100, score))
+
+    return {
+        "schema": "deepdoc-script-audit/v3.1",
+        "score": score,
+        "grade": "A+ VIRAL CINEMA" if score >= 88 else ("B+ SOLID" if score >= 74 else "NEEDS REWRITE"),
+        "passed": score >= 74 and not cliche_hit,
+        "detected_niche": resolved_niche,
+        "language": language,
+        "word_count": word_count,
+        "sentence_count": len(sentences),
+        "estimated_duration_sec": est_sec,
+        "target_duration_sec": round(target_sec, 1),
+        "recommended_scene_gap_sec": rec_scene_gap,
+        "recommended_visual_beats": rec_beats,
+        "hook_sentence": first_sent,
+        "closing_sentence": last_sent,
+        "pivot_rehooks_detected": pivot_hits,
+        "sfx_story_triggers_detected": sfx_cues_found[:10],
+        "issues": issues,
     }

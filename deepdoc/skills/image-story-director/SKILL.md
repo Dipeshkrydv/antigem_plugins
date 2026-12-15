@@ -1,36 +1,36 @@
 ---
 name: image-story-director
-description: Create consistency-proof documentaries, moral stories, and short or long narratives on BOTH Android Phones (Termux/AntiGem Mobile) and Desktop using ONLY AI still-image models (Nano Banana 3 -> 2.1 -> Pro -> 2 Lite) with pure-PIL palette-extract, Single-Frame Master Anchors, Wave-1 Pilot + Signature-Grouped <=5 Micro-Batches (Agent) / Parallel items[] (Standard), Quantitative Consistency Proof Audit, cinema_story zero-clutter mode, 14 bundled flat static-bold studio fonts (beat-locked gold captions + CTA pill), sub-pixel crop+lanczos motion with Android Anti-LMK OOM Shield, and Lock-5 verify-output visual proof.
-version: 3.0.0
+description: Create universal crazy-quality stories, Reels, documentaries, and explainers on Windows, Android Phones (Termux/AntiGem Mobile), macOS, and Linux using ONLY AI still-image models (Tier-1 Flow, Tier-2 deepx-flow Chrome Bridge, or Tier-3 Reference-Locked image-generator auto-fallback — zero manual pasting!) with viral hook script-audit, pure-PIL palette-extract, immutable Character DNA Fingerprints + Single-Frame Master Anchors, Wave-1 Pilot + Signature-Grouped <=5 Micro-Batches, Quantitative Consistency Proof Audit, Beat-Mapped Cinema SFX (28 bundled SFX + 8 genre BGM beds), 14 bundled flat static-bold studio fonts, sub-pixel crop+lanczos motion, and Lock-5 verify-output visual proof.
+version: 3.1.0
 ---
 
-# Image Story Director (v3.0.0 — Phone-First Cinema Parity & 5-Lock Consistency-Proof)
+# Image Story Director (v3.1.0 — Universal Character Consistency, Viral Scripting & Cinema SFX)
 
-Create a visual story that looks shot by ONE artist / ONE camera lens from Scene 1 to the final frame — using **ONLY image generation models** (never call video-generation models). Smooth camera motion (sub-pixel V-Zoom, pans, mixed `xfade` transitions), voiceover sync, captions, and sound design are rendered deterministically in post via DeepDoc's `engine.py --generation-pipeline image_only` hardware-accelerated pipeline.
+Create a visual story that looks directed by ONE master studio from Scene 1 to the final frame — using **ONLY image generation models** (never call video-generation models). **NEVER bypass `engine.py` with a bespoke `build_reel.py` / `concat.txt` slideshow script, NEVER ask the user to manually paste prompts into Chrome, and NEVER dump 6+ scenes into one blind unreferenced `image-generator` call!** Smooth sub-pixel camera motion, mixed `xfade` transitions, voiceover sync, bold gold captions, Beat-Mapped Cinema SFX (28 bundled SFX), and sidechain BGM (`-14 LUFS`) are rendered deterministically via DeepDoc's `skills/deepdoc/engine.py --generation-pipeline image_only`.
 
-Read [FAST_WORKFLOW.md](FAST_WORKFLOW.md) and [PROJECT_INTAKE.md](../deepdoc/PROJECT_INTAKE.md) before starting. Optimize speed through **parallel batching, hardware rendering, and reusing accepted anchors** — NEVER by skipping reference locking or visual inspection!
+Read [FAST_WORKFLOW.md](FAST_WORKFLOW.md), [STORY_ENGINE.md](../deepdoc/STORY_ENGINE.md), [GOOGLE_FLOW_DEEPX_PIPELINE.md](../deepdoc/GOOGLE_FLOW_DEEPX_PIPELINE.md), and [PROJECT_INTAKE.md](../deepdoc/PROJECT_INTAKE.md) before starting.
 
 ---
 
-## 1. Brief, Pacing & Source of Truth
+## 1. Brief, Viral Hook Scripting & Pacing (Anti-Slideshow Rule)
 
 - Read `project_state.json` and supplied files first; ask ONLY missing items in one clean pass and save confirmed choices immediately.
-- **Smart Image-Only Scene Pacing (Anti-Drift & Anti-Flicker Rule)**:
-  - Default to **`3.0s` clause-synced scenes** (`~18–22` consistent scenes per minute — crisp pacing where viewers absorb character emotion & artwork cleanly while keeping generation blazing fast).
-  - Support `2.0s`, `2.5s`, `3.5s`, `4.0s`, `4.5s`, or `0.5s–1.5s` ONLY when the user explicitly requests a rapid-fire montage.
-- **Voiceover Authority**: If user audio is supplied (read-only! never modify/move original files), align exact words via `engine.py voice --input-audio <path> --align match`. If Google AI Studio VO is requested, format via `engine.py aistudio-script` (separate `[Style instructions field]` + clean `[Script / Text field]` using ONLY `<short pause>`, `<breath>`, `<sigh>`, ZERO `[square brackets]`).
+- **Viral Hook & Script Audit Gate**: Draft every script using [STORY_ENGINE.md](../deepdoc/STORY_ENGINE.md)'s 5 scroll-stopper hooks, open-loop re-hooks every 8–12s, and concrete sensory/SFX verbs, then run **`python3 engine.py script-audit --script "<dir>/script.txt" --language <lang> --target-sec <sec>`** (`score >= 74`, ZERO cliché openers!).
+- **Smart Image-Only Scene Pacing**:
+  - **Short-Form Reels/Shorts (`30s–90s`)**: Default to **`2.2s–2.5s` crisp dynamic beats** (`12–26` visual scenes per reel — NEVER boring 5-second static slides!).
+  - **Long-Form Stories/Documentaries (`2–30 min`)**: Default to **`3.0s` clause-synced beats** (`~18–22` scenes/min).
+- **Voiceover Authority**: Ingest user audio read-only via `engine.py voice --input-audio <path> --align match`, OR synthesize via Cartesia / ElevenLabs / Gemini / OpenAI / `edge-tts` (`python -m edge_tts` works automatically on Windows!).
 
 ---
 
-## 2. Schema-Exact Image-Only Google Flow Tools (Zero Validation Errors!)
+## 2. 3-Tier Zero-Manual-Effort Image Execution (Exact Schemas + Reference-Locked Fallback!)
 
-Execute Google Flow calls via **`extension_deepx-google-flow` MCP** using ONLY verified schema parameters:
-- **Default Model**: `Nano Banana 3` (Google Flow automatically cascades `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite` on quota).
-- **STRICTLY BANNED ILLEGAL KEYS**: NEVER pass `auto_fallback_model`, `strict_reference_lock`, `start_frame`, or `mode` to `deepx_generate` (schema enforces `"additionalProperties": false`!).
-- **Recommended Mode for Maximum Image-Only Consistency + Crazy Speed**:
-  - **Standard Mode (`flow_generate_image { items: [...] }`)**: Fastest AND tightest per-scene lock! Passes up to **24 scenes in ONE parallel call** where **EACH item** carries its OWN exact `references: [STYLE_REF_01_ID, CHAR_XX_ID, LOC_XX_ID, ANCHOR_SCENE_01_ID]`, finishing 15–24 scenes in ~30–45 seconds! Poll via `flow_get_job { job_ids: [...], wait_seconds: 45 }`.
-  - **Agent Mode (`deepx_generate { generation_mode: "agent", media_type: "image" }`)**: Sync `flow_agent_set_instructions` + `flow_agent_configure` ONCE -> dispatch Wave-2 in **STRICT SIGNATURE-GROUPED `<= 5`-SHOT MICRO-BATCHES** (`Batch A`, `Batch B`, `Batch C1/C2`... generated automatically by `engine.py deepx-plan --generation-mode agent`) with `hero_references`, `references`, `character_names`, `download_concurrency: 12`, `wait_seconds: 45` (**ZERO character bleed, ZERO location bleed, ZERO Agent fatigue!**). Poll via `deepx_job_status { job_id, wait_seconds: 45 }`.
-  - If Standard Mode ever hits Google `unusual activity` / `captcha`, automatically switch blocked items to Agent Mode while preserving ALL `references` and `hero_references`.
+Execute using the first working tier (full exact payloads in [GOOGLE_FLOW_DEEPX_PIPELINE.md](../deepdoc/GOOGLE_FLOW_DEEPX_PIPELINE.md)):
+- **Tier 1 (`extension_deepx-google-flow`)**: `Nano Banana 3` (auto-cascades `2.1 -> Pro -> 2 Lite`). Standard Mode: parallel `flow_generate_image { items: [...] }` up to 24/call; Agent Mode: Signature-Grouped `<= 5` Micro-Batches via `deepx_generate { generation_mode: "agent", media_type: "image" }`. **BANNED ILLEGAL KEYS**: NEVER pass `auto_fallback_model`, `strict_reference_lock`, `start_frame`, or `mode` to `deepx_generate`!
+- **Tier 2 (`deepx-flow` Chrome Extension Bridge)**: Exact verified schemas: `deepx_status {}`, `deepx_open_new_project {}`, `deepx_upload_character { file_path, character_name }`, `deepx_generate_character { character_name, prompt }`, `deepx_attach_references_batch { asset_names }`, `deepx_generate_image { prompt, reference_assets }`, `deepx_flow_agent_dispatch { storyboard_text }` (`storyboard_text` REQUIRED!), `deepx_download_media { url, filename }` (BOTH `url` & `filename` REQUIRED!).
+- **Tier 3 (Automatic Zero-Manual Fallback)**: If Google Flow UI fails twice with `"generation did not start"` or `"did not submit (still in prompt box)"`, DO NOT ask the user to manually paste prompts! Immediately invoke **`image-generator` (Nano Banana subagent) / `meigen` / `gemini-api`** using **STRICT 2-PASS LOCAL REFERENCE LOCKING**:
+  1. Pass 1: Generate & save `STYLE_REF_01.jpg`, single-frame `CHAR_01..N.jpg`, and `LOC_01..N.jpg` FIRST -> inspect (`read_file`).
+  2. Pass 2: Generate Wave-1 Pilot (3–4 shots) -> inspect -> save `ANCHOR_SCENE_01.jpg` -> generate Wave-2 in `<= 3–4` shot batches **passing exact local master file paths (`STYLE_REF_01.jpg`, `CHAR_XX.jpg`, `LOC_XX.jpg`, `ANCHOR_SCENE_01.jpg`) as visual reference attachments** + verbatim **`character_dna_fingerprint`** on EVERY prompt!
 
 ---
 
@@ -89,33 +89,34 @@ Why do ordinary image-only AI stories look inconsistent (changing faces, shiftin
 Once `verify-media` passes and `consistency_contact_sheet.jpg` is visually approved, assemble the broadcast master directly with DeepDoc's native `image_only` engine (**ZERO bespoke `render_*.py` scripts needed!**). DeepDoc automatically detects Android phones (`python3 engine.py doctor`), loads its **14 bundled flat static-bold studio fonts** (`NotoSansDevanagari-Bold`, `Baloo2-Bold`, `Manrope-Bold`, `Montserrat-Bold`, `Khand-Bold`, `Kalam-Bold`, `PlayfairDisplay-Bold`, `Lora-Bold`, `SpaceMono-Bold`) + **bundled BGM/SFX kit** (or pure-VO `--no-bgm --no-sfx`), preserves exact sunlit/custom palettes (`--preserve-palette` / `cinema_story`), and uses ultra-fast sub-pixel `yuv444p` crop+lanczos motion with the **Android Anti-LMK OOM Shield** (`1–2` workers, `1.35x` oversample, `xfade_chunk_max=5`, OOM auto-retry) for pixel-identical 1080p Sparrow/Train quality on phones AND Macs:
 
 ```bash
-# 0. Phone/Desktop readiness + deterministic reference palette extraction
+# 0. Phone/Windows/Desktop readiness + deterministic reference palette extraction + Viral Script Audit
 python3 engine.py doctor
-python3 engine.py palette-extract --images "<dir>/references/"*.jpg --output "<dir>/plans/extracted_palette.json"
+python3 engine.py palette-extract --images "<dir>/references/"* --output "<dir>/plans/extracted_palette.json"
+python3 engine.py script-audit --script "<dir>/script.txt" --language "<lang>" --target-sec 45
 
-# 1. Script & Storyboard (image_only + cinema_story + sunlit_2d_illustrated + optional vo_beat_sync.json)
+# 1. Script & Storyboard (14 universal genres + 10 visual styles + 2.2s–2.5s viral beat pacing!)
 python3 engine.py script --project "<dir>" --script "<dir>/script.txt" \
-  --niche moral_story --style sunlit_2d_illustrated --editorial-mode cinema_story \
+  --niche auto --style sunlit_2d_illustrated --editorial-mode auto \
   --generation-pipeline image_only --scene-gap 2.5 --video-ratio 0.0 --preserve-palette \
   --custom-palette "<custom_palette_cli>" --language "<lang>" --aspect "<9:16|16:9>" \
   --vo-words "<dir>/plans/vo_words.json"
 
-# 2. Author plans/visual_storyboard.json -> compile prompts & 2-Wave Signature-Grouped DeepX plan
+# 2. Author plans/visual_storyboard.json (with optional per-beat sfx_cue!) -> compile prompts & 2-Wave DeepX plan
 python3 engine.py prompts --project "<dir>" --storyboard "<dir>/plans/visual_storyboard.json"
 python3 engine.py deepx-plan --project "<dir>" --generation-mode "<agent|standard>"
 
-# 3. After Lock 1–3 image generation, run Lock 4 Consistency Proof Audit:
+# 3. After Lock 1–3 image generation (Tier 1 Flow / Tier 2 deepx-flow / Tier 3 Ref-Locked Fallback), run Lock 4 Audit:
 python3 engine.py verify-media --project "<dir>"
 
-# 4. Build Master Timeline (sub-pixel crop+lanczos, mixed xfade, beat-locked bold gold captions, optional CTA & pure-VO flags)
+# 4. Build Master Timeline (sub-pixel crop+lanczos, mixed xfade, Beat-Mapped Cinema SFX, Niche Sidechain BGM, bold gold captions + CTA)
 python3 engine.py timeline --project "<dir>" --preset 1080p \
-  --caption-style cinema_clean --transition-mode mixed --cta "Subscribe @handle"
+  --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema --cta "Subscribe @handle"
 python3 engine.py preview --project "<dir>"
 
 # 5. Run Style-Aware 18-Gate Strict QA (18/18 PASS!)
 python3 engine.py qa --project "<dir>" --strict
 
-# 6. Hardware-Accelerated / Android-Shield Parallel 30fps Render
+# 6. Hardware-Accelerated / Android-Shield / Windows-Safe Parallel 30fps Render
 python3 engine.py render --project "<dir>" --backend ffmpeg
 
 # 7. Lock 5 Post-Render Broadcast & Visual Proof (inspect output/qa_frames_strip.jpg via read_file!)

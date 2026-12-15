@@ -1,13 +1,15 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "source_repository": "https://github.com/Dipeshkrydv/antigem_plugins.git",
   "source_plugin": "2d-video-editing-studio (v3.5.6)",
   "summary": {
-    "sfx_total": 223,
-    "sfx_categories": 6,
+    "sfx_total": 244,
+    "sfx_categories": 7,
     "intro_bgm_count": 8,
     "main_bgm_count": 17,
-    "fonts_total": 27
+    "fonts_total": 27,
+    "bundled_standalone_sfx": 28,
+    "bundled_standalone_bgm": 8
   },
   "defaults": {
     "intro_bgm": "audio/music/crime_and_suspense/tension_build.mp3",
@@ -98,6 +100,46 @@
       "category": "ui",
       "preferred": "audio/sfx/ui/sfx_ui01.mp3",
       "gain_db": -14.5
+    },
+    "dramatic_hit": {
+      "category": "impact",
+      "preferred": "audio/sfx/impact/dramatic_hit_1.mp3",
+      "gain_db": -14.5
+    },
+    "boom_impact": {
+      "category": "impact",
+      "preferred": "audio/sfx/impact/boom_impact.mp3",
+      "gain_db": -14.0
+    },
+    "punch_hit": {
+      "category": "impact",
+      "preferred": "audio/sfx/impact/punch_hit.mp3",
+      "gain_db": -15.0
+    },
+    "whip_whoosh": {
+      "category": "whoosh",
+      "preferred": "audio/sfx/whoosh/whip_whoosh.mp3",
+      "gain_db": -15.5
+    },
+    "emotional_swell": {
+      "category": "riser",
+      "preferred": "audio/sfx/riser/emotional_swell.mp3",
+      "gain_db": -16.0
+    },
+    "clock_tick": {
+      "category": "ui",
+      "preferred": "audio/sfx/ui/clock_tick.mp3",
+      "gain_db": -16.5
+    },
+    "chime_reveal": {
+      "category": "ui",
+      "preferred": "audio/sfx/ui/chime_reveal.mp3",
+      "gain_db": -16.0
+    },
+    "glitch_riser": {
+      "category": "riser",
+      "preferred": "audio/sfx/riser/glitch_riser.mp3",
+      "gain_db": -15.5
     }
   },
   "sfx_library": {
@@ -120,7 +162,7 @@
       ]
     },
     "click": {
-      "count": 23,
+      "count": 24,
       "default_gain_db": -15.0,
       "files": [
         "audio/sfx/click/am_sci_fi_click_4.mp3",
@@ -145,11 +187,12 @@
         "audio/sfx/click/mouse_click_1.wav",
         "audio/sfx/click/rm_click.wav",
         "audio/sfx/click/rm_click_2.wav",
-        "audio/sfx/click/rm_click_3.wav"
+        "audio/sfx/click/rm_click_3.wav",
+        "audio/sfx/click/transition_click.mp3"
       ]
     },
     "pop": {
-      "count": 18,
+      "count": 19,
       "default_gain_db": -15.0,
       "files": [
         "audio/sfx/pop/es_mouth_pop_1_sfxprod.mp3",
@@ -169,11 +212,12 @@
         "audio/sfx/pop/pop_up_5.wav",
         "audio/sfx/pop/pop_up_6.wav",
         "audio/sfx/pop/ui_pop_sound_316482.mp3",
-        "audio/sfx/pop/ui_pop_up_2_197887.mp3"
+        "audio/sfx/pop/ui_pop_up_2_197887.mp3",
+        "audio/sfx/pop/soft_pop.mp3"
       ]
     },
     "riser": {
-      "count": 23,
+      "count": 28,
       "default_gain_db": -14.0,
       "files": [
         "audio/sfx/riser/bass_riser.wav",
@@ -198,11 +242,16 @@
         "audio/sfx/riser/up_riser.wav",
         "audio/sfx/riser/up_riser_2_glitch.wav",
         "audio/sfx/riser/up_riser_3.wav",
-        "audio/sfx/riser/vocal_riser.wav"
+        "audio/sfx/riser/vocal_riser.wav",
+        "audio/sfx/riser/bass_riser.mp3",
+        "audio/sfx/riser/suspense_riser.mp3",
+        "audio/sfx/riser/riser_deep.mp3",
+        "audio/sfx/riser/emotional_swell.mp3",
+        "audio/sfx/riser/glitch_riser.mp3"
       ]
     },
     "ui": {
-      "count": 26,
+      "count": 30,
       "default_gain_db": -15.0,
       "files": [
         "audio/sfx/ui/es_sci_fi_games_ui_menu_very_short_close_14_epidemicsound.mp3",
@@ -230,11 +279,15 @@
         "audio/sfx/ui/ui_sounds_pack_2_sound_1_358893.mp3",
         "audio/sfx/ui/ui_success.wav",
         "audio/sfx/ui/ui_tick.wav",
-        "audio/sfx/ui/ui_typing_391160.mp3"
+        "audio/sfx/ui/ui_typing_391160.mp3",
+        "audio/sfx/ui/typing_ui.mp3",
+        "audio/sfx/ui/clock_tick.mp3",
+        "audio/sfx/ui/alert_ping.mp3",
+        "audio/sfx/ui/chime_reveal.mp3"
       ]
     },
     "whoosh": {
-      "count": 121,
+      "count": 126,
       "default_gain_db": -14.0,
       "files": [
         "audio/sfx/whoosh/01_simple_whoosh_a.wav",
@@ -357,7 +410,23 @@
         "audio/sfx/whoosh/whoosh_swoosh_27.wav",
         "audio/sfx/whoosh/whoosh_swoosh_28.wav",
         "audio/sfx/whoosh/whoosh_swoosh_29.wav",
-        "audio/sfx/whoosh/whoosh_swoosh_30.wav"
+        "audio/sfx/whoosh/whoosh_swoosh_30.wav",
+        "audio/sfx/whoosh/cinematic_whoosh.mp3",
+        "audio/sfx/whoosh/low_slow_whoosh.mp3",
+        "audio/sfx/whoosh/whip_whoosh.mp3",
+        "audio/sfx/whoosh/fire_whoosh.mp3",
+        "audio/sfx/whoosh/paper_whoosh.mp3"
+      ]
+    },
+    "impact": {
+      "count": 5,
+      "default_gain_db": -14.5,
+      "files": [
+        "audio/sfx/impact/dramatic_hit_1.mp3",
+        "audio/sfx/impact/dramatic_hit_2.mp3",
+        "audio/sfx/impact/boom_impact.mp3",
+        "audio/sfx/impact/punch_hit.mp3",
+        "audio/sfx/impact/snap_hit.mp3"
       ]
     }
   },
@@ -409,6 +478,12 @@
         "id": "tension",
         "file": "audio/music/tension.mp3",
         "folder": "root",
+        "mood": "tension_sting"
+      },
+      {
+        "id": "action_drums",
+        "file": "audio/music/epic_and_action/action_drums.mp3",
+        "folder": "epic_and_action",
         "mood": "tension_sting"
       }
     ],
@@ -513,6 +588,18 @@
         "id": "tommy_richman___million_dollar_baby_[ins",
         "file": "audio/music/viral_and_hiphop/Tommy Richman - Million Dollar Baby [Instrumental].mp3",
         "folder": "viral_and_hiphop",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "action_drums",
+        "file": "audio/music/epic_and_action/action_drums.mp3",
+        "folder": "epic_and_action",
+        "mood": "investigative_bed"
+      },
+      {
+        "id": "dark_synth",
+        "file": "audio/music/tech_and_corporate/dark_synth.mp3",
+        "folder": "tech_and_corporate",
         "mood": "investigative_bed"
       }
     ]

@@ -45,30 +45,60 @@ BGM_MOOD_FALLBACKS: Dict[str, str] = {
     "revolution": "audio/music/acoustic.mp3",
     "bed": "audio/music/acoustic.mp3",
     "documentary": "audio/music/documentary.mp3",
-    "history": "audio/music/documentary.mp3",
-    "desert": "audio/music/documentary.mp3",
+    "history": "audio/music/documentary_and_history/history_serious.mp3",
+    "serious": "audio/music/documentary_and_history/history_serious.mp3",
+    "desert": "audio/music/documentary_and_history/history_serious.mp3",
     "tension": "audio/music/crime_and_suspense/tension_build.mp3",
     "suspense": "audio/music/crime_and_suspense/tension_build.mp3",
-    "action": "audio/music/crime_and_suspense/tension_build.mp3",
-    "drums": "audio/music/crime_and_suspense/tension_build.mp3",
+    "action": "audio/music/epic_and_action/action_drums.mp3",
+    "drums": "audio/music/epic_and_action/action_drums.mp3",
+    "epic": "audio/music/epic_and_action/action_drums.mp3",
     "mystery": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+    "horror": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+    "dark": "audio/music/tech_and_corporate/dark_synth.mp3",
+    "synth": "audio/music/tech_and_corporate/dark_synth.mp3",
+    "synthwave": "audio/music/tech_and_corporate/dark_synth.mp3",
     "tech": "audio/music/tech_and_corporate/tech_modern.mp3",
-    "synthwave": "audio/music/tech_and_corporate/tech_modern.mp3",
     "corporate": "audio/music/tech_and_corporate/tech_modern.mp3",
 }
 
 SFX_CUE_FALLBACKS: Dict[str, str] = {
+    "dramatic_hit": "audio/sfx/impact/dramatic_hit_1.mp3",
+    "boom": "audio/sfx/impact/boom_impact.mp3",
+    "punch": "audio/sfx/impact/punch_hit.mp3",
+    "impact": "audio/sfx/impact/dramatic_hit_1.mp3",
+    "snap": "audio/sfx/impact/snap_hit.mp3",
+    "hit": "audio/sfx/impact/dramatic_hit_2.mp3",
+    "whip": "audio/sfx/whoosh/whip_whoosh.mp3",
+    "fast_whoosh": "audio/sfx/whoosh/fast_whoosh.mp3",
+    "fire": "audio/sfx/whoosh/fire_whoosh.mp3",
+    "paper": "audio/sfx/whoosh/paper_whoosh.mp3",
+    "whoosh": "audio/sfx/whoosh/cinematic_whoosh.mp3",
+    "slow": "audio/sfx/whoosh/low_slow_whoosh.mp3",
+    "emotional": "audio/sfx/riser/emotional_swell.mp3",
+    "swell": "audio/sfx/riser/emotional_swell.mp3",
+    "string": "audio/sfx/riser/emotional_swell.mp3",
+    "suspense": "audio/sfx/riser/suspense_riser.mp3",
+    "deep": "audio/sfx/riser/riser_deep.mp3",
+    "glitch": "audio/sfx/riser/glitch_riser.mp3",
+    "riser": "audio/sfx/riser/smooth_riser.mp3",
+    "bass": "audio/sfx/riser/bass_riser.mp3",
+    "flash": "audio/sfx/camera/camera_flash.mp3",
     "camera": "audio/sfx/camera/camera_shutter.mp3",
     "shutter": "audio/sfx/camera/camera_shutter.mp3",
+    "clock": "audio/sfx/ui/clock_tick.mp3",
+    "tick": "audio/sfx/ui/clock_tick.mp3",
+    "typing": "audio/sfx/ui/typing_ui.mp3",
+    "alert": "audio/sfx/ui/alert_ping.mp3",
+    "beep": "audio/sfx/ui/alert_ping.mp3",
+    "chime": "audio/sfx/ui/chime_reveal.mp3",
+    "win": "audio/sfx/ui/chime_reveal.mp3",
+    "click": "audio/sfx/click/transition_click.mp3",
+    "soft_pop": "audio/sfx/pop/soft_pop.mp3",
     "pop": "audio/sfx/pop/pop_up.mp3",
     "icon": "audio/sfx/pop/icon_pop_up_ui_sfx_05.mp3",
     "ui": "audio/sfx/ui/slide_in_ui_sfx_02.mp3",
     "slide": "audio/sfx/ui/slide_in_ui_sfx_02.mp3",
-    "whoosh": "audio/sfx/whoosh/cinematic_whoosh.mp3",
-    "paper": "audio/sfx/whoosh/low_slow_whoosh.mp3",
-    "slow": "audio/sfx/whoosh/low_slow_whoosh.mp3",
-    "riser": "audio/sfx/riser/smooth_riser.mp3",
-    "bass": "audio/sfx/riser/bass_riser.mp3",
 }
 
 
@@ -200,6 +230,7 @@ def find_font_file(filename: str, assets_root: Optional[Path] = None) -> Optiona
         Path("/usr/share/fonts/truetype/noto"),
         Path("/usr/share/fonts/truetype/dejavu"),
         Path("/usr/share/fonts"),
+        Path("C:/Windows/Fonts"),
     ):
         if extra.is_dir():
             search_roots.append(extra)
@@ -439,9 +470,9 @@ def run_environment_doctor(assets_root: Optional[Path] = None) -> Dict[str, Any]
     encoders_found: List[str] = []
     if ffmpeg_bin:
         try:
-            rf = subprocess.run([ffmpeg_bin, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=5)
+            rf = subprocess.run([ffmpeg_bin, "-hide_banner", "-filters"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
             has_libass = " ass " in rf.stdout
-            re_out = subprocess.run([ffmpeg_bin, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=5)
+            re_out = subprocess.run([ffmpeg_bin, "-hide_banner", "-encoders"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
             for enc in ("h264_videotoolbox", "h264_mediacodec", "h264_nvenc", "libx264"):
                 if enc in re_out.stdout:
                     encoders_found.append(enc)
@@ -471,7 +502,7 @@ def run_environment_doctor(assets_root: Optional[Path] = None) -> Dict[str, Any]
         missing_hints.append("Install FFmpeg compiled with libass/HarfBuzz (Termux `pkg install ffmpeg` includes libass by default)")
 
     return {
-        "schema": "deepdoc-doctor/v3.0",
+        "schema": "deepdoc-doctor/v3.1",
         "platform": platform.system(),
         "arch": platform.machine(),
         "android_mobile_mode": mobile,

@@ -44,9 +44,9 @@
     {
       "path": "deepdoc",
       "id": "deepdoc",
-      "name": "DeepDoc · Documentary & Ad Video Studio",
-      "version": "3.0.0",
-      "description": "DeepDoc v3.0.0 (Phone-First Cinema Parity & 5-Lock Consistency-Proof Studio): standalone documentary, moral story, and commercial video studio engineered so Android Phones (Termux / AntiGem Mobile) AND Desktops produce identical Sparrow/Train cinema-grade results. Features 9 styles (incl. sunlit_2d_illustrated), pure-PIL reference palette-extract, 14 bundled FLAT static-bold studio fonts (pixel-identical Hindi/English beat-locked gold captions + optional CTA pill), bundled BGM/SFX (+ pure-VO --no-bgm/--no-sfx), Signature-Grouped <=5 Micro-Batches in Agent Mode & parallel items[] in Standard Mode, cinema_story zero-clutter mode, custom vo_beat_sync choreography, ultra-fast sub-pixel yuv444p crop+lanczos motion with Android Anti-LMK OOM Shield, 18-Gate Strict QA, Lock-5 verify-output visual proof strip, and automated 6-check engine.py self-test.",
+      "name": "DeepDoc · Universal Cinema & Story Video Studio",
+      "version": "3.1.0",
+      "description": "DeepDoc v3.1.0 (Universal Crazy Cinema, Unbreakable Character Consistency, Viral Hook Scripting & Beat-Mapped SFX Studio): standalone cross-platform video studio (Android Phone Termux/proot, Windows, macOS, Linux) across 14 universal genres (moral_story, drama_emotional, thriller_horror, mythology_epic, sci_fi_fantasy, psychology_mind, finance, crime, biography, history, geopolitics, tech_science, business, commercial) and 10 visual styles (incl. sunlit_2d_illustrated & anime_cinema). Features viral hook & retention script-audit (0-100 score), immutable Character DNA Fingerprints + 5-Lock Consistency across ALL backends (extension_deepx-google-flow, exact deepx-flow Chrome Bridge, and Reference-Locked image-generator zero-manual fallback), pure-PIL reference palette-extract, 28 bundled studio SFX + 8 genre BGM beds with Beat-Mapped Cinema SFX (--sfx-intensity cinema|dynamic|subtle), 14 bundled FLAT static-bold fonts (pixel-identical Hindi/English gold captions + CTA pill), Windows/Android path-safe sub-pixel yuv444p crop+lanczos rendering, 18-Gate Strict QA, Lock-5 verify-output, and automated 8-check self-test.",
       "icon": "icon.svg"
     },
     {

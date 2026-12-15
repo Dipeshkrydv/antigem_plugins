@@ -44,6 +44,7 @@ from .voice_director import analyze_audio_dynamics, probe_audio_duration
 from .audio_director import (
     ALLOWED_SPARSE_SFX_CUES,
     CUTOUT_SFX_MIN_GAP_SEC,
+    MAX_CINEMA_SFX_GAIN_DB,
     MAX_LOW_SFX_GAIN_DB,
     MIN_SFX_COOLDOWN_SEC,
     build_audio_direction_plan,
@@ -211,9 +212,10 @@ def format_chapter_ts(sec: float) -> str:
 
 
 def _escape_ffmpeg_filter_path(path: Path) -> str:
+    """Windows/macOS/Linux/Android-safe FFmpeg filter path escaping (forward slashes before colon escape!)."""
     return (
         str(path.resolve())
-        .replace("\\", "\\\\")
+        .replace("\\", "/")
         .replace(":", "\\:")
         .replace("'", "\\'")
         .replace(",", "\\,")
@@ -313,6 +315,7 @@ def build_master_timeline(
     transition_mode: str = "mixed",
     use_bgm: bool = True,
     use_sfx: bool = True,
+    sfx_intensity: str = "auto",
     cta_text: str = "",
     cta_start_sec: Optional[float] = None,
     custom_power_words: Optional[List[str]] = None,
@@ -379,6 +382,7 @@ def build_master_timeline(
         vo_audio_path=vo_audio_path,
         use_bgm=use_bgm,
         use_sfx=use_sfx,
+        sfx_intensity=sfx_intensity,
     )
     prompt_by_beat = {p["beat_index"]: p for p in prompt_pack.get("prompts", [])}
 
@@ -773,13 +777,20 @@ def run_12_gate_qa(
     g11 = bool(prompt_pack.get("zero_dummy_errors_verified")) and all(bool(p.get("safe_fallback_prompt")) for p in prompts)
     gates.append({"id": "G11", "name": "Anti-Dummy-Error Prompt Quality", "passed": g11, "detail": f"auto_fixes={prompt_pack.get('sanitizer_total_auto_fixes')}, all_safe_fallbacks_ready={g11}"})
 
-    # G12: Rich 2.5D Motion Graphics Variety & Sparse Low-Sound SFX Discipline
+    # G12: Rich 2.5D Motion Graphics Variety & Beat-Mapped Cinema SFX Discipline
     sfx_list = audio_plan["sfx_track"]
-    loud_sfx = [s for s in sfx_list if float(s["gain_db"]) > MAX_LOW_SFX_GAIN_DB]
+    sfx_std = audio_plan.get("standards") or {}
+    sfx_mode = str(audio_plan.get("sfx_intensity") or "cinema")
+    max_allowed_gain = float(sfx_std.get("max_sfx_gain_db", MAX_LOW_SFX_GAIN_DB if sfx_mode == "subtle" else MAX_CINEMA_SFX_GAIN_DB))
+    base_cd = float(sfx_std.get("min_sfx_cooldown_sec", MIN_SFX_COOLDOWN_SEC))
+    prio_cd = float(sfx_std.get("priority_sfx_cooldown_sec", CUTOUT_SFX_MIN_GAP_SEC))
+    loud_sfx = [s for s in sfx_list if float(s["gain_db"]) > max_allowed_gain + 0.05]
     invalid_cues = [s["cue"] for s in sfx_list if s.get("cue") not in ALLOWED_SPARSE_SFX_CUES]
     cooldown_bad = 0
     for i in range(1, len(sfx_list)):
-        req_gap = CUTOUT_SFX_MIN_GAP_SEC if sfx_list[i].get("cue") == "cutout_highlight_soft" else MIN_SFX_COOLDOWN_SEC
+        c_i = sfx_list[i].get("cue")
+        is_prio = c_i in ("intro_pulse", "dramatic_hit", "story_foley", "cutout_highlight_soft", "emotional_swell")
+        req_gap = prio_cd if is_prio else base_cd
         if (float(sfx_list[i]["at_sec"]) - float(sfx_list[i - 1]["at_sec"])) < (req_gap - 0.40):
             cooldown_bad += 1
     cutout_list = timeline.get("cutout_track", [])
@@ -800,11 +811,11 @@ def run_12_gate_qa(
     g12 = (len(loud_sfx) == 0) and (len(invalid_cues) == 0) and (cooldown_bad == 0) and cutouts_ok
     gates.append({
         "id": "G12",
-        "name": "Need-Based Apple UI Motion Graphics & Optical Typography + Low-Sound SFX",
+        "name": f"Need-Based Motion Graphics & Beat-Mapped Cinema SFX ({sfx_mode})",
         "passed": g12,
         "detail": (
             f"motion_graphics={total_mg_count}/{len(beats)} (png={len(cutout_list)}, kinetic_ass={len(kin_items)}; {len(mg_designs)} types: {','.join(mg_designs[:5])}), "
-            f"sfx={len(sfx_list)}, loud_violations={len(loud_sfx)}, cooldown_violations={cooldown_bad}"
+            f"sfx={len(sfx_list)} ({sfx_mode}), loud_violations={len(loud_sfx)}, cooldown_violations={cooldown_bad}"
         ),
     })
 
@@ -1328,7 +1339,7 @@ def _render_single_segment(
                 ffmpeg_bin, "-y", *in_flags, "-vf", base_vf, "-frames:v", str(render_frames), "-r", str(fps),
                 *enc_flags, "-video_track_timescale", "90000", "-an", str(seg_out),
             ]
-        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
 
     r = _run_encode_attempt(oversample, low_ram_retry=False)
     if r.returncode != 0 and (is_android_mobile() or r.returncode in (-9, 137) or "cannot allocate" in (r.stderr or "").lower()):
@@ -1386,7 +1397,7 @@ def _join_xfade_subchain(
         "-r", str(fps),
         *enc_flags, "-video_track_timescale", "90000", "-an", str(out_path),
     ])
-    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"FFmpeg xfade subchain {sub_idx} failed: {r.stderr[-400:]}")
     return out_path
@@ -1509,11 +1520,15 @@ def execute_render(
         concat_mp4 = final_parts[0]
     else:
         concat_txt = work_dir / "concat.txt"
-        concat_txt.write_text("\n".join(f"file '{p.resolve()}'" for p in final_parts) + "\n", encoding="utf-8")
+        concat_lines = []
+        for p in final_parts:
+            posix_p = p.resolve().as_posix().replace("'", "'\\''")
+            concat_lines.append(f"file '{posix_p}'")
+        concat_txt.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
         concat_mp4 = work_dir / "silent_master.mp4"
         r_concat = subprocess.run(
             [ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(concat_mp4)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
         )
         if r_concat.returncode != 0:
             raise RuntimeError(f"FFmpeg concat failed: {r_concat.stderr[-400:]}")
@@ -1531,7 +1546,7 @@ def execute_render(
                 *final_enc, "-an",
                 str(captioned_mp4),
             ],
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
         )
         if r_cap.returncode != 0:
             raise RuntimeError(f"FFmpeg ASS caption burn failed: {r_cap.stderr[-400:]}")
@@ -1539,7 +1554,7 @@ def execute_render(
         captions_burned = True
 
     audio_cmd = build_ffmpeg_audio_master_cmd(timeline["audio_plan"], timeline["total_duration_sec"], master_video_src, output_path, assets_root)
-    r_aud = subprocess.run(audio_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    r_aud = subprocess.run(audio_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if r_aud.returncode != 0:
         raise RuntimeError(f"FFmpeg audio master failed: {r_aud.stderr[-400:]}")
     shutil.rmtree(work_dir, ignore_errors=True)
@@ -1586,6 +1601,8 @@ def verify_rendered_output(
         [ffprobe_bin, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(mp4)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if pr.returncode != 0:
         return {"passed": False, "reason": f"ffprobe failed: {pr.stderr[-300:]}"}
@@ -1620,6 +1637,8 @@ def verify_rendered_output(
             [ffmpeg_bin, "-nostats", "-i", str(mp4), "-filter_complex", "ebur128=peak=true", "-f", "null", "-"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         m_i = re.findall(r"I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", lr.stderr or "")
         m_tp = re.findall(r"Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS", lr.stderr or "")
@@ -1633,6 +1652,8 @@ def verify_rendered_output(
         [ffmpeg_bin, "-nostats", "-i", str(mp4), "-vf", "blackdetect=d=0.45:pix_th=0.08", "-an", "-f", "null", "-"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     black_hits = re.findall(r"black_duration:(\d+(?:\.\d+)?)", br.stderr or "")
     black_durs = [float(x) for x in black_hits]

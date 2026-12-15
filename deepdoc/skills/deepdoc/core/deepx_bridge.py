@@ -65,6 +65,29 @@ NAME_POLICY_SIGNATURES = (
     "cannot generate depictions of",
 )
 
+FLOW_UI_SUBMIT_STUCK_SIGNATURES = (
+    "generation did not start",
+    "failed to submit prompt",
+    "did not submit",
+    "still in prompt box",
+    "submit button",
+    "generate button",
+)
+
+EXTENSION_STANDBY_SIGNATURES = (
+    "manually turned off",
+    "click turn on",
+    "connectionstate\": \"standby",
+    "standby",
+)
+
+NO_PROJECT_SIGNATURES = (
+    "projectid\": null",
+    "no active project",
+    "open a project",
+    "not inside a project",
+)
+
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv")
 
@@ -91,12 +114,20 @@ def build_deepx_setup_checklist(project_dir: Path, project_id: str, aspect_ratio
         "deepx_version_required": "1.2.9",
         "mcp_server_priority": ["extension_deepx-google-flow", "deepx-flow"],
         "deepx_flow_tool_mapping": {
-            "deepx_check_login": "deepx_status",
-            "flow_generate_image (parallel items)": "deepx_generate_image / deepx_batch_generate",
-            "flow_generate_video (parallel items)": "deepx_generate_video / deepx_batch_generate",
-            "deepx_generate (agent mode)": "flow_agent_dispatch",
-            "deepx_job_status": "deepx_check_status",
-            "flow_agent_set_instructions": "flow_agent_set_instructions",
+            "note": "Exact verified argument schemas when running on Chrome Extension Bridge (`deepx-flow`) instead of built-in `extension_deepx-google-flow`:",
+            "deepx_check_login": "deepx_status {}",
+            "flow_create_project": "deepx_open_new_project {} (verify projectId != null via deepx_status)",
+            "pass1_upload_character_or_style": "deepx_upload_character { file_path: '<abs_path>', character_name: 'STYLE_REF_01', auto_attach: true }",
+            "pass1_generate_character": "deepx_generate_character { character_name: 'CHAR_01', prompt: '<single_frame_portrait_prompt>', model: '🍌 Nano Banana 3' }",
+            "attach_refs_before_scene": "deepx_attach_references_batch { asset_names: ['STYLE_REF_01', 'CHAR_01', 'LOC_01', 'ANCHOR_SCENE_01'] }",
+            "flow_generate_image": "deepx_generate_image { prompt: '<prompt>', aspect_ratio: '9:16', count: 1, model: '🍌 Nano Banana 3', reference_assets: ['STYLE_REF_01', 'CHAR_01', 'LOC_01'] }",
+            "flow_generate_video": "deepx_generate_video { prompt: '<prompt>', aspect_ratio: '9:16', model: 'omni-flash-1.2' }",
+            "deepx_generate_agent_single": "deepx_flow_agent_dispatch { storyboard_text: '<micro_batch_<=5_prompts>', media_type: 'image', aspect_ratio: '9:16', character_names: ['STYLE_REF_01', 'CHAR_01'], autopilot: true, auto_download: true }",
+            "deepx_generate_agent_bulk": "deepx_flow_agent_batch_queue { prompt_or_storyboard: '<prompts>', media_type: 'image', aspect_ratio: '9:16', max_per_batch: 5, autopilot: true, auto_download: true }",
+            "deepx_job_status": "deepx_check_status { job_id: '<id>' }",
+            "download_media": "deepx_download_media { url: '<direct_url>', filename: '001_scene_001.png', folder: 'deepx_renders' }  # BOTH url & filename are REQUIRED!",
+            "flow_agent_set_instructions": "deepx_flow_agent_set_instructions { instructions: '<continuity_lock>' }",
+            "zero_manual_fallback_rule": "If deepx-flow fails twice with 'generation did not start' / 'did not submit', NEVER ask user to paste prompts manually! Automatically switch to Reference-Locked `image-generator` (Pass 1 masters -> Pass 2 scenes passing master image paths + exact Character DNA Fingerprint!).",
         },
         "preflight_tool_sequence": [
             {"step": 1, "tool": "deepx_check_login", "fallback_mcp_tool": "deepx-flow:deepx_status", "args": {}, "purpose": "Verify Google Flow login session"},
@@ -646,10 +677,48 @@ def build_deepx_batch_plan(
         "recovery_policy": {
             "on_block_error_signatures": list(BLOCK_ERROR_SIGNATURES),
             "on_block_action": "deepx_flow_agent_toggle {active: true} -> switch blocked batch to Agent Mode (15 min cooldown)",
+            "on_ui_submit_stuck_signatures": list(FLOW_UI_SUBMIT_STUCK_SIGNATURES),
+            "on_ui_submit_stuck_action": (
+                "1) Check deepx_status (verify projectId != null & extension ON); "
+                "2) Toggle Agent Mode via deepx_flow_agent_toggle and retry ONCE with exact storyboard_text; "
+                "3) If STILL stuck, NEVER ask user to paste manually — immediately run Reference-Locked `image-generator` fallback: "
+                "generate & save STYLE_REF_01 + CHAR_01..N + LOC_01..N masters FIRST, then generate every scene passing those EXACT master file paths as visual references + verbatim Character DNA Fingerprints!"
+            ),
             "on_name_policy_signatures": list(NAME_POLICY_SIGNATURES),
             "on_name_policy_action": "Swap to safe_fallback_prompt (visual physical descriptor only) and retry once",
             "poll_tool": "deepx_job_status" if mode == "agent" else "flow_get_job",
             "poll_wait_seconds": 45,
+        },
+        "reference_locked_fallback_protocol": {
+            "when_used": "ONLY when BOTH extension_deepx-google-flow AND deepx-flow Chrome Bridge fail to submit or are unavailable — ZERO manual user pasting!",
+            "pass_1_masters": [
+                {"handle": "STYLE_REF_01", "save_path": "media/masters/STYLE_REF_01.jpg", "prompt": (style_anchor or {}).get("prompt", "")},
+                *[
+                    {
+                        "handle": c["id"],
+                        "save_path": f"media/characters/{c['id']}.jpg",
+                        "attach_references": ["media/masters/STYLE_REF_01.jpg"],
+                        "dna_fingerprint": c.get("character_dna_fingerprint") or c.get("safe_physical_descriptor", ""),
+                        "prompt": c["turnaround_prompt"],
+                    }
+                    for c in character_bible
+                ],
+                *[
+                    {
+                        "handle": l["id"],
+                        "save_path": f"media/environments/{l['id']}.jpg",
+                        "attach_references": ["media/masters/STYLE_REF_01.jpg"],
+                        "prompt": l.get("establishing_prompt", ""),
+                    }
+                    for l in envs
+                ],
+            ],
+            "pass_2_wave_rule": (
+                "NEVER dump 6+ scenes into one blind text-only image-generator call! "
+                "Generate Wave 1 (3-4 pilot shots) passing exact saved local master paths (STYLE_REF_01.jpg + visible CHAR_XX.jpg + LOC_XX.jpg) as image-edit/reference inputs -> "
+                "inspect -> copy best hero frame to media/masters/ANCHOR_SCENE_01.jpg -> generate remaining scenes in batches of <= 3-4 passing [STYLE_REF_01.jpg, CHAR_XX.jpg, LOC_XX.jpg, ANCHOR_SCENE_01.jpg] -> "
+                "stage all outputs to media/clips/001_scene_001.png..NNN -> run `engine.py verify-media` + full `engine.py timeline -> qa -> render -> verify-output`!"
+            ),
         },
         "passes": {
             "pass_1a_style_anchor": style_anchor_payload,
@@ -664,8 +733,33 @@ def build_deepx_batch_plan(
 
 
 def classify_deepx_error(error_message: str) -> Dict[str, Any]:
-    """Deterministic recovery classifier preventing dummy failures during autopilot batches."""
+    """Deterministic recovery classifier preventing dummy failures and manual-paste dead ends during autopilot batches."""
     low = (error_message or "").lower()
+    if any(sig in low for sig in EXTENSION_STANDBY_SIGNATURES):
+        return {
+            "category": "extension_standby",
+            "recoverable": True,
+            "action": "ask_user_toggle_deepx_on_or_fallback_image_generator",
+            "cooldown_sec": 0,
+            "detail": "DeepX Chrome extension is manually turned OFF (standby). Ask user to click Turn ON OR proceed automatically via Reference-Locked image-generator fallback if user wants zero manual steps.",
+        }
+    if any(sig in low for sig in NO_PROJECT_SIGNATURES):
+        return {
+            "category": "no_active_flow_project",
+            "recoverable": True,
+            "action": "create_or_open_flow_project_then_verify_status",
+            "cooldown_sec": 3,
+            "tool_call": {"tool": "flow_create_project", "fallback_tool": "deepx_open_new_project", "args": {}},
+        }
+    if any(sig in low for sig in FLOW_UI_SUBMIT_STUCK_SIGNATURES):
+        return {
+            "category": "flow_ui_submit_stuck",
+            "recoverable": True,
+            "action": "retry_agent_mode_once_then_fallback_reference_locked_image_generator",
+            "cooldown_sec": 5,
+            "never_ask_manual_paste": True,
+            "tool_call": {"tool": "deepx_flow_agent_toggle", "args": {"active": True}},
+        }
     if any(sig in low for sig in BLOCK_ERROR_SIGNATURES):
         return {
             "category": "google_flow_block",

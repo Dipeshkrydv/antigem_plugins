@@ -376,6 +376,8 @@ STYLE_NEGATIVE_GUARDS: Dict[str, str] = {
     "noir_dossier": STRICT_NEGATIVE_GUARDS + ", NEVER bright saturated cartoon flat fills",
     "minimal_editorial": STRICT_NEGATIVE_GUARDS + ", NEVER cluttered photorealistic textures",
     "pixel_8bit": STRICT_NEGATIVE_GUARDS + ", NEVER blurry anti-aliased paintbrush strokes or vector gradients",
+    "sunlit_2d_illustrated": STRICT_NEGATIVE_GUARDS + ", NEVER gritty noir darkness, NEVER plastic 3D cartoon",
+    "anime_cinema": STRICT_NEGATIVE_GUARDS + ", NEVER Western flat vector clip-art, NEVER plastic 3D CGI",
     "photoreal_commercial": PHOTOREAL_NEGATIVE_GUARDS,
     "photoreal_cinematic": PHOTOREAL_NEGATIVE_GUARDS,
 }
@@ -387,6 +389,8 @@ STYLE_REF_CLAUSES: Dict[str, str] = {
     "noir_dossier": "anchored to @STYLE_REF_01 for uniform chiaroscuro contrast, grain, and palette",
     "minimal_editorial": "anchored to @STYLE_REF_01 for uniform fine linework, wash, and palette",
     "pixel_8bit": "anchored to @STYLE_REF_01 for uniform 16-bit pixel density and palette",
+    "sunlit_2d_illustrated": "anchored to @STYLE_REF_01 for uniform organic ink contours, sunlit matte cel tone, and exact palette",
+    "anime_cinema": "anchored to @STYLE_REF_01 for uniform theatrical anime line art, volumetric sky light, and exact character design",
     "photoreal_commercial": "anchored to @STYLE_REF_01 for uniform photographic color science, lens optics, natural lighting, and texture",
     "photoreal_cinematic": "anchored to @STYLE_REF_01 for uniform photographic color science, natural lighting, film grain, and atmosphere",
 }
@@ -483,6 +487,21 @@ VISUAL_STORYTELLING_LIBRARY: List[Tuple[Tuple[str, ...], str, str]] = [
     (("kindness", "neki", "help", "madad", "karma", "seekh", "lesson", "नेकी", "मदद", "सीख", "कर्म"),
      "warm sunlit wide vista of a thriving village morning where neighbors gather calmly beneath shady trees hung with terracotta pots while birds glide across golden sky",
      "Visually lands the moral payoff showing quiet kindness multiplying across the community"),
+    (("plate", "shatter", "cracks", "ceramic", "dish", "roti", "dinner", "table", "प्लेट", "चकनाचूर", "दरार", "रोटी", "खाना"),
+     "warm sunlit wooden family dining table and stone courtyard floor where shards of a shattered ceramic plate glint in slanted afternoon light beside untouched meals",
+     "Directly visualizes the fragile family bond and breaking-point dinner conflict narrated in this beat"),
+    (("diary", "trunk", "wooden box", "letter", "teardrop", "memory", "photo", "डायरी", "बक्सा", "आँसू", "तस्वीर", "यादें"),
+     "sunbeams slicing through quiet bedroom dust onto an opened antique wooden trunk revealing a weathered handwritten diary with a single glistening teardrop falling onto yellowed ink pages",
+     "Grounds the emotional revelation in the tangible diary/memory artifact spoken by the narrator"),
+    (("ghost", "haunted", "corridor", "flashlight", "midnight", "door", "curse", "भूत", "अंधेरा", "आधी रात", "रहस्य", "खौफ"),
+     "long mist-choked midnight hallway illuminated only by a narrow trembling amber flashlight beam revealing a half-open carved wooden door and elongated shadows stretching across cold tiles",
+     "Creates visceral thriller atmosphere matching the suspense beat"),
+    (("temple", "krishna", "shiva", "divine", "chariot", "lotus", "flute", "मंदिर", "कृष्ण", "शिव", "राम", "धर्म", "पुराण"),
+     "towering carved sandstone temple pillars bathed in volumetric saffron dawn sunbeams rising over a misted sacred river and glowing brass oil lamps",
+     "Establishes epic mythological grandeur aligned with the narration"),
+    (("future", "cyberpunk", "portal", "spaceship", "galaxy", "hologram", "ai world", "भविष्य", "अंतरिक्ष", "टाइम ट्रैवल"),
+     "soaring rain-slicked futuristic skyline pierced by luminous cyan holographic arcs and a swirling golden-blue temporal portal reflecting across wet glass",
+     "Builds unmistakable sci-fi/fantasy world scale matching the narration"),
     (("election", "votes", "rally", "crowd", "speech", "leader", "चुनाव", "वोट", "रैली", "भीड़", "नेता"),
      "dense sea of period supporters waving cloth banners down a narrow town bazaar as a lead vehicle edges forward through showered marigold petals",
      "Captures political momentum and public spectacle directly referenced in the voiceover"),
@@ -897,6 +916,7 @@ def build_visual_storyboard_template(script_pkg: Dict[str, Any]) -> Dict[str, An
             "transition_exit": staging["transition_exit"],
             "lighting_mood": b.get("lighting_mood_override") or "",
             "frame_fx": b.get("frame_fx", ""),
+            "sfx_cue": b.get("sfx_cue", ""),
             "transition_hint": b.get("transition_hint", ""),
             "motion_graphic": b.get("evidence_cutout"),
         })
@@ -1231,17 +1251,18 @@ def build_prompt_pack(
             for cid in char_refs[:2]:
                 ch = char_by_id.get(cid)
                 if ch:
-                    short_desc = re.sub(r",\s*era\s+[^,)]+", "", str(ch["safe_physical_descriptor"])).strip()
+                    raw_dna = str(ch.get("character_dna_fingerprint") or ch["safe_physical_descriptor"])
+                    short_desc = re.sub(r",\s*era\s+[^,)]+", "", raw_dna).strip()
                     short_desc = re.sub(r"^(?:South Asian / Indian|United States|European|East Asian|region-authentic documentary subject)\s+protagonist\s*/\s*central figure,\s*", "", short_desc, flags=re.IGNORECASE)
-                    if len(short_desc) > 90:
-                        short_desc = short_desc[:90].rsplit(" ", 1)[0]
+                    if len(short_desc) > 185:
+                        short_desc = short_desc[:185].rsplit(" ", 1)[0]
                     short_desc = short_desc.rstrip(".,;: ")
                     if short_desc:
                         char_parts.append(f"@{ch['id']} ({short_desc})")
                         safe_parts.append(short_desc)
             if char_parts:
                 lip_rule = " Synchronized lip-sync speaking dialogue." if lip_sync else " Natural blinking, mouth closed, NO lip movement."
-                char_clause = f"Preserve exact face, hair, and wardrobe of {', '.join(char_parts)}.{lip_rule} "
+                char_clause = f"STRICT IDENTITY LOCK — preserve 100% identical face, age, hair, and exact wardrobe of {', '.join(char_parts)}.{lip_rule} "
                 safe_char_clause = f"Subject: {'; '.join(safe_parts)}.{lip_rule} "
 
         # Resolve bespoke storyboard fields vs intelligent VO-matched director defaults

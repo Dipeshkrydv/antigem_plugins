@@ -1,125 +1,120 @@
-# STORY & SCRIPT ENGINE (VIDEO PROJECT 7-ACT DNA + 12–30 MIN ANTI-FATIGUE ARCHITECTURE)
+# UNIVERSAL CRAZY STORY, VIRAL HOOK & MULTI-GENRE SCRIPTING ENGINE (v3.1.0)
 
-This engine merges the **AntiGem deterministic ledger & prompt-chaining methodology** (`Dipeshkrydv/antigem_plugins`) with the **reverse-engineered 14-video Video Project documentary corpus** (`196.8 WPM` Hindi empirical baseline, 7-Act psychological architecture, permanent Character Bible, and anti-boredom retention engineering for 12–30 minute runtimes).
+> **Prime Directive**: Boring, flat, cliché, textbook, or generic 6-sentence scripts kill retention in 1.5 seconds — no matter how good the artwork is! Every DeepDoc script (30-second viral Reel OR 30-minute cinema documentary across ALL 14 genres) must grip the viewer in **0.0–3.0 seconds**, escalate through **open-loop re-hooks**, paint **sensory visual/SFX moments**, and land an **unforgettable emotional or twist payoff**.
 
----
-
-## 1. Empirical Pacing & Runtime Calibration
-
-Measured directly from the 14-video Video Project benchmark corpus:
-- **Hindi / Hinglish Measured Pace**: **196.8 WPM average** (range `175.7 – 215.9 WPM`) → calibrate strictly to **`195 WPM`** (`3.25 words/second`).
-- **English Documentary Pace**: Calibrate strictly to **`160 WPM`** (`2.67 words/second`).
-
-| Target Runtime | Profile | Hindi/Hinglish Words | English Words | Ideal Use Case |
-| :--- | :--- | :---: | :---: | :--- |
-| **3 min** | Ultra-Short Documentary | ~585 | ~480 | Teaser / Shorts / Micro-case study |
-| **5 min** | Compact Explainer | ~975 | ~800 | Single incident / viral profile |
-| **10 min** | Standard Investigation | ~1,950 | ~1,600 | Focused heist / company collapse |
-| **11–13 min** | **Viral Sweet Spot (6.3x View Multiplier)** | **~2,150 – 2,535** | **~1,760 – 2,080** | **Peak YouTube retention default** |
-| **15 min** | Deep-Dive Documentary | ~2,925 | ~2,400 | Multi-chapter scandal / geopolitics |
-| **20 min** | Feature Investigation | ~3,900 | ~3,200 | Full career arc / war operation |
-| **25–30 min** | **Cinema Long-Form Documentary** | **~4,875 – 5,850** | **~4,000 – 4,800** | **Multi-act saga / full book adaptation** |
+Always validate every draft BEFORE voiceover or art generation using:
+```bash
+python3 engine.py script-audit --script "<dir>/script.txt" --language <hindi|hinglish|english|nepali> --target-sec <sec>
+```
+**Gate Rule**: If `score < 74` or `passed == false`, rewrite and sharpen the hook, pivots, and sensory/SFX beats until `score >= 82` (`A+ VIRAL CINEMA`).
 
 ---
 
-## 2. The 7-Act Video Project Psychological Story Architecture
+## 1. The 5 Proven Viral Scroll-Stopper Hook Formulas (0.0s – 3.0s)
 
-Every script—whether 11 minutes or 30 minutes—follows the exact 7-Act tension arc:
+**STRICTLY BANNED OPENERS** (auto-failed by `script-audit` & Gate `G01`):
+- *"Hello friends"*, *"Welcome back"*, *"Today we will talk about..."*, *"Once upon a time..."*
+- *"एक बार की बात है..."*, *"एक समय की बात है..."*, *"आज की इस वीडियो में..."*, *"दोस्तों आज हम..."*
 
-### Act 0 — Timestamped Cold Open & Intro Sting (`0:00 – 0:50`)
-- **Zero Generic Filler**: Never open with *"Hello friends, welcome back"* or *"Today we will talk about..."*.
-- **Mandatory Opening Formula**: Exact **Date + Time + City/Location + Active Crisis** in the very first 2 sentences.
-  - *Example Pattern*: `"23 April 1992, subah 9:15 baje. Dalal Street par 500 crore rupaye achanak gayab ho chuke the..."`
-- **Curiosity Hook Stack**: Fire **2 to 4 rapid escalating questions** (`"Kaise ek..."` / `"How did a single..."`) that force open loops.
-- **8–10 Second Intro Music Sting**: Transition out of the cold open with an Intro BGM sting (`tension_build.mp3`) and a **centered white sans-serif Year/Title Card** (the ONLY time center-frame text is permitted).
+Instead, **ALWAYS open inside ONE of these 5 high-voltage viral hook structures** (`<= 18` words, lands in `< 3.5` seconds):
 
-### Act 1 — The Ordinary Origin (`~12%` of runtime)
-- Establish the protagonist's humble starting point, psychological hunger, or systemic weakness using concrete dates, salaries, addresses, and period atmosphere (`LOC_01`).
-- Plant one subtle visual motif (a watch, a ledger stamp, a briefcase, a torn map) that returns in Act 6.
-
-### Act 2 — The Mechanism & Rise (`~20%` of runtime)
-- Explain *how the system actually worked* in plain conversational language (no jargon without a 1-sentence everyday analogy).
-- Drop concrete verifiable numbers every **20–30 seconds** (rupees/dollars, percentages, headcount, distance, hours).
-- Show escalating success through visual contrasts (cramped desk → corner office → crowded trading floor).
-
-### Act 3 — The Catalyst & Micro-Dialogues (`~18%` of runtime)
-- Introduce the investigator, rival, whistleblower, or geopolitical trigger (`CHAR_02`).
-- Inject **short, punchy 1–2 line on-screen micro-dialogues** (triggers natural lip-sync) to break narration monotony and heighten human stakes.
-
-### Act 4 — The Twist, Betrayal & Countdown (`~20%` of runtime)
-- Escalate with a ticking-clock structure (48 hours, 7 days, final audit).
-- Strip away false security: reveal the hidden flaw, leaked memo, or sudden market/military reversal.
-- Shift BGM from steady investigative pulse (`documentary.mp3`) into heightened suspense (`suspense.mp3` / `tension.mp3`).
-
-### Act 5 — The Climax (Loop Back to Cold Open) (`~18%` of runtime)
-- Return directly to the exact Cold Open timestamp and crisis—now fully understood by the viewer—and push through the decisive breakdown, arrest, crash, or battle.
-- Peak kinetic video clip density (`70%+` Google Flow Video Model clips here).
-
-### Act 6 — Circular Aftermath & Reflection (`~12%` of runtime)
-- Show real-world consequences, legal verdicts, systemic reforms, and the fate of key figures using exact verified outcomes.
-- Echo the Act 1 visual motif for emotional closure.
-- End with **1 sharp reflective question** for comments + a **5-second non-begging CTA**.
+| Formula | Psychology | Hindi / Hinglish Example | English Example |
+| :--- | :--- | :--- | :--- |
+| **H1. Mid-Crisis Freeze-Frame** | Drops viewer directly into peak physical conflict/action | *"गुस्से में छोटे बेटे ने प्लेट ज़मीन पर पटक दी — और एक सेकंड में वह चकनाचूर हो गई!"* | *"He slammed the burnt dinner plate onto the floor — and froze when he saw his mother's hands."* |
+| **H2. Ticking-Clock Stake** | Exact number/time triggers instant urgency & `clock_tick` SFX | *"सिर्फ़ तीस सेकंड... और आरव की ज़िंदगी का सबसे बड़ा मौका हाथ से निकल गया!"* | *"Thirty seconds late. One dropped bag. And the train doors slammed shut in his face."* |
+| **H3. Paradox / Contradiction** | Violates expectations so the brain MUST stay for the answer | *"जिस इंसान को उसने भिखारी समझकर धक्का दिया — पाँच साल बाद वही उसका आखिरी सहारा बन गया।"* | *"The janitor who lived in a rented shack secretly left behind an eight-million-dollar empire."* |
+| **H4. Mind-Read Gut-Punch** | Direct 1-on-1 intimacy that makes the viewer feel personally exposed | *"रात 11:45 पर 'माँ' का कॉल काटकर उसने लिखा 'बिज़ी हूँ' — उसे नहीं पता था ये आखिरी कॉल है।"* | *"You silenced her call at 11:45 PM because you were 'busy.' You didn't know it was her last."* |
+| **H5. Timestamped Investigative Crisis** | Date + Time + Location + Shocking Loss (Documentaries / Thrillers) | *"23 अप्रैल 1992, सुबह 9:15 बजे — दलाल स्ट्रीट से 500 करोड़ रुपये अचानक गायब हो गए!"* | *"April 23, 1992, 9:15 AM. Five hundred crore vanished from Mumbai's vaults in ninety minutes."* |
 
 ---
 
-## 2B. High-Retention Short-Form Storytelling Law (`<= 3 min` / `45–90s` Reels & Shorts)
+## 2. Short-Form Viral Cinema Blueprint (`30s – 90s` Reels & Shorts)
 
-When writing a Short-Form (`45–90s` or `<= 3 min`) documentary script in Hindi, Hinglish, or English, **strictly avoid dry textbook definitions** (e.g., *"मनोविज्ञान में इसे ... कहते हैं"* or generic listicle statements). Every short script must play like a mini-thriller with 5 beats:
-1. **Pattern-Interrupt Hook (`0–4s`)**: Start inside an everyday relatable shock or contradiction (`"अगर आपके अकाउंट से अभी भी हर महीने ₹199 चुपचाप कट रहे हैं, तो ध्यान से सुनिए..."` — never lecture first).
-2. **Micro-Story & Relatable Protagonist (`4–16s`)**: Anchor the concept in one person's concrete moment (`CHAR_01` tapping "Start Free Trial" at 11:45 PM with zero pain).
-3. **Hidden Mechanism (`16–30s`)**: Explain the psychological trick in street-smart spoken language using an everyday metaphor (e.g., cash wallet pain vs digital ₹2 trap), never dry academic terminology.
-4. **Escalation & Hard Reality (`30–48s`)**: Reveal the hidden compounding cost (`₹199 × 7 apps = ₹16,000+` gone quietly while sleeping) + buried dark-pattern UX.
-5. **Sharp Payoff & Actionable Exit (`48–60s`)**: One concrete rule the viewer can apply tonight + lingering twist line.
+**ANTI-SLIDESHOW RULE**: NEVER write only 5–6 slow sentences (`5.0s+` per static picture)! Break every short story into **crisp 2.0s–2.8s cinematic visual beats** so the screen constantly transforms with fresh angles, reactions, macro inserts, `xfade` cuts, and Beat-Mapped SFX:
 
----
+| Target Length | Hindi/Hinglish Words | English Words | Visual Beats (`scene-gap`) | Open-Loop Re-Hooks | Target Cinema SFX Hits |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **30s Viral Reel** | `80 – 105` | `68 – 85` | **11 – 14 beats** (`2.2s`) | 2 pivots (`@9s`, `@19s`) | **7 – 11 SFX** |
+| **45s Viral Short** | `130 – 155` | `105 – 125` | **16 – 20 beats** (`2.4s`) | 3 pivots (`@10s`, `@22s`, `@34s`) | **10 – 15 SFX** |
+| **60s Full Story** | `175 – 205` | `145 – 165` | **20 – 26 beats** (`2.5s`) | 4 pivots (every `~12s`) | **14 – 20 SFX** |
+| **90s Mini-Film** | `265 – 300` | `220 – 250` | **30 – 36 beats** (`2.6s`) | 5 pivots (every `~15s`) | **18 – 26 SFX** |
 
-## 3. Anti-Fatigue Engineering for 12–30 Minute Long-Form Documentaries
-
-Why do most AI 15–30 minute videos feel irritating or boring? Because of **monotonous pacing, repetitive portrait slideshows, robotic VO blocks, and flat visual energy**. Enforce these 6 mandatory Anti-Fatigue Rules whenever `runtime >= 12 min`:
-
-1. **Mini-Hook Resets Every 3–4 Minutes (Chapter Escalators)**:
-   - Divide Acts 2–5 into explicit **3.5-minute tension chapters**, each ending with an open-loop pivot (`"Lekin jo agle 48 ghanton mein hua, usne sab kuch badal diya..."`) followed by a `0.4s` breath pause + subtle SFX riser + new bottom-left date/location card.
-2. **Micro-Dialogue Injection Every 90–150 Seconds**:
-   - Insert brief 1–2 line direct character quotes/dialogues every 1.5–2.5 minutes so the audio rhythm breaks from pure third-person narration into cinematic dramatization.
-3. **Hybrid Video + Smooth V-Zoom Rhythm (Anti-Boredom + Anti-Dizziness)**:
-   - Pure AI video for 30 minutes causes visual morphing fatigue and excessive generation cost; pure still slides cause instant viewer drop-off.
-   - Alternate cleanly: **50–60% Google Flow Video Model clips** (action, movement, dialogue, crowds, aerials) interleaved with **40–50% Nano Banana 2D Keyframes animated with Smooth V-Zoom / 2.5D Parallax** (documents, ledgers, maps, tense reactions, architectural details).
-   - Never run more than **3 consecutive static-derived image beats** without a genuine kinetic video clip, and never run more than **2 consecutive character portraits**.
-4. **Act-Driven Color & BGM Palette Shifts**:
-   - Act 1 (Origin): Warm archival amber / muted teal (`documentary.mp3`).
-   - Act 2 (Rise): High-contrast tungsten gold & slate (`history_serious.mp3`).
-   - Act 3–4 (Investigation/Twist): Cool nocturnal blue + crimson accents (`mystery_ambient.mp3` → `suspense.mp3`).
-   - Act 5 (Climax): High-contrast storm / emergency sodium glow (`tension.mp3` / `action.mp3`).
-   - Act 6 (Aftermath): Desaturated dawn silver / reflective dusk (`history.mp3`).
-5. **Visual Scale Wave (Macro → Human → Micro)**:
-   - Every 15–20 seconds, cycle camera scale: `Aerial / Wide` → `Medium / OTS` → `Close-Up Reaction` → `Extreme Close-Up Object/Map/Ledger`.
-6. **Journalistic Credibility & Factual Anchors**:
-   - Concrete number/date every 20–30 seconds.
-   - Use attribution phrases (`"CBI chargesheet ke mutabik"`, `"According to court filings"`, `"allegedly"`) for disputed claims.
+### The 5-Stage Viral Short Beat Sheet (Works for ANY Genre!)
+1. **Beat 1–2 (`0–5s`) — Explosive Visual Hook + `intro_pulse` / `dramatic_hit`**:
+   - Start mid-action or mid-dilemma with a concrete physical object (shattering plate, closing metro doors, trembling hands, ringing phone at 11:45 PM, glowing portal, flickering corridor light).
+2. **Beat 3–5 (`5–14s`) — Relatable Human Stakes & Escalation + `transition_whoosh` / `clock_tick`**:
+   - Show the protagonist (`CHAR_01`) under real pressure. Use **1 short micro-dialogue line** (`"आपसे कोई काम ठीक से नहीं होता!"` / `"You're late. Interview cancelled."`) so the audience FEELS the tension instead of hearing a lecture.
+3. **Beat 6–8 (`14–24s`) — Open-Loop Pivot & Hidden Discovery + `tension_riser` / `story_foley`**:
+   - Pivot sharply (`"लेकिन..."`, `"सालों बाद..."`, `"दो घंटे बाद..."`, `"Until..."`, `"Suddenly..."`) into a tangible visual discovery (dusty wooden box of glued plates, battered mother's diary, breaking news TV screen, hidden vault ledger, glowing ancient scroll).
+4. **Beat 9–11 (`24–38s`) — Gut-Punch Climax / Twist Reveal + `dramatic_hit` -> `emotional_swell`**:
+   - Macro visual reveal of the smoking gun (`"फ़्रंट कोच सी-वन"`, `"हाथ काँपने से रोटी जल गई थी"`, `"glue cracks on the ceramic plate"`) paired with a reaction close-up (`85mm` eye-line tear/shock!).
+5. **Beat 12–14 (`38–45s`) — Resonant Echo Takeaway + Silent-Beat Landing**:
+   - One razor-sharp poetic line people instantly save, share, and comment on (`"हर देरी हार नहीं होती... कभी-कभी क़िस्मत आपको बचाने के लिए रोकती है।"`). Never beg *"Please like and subscribe"*; use a clean sky-zone `--cta` pill if desired.
 
 ---
 
-## 4. Permanent Character Bible & Environment Continuity System
+## 3. Writing Scripts Engineered for Crazy SFX & Visual Choreography
 
-Before slicing a single beat, lock EVERY recurring character and location:
+Because DeepDoc's `core/audio_director.py` maps **10 cinematic SFX categories** directly to your script's words AND supports explicit per-beat `"sfx_cue"` in `visual_storyboard.json`, write **concrete physical/sensory verbs and props** instead of vague abstract thoughts:
 
-### Character Bible Schema (`CHAR_01..N`)
-- `id`: `CHAR_01` (add era suffixes for multi-decade stories: `CHAR_01_1984`, `CHAR_01_1992`)
-- `name` & `role`: Exact name + documentary role
-- `name_rejection_descriptor`: Safe visual-only physical description if a model safety filter rejects a real person's name
-- `locked_identity`: Exact age, ethnicity/nationality (never allow default Western drift), face structure, complexion, hairstyle, facial hair, glasses, marks, build
-- `wardrobe_registry`: Locked outfit per Act (`act_1_office`, `act_4_press`, `act_5_court`) — never change clothing between connected beats
-- `hero_portrait_prompt`: **SINGLE clean full-bleed 3/4 medium-close hero character portrait** matching `@STYLE_REF_01` (clear face, eyes, hair, age, exact wardrobe — **NEVER a 4-panel turnaround sheet**, which leaks split-screen collage grids into downstream scenes!)
-- **Minor Characters (`CHAR_M01..N`)**: Assign compact locked IDs immediately when a journalist, clerk, officer, or witness appears for ≥2 beats.
-
-### Environment Continuity Schema (`LOC_01..N`)
-- `id`: `LOC_01`
-- `country_city_era`: Explicit geographical & historical lock (e.g., `Mumbai, India, early 1990s` — locks cars, street signs, uniforms, monitors, and architecture)
-- `lighting_palette`: Locked light direction, warmth, weather, and atmospheric particles (dust motes, monsoon rain, CRT glow)
-- **Continuity Rule**: Shift shot scale/angle across consecutive beats inside the same `LOC_XX` while preserving lighting direction, props, and wardrobe 100%.
+- **BAD (Flat / Zero Visual / Zero SFX)**: *"He was very angry at his family and felt bad later when he learned a lesson."*
+- **CRAZY GOOD (Visual + SFX Gold)**:
+  - *"गुस्से में छोटे बेटे ने प्लेट ज़मीन पर **पटक दी** — और एक ही **सेकंड** में वह **चकनाचूर** हो गई!"* -> Auto-triggers **`dramatic_hit`** (impact boom) + low-angle shattering plate macro!
+  - *"तभी **फ़ोन** पर मैसेज आया — 'इंटरव्यू कैंसिल।'"* -> Auto-triggers **`story_foley` (`alert_ping`)** + glowing screen close-up!
+  - *"पिता ने चुपचाप पुराना लकड़ी का **बक्सा खोला**..."* -> Auto-triggers **`tension_riser`** + dust-mote sunlit beam reveal!
+  - *"डायरी के पन्ने पर एक **आँसू** गिरा... और उसे **माँ** का असली त्याग समझ आ गया।"* -> Auto-triggers **`emotional_swell`** + 100mm macro teardrop insert!
 
 ---
 
-## 5. Master Style Anchor (Injected Into Every Visual Prompt)
+## 4. Universal 14-Genre Storytelling Playbook
 
-> `cinematic semi-realistic 2D illustrated documentary animation, detailed hand-drawn 2D artwork with painterly tonal depth, realistic human proportions and authentic regional facial anatomy, rich 3-layer foreground midground background composition, subtle 2.5D depth and perspective, dramatic directional cinematic lighting and shadows, atmospheric documentary color grade — NO baked-in text, NO watermarks, NOT flat vector, NOT plastic 3D, NOT children's cartoon, NOT photorealistic live-action, NOT split panels`
+DeepDoc natively detects and styles **ALL 14 universal genres** (`core/niches.py`) — pick the exact vibe for ANY user request:
+
+| Genre (`--niche`) | Best Visual Style | Signature Hook & Pacing Style | BGM & SFX DNA |
+| :--- | :--- | :--- | :--- |
+| `drama_emotional` | `sunlit_2d_illustrated` / `anime_cinema` | Domestic conflict / midnight phone call -> diary/photo twist -> heart-punch moral | `acoustic` + `history_serious`; impacts, phone pings, emotional swells |
+| `moral_story` | `sunlit_2d_illustrated` / `painterly_2d` | Rural/universal visual parable -> quiet selfless act -> karma payoff | `acoustic` + `documentary`; warm whooshes, chimes, swells |
+| `thriller_horror` | `noir_dossier` / `cinematic_2d` | 3:00 AM anomaly -> creeping dread & door/mirror reveal -> chilling twist | `mystery_ambient` + `dark_synth`; deep risers, ticks, sudden booms |
+| `mythology_epic` | `anime_cinema` / `painterly_2d` | Cosmic stake / sacred dilemma -> divine clash -> timeless dharma truth | `action_drums` + `history_serious`; boom impacts, fire whooshes, swells |
+| `sci_fi_fantasy` | `anime_cinema` / `photoreal_cinematic` | Future year / world-rule break -> portal/AI anomaly -> mind-bending paradox | `dark_synth` + `tech_modern`; glitch risers, whip whooshes, booms |
+| `psychology_mind` | `cinematic_2d` / `vox_collage` | Relatable mental trap ("Why your brain...") -> visual metaphor -> tactical rule | `mystery_ambient` + `tech_modern`; ticks, pops, blur-focus typography |
+| `crime` | `noir_dossier` / `cinematic_2d` | Exact night + missing clue -> forensic audit -> arrest twist | `tension_build` + `mystery_ambient`; camera shutters, typing, risers |
+| `finance` | `cinematic_2d` / `vox_collage` | Exact rupee/dollar shock -> ledger mechanism -> crash aftermath | `tension_build` + `documentary`; counter pops, impacts, whooshes |
+| `biography` | `cinematic_2d` / `painterly_2d` | Humble rock-bottom vs peak contrast -> breakthrough sacrifice -> legacy | `acoustic` + `history_serious`; camera flashes, swells |
+| `history` | `painterly_2d` / `cinematic_2d` | Exact date & empire crisis -> turning battle/decision -> modern echo | `history_serious` + `action_drums`; risers, booms, map pans |
+| `geopolitics` | `cinematic_2d` / `noir_dossier` | Covert operation timestamp -> intelligence chain -> strategic outcome | `tension_build` + `mystery_ambient`; radar pings, deep risers |
+| `tech_science` | `cinematic_2d` / `minimal_editorial` | Impossible engineering challenge -> breakthrough demo -> future impact | `tech_modern` + `dark_synth`; glitch risers, UI clicks, chimes |
+| `business` | `vox_collage` / `cinematic_2d` | Monopoly / startup war shock -> hidden strategy -> rise or collapse | `tech_modern` + `documentary`; metric pops, whip transitions |
+| `commercial` | `photoreal_commercial` | 3-cut visual pain-point hook -> live solution proof -> trust CTA (`COMMERCIAL_ADS.md`) | `tech_modern` + `acoustic`; punchy snaps, fast whooshes, chimes |
+
+---
+
+## 5. Long-Form 7-Act Psychological Architecture & Anti-Fatigue Rules (`3 – 30 min`)
+
+Empirical calibration: **Hindi / Hinglish = `195 WPM`** (`3.25 w/s`), **English = `160 WPM`** (`2.67 w/s`).
+
+| Runtime | Hindi/Hinglish Words | English Words | Ideal Use Case |
+| :--- | :---: | :---: | :--- |
+| **3 min** | ~585 | ~480 | High-intensity mini-story / case study |
+| **5 min** | ~975 | ~800 | Complete story arc / deep breakdown |
+| **10–13 min** | ~1,950 – 2,535 | ~1,600 – 2,080 | **YouTube Peak Viral Documentary Sweet Spot** |
+| **15–30 min** | ~2,925 – 5,850 | ~2,400 – 4,800 | Multi-chapter investigative saga / full epic |
+
+1. **Act 0 (`0:00–0:45`) — Cold Open & Curiosity Stack**: Exact Date + Time + Location + Active Crisis + 2–4 escalating open-loop questions.
+2. **Act 1 (`~12%`) — Ordinary Origin**: Grounded character world (`CHAR_01`, `LOC_01`) + plant 1 recurring symbolic prop motif (`PROP_01`).
+3. **Act 2 (`~20%`) — Mechanism & Rise**: Clear everyday visual metaphors + concrete numbers every 20–30s.
+4. **Act 3 (`~18%`) — Catalyst & Micro-Dialogues**: Introduce rival/investigator (`CHAR_02`) + 1–2 line direct spoken dialogues.
+5. **Act 4 (`~20%`) — Twist, Betrayal & Countdown**: Ticking-clock escalation + BGM mood shift into heightened tension.
+6. **Act 5 (`~18%`) — Climax Loop-Back**: Return to Cold Open crisis with peak visual/SFX energy.
+7. **Act 6 (`~12%`) — Circular Aftermath**: Echo Act 1 prop motif + 1 sharp reflective question.
+- **Anti-Fatigue Laws (`>= 10 min`)**: Mini-hook reset every 3–4 min, micro-dialogue every 90–150s, visual scale wave (`Aerial -> Medium -> Close-Up -> Macro Insert`), and max 2 consecutive portrait shots!
+
+---
+
+## 6. Permanent Character DNA Bible & Environment Lock
+
+Before generating a single scene, lock EVERY recurring character (`CHAR_01..N`) with an immutable **`character_dna_fingerprint`** (never truncated, repeated verbatim in every scene!):
+- `id`: `CHAR_01` (`CHAR_01_YOUNG` / `CHAR_01_OLD` for age shifts using `parent_ref: "CHAR_01"`)
+- `character_dna_fingerprint`: Exact age, ethnicity, face shape, skin tone, eye/brow look, hairstyle/facial hair, exact outfit & color hex, signature prop/accessory
+- `turnaround_prompt`: **SINGLE clean full-bleed 3/4 medium-close hero portrait** matching `@STYLE_REF_01` — **NEVER a 4-panel split turnaround collage!**
+- `LOC_01..N`: Empty establishing location plates (`NO people`) locking geography, architecture, and lighting direction!

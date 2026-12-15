@@ -30,15 +30,16 @@ from typing import Any, Dict, List
 from PIL import Image, ImageDraw  # type: ignore
 
 from core import consistency_audit as ca_mod
-from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, verify_downloaded_media
+from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, classify_deepx_error, verify_downloaded_media
+from core.niches import list_niches, list_visual_styles
 from core.platform_env import (
     extract_reference_palette,
     get_mobile_render_profile,
     run_environment_doctor,
 )
 from core.prompt_architect import build_prompt_pack
-from core.render_pipeline import build_master_timeline, execute_render, run_12_gate_qa, verify_rendered_output
-from core.script_agent import run_script_agent
+from core.render_pipeline import _escape_ffmpeg_filter_path, build_master_timeline, execute_render, run_12_gate_qa, verify_rendered_output
+from core.script_agent import audit_story_script, run_script_agent
 from core.voice_director import format_google_ai_studio_script
 
 BANNED_DEEPX_KEYS = {
@@ -374,12 +375,95 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 "passed": c6_ok,
                 "detail": f"qa={qa_c['passed_gates']}/{qa_c['total_gates']}, schema_errs={len(errs_c)}",
             })
+
+            # 7. Viral Hook Script-Audit + 14 Universal Genres + Beat-Mapped Cinema SFX Render Verification
+            os.environ.pop("DEEPDOC_MOBILE", None)
+            os.environ["DEEPDOC_FORCE_CPU"] = "1"
+            proj_d = root_p / "drama sfx cinema test"
+            build_deepx_setup_checklist(proj_d, "drama_sfx_test", "9:16")
+            weak_script = "Hello friends, today we will talk about a nice family story. They lived happily."
+            strong_script = (
+                "गुस्से में छोटे बेटे ने सिरेमिक प्लेट ज़मीन पर पटक दी — और एक ही सेकंड में वह चकनाचूर हो गई! "
+                "लेकिन बुज़ुर्ग पिता चिल्लाए नहीं... वे चुपचाप उठे और कमरे से एक पुराना लकड़ी का बक्सा ले आए। "
+                "जैसे ही बक्सा खुला, तीनों भाइयों के चेहरे सन्न रह गए — अंदर दर्जनों गोंद से जुड़ी पुरानी प्लेटें रखी थीं। "
+                "पिता की आँखों में आँसू थे, उन्होंने कहा — माफ़ी से रिश्ते जुड़ तो जाते हैं, पर दरारें हमेशा रह जाती हैं। "
+                "बहस जीतने से ज़्यादा ज़रूरी है अपनों को बचाना।"
+            )
+            audit_weak = audit_story_script(weak_script, language="english", target_sec=30.0)
+            audit_strong = audit_story_script(strong_script, language="hindi", target_sec=30.0)
+            vo_d = proj_d / "media" / "audio" / "voiceover.mp3"
+            _make_test_voiceover(vo_d, 16.0)
+            pkg_d = run_script_agent(
+                script_text=strong_script,
+                topic="The Broken Plate — Family Drama",
+                niche="auto",
+                mode="4s",
+                language="hindi",
+                aspect_ratio="9:16",
+                video_ratio=0.0,
+                visual_style="sunlit_2d_illustrated",
+                editorial_mode="auto",
+                generation_pipeline="image_only",
+                scene_gap=2.2,
+                vo_duration_sec=16.0,
+            )
+            pack_d = build_prompt_pack(pkg_d)
+            for bi in range(1, pkg_d["total_beats"] + 1):
+                _make_test_image(proj_d / "media" / "clips" / f"{bi:03d}_scene_{bi:03d}.jpg", (540, 960), (244, 186, 88), (224, 90, 43), bi + 90)
+            tl_d = build_master_timeline(
+                pkg_d, pack_d, manifest, proj_d, "drama_sfx_test",
+                preset="turbo", vo_audio_path=str(vo_d), assets_root=assets_root,
+                caption_style="cinema_clean", use_bgm=True, use_sfx=True, sfx_intensity="cinema",
+            )
+            qa_d = run_12_gate_qa(pkg_d, pack_d, tl_d, manifest)
+            out_d = proj_d / "output" / "final_master.mp4"
+            ren_d = execute_render(tl_d, out_d, backend="ffmpeg", assets_root=assets_root, resume=False)
+            ver_d = verify_rendered_output(proj_d, out_d, num_frames=4)
+            sfx_evts = tl_d["audio_plan"]["sfx_track"]
+            sfx_cues_used = sorted({e["cue"] for e in sfx_evts})
+            c7_ok = (
+                (not audit_weak["passed"])
+                and bool(audit_strong["passed"])
+                and len(list_niches()) >= 14
+                and len(list_visual_styles()) >= 10
+                and pkg_d["niche"] == "drama_emotional"
+                and len(sfx_evts) >= 4
+                and len(sfx_cues_used) >= 2
+                and bool(qa_d.get("all_passed"))
+                and bool(ver_d.get("passed"))
+                and all(bool(c.get("character_dna_fingerprint")) for c in pkg_d.get("character_bible", []))
+            )
+            checks.append({
+                "id": "T7_VIRAL_SCRIPT_AUDIT_14_GENRES_AND_CINEMA_SFX_RENDER",
+                "passed": c7_ok,
+                "detail": f"weak_pass={audit_weak['passed']}({audit_weak['score']}), strong_pass={audit_strong['passed']}({audit_strong['score']}), niches={len(list_niches())}, styles={len(list_visual_styles())}, sfx={len(sfx_evts)}({','.join(sfx_cues_used[:4])}), qa={qa_d['passed_gates']}/{qa_d['total_gates']}, verify={ver_d.get('passed')}",
+            })
+
+            # 8. Windows Filter Path Escaping + Chrome Bridge `deepx-flow` Error Recovery Classifier + Reference-Locked Fallback Plan
+            err_stuck = classify_deepx_error('Failed to submit prompt to Google Flow: "..." - generation did not start.')
+            err_box = classify_deepx_error("Flow Agent prompt was typed into the box but did not submit (still in prompt box).")
+            err_off = classify_deepx_error("DeepX Extension is manually turned OFF. Click Turn ON to resume.")
+            esc_test = _escape_ffmpeg_filter_path(proj_d / "output" / "captions.ass")
+            has_ref_fb = bool(plan_a.get("reference_locked_fallback_protocol", {}).get("pass_1_masters"))
+            c8_ok = (
+                err_stuck["category"] == "flow_ui_submit_stuck"
+                and bool(err_stuck.get("never_ask_manual_paste"))
+                and err_box["category"] == "flow_ui_submit_stuck"
+                and err_off["category"] == "extension_standby"
+                and "\\" not in esc_test.replace("\\:", "").replace("\\'", "").replace("\\,", "").replace("\\[", "").replace("\\]", "")
+                and has_ref_fb
+            )
+            checks.append({
+                "id": "T8_DEEPX_BRIDGE_RECOVERY_AND_WINDOWS_PATH_SAFETY",
+                "passed": c8_ok,
+                "detail": f"stuck={err_stuck['category']}, off={err_off['category']}, ref_fallback={has_ref_fb}, bundled_audio={doc_desk.get('bundled_audio_tracks')}",
+            })
     finally:
         _restore_env()
 
     passed_cnt = sum(1 for c in checks if c["passed"])
     return {
-        "schema": "deepdoc-release-selftest/v3.0",
+        "schema": "deepdoc-release-selftest/v3.1",
         "all_passed": passed_cnt == len(checks),
         "passed": passed_cnt,
         "total": len(checks),

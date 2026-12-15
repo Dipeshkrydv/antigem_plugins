@@ -1,19 +1,17 @@
 ---
 name: deepdoc
 description: >-
-  DeepDoc v3.0.0 (Phone-First Cinema Parity & 5-Lock Consistency-Proof Studio) — Multi-Niche
-  Documentary, Moral Story & Brand Commercial Video Studio engineered so Android Phones
-  (Termux / AntiGem Mobile / proot) AND Desktops achieve identical Sparrow/Train cinema-grade
-  consistency, bold static-font subtitles, and smooth motion with zero custom scripts. Ships
-  with 9 built-in styles (including `sunlit_2d_illustrated`), pure-PIL `palette-extract`,
-  14 bundled FLAT static-bold studio fonts (`NotoSansDevanagari-Bold`, `Baloo2-Bold`,
-  `Manrope-Bold`, `Montserrat-Bold` — zero Android libass errors, zero tofu, beat-locked
-  lookahead gold captions + optional sky-zone CTA pill), bundled BGM/SFX (+ pure-VO
-  `--no-bgm/--no-sfx`), `cinema_story` zero-clutter mode, custom `vo_beat_sync` choreography,
-  Signature-Grouped `<= 5` Micro-Batches in Agent Mode & parallel `items[]` in Standard Mode,
-  ultra-fast sub-pixel `yuv444p` crop+lanczos motion with Android Anti-LMK OOM Shield,
-  18-Gate Strict QA (G01–G18), and Lock-5 post-render `verify-output` visual proof strip.
-version: 3.0.0
+  DeepDoc v3.1.0 (Universal Crazy Cinema, Unbreakable Character Consistency, Viral Hook
+  Scripting & Beat-Mapped SFX Studio) — Standalone multi-genre video backend across 14 genres
+  and 10 visual styles for Android Phone (Termux/proot), Windows, macOS, and Linux. Enforces
+  mandatory `engine.py` execution (ZERO bespoke `build_reel.py` slideshows!), viral hook
+  `script-audit` (0-100 score), immutable Character DNA Fingerprints + 5-Lock Consistency
+  across `extension_deepx-google-flow`, exact `deepx-flow` Chrome Bridge schemas, AND
+  Reference-Locked `image-generator` zero-manual fallback, 28 bundled studio SFX + 8 genre
+  BGM beds with Beat-Mapped Cinema SFX (`--sfx-intensity cinema`), 14 bundled FLAT static-bold
+  fonts, Windows/Android-safe sub-pixel `yuv444p` crop+lanczos rendering, 18-Gate Strict QA,
+  Lock-5 `verify-output`, and 8-check `self-test`.
+version: 3.1.0
 plugin_id: deepdoc
 allowed-tools:
   - deepx_check_login
@@ -35,133 +33,136 @@ allowed-tools:
   - deepx_download_media
   - deepx_upscale_media
   - flow_extend_video
+  - deepx_status
+  - deepx_open_new_project
+  - deepx_upload_character
+  - deepx_generate_character
+  - deepx_attach_references_batch
+  - deepx_generate_image
+  - deepx_generate_video
+  - deepx_flow_agent_dispatch
+  - deepx_flow_agent_batch_queue
+  - deepx_check_status
 ---
 
-# DeepDoc — Phone-First Cinema Parity & 5-Lock Production Playbook (v3.0.0)
+# DeepDoc — Universal Crazy Cinema, Character Consistency, Viral Scripting & SFX Playbook (v3.1.0)
 
-Standalone autonomous documentary, moral story, and commercial video backend covering **9 niches** (`finance`, `biography`, `history`, `geopolitics`, `crime`, `tech_science`, `business`, `commercial`, `moral_story`), **9 built-in visual style presets** (`cinematic_2d`, `sunlit_2d_illustrated`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_commercial`, `photoreal_cinematic`) plus custom reference-image styles (`engine.py palette-extract` + `--custom-style` / `--custom-palette` / `--custom-bg`), **BOTH pipelines** (`image_only` AND `image_plus_video`), **3 editorial modes** (`cinema_story`, `anidoc_cinema`, `editorial_25d`), **20 upright caption animations** (with beat-locked lookahead gold highlight + optional CTA pill), and **Commercial Ads (`COMMERCIAL_ADS.md`)**.
+Standalone autonomous studio for **ANY story, documentary, reel, anime/mythology saga, thriller, or brand commercial** across **14 universal genres** (`drama_emotional`, `moral_story`, `thriller_horror`, `mythology_epic`, `sci_fi_fantasy`, `psychology_mind`, `crime`, `finance`, `biography`, `history`, `geopolitics`, `tech_science`, `business`, `commercial`), **10 visual styles** (`sunlit_2d_illustrated`, `anime_cinema`, `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_cinematic`, `photoreal_commercial`) + deterministic `palette-extract` custom reference styles, **BOTH pipelines** (`image_only` AND `image_plus_video`), **Beat-Mapped Cinema SFX (28 bundled SFX + 8 BGM beds)**, **14 bundled FLAT static-bold studio fonts**, and **18-Gate Strict QA + Lock-5 Visual Proof**.
 
 ---
 
-## UNBREAKABLE v3.0.0 PRODUCTION LAWS (NEVER VIOLATE)
+## UNBREAKABLE v3.1.0 PRODUCTION LAWS (NEVER VIOLATE!)
 
-### Law 0 — Android Phone (Termux / AntiGem Mobile) & Desktop 100% Cinema Parity
-- **1-Second Environment Doctor (Step 0)**: On any fresh phone or machine, run `python3 engine.py doctor` to verify FFmpeg, `libass` HarfBuzz, H.264 encoders, 14 bundled static-bold flat fonts, mobile render profile, and 13 bundled studio audio tracks.
-- **Zero Font Fallback, Thin Variable Fonts, or Hindi Tofu on Android**: DeepDoc bundles **14 authentic static Bold/SemiBold `.ttf` fonts FLAT inside `skills/deepdoc/fonts/`** (`NotoSansDevanagari-Bold`, `Baloo2-Bold/ExtraBold`, `Manrope-Bold/SemiBold`, `Montserrat-Bold/ExtraBold`, `Khand-Bold`, `Kalam-Bold`, `PlayfairDisplay-Bold`, `Lora-Bold`, `SpaceMono-Bold`). `libass` ALWAYS receives this FLAT `:fontsdir` (never nested subdirectories!) with `Bold=-1` static TTF priority so Android phones, Linux, Windows, and Macs render **100% pixel-identical Sparrow/Train bold captions** (`76px`, `margin_v=325px` Reels/Shorts safe zone, beat-locked zero cross-cut bleed, lookahead soft-visible gold active word, Hindi+English power words, optional `--cta` sky-zone pill).
-- **Zero Silent Standalone Renders + Pure-VO Mode**: DeepDoc bundles 5 loopable studio BGM beds + 8 curated low-sound SFX inside `skills/deepdoc/audio/` (`resolve_audio_asset_file` auto-bridges `.wav -> .mp3` & mood fallbacks), AND supports clean pure-VO storytelling via `--no-bgm --no-sfx` without breaking FFmpeg filtergraphs or requiring bespoke Python render scripts!
-- **Sub-Pixel Crop+Lanczos Motion + Android Anti-LMK OOM Shield**: Replaced slow/jittery `zoompan` with proven `yuv444p + bilinear + quintic smootherstep dynamic crop + lanczos` (~3x faster, ~60% less RAM, zero jitter!). Automatically detects Termux / Android / proot / `<= 6GB` RAM (`DEEPDOC_MOBILE=1` override), adapts workers (`1` on <=4.5GB / `2` on 6GB+), caps `oversample=1.35` & `xfade_chunk_max=5`, caps Whisper to `base -> tiny` (`2` threads), probes `h264_mediacodec` -> ARM64 NEON `libx264`, and **auto-retries on OOM** (`-threads 1`, `oversample=1.22`) so Android phones never crash with LMK `SIGKILL` (exit 137)!
+### Law -1 — NEVER Write Amateur `build_reel.py` / `concat.txt` Slideshow Scripts! (MANDATORY `engine.py`)
+- **HARD BAN**: NEVER bypass `skills/deepdoc/engine.py` by writing a custom `build_reel.py`, `make_video.py`, or raw FFmpeg image-concat script! Bespoke scripts drop captions, mixed `xfade` transitions, beat-mapped SFX, `-14 LUFS` sidechain BGM mastering, Character DNA locking, 18-Gate QA, and Lock-5 `verify-output`.
+- **Locate `engine.py` First**: `engine.py` ALWAYS lives at `<deepdoc_plugin_dir>/skills/deepdoc/engine.py` (use `python3` on macOS/Linux/Termux, `python` on Windows).
+- **On `/plu:deepdoc install` or Turn 1**: Immediately run `python3 <deepdoc_dir>/skills/deepdoc/engine.py doctor` (`python` on Windows) so the user gets verified readiness of FFmpeg, `libass`, H.264 encoders, 14 bundled flat fonts, 36 bundled studio audio tracks, and `edge_tts`/Pillow!
 
-### Law 1 — 100% Schema-Exact & Crazy-Fast Google Flow MCP Execution (`GOOGLE_FLOW_DEEPX_PIPELINE.md`)
-- **NEVER emit illegal schema keys**: `deepx_generate` enforces `additionalProperties: false`. NEVER pass `strict_reference_lock`, `auto_fallback_model`, `start_frame`, `mode`, or string `"4s"` to `deepx_generate` (always pass integer `duration: 4`, `wait_seconds: 45`, `download_concurrency: 12`).
-- **NEVER generate assets serially one-by-one when parallel batching exists**:
-  - **Pass 1B (`CHAR_01..N` + `LOC_01..N`)**: Generate ALL characters & locations **simultaneously in ONE `flow_generate_image { items: [...] }` call (~25s total)**, then rename each with `flow_rename_media { media_id, title }` and save real IDs to `plans/flow_references.json`.
-  - **Standard Mode Images / Keyframes**: Call **`flow_generate_image { items: [...] }`** (parallel batch of up to 24 scenes in ONE call — 5x–10x faster than serial calls!), passing each scene's own exact `references: [style_id, char_id, loc_id, anchor_id]`.
-  - **Standard Mode Videos**: Call **`flow_generate_video { items: [...] }`** (parallel batch of up to 24 clips in ONE call) passing per-item `"start_frame": "<keyframe_media_id_or_path>"` — **NEVER pass `references` alongside `start_frame`** (Flow API forbids combining them!).
-  - **Agent Mode Images / Keyframes**: Sync `flow_agent_set_instructions` + `flow_agent_configure` ONCE -> dispatch **Wave 1 Pilot (3–4 shots)** -> verify -> dispatch **Wave 2 in STRICT SIGNATURE-GROUPED MICRO-BATCHES (`<= 5` shots per exact `(STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01)` signature: Batch A, Batch B, Batch C1/C2...)** with `hero_references`, `references`, `character_names`, `wait_seconds: 45` (**ZERO character bleed, ZERO location bleed, ZERO Agent fatigue!**).
-  - **Agent Mode Videos**: Attach ALL locked scene keyframes (`001_scene_001_KF` .. `0NN_scene_0NN_KF`) in **ONE `deepx_generate { generation_mode: "agent", media_type: "video", video_model: "Omni Flash 1.2", duration: 4, resolution: "720p", max_per_part: 24, wait_seconds: 45 }` call** with per-prompt `"Use attached @00X_scene_00X_KF as the exact start frame..."` (generates 10+ consistent videos in ~90–120s!).
-- **Orderly Active Models ONLY**:
-  - Images: `Nano Banana 3` (default; Flow auto-cascades `Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite` on quota).
-  - Videos: `Omni Flash 1.2` (primary, `3–15s`, `720p`) or `Veo 3.1 - Lite` (`4/6/8s`). **NEVER use retired `Veo 3.1 - Fast` or `Omni 1.1 Flash`!**
+### Law 0 — 100% Parity Across Windows, Android Phone (Termux / AntiGem Mobile), macOS & Linux
+- **Zero Windows Path/Encoding Bugs**: `engine.py` normalizes backslashes to forward slashes before escaping `:` for FFmpeg `ass=`/`fontsdir=`/`drawtext`, writes POSIX paths in `concat.txt`, uses UTF-8 subprocess pipes, and automatically runs `python -m edge_tts` whenever `edge-tts.exe` is not on PATH!
+- **Zero Font Fallback or Hindi Tofu**: DeepDoc bundles **14 authentic static Bold/SemiBold `.ttf` fonts FLAT inside `skills/deepdoc/fonts/`** (`NotoSansDevanagari-Bold`, `Baloo2-Bold/ExtraBold`, `Manrope-Bold/SemiBold`, `Montserrat-Bold/ExtraBold`, `Khand-Bold`, `Kalam-Bold`, `PlayfairDisplay-Bold`, `Lora-Bold`, `SpaceMono-Bold`). Captions render pixel-identical (`76px`, `margin_v=325px` Reels/Shorts safe zone, beat-locked zero cross-cut bleed, lookahead soft-visible gold active word, Hindi+English power words, optional `--cta` pill).
+- **Sub-Pixel `yuv444p` Crop+Lanczos Motion + Android Anti-LMK OOM Shield**: Replaces slow/jittery `zoompan` (~3x faster, ~60% less RAM, zero jitter!). Auto-detects Termux/Android/proot/`<= 6GB` RAM (`DEEPDOC_MOBILE=1`), adapts workers (`1`–`2`), caps `oversample=1.35`, `xfade_chunk_max=5`, Whisper `base -> tiny`, and auto-retries on OOM!
 
-### Law 2 — The 5-Lock Consistency-Proof Protocol (BOTH Image-Only AND Image+Video!)
-1. **Lock 1 — `palette-extract` + Single-Frame Hero Portraits + Palette-vs-Subject Separation**:
-   - When the user shares reference images, preserve them in `references/`, run **`python3 engine.py palette-extract --images references/*.jpg --output plans/extracted_palette.json`** (pure Pillow, works identically on Android phones & Macs!) to extract exact measured hex swatches (`shadow_hex`, `midtone_hex`, `surface_hex`, `key_highlight_hex`, `single_accent_hex`), and pass `--custom-palette` + `--preserve-palette`!
-   - **Palette-Only vs Topic-Matched `STYLE_REF_01`**: If the user's reference photos show a DIFFERENT setting than the new story (e.g., village references for a city metro story), keep them strictly as color/medium palette guides (`PALETTE_REF`) and generate a clean topic-matched `STYLE_REF_01` first so village scenery NEVER leaks into city shots!
-   - Every `CHAR_XX` master reference MUST be a **single continuous 3/4 medium-close portrait** showing clear face, eyes, hair, age, and exact wardrobe. NEVER generate 4-panel split turnaround collages (they leak split-screen grid artifacts into scenes and videos!).
+### Law 1 — Viral Hook, Crazy Story & Retention Scripting (`STORY_ENGINE.md` + `engine.py script-audit`)
+- **NEVER write boring 6-sentence cliché scripts with 5-second static slides!** Read [STORY_ENGINE.md](STORY_ENGINE.md) before drafting ANY script.
+- **0–3s Scroll-Stopper Hook Law**: Open directly inside crisis, contradiction, countdown, shock, or an unforgettable visual conflict — **ZERO `"Hello friends"`, `"Once upon a time"`, or `"Ek baar ki baat hai"` filler!**
+- **Dynamic Beat Rhythm**:
+  - `30s` Reel/Short: **10–14 visual beats** (`~2.2s–2.6s` per beat, ~80–100 spoken Hindi words / 70–85 English words) — NEVER 5-second static images!
+  - `45–60s` Reel/Short: **18–26 visual beats** (`~2.2s–2.8s` per beat, ~140–195 Hindi words / 120–160 English words), with an **Open-Loop Re-Hook every 8–12 seconds**!
+  - `2–30 min` Deep-Dive: 7-Act Psychological Architecture with mini-hook chapter resets every 2.5–3.5 minutes.
+- **Mandatory Automated Script Audit Gate**: ALWAYS run `python3 engine.py script-audit --script <dir>/script.txt --language <lang> --target-sec <sec>` BEFORE generating voiceover or art. If `score < 74` or `passed == false`, rewrite and tighten until `score >= 82` (`A+ VIRAL CINEMA` / `B+ SOLID`)!
+
+### Law 2 — 3-Tier Zero-Manual-Effort Media Engine (`GOOGLE_FLOW_DEEPX_PIPELINE.md`)
+- **NEVER ask the user to manually paste prompts into Chrome, click Enter, or manually download images!**
+- Follow the exact **3-Tier Execution & Recovery Ladder**:
+  1. **Tier 1 (Primary)**: `extension_deepx-google-flow` MCP (`deepx_check_login`, `flow_create_project`, `flow_upload_media`, `flow_rename_media { media_id, title }`, `flow_generate_image { items }`, `flow_generate_video { items }`, `deepx_generate` with integer `duration`, `wait_seconds: 45`, `download_concurrency: 12`). **NEVER pass illegal keys (`strict_reference_lock`, `auto_fallback_model`, `start_frame`, `mode`) to `deepx_generate`!**
+  2. **Tier 2 (`deepx-flow` Chrome Extension Bridge)**: When `extension_deepx-google-flow` is not mounted and `deepx-flow` is connected (`ws://127.0.0.1:8792`), use **EXACT verified schemas**:
+     - `deepx_status {}` (verify `ready: true` AND `projectId != null`; if `projectId: null`, call `deepx_open_new_project {}` and re-verify).
+     - Pass 1 Masters: `deepx_upload_character { file_path, character_name, auto_attach: true }` / `deepx_generate_character { character_name, prompt, model: "🍌 Nano Banana 3" }`.
+     - Scene Generation: `deepx_attach_references_batch { asset_names: [...] }` -> `deepx_generate_image { prompt, aspect_ratio, count: 1, reference_assets: [...] }` OR Agent Mode via **`deepx_flow_agent_dispatch { storyboard_text: "...", media_type: "image", aspect_ratio: "9:16", character_names: [...], autopilot: true, auto_download: true }`** (`storyboard_text` is REQUIRED!) or `deepx_flow_agent_batch_queue { prompt_or_storyboard: "...", max_per_batch: 5 }`.
+     - Downloads: **`deepx_download_media { url: "...", filename: "001_scene_001.png" }`** (BOTH `url` and `filename` are REQUIRED!).
+  3. **Tier 3 (Automatic Zero-Manual Fallback)**: If Google Flow UI fails twice with `"generation did not start"` or `"did not submit (still in prompt box)"`, DO NOT stall or ask the user to paste manually — IMMEDIATELY switch to **`image-generator` (Nano Banana subagent) / `meigen` / `gemini-api`** while STRICTLY enforcing the **EXACT SAME 5-Lock Character Consistency Protocol** below!
+
+### Law 3 — Unbreakable 5-Lock Character Consistency Protocol (ALL Backends — Flow AND Fallback!)
+1. **Lock 1 — `palette-extract` + Single-Frame Master Portraits + Immutable `character_dna_fingerprint`**:
+   - When the user shares reference images, NEVER hallucinate hex colors! Save them in `references/` and run **`python3 engine.py palette-extract --images references/* --output plans/extracted_palette.json`** (pure Pillow). Keep `PALETTE_REF` separate from topic-matched `STYLE_REF_01` when reference scenery differs from the story's world!
+   - Define EVERY character (`CHAR_01..N`) with an immutable **`character_dna_fingerprint`** (exact age, ethnicity, face shape, eyes, hair/facial hair, exact outfit + color hex + distinguishing accessory) AND generate **ONE single continuous 3/4 medium-close portrait** per character (NEVER 4-panel split turnaround collages!) + empty `LOC_01..N` plates BEFORE any scene!
+   - Save every master locally (`media/masters/STYLE_REF_01.jpg`, `media/characters/CHAR_01.jpg`, `media/environments/LOC_01.jpg`) AND inspect every master (`read_file`).
 2. **Lock 2 — Wave-1 Pilot Anchor Gate (3–4 Representative Shots First)**:
-   - Generate Beat 1 + primary recurring character/location beats first -> **visually inspect (`read_file`)** against `STYLE_REF_01` & `CHAR_01` -> promote the sharpest verified hero beat as **`ANCHOR_SCENE_01`** (`flow_rename_media { media_id, title: "ANCHOR_SCENE_01" }`).
-3. **Lock 3 — Wave-2 Zero-Bleed Generation (`<= 5` Signature-Grouped Micro-Batches in Agent Mode / Parallel `items[]` in Standard Mode)**:
-   - Every remaining beat attaches **`[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]`** AND repeats exact compact character clothing/face locks in the prompt text.
-   - In **Agent Mode**, `engine.py deepx-plan --generation-mode agent` AUTOMATICALLY groups Wave-2 scenes by exact `(STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01)` signature into **`<= 5`-shot micro-batches (`Batch A`, `Batch B`, `Batch C1/C2`...)** — NEVER mix unrelated characters or locations in one Agent prompt!
-   - For **`image_plus_video`**, Keyframe-First applies in **BOTH Agent Mode AND Standard Mode** — never skip Pass 2 keyframes in Agent Mode!
-4. **Lock 4 — Quantitative Consistency Proof Audit (`verify-media` + `contact-sheet`)**:
-   - Run `python3 engine.py verify-media --project <dir>` BEFORE rendering. It scans BOTH `media/clips/` & `media/scenes/` (and `media/masters/`), runs pure-PIL/numpy Palette Coherence scoring (`0–100%`) + Split-Grid Artifact Detection, and writes native-aspect `plans/consistency_contact_sheet.jpg` + `plans/consistency_report.json`.
-   - Visually inspect `plans/consistency_contact_sheet.jpg` (`read_file`) AND surgically regenerate ONLY any flagged outlier beat (`coherence < 62%`, wrong face/wardrobe, or split-grid leak) using the same source masters (max 2 retries per beat).
+   - Generate Beat 1 + primary character/location beats attaching `[STYLE_REF_01, visible CHAR_XX, visible LOC_XX]` -> visually inspect (`read_file`) -> promote the cleanest verified hero beat as **`ANCHOR_SCENE_01`** (renamed in Flow AND saved as `media/masters/ANCHOR_SCENE_01.jpg`)!
+3. **Lock 3 — Wave-2 Zero-Bleed Generation (Flow OR Reference-Locked `image-generator`!)**:
+   - **Flow Agent Mode**: Strictly **Signature-Grouped `<= 5` Micro-Batches** (`engine.py deepx-plan --generation-mode agent`) attaching `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]`.
+   - **Flow Standard Mode**: Parallel `flow_generate_image { items: [...] }` with exact per-item `references`.
+   - **Tier-3 `image-generator` Fallback**: **STRICTLY FORBIDDEN** to dump 6+ scenes into ONE blind text-only subagent call! Pass exact saved local master image paths (`STYLE_REF_01.jpg`, `CHAR_XX.jpg`, `LOC_XX.jpg`, `ANCHOR_SCENE_01.jpg`) as visual reference attachments into small `<= 3–4` scene batches alongside the verbatim `character_dna_fingerprint` in EVERY scene prompt!
+   - **Image + Video**: Keyframe-First applies in BOTH Agent & Standard Modes (`Omni Flash 1.2` / `Veo 3.1 - Lite`; NEVER retired `Veo 3.1 - Fast` or `Omni 1.1 Flash`).
+4. **Lock 4 — Quantitative Consistency Proof Audit (`verify-media` + Surgical Fix)**:
+   - Stage all accepted files into `media/clips/001_scene_001.png` (or `media/scenes/`), run `python3 engine.py verify-media --project <dir>`, inspect `plans/consistency_contact_sheet.jpg` (`read_file`), and surgically regenerate ONLY flagged outlier beats (`coherence < 62%`, drifted face/wardrobe, or split-grid leak).
 5. **Lock 5 — Post-Render Broadcast & Visual Proof (`verify-output`)**:
-   - Run **`python3 engine.py verify-output --project <dir>`** AFTER rendering. It runs `ffprobe` (exact W×H, fps, A/V sync delta), `ebur128` (`-14.0 LUFS` target), `blackdetect`, and creates a 6-frame native-aspect **`output/qa_frames_strip.jpg`**. Visually inspect `output/qa_frames_strip.jpg` (`read_file`) before delivering to the user to confirm crisp bold Devanagari/English captions, Shorts safe zones, exact sunlit/custom palette, and zero visual glitches!
+   - After `engine.py render`, run `python3 engine.py verify-output --project <dir> --frames 6` and visually inspect `output/qa_frames_strip.jpg` (`read_file`) to confirm crisp bold captions, safe zones, palette fidelity, `-14 LUFS`, and A/V sync before delivering!
 
-### Law 3 — Official Google AI Studio Speech Playground Format (`voice_director.py`)
-- When the user chooses **Google AI Studio** voiceover, run `python3 engine.py aistudio-script --script <dir>/script.txt --tone <warm|deep> --language <lang> --output <dir>/plans/aistudio_script.txt`.
-- **CRITICAL**: Style instructions ALWAYS go in the separate **`[Style instructions field]`** — NEVER inside the Script box! Inside the Script box, use **ONLY** official angle-bracket vocal cues (`<short pause>`, `<breath>`, `<sigh>`) and **NEVER `[square brackets]`** (Gemini TTS reads square-bracket text aloud or corrupts intonation).
-- Always ingest the user's audio in read-only mode (`--input-audio /path/to/vo.wav` — never modify/move/delete original user files!) with automatic silence removal + multi-core `faster_whisper` DP alignment.
+### Law 4 — Beat-Mapped Cinematic SFX Sound Design & Agency Editing (NO Boring Silent Slideshows!)
+- **Beat-Mapped Cinema SFX (Default `--sfx-intensity cinema`)**:
+  - DeepDoc bundles **28 studio SFX + 8 genre BGM beds** inside `skills/deepdoc/audio/` (100% standalone!).
+  - Automatically syncs **10 narrative SFX categories** directly to English/Hindi/Hinglish narration, emotion, foley, and `xfade` visual transitions: `intro_pulse` (hook sub-bass), `dramatic_hit` (shatter/crash/shock/anger/twist), `tension_riser` (secret/midnight/diary/countdown), `emotional_swell` (tears/hug/moral/forgiveness), `clock_tick` (seconds/watch/deadline), `story_foley` (phone ping/typing/camera flash/chime), `transition_whoosh` (whip/fast whoosh bridged `-0.10s` across scene cuts!), `cutout_highlight_soft`, `scene_change_soft`, and `zoom_air_soft`!
+  - Adaptive spacing delivers **8–15 punchy, clear cinematic SFX hits on 30–60s Reels** and balanced non-fatiguing hits on long-form documentaries, mixed under `-14.0 LUFS` voiceover with smooth sidechain BGM ducking. (Pass `--no-bgm --no-sfx` ONLY when the user explicitly requests raw pure-VO.)
+- **Story-Matched Visual Editing**:
+  - `cinema_story` (auto for `moral_story`, `drama_emotional`, `mythology_epic`, `thriller_horror`, `sci_fi_fantasy`, `sunlit_2d_illustrated`, `anime_cinema`, and custom palettes): clean full-bleed artwork, zero card clutter, palette-faithful motion (`--preserve-palette`), dynamic mixed `xfade` cuts, and bold beat-locked gold captions (`cinema_clean` / `apple_blur_focus`).
+  - `editorial_25d` / `anidoc_cinema` (documentaries, psychology, finance, tech, business, crime): restrained Apple UI / visionOS glass motion graphics (`<= 28%` of beats) + optical blur typography.
 
-### Law 4 — Agency-Grade Video Editing, `cinema_story` Mode & Palette-Faithful Speed
-- **Cinema Story Mode (`--editorial-mode cinema_story`)**: Auto-selected for `moral_story`, `sunlit_2d_illustrated`, and custom-palette `image_only` projects! Keeps full-bleed artwork 100% clean (zero auto-spammed speech bubbles, cards, or heavy `.mov` overlays unless explicitly authored in `visual_storyboard.json`), preserves exact custom/sunlit palettes (`--preserve-palette` disables dark vignette corners and color shifts!), and natively reads custom `plans/vo_beat_sync.json` cut points + Sparrow/Train camera choreography (`push_in`, `push_in_low`, `push_in_safe`, `pull_out`, `pan_lr`, `pan_rl`, `tilt_up`, `tilt_down`).
-- **Restrained Documentary Overlays (`editorial_25d` / `anidoc_cinema`)**: Place `editorial_frosted_callout`, `minimal_type_pin`, `speech_bubble`, `thought_bubble`, or Apple UI KPI cards ONLY when narration genuinely calls for them (capped `<= 28%` of beats, spaced `>= 2–3 beats` apart). Never auto-blur hero opening/closing shots!
-- **Readable 9:16 & 16:9 Beat-Locked Subtitles**:
-  - `cinema_clean` / `apple_blur_focus` strictly partition words by `beat_index` (zero bleed across scene cuts!), use lookahead soft-visible optical gold highlight (`76px`, `margin_v=325px` Reels/Shorts safe zone on 9:16) with static bold TTF (`NotoSansDevanagari-Bold` / `Manrope-Bold`), Hindi+English power words, and optional sky-zone CTA pill (`--cta "Subscribe @handle"`).
-- **Sub-Pixel Crop+Lanczos Speed & Lock-5 Visual Proof**:
-  - Hardware-accelerated **`h264_videotoolbox`** (macOS) / **`h264_mediacodec`** / ARM64 NEON `libx264` with sub-pixel `yuv444p` crop+lanczos renders 19-scene 1080p Shorts in ~15–20 seconds even under `DEEPDOC_MOBILE=1`!
-  - ALWAYS run `python3 engine.py verify-output --project <dir>` and visually inspect `output/qa_frames_strip.jpg` (`read_file`) before delivering!
-
----
-
-## Project Intake & Workflow Routing
-
-Read [PROJECT_INTAKE.md](PROJECT_INTAKE.md) before asking questions. Reuse all supplied answers and save state in `project_state.json`. Never double-ask any resolved question.
-- For **Image-Only** projects: pass `--generation-pipeline image_only --scene-gap 3.0 --video-ratio 0.0` (or user's chosen gap) and follow [Image Story Director](../image-story-director/SKILL.md) alongside this CLI.
-- For **Image + Video** projects: pass `--generation-pipeline image_plus_video --video-ratio 0.75`.
-- For **Photorealistic / Reference-Image** projects: pass `--style photoreal_cinematic` (or `photoreal_commercial`) + `--custom-style` / `--custom-palette` derived from `plans/reference_analysis.md`.
+### Law 5 — Official Google AI Studio Speech Playground Format (`voice_director.py`)
+- Run `python3 engine.py aistudio-script --script <dir>/script.txt --tone <warm|deep> --language <lang> --output <dir>/plans/aistudio_script.txt`.
+- Style instructions ALWAYS go in the separate **`[Style instructions field]`**; Script box uses ONLY `<short pause>`, `<breath>`, `<sigh>` — NEVER `[square brackets]`.
+- Always ingest user audio read-only (`--input-audio /path/to/vo.wav` — never modify/move/delete original files!) OR synthesize via Cartesia / ElevenLabs / Gemini / OpenAI / `edge-tts` (`python -m edge_tts` auto-supported on Windows!).
 
 ---
 
-## Autopilot Backend Execution Sequence (v3.0.0)
+## Complete Autopilot Backend Execution Sequence (v3.1.0)
 
 ```bash
-# 0. Verify Android Phone / Desktop readiness + extract exact palette from user references
+# 0. Verify Phone/Windows/Desktop readiness + extract exact palette from user references (NEVER guess hexes!)
 python3 engine.py doctor
-python3 engine.py palette-extract --images "<project_dir>/references/"*.jpg \
+python3 engine.py palette-extract --images "<project_dir>/references/"* \
   --palette-id PALETTE_USER_REFERENCE --output "<project_dir>/plans/extracted_palette.json"
 python3 engine.py trends --niche auto --geo IN
-python3 engine.py styles
 
-# 1. Initialize project workspace & Flow checklist
+# 1. Initialize workspace & Audit Script Viral Hook / Pacing / SFX Readiness (MUST score >= 74!)
 python3 engine.py setup --project "<project_dir>" --aspect 9:16
+python3 engine.py script-audit --script "<project_dir>/script.txt" --language hindi --target-sec 45
 
-# 1A. (If Google AI Studio VO) Generate Official Speech Playground script (separate Style + <angle> tags)
-python3 engine.py aistudio-script --script "<project_dir>/script.txt" --tone warm --language hindi \
-  --output "<project_dir>/plans/aistudio_script.txt"
-
-# 1B. Ingest user VO audio (read-only!) OR synthesize neural VO -> mobile-safe Whisper DP word sync
+# 1B. Voiceover (ingest user audio read-only OR synthesize Cartesia / Gemini / ElevenLabs / OpenAI / Edge-TTS)
 python3 engine.py voice --project "<project_dir>" --script "<project_dir>/script.txt" \
-  --language hindi --input-audio "/path/to/user_vo.wav" --align match
+  --language hindi --provider auto --align match
 
-# 2. Build VO-synced Script Package + Character/Location Bible (Image-Only OR Image+Video)
-#    Moral Story / Sunlit 2D / Custom-Palette Image-Only example (Sparrow/Train parity!):
+# 2. Build 14-Genre VO-Synced Script Package + Character DNA Bible (2.0s–3.0s dynamic beats!)
 python3 engine.py script --project "<project_dir>" --script "<project_dir>/script.txt" \
-  --niche moral_story --style sunlit_2d_illustrated --editorial-mode cinema_story \
+  --niche auto --style sunlit_2d_illustrated --editorial-mode auto \
   --generation-pipeline image_only --scene-gap 2.5 --preserve-palette \
   --custom-palette "<custom_palette_cli from extracted_palette.json>" \
   --language hindi --aspect 9:16 --vo-words "<project_dir>/plans/vo_words.json"
 
-#    Image+Video Documentary example:
-python3 engine.py script --project "<project_dir>" --script "<project_dir>/script.txt" \
-  --niche auto --style cinematic_2d --generation-pipeline image_plus_video --mode 4s \
-  --video-ratio 0.75 --language hinglish --aspect 9:16 --vo-words "<project_dir>/plans/vo_words.json"
-
-# 2B. Export storyboard template & author concrete VO-matched visual_storyboard.json (PROMPT_ENGINE_AGENT.md)
+# 2B. Export storyboard template & author concrete VO-matched visual_storyboard.json (with optional per-beat sfx_cue!)
 python3 engine.py storyboard-template --project "<project_dir>"
 
-# 3. Compile Prompt Pack + 4-Section Director Blueprint + Style-Aware Sanitizer
+# 3. Compile Prompt Pack + 4-Section Director Blueprint + Character DNA Lock
 python3 engine.py prompts --project "<project_dir>" --storyboard "<project_dir>/plans/visual_storyboard.json"
 
-# 4. Build Schema-Exact 2-Wave DeepX Plan (Agent Mode uses Signature-Grouped <=5 Micro-Batches!)
+# 4. Build Schema-Exact 2-Wave DeepX Plan (includes Tier-1 Flow, Tier-2 deepx-flow Bridge & Tier-3 Ref-Locked Fallback!)
 python3 engine.py deepx-plan --project "<project_dir>" --generation-mode agent
 
-# 5. Execute Pass 1A/1B -> Wave 1 Pilot (3-4 shots) -> inspect -> Wave 2 Signature Micro-Batches -> (Pass 3 Videos if Image+Video)
+# 5. Execute Lock 1 (Masters) -> Lock 2 (Wave-1 Pilot + ANCHOR_SCENE_01) -> Lock 3 (Wave-2 Micro-Batches)
 #    Lock 4: Verify local clips/scenes + quantitative Consistency Proof Contact Sheet:
 python3 engine.py verify-media --project "<project_dir>"
-# -> Visually inspect plans/consistency_contact_sheet.jpg + check plans/consistency_report.json!
+# -> Visually inspect plans/consistency_contact_sheet.jpg via read_file & fix any flagged outlier beat!
 
-# 6. Build Master Timeline (beat-locked bold static captions + optional CTA pill + optional --no-bgm/--no-sfx + sub-pixel crop+lanczos)
+# 6. Build Master Timeline (Beat-Mapped Cinema SFX + Niche Sidechain BGM + Bold Beat-Locked Gold Captions + Mixed xfade!)
 python3 engine.py timeline --project "<project_dir>" --preset 1080p \
-  --caption-style cinema_clean --transition-mode mixed --cta "Subscribe @handle"
+  --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema
 python3 engine.py preview --project "<project_dir>"
 
-# 7. Run Style-Aware 18-Gate Strict QA Audit (G01–G18 — must pass 18/18!)
+# 7. Run 18-Gate Strict QA Audit (G01–G18 — must pass 18/18!)
 python3 engine.py qa --project "<project_dir>" --strict
 
-# 8. Hardware-Accelerated / Mobile-Shield Parallel 30fps FFmpeg Render
+# 8. Hardware-Accelerated / Mobile-Shield / Windows-Safe Parallel 30fps Render
 python3 engine.py render --project "<project_dir>" --backend ffmpeg
 
 # 9. Lock 5: Post-Render Broadcast QA + 6-Frame Visual Proof Strip (inspect output/qa_frames_strip.jpg via read_file!)

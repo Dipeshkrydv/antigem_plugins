@@ -1,6 +1,6 @@
-# Fast Production & Selective Revisions (Image-Only v3.0.0 — Phone & Desktop)
+# Fast Production & Selective Revisions (Image-Only v3.1.0 — Windows, Phone & Desktop)
 
-Use one `project_state.json` per project (initialized from `project_state.template.json`) alongside DeepDoc's `plans/extracted_palette.json`, `plans/flow_references.json`, `plans/consistency_report.json`, and `output/render_verification.json`. Never waste time re-running unchanged stages or generating images one-by-one!
+Use one `project_state.json` per project alongside DeepDoc's `plans/extracted_palette.json`, `plans/flow_references.json`, `plans/consistency_report.json`, and `output/render_verification.json`. Never bypass `engine.py`, never ask the user to manually paste prompts, and never waste time re-running unchanged stages!
 
 ---
 
@@ -12,6 +12,7 @@ Use one `project_state.json` per project (initialized from `project_state.templa
    - **Wave 2 (Zero-Bleed Remaining Wave)**:
      - *Agent Mode*: **Signature-Grouped `<= 5`-shot Micro-Batches** (`Batch A`, `Batch B`, `Batch C1/C2`... generated automatically by `engine.py deepx-plan --generation-mode agent`) attaching ONLY that signature's exact `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]` + `download_concurrency: 12` + `wait_seconds: 45` (zero character/location bleed!).
      - *Standard Mode*: ONE parallel **`flow_generate_image { items: [...] }`** call per 24 scenes (each item attaching its exact `[STYLE_REF_01_ID, CHAR_XX_ID, LOC_XX_ID, ANCHOR_SCENE_01_ID]`) with `wait_seconds: 45`!
+     - *Tier-3 Auto-Fallback (`image-generator`)*: If Flow UI submit fails twice, generate Pass-1 masters FIRST -> inspect -> pass exact local master file paths (`STYLE_REF_01.jpg`, `CHAR_XX.jpg`, `LOC_XX.jpg`, `ANCHOR_SCENE_01.jpg`) + verbatim `character_dna_fingerprint` in `<= 3–4` shot batches (NEVER 6+ scenes in one blind unreferenced call!).
 3. **Never Re-Analyze or Re-Generate Accepted Work**:
    - Keep Wave-1 accepted images as final scene assets (`media/clips/001_scene_001.png` or `media/scenes/001_scene_001.jpg`) — never treat Wave 1 as throwaway tests!
    - Re-use cached FFmpeg rendered segments (`--resume` is ON by default in `engine.py render`) with ultra-fast sub-pixel `yuv444p` crop+lanczos motion & hardware-accelerated **`h264_videotoolbox` / `h264_mediacodec` / ARM64 NEON `libx264`**!

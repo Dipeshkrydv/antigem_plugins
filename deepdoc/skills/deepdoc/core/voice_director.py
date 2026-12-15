@@ -22,11 +22,13 @@ from __future__ import annotations
 
 import base64
 import difflib
+import importlib.util
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -319,7 +321,7 @@ def get_voice_provider_status() -> Dict[str, Any]:
         "gemini": {"configured": bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_STUDIO_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()), "models": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"], "voices": ["Charon", "Kore", "Puck", "Fenrir", "Aoede", "Zephyr", "Leda", "Orus"]},
         "elevenlabs": {"configured": bool((os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or "").strip()), "models": ["eleven_multilingual_v2", "eleven_flash_v2_5"], "voices": list(ELEVENLABS_VOICES.keys())[:9]},
         "openai": {"configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()), "models": ["gpt-4o-mini-tts", "tts-1-hd"], "voices": list(OPENAI_VOICES.keys())[:11]},
-        "edge_tts": {"configured": bool(shutil.which("edge-tts")), "models": ["edge-neural"], "voices": list(EDGE_VOICES.values())},
+        "edge_tts": {"configured": bool(shutil.which("edge-tts") or importlib.util.find_spec("edge_tts")), "models": ["edge-neural"], "voices": list(EDGE_VOICES.values())},
         "macos_say": {"configured": bool(shutil.which("say")), "models": ["system-say"], "voices": ["default", "Lekha"]},
     }
 
@@ -332,6 +334,8 @@ def probe_audio_duration(audio_path: Path) -> float:
         [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(audio_path)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     try:
         return max(0.0, float(res.stdout.strip()))
@@ -1415,7 +1419,11 @@ def _synthesize_openai(
 
 def _synthesize_edge(script_text: str, out_mp3: Path, language: str) -> Tuple[bool, List[Tuple[float, float]]]:
     edge_bin = shutil.which("edge-tts")
-    if not edge_bin:
+    if edge_bin:
+        cmd_prefix: List[str] = [edge_bin]
+    elif importlib.util.find_spec("edge_tts") is not None:
+        cmd_prefix = [sys.executable, "-m", "edge_tts"]
+    else:
         return False, []
     has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in script_text)
     if language == "hinglish" and not has_devanagari:
@@ -1426,18 +1434,22 @@ def _synthesize_edge(script_text: str, out_mp3: Path, language: str) -> Tuple[bo
     with tempfile.TemporaryDirectory(prefix="vp_edge_") as tmp:
         vtt_path = Path(tmp) / "vo.vtt"
         r = subprocess.run(
-            [edge_bin, "--voice", voice, "--text", script_text, "--write-media", str(out_mp3), "--write-subtitles", str(vtt_path)],
+            [*cmd_prefix, "--voice", voice, "--text", script_text, "--write-media", str(out_mp3), "--write-subtitles", str(vtt_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         ok = r.returncode == 0 and out_mp3.exists() and out_mp3.stat().st_size > 1000
         if not ok:
             r2 = subprocess.run(
-                [edge_bin, "--voice", voice, "--text", script_text, "--write-media", str(out_mp3)],
+                [*cmd_prefix, "--voice", voice, "--text", script_text, "--write-media", str(out_mp3)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
             ok = r2.returncode == 0 and out_mp3.exists() and out_mp3.stat().st_size > 1000
             return ok, []

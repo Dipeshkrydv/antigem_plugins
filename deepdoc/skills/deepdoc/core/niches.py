@@ -1,14 +1,21 @@
 """
-Multi-Niche Documentary Visual, Audio, Cutout Evidence & Cinematography Bibles.
+Multi-Niche Universal Story, Documentary, Drama, Thriller, Mythology, Sci-Fi & Ad Visual/Audio Bibles (v3.1.0).
 
-Supports universal documentary niches — never locked to a single channel style:
-  1. finance      : Finance, Money, Banking, Scams, Market Crashes
-  2. biography    : Biographies, Founders, Icons, Rise & Fall Profiles
-  3. history      : History, Ancient/Modern Civilizations, Wars, Pivotal Events
-  4. geopolitics  : Geopolitics, Intelligence, Espionage, Military Operations
-  5. crime        : True Crime, Heists, Investigations, Cold Cases
-  6. tech_science : Science, Tech Empires, Space, AI, Mega-Engineering
-  7. business     : Corporate Empires, Startup Wars, Industrial Revolutions
+Supports 14 universal storytelling genres — never locked to a single channel style:
+  1. finance         : Finance, Money, Banking, Scams, Market Crashes
+  2. biography       : Biographies, Founders, Icons, Rise & Fall Profiles
+  3. history         : History, Ancient/Modern Civilizations, Wars, Pivotal Events
+  4. geopolitics     : Geopolitics, Intelligence, Espionage, Military Operations
+  5. crime           : True Crime, Heists, Investigations, Cold Cases
+  6. tech_science    : Science, Tech Empires, Space, AI, Mega-Engineering
+  7. business        : Corporate Empires, Startup Wars, Industrial Revolutions
+  8. commercial      : Brand Ads, Product Promos & Service Commercials
+  9. moral_story     : Moral Stories, Rural Life & Emotional Parables
+ 10. thriller_horror : Psychological Thrillers, Horror & Paranormal Suspense
+ 11. mythology_epic  : Mythology, Sacred Epics, Folklore & Ancient Legends
+ 12. sci_fi_fantasy  : Sci-Fi, Cyberpunk, Dystopia, Space & High Fantasy
+ 13. psychology_mind : Dark Psychology, Human Behavior, Habits & Mind Hacks
+ 14. drama_emotional : Modern Family Drama, Relationships, Motivation & Life Lessons
 """
 
 from __future__ import annotations
@@ -337,6 +344,201 @@ NICHE_BIBLES: Dict[str, Dict[str, Any]] = {
             "किसान", "गांव", "कहानी", "नेकी", "मदद", "सीख", "गरीब", "पक्षी", "मटका", "पेड़", "पानी",
         ],
     },
+    "thriller_horror": {
+        "display_name": "Psychological Thrillers, Horror & Paranormal Suspense",
+        "color_grade": "abyssal midnight teal-black shadows, cold moonlight fog, eerie amber flashlight beam, visceral blood-crimson danger accent",
+        "color_palette_bible": {
+            "palette_id": "PALETTE_THRILLER_ABYSS_CRIMSON",
+            "shadow_hex": "#070B10",
+            "midtone_hex": "#1B2834",
+            "surface_hex": "#B8C4CC",
+            "key_highlight_hex": "#E0A458",
+            "single_accent_hex": "#B91C1C",
+            "temperature_lock": "cold 7200K moonlit fog shadows vs isolated 2900K flashlight amber beam",
+            "palette_lock_prompt": "Unified Palette [PALETTE_THRILLER_ABYSS_CRIMSON]: abyssal ink shadows (#070B10), cold fog-slate midtones (#1B2834), pale moonlit surfaces (#B8C4CC), narrow flashlight amber key (#E0A458), danger crimson accent (#B91C1C)",
+            "ffmpeg_balance": "rs=-0.024:gs=0.002:bs=0.036:rm=-0.010:gm=0.004:bm=0.016:rh=0.018:gh=0.006:bh=-0.018",
+        },
+        "lighting_signature": "stark narrow flashlight cones, flickering hallway fluorescent tubes, deep negative-space darkness, backlit silhouettes through mist",
+        "camera_vocabulary": "creeping Dutch-angle push-ins, claustrophobic over-the-shoulder reveals, sudden whip-pan shocks, eerie slow-drift wide hallways",
+        "aerial_landmarks": "fog-choked midnight highways, abandoned hill mansions, rain-lashed railway crossings, silent misted forests",
+        "environment_props": "flickering lanterns, half-open wooden doors, cracked mirrors, antique wall clocks, rain-streaked windows, forgotten diaries",
+        "cutout_style": {
+            "card_bg": "#11161E",
+            "card_ink": "#F1F5F9",
+            "accent_hex": "#DC2626",
+            "highlight_hex": "#F59E0B",
+            "header_label": "CASE RECORD",
+            "preferred_cutouts": ["redacted_dossier", "minimal_type_pin", "editorial_frosted_callout"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/crime_and_suspense/tension_build.mp3",
+            "act_1_2": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+            "act_3_4": "audio/music/tech_and_corporate/dark_synth.mp3",
+            "act_5": "audio/music/crime_and_suspense/tension_build.mp3",
+            "act_6": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+        },
+        "keywords": [
+            "horror", "ghost", "haunted", "thriller", "nightmare", "curse", "shadow", "midnight",
+            "creepy", "paranormal", "demon", "killer", "stalker", "scary", "trapped", "mystery",
+            "भूत", "डरावनी", "डर", "रहस्य", "खौफ", "अंधेरा", "शाप", "आधी रात",
+        ],
+    },
+    "mythology_epic": {
+        "display_name": "Mythology, Sacred Epics & Ancient Legends",
+        "color_grade": "celestial saffron-gold divine glow, royal temple sandstone, sacred peacock indigo-teal dusk, warm vermilion and bronze accents",
+        "color_palette_bible": {
+            "palette_id": "PALETTE_MYTH_SAFFRON_INDIGO",
+            "shadow_hex": "#14182B",
+            "midtone_hex": "#3B4A6B",
+            "surface_hex": "#EFE2C6",
+            "key_highlight_hex": "#F5B942",
+            "single_accent_hex": "#C84B1A",
+            "temperature_lock": "sacred 3200K golden temple oil-lamp & divine sun-ray glow vs deep royal indigo dusk",
+            "palette_lock_prompt": "Unified Palette [PALETTE_MYTH_SAFFRON_INDIGO]: royal indigo shadows (#14182B), twilight slate-blue midtones (#3B4A6B), temple sandstone cream (#EFE2C6), divine saffron-gold key (#F5B942), vermilion accent (#C84B1A)",
+            "ffmpeg_balance": "rs=-0.008:gs=-0.002:bs=0.018:rm=0.010:gm=0.004:bm=-0.008:rh=0.032:gh=0.016:bh=-0.024",
+        },
+        "lighting_signature": "dramatic volumetric sunbeams piercing temple arches and river mist, flickering brass oil-diyas, ethereal golden rim halos",
+        "camera_vocabulary": "sweeping grand crane reveals, monumental low-angle hero tilts, reverent 85mm close-ups, flowing battle and chariot tracking glides",
+        "aerial_landmarks": "misty sacred rivers at dawn, carved sandstone temple citadels, ancient forest ashrams, celestial storm skies",
+        "environment_props": "brass oil lamps, carved stone pillars, sacred flutes and bows, lotus ponds, palm-leaf manuscripts, ancient war chariots",
+        "cutout_style": {
+            "card_bg": "#F6EDD9",
+            "card_ink": "#1B1610",
+            "accent_hex": "#C84B1A",
+            "highlight_hex": "#EAB308",
+            "header_label": "EPIC CHRONICLE",
+            "preferred_cutouts": ["editorial_frosted_callout", "minimal_type_pin", "quote_highlight"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/epic_and_action/action_drums.mp3",
+            "act_1_2": "audio/music/documentary_and_history/history_serious.mp3",
+            "act_3_4": "audio/music/documentary.mp3",
+            "act_5": "audio/music/epic_and_action/action_drums.mp3",
+            "act_6": "audio/music/acoustic.mp3",
+        },
+        "keywords": [
+            "mythology", "krishna", "radha", "shiva", "rama", "ramayana", "mahabharata", "hanuman",
+            "god", "goddess", "temple", "divine", "epic", "legend", "avatar", "dharma", "vrindavan",
+            "कृष्ण", "राधा", "शिव", "राम", "हनुमान", "महाभारत", "रामायण", "मंदिर", "धर्म", "पुराण", "देव",
+        ],
+    },
+    "sci_fi_fantasy": {
+        "display_name": "Sci-Fi, Cyberpunk, Future Worlds & High Fantasy",
+        "color_grade": "deep cosmic obsidian, luminous bioluminescent cyan-teal, atmospheric neon-amber rim glow, crisp metallic specular depth",
+        "color_palette_bible": {
+            "palette_id": "PALETTE_SCIFI_COSMIC_CYAN",
+            "shadow_hex": "#09101D",
+            "midtone_hex": "#1F354D",
+            "surface_hex": "#CFE4F2",
+            "key_highlight_hex": "#38BDF8",
+            "single_accent_hex": "#F59E0B",
+            "temperature_lock": "electric 6500K cosmic cyan ambient vs focused 3200K molten amber energy core",
+            "palette_lock_prompt": "Unified Palette [PALETTE_SCIFI_COSMIC_CYAN]: cosmic obsidian shadows (#09101D), deep orbital slate (#1F354D), luminous metallic mist (#CFE4F2), electric cyan key (#38BDF8), molten amber accent (#F59E0B)",
+            "ffmpeg_balance": "rs=-0.020:gs=0.004:bs=0.032:rm=-0.010:gm=0.006:bm=0.018:rh=0.014:gh=0.010:bh=0.016",
+        },
+        "lighting_signature": "volumetric holographic light shafts, rain-reflected neon skylines, glowing portal rim light, deep space starfield contrast",
+        "camera_vocabulary": "soaring wide world-building aerials, sleek orbital push-ins, kinetic side-tracking runs, awe-scale low-angle monolith tilts",
+        "aerial_landmarks": "towering futuristic mega-cities, floating sky citadels, orbital rings, enchanted glowing forests",
+        "environment_props": "holographic consoles, sleek starship cockpits, glowing runic artifacts, rain-soaked neon alleys, energy portals",
+        "cutout_style": {
+            "card_bg": "#0F172A",
+            "card_ink": "#F8FAFC",
+            "accent_hex": "#38BDF8",
+            "highlight_hex": "#F59E0B",
+            "header_label": "WORLD LOG",
+            "preferred_cutouts": ["minimal_type_pin", "editorial_frosted_callout", "stat_callout"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/tech_and_corporate/dark_synth.mp3",
+            "act_1_2": "audio/music/tech_and_corporate/tech_modern.mp3",
+            "act_3_4": "audio/music/tech_and_corporate/dark_synth.mp3",
+            "act_5": "audio/music/epic_and_action/action_drums.mp3",
+            "act_6": "audio/music/tech_and_corporate/tech_modern.mp3",
+        },
+        "keywords": [
+            "sci-fi", "scifi", "cyberpunk", "future", "2050", "2100", "planet", "galaxy", "alien",
+            "portal", "magic", "wizard", "dragon", "fantasy", "multiverse", "time travel", "dystopia",
+            "भविष्य", "अंतरिक्ष", "जादू", "टाइम ट्रैवल", "दूसरी दुनिया",
+        ],
+    },
+    "psychology_mind": {
+        "display_name": "Dark Psychology, Human Behavior & Mind Hacks",
+        "color_grade": "velvet midnight indigo-slate, stark spotlight tungsten gold, clean editorial ivory accents, crisp crimson psychological trigger cue",
+        "color_palette_bible": {
+            "palette_id": "PALETTE_PSYCH_INDIGO_GOLD",
+            "shadow_hex": "#0E121B",
+            "midtone_hex": "#2B3548",
+            "surface_hex": "#E6E1D6",
+            "key_highlight_hex": "#F2B84B",
+            "single_accent_hex": "#DC2626",
+            "temperature_lock": "analytical 6000K cool slate interior vs sharp 3300K spotlight gold focus",
+            "palette_lock_prompt": "Unified Palette [PALETTE_PSYCH_INDIGO_GOLD]: midnight indigo shadows (#0E121B), slate-blue midtones (#2B3548), editorial ivory surfaces (#E6E1D6), spotlight gold key (#F2B84B), sharp crimson cue (#DC2626)",
+            "ffmpeg_balance": "rs=-0.012:gs=-0.002:bs=0.022:rm=0.004:gm=0.002:bm=-0.008:rh=0.022:gh=0.010:bh=-0.016",
+        },
+        "lighting_signature": "dramatic single-source spotlight pools, crisp side-lit psychological profiles, clean visual-metaphor silhouettes and mirror reflections",
+        "camera_vocabulary": "hypnotic slow eye-level push-ins, mirror-symmetry match cuts, crisp macro inserts on phone screens/chess pieces, sharp whip transitions",
+        "aerial_landmarks": "quiet rainy city apartments, glowing late-night study rooms, geometric chess halls, misty urban bridges",
+        "environment_props": "chessboards, glowing smartphones, hourglasses, cracked mirrors, notebooks, coffee cups, minimalist desks",
+        "cutout_style": {
+            "card_bg": "#111622",
+            "card_ink": "#F8FAFC",
+            "accent_hex": "#F2B84B",
+            "highlight_hex": "#38BDF8",
+            "header_label": "MIND INSIGHT",
+            "preferred_cutouts": ["blur_type_card", "minimal_type_pin", "speech_bubble", "thought_bubble"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/crime_and_suspense/tension_build.mp3",
+            "act_1_2": "audio/music/crime_and_suspense/mystery_ambient.mp3",
+            "act_3_4": "audio/music/tech_and_corporate/tech_modern.mp3",
+            "act_5": "audio/music/crime_and_suspense/tension_build.mp3",
+            "act_6": "audio/music/documentary.mp3",
+        },
+        "keywords": [
+            "psychology", "dopamine", "habit", "brain", "mind", "manipulation", "ego", "overthinking",
+            "focus", "procrastination", "confidence", "trauma", "addiction", "bias", "subconscious",
+            "मनोविज्ञान", "दिमाग", "आदत", "लत", "ओवरथिंकिंग", "फोकस", "चालाकी",
+        ],
+    },
+    "drama_emotional": {
+        "display_name": "Modern Family Drama, Relationships, Life Lessons & Motivation",
+        "color_grade": "warm sunlit ochre and terracotta hearttones, soft azure daylight sky, gentle cream highlights, soulful natural umber shadows",
+        "color_palette_bible": {
+            "palette_id": "PALETTE_DRAMA_SUNLIT_HEART",
+            "shadow_hex": "#2A221C",
+            "midtone_hex": "#6E5847",
+            "surface_hex": "#F5E9D3",
+            "key_highlight_hex": "#F4BA58",
+            "single_accent_hex": "#E05A2B",
+            "temperature_lock": "warm 3600K afternoon sunlit window & courtyard glow vs gentle umber shadows",
+            "palette_lock_prompt": "Unified Palette [PALETTE_DRAMA_SUNLIT_HEART]: warm umber shadows (#2A221C), earthy midtones (#6E5847), soft sunlit cream (#F5E9D3), golden ochre key (#F4BA58), terracotta heart accent (#E05A2B)",
+            "ffmpeg_balance": "rs=0.010:gs=0.004:bs=-0.012:rm=0.008:gm=0.004:bm=-0.010:rh=0.020:gh=0.010:bh=-0.016",
+        },
+        "lighting_signature": "warm sunlit home courtyards and kitchen windows, golden-hour streetlamps, tender close-up catchlights in expressive eyes",
+        "camera_vocabulary": "empathetic 50mm-85mm character close-ups, dramatic low-angle breaking-point inserts, gentle push-ins on hands/diaries/photos, warm resolution pull-outs",
+        "aerial_landmarks": "sunlit family courtyards, bustling city metro stations, quiet rain-washed balconies, cozy neighborhood cafes",
+        "environment_props": "dining tables, ceramic plates, handwritten diaries, framed family photos, wristwatches, tea cups, backpacks",
+        "cutout_style": {
+            "card_bg": "#F7F2E7",
+            "card_ink": "#1C1917",
+            "accent_hex": "#E05A2B",
+            "highlight_hex": "#F4BA58",
+            "header_label": "LIFE LESSON",
+            "preferred_cutouts": ["minimal_type_pin", "editorial_frosted_callout", "speech_bubble"],
+        },
+        "bgm_profile": {
+            "intro": "audio/music/acoustic.mp3",
+            "act_1_2": "audio/music/acoustic.mp3",
+            "act_3_4": "audio/music/documentary_and_history/history_serious.mp3",
+            "act_5": "audio/music/documentary.mp3",
+            "act_6": "audio/music/acoustic.mp3",
+        },
+        "keywords": [
+            "family", "mother", "father", "mom", "dad", "son", "daughter", "brother", "plate", "diary",
+            "regret", "tears", "love", "respect", "parents", "sacrifice", "motivation", "struggle", "broken",
+            "माँ", "पिता", "बेटा", "भाई", "परिवार", "प्लेट", "डायरी", "रिश्ते", "पछतावा", "त्याग", "ज़िंदगी", "मोटिवेशन",
+        ],
+    },
 }
 
 
@@ -370,8 +572,36 @@ def detect_niche(text: str, explicit_niche: str = "auto") -> str:
         "story": "moral_story",
         "kahani": "moral_story",
         "rural": "moral_story",
-        "emotional": "moral_story",
         "fable": "moral_story",
+        "emotional": "drama_emotional",
+        "drama": "drama_emotional",
+        "family": "drama_emotional",
+        "life_lesson": "drama_emotional",
+        "life": "drama_emotional",
+        "relationship": "drama_emotional",
+        "motivation": "drama_emotional",
+        "motivational": "drama_emotional",
+        "horror": "thriller_horror",
+        "thriller": "thriller_horror",
+        "suspense": "thriller_horror",
+        "ghost": "thriller_horror",
+        "paranormal": "thriller_horror",
+        "mythology": "mythology_epic",
+        "myth": "mythology_epic",
+        "epic": "mythology_epic",
+        "spiritual": "mythology_epic",
+        "bhakti": "mythology_epic",
+        "folklore": "mythology_epic",
+        "scifi": "sci_fi_fantasy",
+        "sci_fi": "sci_fi_fantasy",
+        "fantasy": "sci_fi_fantasy",
+        "cyberpunk": "sci_fi_fantasy",
+        "anime": "sci_fi_fantasy",
+        "psychology": "psychology_mind",
+        "dark_psychology": "psychology_mind",
+        "mind": "psychology_mind",
+        "habits": "psychology_mind",
+        "self_help": "psychology_mind",
     }
     if cleaned in aliases:
         return aliases[cleaned]
@@ -382,7 +612,7 @@ def detect_niche(text: str, explicit_niche: str = "auto") -> str:
         scores[niche_key] = sum(1 for kw in bible["keywords"] if kw in lower)
 
     best_niche = max(scores, key=lambda k: scores[k])
-    return best_niche if scores[best_niche] > 0 else "finance"
+    return best_niche if scores[best_niche] > 0 else "drama_emotional"
 
 
 def get_niche_bible(niche: str) -> Dict[str, Any]:
@@ -626,6 +856,32 @@ VISUAL_STYLES: Dict[str, Dict[str, Any]] = {
         "qa_marker": "graphic-storybook",
         "preserve_palette_default": True,
     },
+    "anime_cinema": {
+        "display_name": "Theatrical Anime Cinema (High-Contrast Cel & Volumetric Light)",
+        "style_lock": (
+            "theatrical anime film frame with ultra-crisp delicate line art, luminous volumetric sky lighting and lens sun-flares, "
+            "rich layered cel shading with deep painted cloudscapes and painterly environmental backgrounds, expressive detailed eyes, "
+            "authentic human proportions and dramatic atmospheric depth (strictly high-budget theatrical anime film artwork — "
+            "NEVER 3D plastic CGI, NEVER photorealistic live-action photo, NEVER chibi, NEVER split panels)"
+        ),
+        "turnaround_style": (
+            "single clean full-bleed 3/4 medium-close theatrical anime hero character portrait with delicate crisp line art, "
+            "expressive detailed eyes, luminous rim light, consistent hair silhouette and exact wardrobe "
+            "(strictly single continuous portrait frame matching @STYLE_REF_01 — NEVER 4-panel turnaround grid, NEVER split screen)"
+        ),
+        "environment_style": (
+            "theatrical anime film establishing background plate with lush painterly cloudscapes, volumetric golden/twilight light rays, "
+            "rich architectural detail, and crisp atmospheric depth (strictly theatrical 2D anime film art matching @STYLE_REF_01)"
+        ),
+        "style_anchor_cue": (
+            "Master Theatrical Anime Cinema Style Anchor: delicate crisp ink lines, lush painted skies with volumetric light rays, "
+            "clean cel-shaded characters with luminous rim highlights, and cinematic depth of field"
+        ),
+        "composition_cue": "widescreen or vertical theatrical anime framing with sweeping sky light, strong silhouette depth, and clean bottom caption zone",
+        "cutout_designs": ["minimal_type_pin", "blur_type_card", "speech_bubble", "thought_bubble"],
+        "qa_marker": "theatrical anime",
+        "preserve_palette_default": True,
+    },
 }
 
 
@@ -684,6 +940,11 @@ def resolve_visual_style(style: str = "cinematic_2d") -> str:
         "moral_2d": "sunlit_2d_illustrated",
         "pastel_2d": "sunlit_2d_illustrated",
         "illustrated_2d": "sunlit_2d_illustrated",
+        "anime": "anime_cinema",
+        "anime_2d": "anime_cinema",
+        "shinkai": "anime_cinema",
+        "ghibli": "anime_cinema",
+        "manga_color": "anime_cinema",
     }
     s = aliases.get(s, s)
     return s if s in VISUAL_STYLES else "cinematic_2d"

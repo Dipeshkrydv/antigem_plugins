@@ -1,92 +1,268 @@
 """
-Backend Subsystem 5: Sparse Low-Sound SFX & Niche-Aware Sidechain BGM Audio Director.
+Backend Subsystem 5: Cinematic Beat-Mapped SFX Sound Design & Niche-Aware Sidechain BGM Audio Director (v3.1.0).
 
-Designed explicitly for comfortable, non-fatiguing documentaries (45s to 30 min):
-  - Strict SPARSE Low-Sound SFX discipline (-22.5 dB to -19.2 dB, warm 3.6-4.8 kHz low-pass):
-      * NEVER spam identical SFX randomly across ordinary dialogue or cuts
-      * Rotates across curated manifest SFX pools matched to the exact visual trigger
-        (camera shutter for polaroid cutouts, soft UI pop for metric badges, paper sweep
-        for dossiers, soft air whooshes for zoom/scene shifts, deep riser on Act 0 intro)
-      * Keeps 75-85%+ of beats pure Voiceover + smoothly ducked BGM
-  - Anti-Spam Cooldown Guard: >= 10.0s cooldown (>= 14.0s for zoom air; 6.5s priority for cutouts)
-  - Cohesive Short-Form (1-2 beds) vs Evolving Long-Form Multi-Act BGM schedule
-  - Unified 48kHz stereo float resampling + smooth sidechaincompress ducking (attack 40ms, release 520ms)
-  - Broadcast YouTube -14.0 LUFS / -1.0 dBTP EBU R128 mastering
+Built for Hollywood/Netflix/Viral Reel storytelling across ALL 14 genres (30s Reels to 30 min Documentaries):
+  - 28 bundled standalone studio SFX + 8 genre BGM beds directly inside `skills/deepdoc/audio/`
+    (zero silent renders on Android Phones, Windows, Linux, or macOS!)
+  - 3 Calibrated SFX Intensity Profiles (`--sfx-intensity auto|cinema|dynamic|subtle`):
+      * `cinema` (default for Shorts/Reels & story/drama/thriller/mythology/sci-fi/moral/commercial):
+          - Punchy, clear, non-clipping cinema SFX (-18.5 dB to -14.5 dB, 6.8–9.5 kHz air)
+          - Adaptive spacing: ~2.6s on Shorts/Reels (8–15 ear-candy hits in 30–60s!), ~5.5s on Long-Form
+          - Automatically scores narration emotions & actions (English + Hindi + Hinglish):
+              1. `intro_pulse`        : Sub-bass hook opener at t=0.0s
+              2. `dramatic_hit`       : Impact boom/hit on shatters, crashes, shocks, yelling, betrayals, twists
+              3. `tension_riser`      : Suspense riser on secrets, midnight, countdowns, diaries, reveals
+              4. `emotional_swell`    : Lush string/air swell on tears, hugs, forgiveness, heart-touching morals
+              5. `clock_tick`         : Time-pressure tick on seconds/deadlines/watches/late beats
+              6. `story_foley`        : Phone ping, typing, camera flash/shutter, chime reveal matched to words
+              7. `transition_whoosh`  : Whip/fast/cinematic whoosh bridging `xfade` / whip / zoom scene cuts (-0.12s seam!)
+              8. `cutout_highlight_soft` : Crisp UI pop / shutter / paper sweep on motion graphics
+              9. `scene_change_soft`  : Act / chapter breath whoosh
+             10. `zoom_air_soft`      : Smooth air swell on dramatic push-in / pull-out moves
+      * `dynamic` (high-energy viral Reels/Ads/Action): 2.0s spacing on Shorts, -14.0 dB ceiling
+      * `subtle`  (quiet calm investigative long-form): -19.2 dB ceiling, 10.0s spacing
+  - Unified 48kHz stereo float resampling + smooth sidechaincompress ducking (attack 35ms, release 480ms)
+  - Broadcast YouTube/Reels -14.0 LUFS / -1.0 dBTP EBU R128 mastering
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .niches import get_niche_bible
 from .platform_env import resolve_audio_asset_file
 
-LOW_SOUND_SFX_PROFILE: Dict[str, Dict[str, Any]] = {
+CINEMA_SFX_PROFILE: Dict[str, Dict[str, Any]] = {
+    "intro_pulse": {
+        "manifest_cue": "impact",
+        "gain_db": -15.5,
+        "subtle_gain_db": -19.2,
+        "lowpass_hz": 7200,
+        "subtle_lowpass_hz": 3800,
+        "purpose": "Sub-bass hook anchor on Opening Cold-Open Beat 1",
+    },
+    "dramatic_hit": {
+        "manifest_cue": "dramatic_hit",
+        "gain_db": -14.8,
+        "subtle_gain_db": -19.2,
+        "lowpass_hz": 8500,
+        "subtle_lowpass_hz": 4200,
+        "purpose": "Cinematic boom/impact hit on shocks, crashes, shatters, anger, betrayals, and plot twists",
+    },
+    "tension_riser": {
+        "manifest_cue": "riser",
+        "gain_db": -16.5,
+        "subtle_gain_db": -20.0,
+        "lowpass_hz": 7600,
+        "subtle_lowpass_hz": 4000,
+        "purpose": "Suspense riser building anticipation into secrets, countdowns, mysteries, and climaxes",
+    },
+    "emotional_swell": {
+        "manifest_cue": "emotional_swell",
+        "gain_db": -17.0,
+        "subtle_gain_db": -20.5,
+        "lowpass_hz": 8200,
+        "subtle_lowpass_hz": 4400,
+        "purpose": "Warm string/air swell underscoring tearful realizations, forgiveness, and heartfelt morals",
+    },
+    "clock_tick": {
+        "manifest_cue": "clock_tick",
+        "gain_db": -17.2,
+        "subtle_gain_db": -20.5,
+        "lowpass_hz": 7800,
+        "subtle_lowpass_hz": 4400,
+        "purpose": "Crisp ticking-clock urgency pulse on time-pressure / countdown / deadline story moments",
+    },
+    "story_foley": {
+        "manifest_cue": "alert",
+        "gain_db": -16.2,
+        "subtle_gain_db": -20.0,
+        "lowpass_hz": 9000,
+        "subtle_lowpass_hz": 4600,
+        "purpose": "Narrative foley accent matched to phone alerts, messages, typing, camera flashes, or chimes",
+    },
+    "transition_whoosh": {
+        "manifest_cue": "whip_whoosh",
+        "gain_db": -16.8,
+        "subtle_gain_db": -20.8,
+        "lowpass_hz": 7400,
+        "subtle_lowpass_hz": 4000,
+        "purpose": "Directional whip/cinematic whoosh bridging dynamic visual scene cuts seamlessly",
+    },
     "cutout_highlight_soft": {
         "manifest_cue": "paper_flip",
-        "gain_db": -20.5,
-        "lowpass_hz": 4400,
-        "purpose": "Velvety paper/pop/shutter accent ONLY when a 2.5D cutout evidence card enters",
-    },
-    "zoom_air_soft": {
-        "manifest_cue": "transition",
-        "gain_db": -22.0,
-        "lowpass_hz": 3600,
-        "purpose": "Ultra-subtle warm air swell ONLY on selective Smooth V-Zoom focal reveals",
+        "gain_db": -17.0,
+        "subtle_gain_db": -20.5,
+        "lowpass_hz": 7500,
+        "subtle_lowpass_hz": 4400,
+        "purpose": "Crisp pop/shutter/paper accent synced to 2.5D motion graphic or cutout card entrance",
     },
     "scene_change_soft": {
         "manifest_cue": "transition",
-        "gain_db": -20.0,
-        "lowpass_hz": 4000,
-        "purpose": "Soft muffled transition breath ONLY on major Act / chapter scene changes",
+        "gain_db": -17.2,
+        "subtle_gain_db": -20.0,
+        "lowpass_hz": 6800,
+        "subtle_lowpass_hz": 4000,
+        "purpose": "Smooth atmospheric transition breath on major Act or location shifts",
     },
-    "intro_pulse": {
-        "manifest_cue": "impact",
-        "gain_db": -19.2,
-        "lowpass_hz": 3800,
-        "purpose": "Restrained low-end anchor ONCE at Act 0 opening",
+    "zoom_air_soft": {
+        "manifest_cue": "transition",
+        "gain_db": -18.5,
+        "subtle_gain_db": -22.0,
+        "lowpass_hz": 6400,
+        "subtle_lowpass_hz": 3600,
+        "purpose": "Subtle warm air sweep on dramatic focal push-ins or reveal pull-outs",
     },
 }
 
+# Backward-compatible alias
+LOW_SOUND_SFX_PROFILE = CINEMA_SFX_PROFILE
+
 SFX_ROTATION_POOLS: Dict[str, List[str]] = {
+    "intro_pulse": [
+        "audio/sfx/riser/bass_riser.mp3",
+        "audio/sfx/impact/boom_impact.mp3",
+        "audio/sfx/riser/riser_deep.mp3",
+    ],
+    "dramatic_hit": [
+        "audio/sfx/impact/dramatic_hit_1.mp3",
+        "audio/sfx/impact/boom_impact.mp3",
+        "audio/sfx/impact/dramatic_hit_2.mp3",
+        "audio/sfx/impact/punch_hit.mp3",
+        "audio/sfx/impact/snap_hit.mp3",
+    ],
+    "tension_riser": [
+        "audio/sfx/riser/suspense_riser.mp3",
+        "audio/sfx/riser/riser_deep.mp3",
+        "audio/sfx/riser/bass_riser.mp3",
+        "audio/sfx/riser/glitch_riser.mp3",
+    ],
+    "emotional_swell": [
+        "audio/sfx/riser/emotional_swell.mp3",
+        "audio/sfx/riser/smooth_riser.mp3",
+    ],
+    "clock_tick": [
+        "audio/sfx/ui/clock_tick.mp3",
+        "audio/sfx/click/transition_click.mp3",
+    ],
+    "foley_alert": [
+        "audio/sfx/ui/alert_ping.mp3",
+        "audio/sfx/pop/soft_pop.mp3",
+    ],
+    "foley_typing": [
+        "audio/sfx/ui/typing_ui.mp3",
+    ],
+    "foley_camera": [
+        "audio/sfx/camera/camera_flash.mp3",
+        "audio/sfx/camera/camera_shutter.mp3",
+    ],
+    "foley_chime": [
+        "audio/sfx/ui/chime_reveal.mp3",
+        "audio/sfx/pop/pop_up.mp3",
+    ],
+    "transition_whoosh": [
+        "audio/sfx/whoosh/whip_whoosh.mp3",
+        "audio/sfx/whoosh/fast_whoosh.mp3",
+        "audio/sfx/whoosh/cinematic_whoosh.mp3",
+        "audio/sfx/whoosh/paper_whoosh.mp3",
+        "audio/sfx/whoosh/fire_whoosh.mp3",
+    ],
     "cutout_polaroid": [
-        "audio/sfx/camera/camera_shutter.wav",
-        "audio/sfx/camera/digital_camera_click.wav",
-        "audio/sfx/pop/pop_up.wav",
+        "audio/sfx/camera/camera_shutter.mp3",
+        "audio/sfx/camera/camera_flash.mp3",
+        "audio/sfx/pop/pop_up.mp3",
     ],
     "cutout_metric": [
-        "audio/sfx/pop/pop_up.wav",
+        "audio/sfx/pop/pop_up.mp3",
         "audio/sfx/pop/icon_pop_up_ui_sfx_05.mp3",
         "audio/sfx/ui/slide_in_ui_sfx_02.mp3",
     ],
     "cutout_paper": [
-        "audio/sfx/whoosh/deep_mini_whoosh_15.wav",
-        "audio/sfx/whoosh/short_whoosh_flutter.wav",
-        "audio/sfx/whoosh/low_slow_whoosh.wav",
+        "audio/sfx/whoosh/paper_whoosh.mp3",
+        "audio/sfx/whoosh/low_slow_whoosh.mp3",
+        "audio/sfx/whoosh/cinematic_whoosh.mp3",
     ],
     "scene_change_soft": [
-        "audio/sfx/whoosh/01_simple_whoosh_a.wav",
-        "audio/sfx/whoosh/cinematic_whoosh.wav",
-        "audio/sfx/whoosh/low_slow_whoosh.wav",
-        "audio/sfx/whoosh/transition_by_whoosh.wav",
+        "audio/sfx/whoosh/cinematic_whoosh.mp3",
+        "audio/sfx/whoosh/low_slow_whoosh.mp3",
+        "audio/sfx/whoosh/fast_whoosh.mp3",
     ],
     "zoom_air_soft": [
-        "audio/sfx/whoosh/low_slow_whoosh.wav",
-        "audio/sfx/whoosh/short_whoosh_6.wav",
+        "audio/sfx/whoosh/low_slow_whoosh.mp3",
         "audio/sfx/riser/smooth_riser.mp3",
-        "audio/sfx/whoosh/short_whoosh_12.mp3",
+        "audio/sfx/whoosh/paper_whoosh.mp3",
     ],
-    "intro_pulse": [
-        "audio/sfx/riser/bass_riser.wav",
-        "audio/sfx/riser/riser_deep.wav",
-    ],
+}
+
+# Bilingual (English + Hindi + Hinglish) narrative SFX trigger dictionaries
+_IMPACT_KEYWORDS = (
+    "shatter", "shattered", "broke", "broken", "slam", "slammed", "crash", "crashed", "shock",
+    "shocked", "stunned", "scream", "shout", "yell", "yelled", "angry", "furious", "rage",
+    "throw", "threw", "fall", "fell", "collapse", "collapsed", "explode", "explosion", "bang",
+    "slap", "hit", "betray", "betrayal", "scam", "fraud", "arrest", "raid", "vanish", "vanished",
+    "breaking news", "derail", "died", "dead", "murder", "attack", "war", "thunder", "trap",
+    "पटक", "टूटा", "टूटी", "टूट", "चकनाचूर", "फेंक", "चिल्ला", "गुस्सा", "भड़क", "क्रैश",
+    "धोखा", "झटका", "अचानक", "ब्रेकिंग", "बर्बाद", "तबाह", "गिरफ्तार", "छापा", "ख़त्म", "खत्म",
+    "हैरान", "दंग", "चौंका", "हिल गया", "सन्नाटा", "आग", "तूफ़ान",
+)
+_TENSION_KEYWORDS = (
+    "secret", "hidden", "mystery", "midnight", "shadow", "dark", "haunted", "ghost", "cursed",
+    "diary", "opened", "box", "trunk", "letter", "clue", "whisper", "creep", "stalk", "danger",
+    "warning", "suspense", "nobody knew", "what happened next", "but then", "suddenly", "twist",
+    "राज़", "राज", "छिपा", "रहस्य", "आधी रात", "अंधेरा", "भूत", "डायरी", "बक्सा", "खोला",
+    "खतरा", "साया", "लेकिन", "तभी", "मगर", "असली सच", "किसी को नहीं पता",
+)
+_EMOTIONAL_KEYWORDS = (
+    "tear", "tears", "cry", "cried", "crying", "hug", "hugged", "forgive", "forgiveness",
+    "sorry", "regret", "heart", "love", "mother", "father", "parents", "family", "memories",
+    "memory", "lesson", "moral", "kindness", "saved", "destiny", "smile", "smiling", "peace",
+    "together", "proud", "sacrifice", "never judge", "patience",
+    "आँसू", "आंसू", "रो", "रोया", "रोने", "गले", "माफ़ी", "माफी", "पछतावा", "दिल", "प्यार",
+    "माँ", "मां", "पिता", "परिवार", "यादें", "याद", "सीख", "नेकी", "बचा", "क़िस्मत", "किस्मत",
+    "मुस्कान", "मुस्कुरा", "त्याग", "धैर्य", "रिश्ते", "अपनों",
+)
+_CLOCK_KEYWORDS = (
+    "second", "seconds", "minute", "minutes", "clock", "watch", "countdown", "late", "deadline",
+    "hours", "tick", "timer", "30 sec", "20 sec", "11:45", "8:30",
+    "सेकंड", "मिनट", "घड़ी", "काउंटडाउन", "देर", "लेट", "वक्त", "वक़्त", "समय", "घंटे", "बजे",
+)
+_FOLEY_ALERT_KEYWORDS = (
+    "phone", "message", "text", "notification", "call", "ring", "ringing", "screen", "app", "sms", "email", "alert",
+    "फ़ोन", "फोन", "मैसेज", "कॉल", "स्क्रीन", "ऐप", "नोटिफिकेशन", "अलार्म",
+)
+_FOLEY_TYPING_KEYWORDS = (
+    "typed", "typing", "keyboard", "spreadsheet", "wrote", "written", "diary entry", "ledger", "computer", "laptop",
+    "लिखा था", "लैपटॉप", "टाइप", "हिसाब",
+)
+_FOLEY_CAMERA_KEYWORDS = (
+    "photo", "photograph", "picture", "camera", "framed", "portrait", "polaroid", "newspaper", "headline", "cctv",
+    "फ़ोटो", "फोटो", "तस्वीर", "अखबार", "कैमरा",
+)
+_FOLEY_CHIME_KEYWORDS = (
+    "idea", "realized", "realization", "miracle", "success", "victory", "billionaire", "winner", "truth", "golden rule",
+    "समझ आया", "असली राज़", "जीत", "चमत्कार", "सफलता",
+)
+
+CINEMA_STORY_NICHES = {
+    "moral_story", "drama_emotional", "thriller_horror",
+    "mythology_epic", "sci_fi_fantasy", "psychology_mind", "commercial",
 }
 
 MIN_SFX_COOLDOWN_SEC = 10.0
 CUTOUT_SFX_MIN_GAP_SEC = 5.5
 MAX_LOW_SFX_GAIN_DB = -19.0
-ALLOWED_SPARSE_SFX_CUES = tuple(LOW_SOUND_SFX_PROFILE.keys())
+MAX_CINEMA_SFX_GAIN_DB = -13.5
+ALLOWED_SPARSE_SFX_CUES = tuple(CINEMA_SFX_PROFILE.keys())
+
+
+def resolve_sfx_intensity(sfx_intensity: str, niche: str, total_dur: float) -> str:
+    req = str(sfx_intensity or "auto").strip().lower()
+    if req in ("cinema", "dynamic", "subtle"):
+        return req
+    if total_dur <= 125.0 or niche in CINEMA_STORY_NICHES:
+        return "cinema"
+    return "cinema"
 
 
 def collect_valid_manifest_files(manifest: Dict[str, Any]) -> set:
@@ -119,7 +295,98 @@ def _pick_sfx_asset(pool_key: str, fallback: str, valid_files: set, step_idx: in
     cands = [p for p in SFX_ROTATION_POOLS.get(pool_key, []) if p in valid_files]
     if cands:
         return cands[step_idx % len(cands)]
+    raw_pool = SFX_ROTATION_POOLS.get(pool_key, [])
+    if raw_pool:
+        return raw_pool[step_idx % len(raw_pool)]
     return fallback
+
+
+def _detect_narrative_sfx_cue(
+    beat: Dict[str, Any],
+    idx: int,
+    total_beats: int,
+    act: int,
+    prev_act: int,
+    intensity: str,
+) -> Tuple[Optional[str], str, float]:
+    """
+    Map beat narration, explicit storyboard `sfx_cue`, story role, and transition to
+    (cue_key, pool_key, timing_offset_sec).
+    """
+    explicit = str(beat.get("sfx_cue") or "").strip().lower()
+    if explicit and explicit in CINEMA_SFX_PROFILE:
+        pool = explicit if explicit in SFX_ROTATION_POOLS else "dramatic_hit"
+        return explicit, pool, 0.0
+
+    text = str(beat.get("narration") or "")
+    low = text.lower()
+    role = str(beat.get("story_beat_role") or "")
+    t_hint = str(beat.get("transition_hint") or "").strip().lower()
+    cut = beat.get("evidence_cutout")
+    bi = int(beat.get("beat_index") or (idx + 1))
+
+    # 1. Opening Cold-Open Hook Sting
+    if bi == 1 or beat.get("overlay", {}).get("placement") == "intro_center":
+        return "intro_pulse", "intro_pulse", 0.0
+
+    # 2. Motion-Graphic / Evidence Cutout Entrance
+    if cut:
+        design = str(cut.get("design") or "")
+        if design == "polaroid_pin":
+            return "cutout_highlight_soft", "cutout_polaroid", 0.18
+        if design in ("metric_badge", "stat_callout", "growth_chart", "comparison_card", "timeline_milestone", "evidence_asset", "number_counter", "apple_kpi_ring"):
+            return "cutout_highlight_soft", "cutout_metric", 0.18
+        if design in ("chapter_card", "lower_third_subject"):
+            return "scene_change_soft", "scene_change_soft", 0.08
+        return "cutout_highlight_soft", "cutout_paper", 0.18
+
+    if intensity != "subtle":
+        # 3. High-Impact Story Shocks, Shatters, Crashes, Anger, Plot Twists
+        if role == "climax_surge" or any(k in low for k in _IMPACT_KEYWORDS):
+            return "dramatic_hit", "dramatic_hit", 0.05
+
+        # 4. Specific Story Foley (Phone Ping, Camera Flash, Typing, Realization Chime)
+        if any(k in low for k in _FOLEY_ALERT_KEYWORDS):
+            return "story_foley", "foley_alert", 0.12
+        if any(k in low for k in _FOLEY_CAMERA_KEYWORDS):
+            return "story_foley", "foley_camera", 0.12
+        if any(k in low for k in _FOLEY_TYPING_KEYWORDS):
+            return "story_foley", "foley_typing", 0.12
+
+        # 5. Ticking Clock / Time Pressure
+        if any(k in low for k in _CLOCK_KEYWORDS):
+            return "clock_tick", "clock_tick", 0.08
+
+        # 6. Emotional Payoff / Heart-Touching Climax or Finale
+        if (idx >= total_beats - 2 or role == "circular_aftermath") and any(k in low for k in _EMOTIONAL_KEYWORDS):
+            return "emotional_swell", "emotional_swell", 0.05
+        if any(k in low for k in _EMOTIONAL_KEYWORDS) and act >= 4:
+            return "emotional_swell", "emotional_swell", 0.05
+
+        # 7. Suspense / Mystery / Diary / Secret Riser
+        if role == "revelation_twist" or any(k in low for k in _TENSION_KEYWORDS):
+            return "tension_riser", "tension_riser", 0.0
+
+        # 8. Realization / Victory Chime
+        if any(k in low for k in _FOLEY_CHIME_KEYWORDS):
+            return "story_foley", "foley_chime", 0.14
+
+        # 9. Seamless Transition Whoosh bridged right across visual xfade / whip / zoom cuts!
+        if t_hint in ("whip_pan", "smooth_left", "smooth_right", "slide_left", "slide_right", "wipe_right", "wipe_left", "zoom_in", "match_cut", "smooth_up", "hblur"):
+            return "transition_whoosh", "transition_whoosh", -0.10
+
+    # 10. Major Act / Chapter Shift
+    if act != prev_act and act in (2, 4, 5):
+        return "scene_change_soft", "scene_change_soft", -0.05
+
+    # 11. Selective Zoom / Motion Breath
+    if (
+        beat.get("media_role") == "vzoom_image"
+        and beat.get("motion_profile") in ("vzoom_in_smooth", "subbeat_punch_zoom", "whip_settle_push", "push_in", "push_in_low", "pull_out")
+    ) or t_hint in ("fade", "dissolve", "crossfade"):
+        return ("transition_whoosh", "transition_whoosh", -0.08) if intensity != "subtle" else ("zoom_air_soft", "zoom_air_soft", 0.0)
+
+    return None, "scene_change_soft", 0.0
 
 
 def build_audio_direction_plan(
@@ -128,27 +395,43 @@ def build_audio_direction_plan(
     vo_audio_path: str = "media/audio/voiceover.mp3",
     use_bgm: bool = True,
     use_sfx: bool = True,
+    sfx_intensity: str = "auto",
 ) -> Dict[str, Any]:
     """
-    Build deterministic SPARSE Low-Sound SFX cue list + Niche-Matched BGM schedule.
-    Rotates curated manifest SFX pools matched to the exact visual action and keeps
-    short-form BGM cohesive while long-form BGM evolves across story chapters.
-    Supports pure-VO cinema mode (`use_bgm=False`, `use_sfx=False`) cleanly via CLI.
+    Build deterministic Beat-Mapped Cinematic SFX cue list + Niche-Matched Sidechain BGM schedule.
+    Automatically matches story emotion, shocks, suspense, foley, and visual transitions to crisp
+    bundled SFX (or clean pure-VO mode when `--no-bgm --no-sfx` is passed).
     """
-    niche_bible = get_niche_bible(script_pkg["niche"])
+    niche = str(script_pkg.get("niche") or "drama_emotional")
+    niche_bible = get_niche_bible(niche)
     bgm_profile = niche_bible["bgm_profile"]
     cue_map = manifest.get("sfx_cue_map", {})
     valid_files = collect_valid_manifest_files(manifest)
     beats = script_pkg.get("beats", [])
     total_dur = float(script_pkg.get("estimated_runtime_sec", 0.0))
 
+    eff_intensity = resolve_sfx_intensity(sfx_intensity, niche, total_dur)
+    if eff_intensity == "subtle":
+        base_cooldown = MIN_SFX_COOLDOWN_SEC
+        priority_cooldown = CUTOUT_SFX_MIN_GAP_SEC
+        max_gain_cap = MAX_LOW_SFX_GAIN_DB
+    elif eff_intensity == "dynamic":
+        base_cooldown = 2.0 if total_dur <= 105.0 else 4.2
+        priority_cooldown = 1.6 if total_dur <= 105.0 else 3.2
+        max_gain_cap = MAX_CINEMA_SFX_GAIN_DB
+    else:  # cinema (default)
+        base_cooldown = 2.6 if total_dur <= 105.0 else (4.5 if total_dur <= 300.0 else 6.5)
+        priority_cooldown = 2.0 if total_dur <= 105.0 else 3.8
+        max_gain_cap = MAX_CINEMA_SFX_GAIN_DB
+
     sfx_events: List[Dict[str, Any]] = []
-    last_sfx_sec = -MIN_SFX_COOLDOWN_SEC
+    last_sfx_sec = -base_cooldown
     prev_act = -1
     act_spans: Dict[int, List[float]] = {}
     pool_counters: Dict[str, int] = {}
+    total_beats = len(beats)
 
-    for beat in beats:
+    for idx, beat in enumerate(beats):
         act = int(beat["act_number"])
         start_s = float(beat["start_sec"])
         end_s = float(beat["end_sec"])
@@ -157,63 +440,40 @@ def build_audio_direction_plan(
         else:
             act_spans[act][1] = max(act_spans[act][1], end_s)
 
-        chosen_key: Optional[str] = None
-        pool_key = "scene_change_soft"
-        cut = beat.get("evidence_cutout")
-        t_hint = beat.get("transition_hint", "")
+        chosen_key, pool_key, offset_s = _detect_narrative_sfx_cue(
+            beat, idx, total_beats, act, prev_act, eff_intensity
+        )
 
-        if cut:
-            chosen_key = "cutout_highlight_soft"
-            design = cut.get("design", "")
-            if design == "polaroid_pin":
-                pool_key = "cutout_polaroid"
-            elif design in ("metric_badge", "stat_callout", "growth_chart", "comparison_card", "timeline_milestone", "evidence_asset"):
-                pool_key = "cutout_metric"
-            elif design in ("chapter_card", "lower_third_subject"):
-                pool_key = "scene_change_soft"
-            else:
-                pool_key = "cutout_paper"
-        elif int(beat.get("beat_index", 0)) == 1 or beat.get("overlay", {}).get("placement") == "intro_center":
-            chosen_key = "intro_pulse"
-            pool_key = "intro_pulse"
-        elif act != prev_act and act in (2, 4, 5):
-            chosen_key = "scene_change_soft"
-            pool_key = "scene_change_soft"
-        elif (
-            (
-                (
-                    beat.get("media_role") == "vzoom_image"
-                    and beat.get("motion_profile") in ("vzoom_in_smooth", "subbeat_punch_zoom", "whip_settle_push")
-                )
-                or t_hint in ("whip_pan", "smooth_left", "smooth_right", "zoom_in")
+        is_priority = chosen_key in ("intro_pulse", "dramatic_hit", "story_foley", "cutout_highlight_soft", "emotional_swell")
+        required_gap = priority_cooldown if is_priority else base_cooldown
+        if eff_intensity == "subtle" and chosen_key == "zoom_air_soft":
+            required_gap = MIN_SFX_COOLDOWN_SEC * 1.35
+
+        at_sec = round(max(0.0, start_s + offset_s), 3)
+        if use_sfx and chosen_key and (at_sec - last_sfx_sec) >= required_gap:
+            prof = CINEMA_SFX_PROFILE[chosen_key]
+            m_cue = cue_map.get(prof["manifest_cue"]) or cue_map.get("transition") or {"preferred": "audio/sfx/whoosh/cinematic_whoosh.mp3"}
+            cnt = pool_counters.get(pool_key, 0)
+            pool_counters[pool_key] = cnt + 1
+            asset_path = _pick_sfx_asset(pool_key, m_cue["preferred"], valid_files, cnt)
+            raw_gain = float(prof["subtle_gain_db"] if eff_intensity == "subtle" else prof["gain_db"])
+            if eff_intensity == "dynamic":
+                raw_gain += 0.8
+            lp_hz = int(prof["subtle_lowpass_hz"] if eff_intensity == "subtle" else prof["lowpass_hz"])
+            sfx_events.append(
+                {
+                    "beat_index": beat["beat_index"],
+                    "cue": chosen_key,
+                    "pool": pool_key,
+                    "manifest_cue": prof["manifest_cue"],
+                    "asset_path": asset_path,
+                    "at_sec": at_sec,
+                    "gain_db": round(min(max_gain_cap, raw_gain), 2),
+                    "lowpass_hz": lp_hz,
+                    "purpose": prof["purpose"],
+                }
             )
-            and (start_s - last_sfx_sec) >= (MIN_SFX_COOLDOWN_SEC * 1.35)
-        ):
-            chosen_key = "zoom_air_soft"
-            pool_key = "zoom_air_soft"
-
-        required_gap = CUTOUT_SFX_MIN_GAP_SEC if chosen_key == "cutout_highlight_soft" else MIN_SFX_COOLDOWN_SEC
-        if use_sfx and chosen_key and (start_s - last_sfx_sec) >= required_gap:
-            prof = LOW_SOUND_SFX_PROFILE[chosen_key]
-            m_cue = cue_map.get(prof["manifest_cue"])
-            if m_cue:
-                cnt = pool_counters.get(pool_key, 0)
-                pool_counters[pool_key] = cnt + 1
-                asset_path = _pick_sfx_asset(pool_key, m_cue["preferred"], valid_files, cnt)
-                at_sec = round(start_s + (0.20 if chosen_key == "cutout_highlight_soft" else 0.0), 3)
-                sfx_events.append(
-                    {
-                        "beat_index": beat["beat_index"],
-                        "cue": chosen_key,
-                        "manifest_cue": prof["manifest_cue"],
-                        "asset_path": asset_path,
-                        "at_sec": at_sec,
-                        "gain_db": min(MAX_LOW_SFX_GAIN_DB, float(prof["gain_db"])),
-                        "lowpass_hz": int(prof["lowpass_hz"]),
-                        "purpose": prof["purpose"],
-                    }
-                )
-                last_sfx_sec = at_sec
+            last_sfx_sec = at_sec
         prev_act = act
 
     # BGM Schedule: cohesive 1-2 track arc for shorts (<105s) vs multi-act evolving beds for longform
@@ -224,7 +484,7 @@ def build_audio_direction_plan(
         pass
     elif total_dur < 105.0:
         intro_dur = max(0.0, intro_end)
-        if intro_dur >= 4.0:
+        if intro_dur >= 4.0 and bgm_profile["intro"] != bgm_profile["act_1_2"]:
             bgm_beds.append(
                 {
                     "role": "intro_bgm",
@@ -232,7 +492,7 @@ def build_audio_direction_plan(
                     "asset_path": resolve_bgm_asset(bgm_profile["intro"], manifest, "intro"),
                     "start_sec": 0.0,
                     "end_sec": round(min(total_dur, intro_end + 1.4), 3),
-                    "duck_under_vo_db": -23.0,
+                    "duck_under_vo_db": -22.5,
                     "pause_swell_db": -13.0,
                     "fade_in_sec": 0.35,
                     "fade_out_sec": 1.6,
@@ -250,10 +510,10 @@ def build_audio_direction_plan(
                     "asset_path": resolve_bgm_asset(bgm_profile["act_1_2"], manifest, "main"),
                     "start_sec": round(main_start, 3),
                     "end_sec": round(total_dur, 3),
-                    "duck_under_vo_db": -25.0,
-                    "pause_swell_db": -14.5,
-                    "fade_in_sec": 1.2 if main_start > 0 else 0.4,
-                    "fade_out_sec": 1.6,
+                    "duck_under_vo_db": -24.0,
+                    "pause_swell_db": -14.0,
+                    "fade_in_sec": 1.0 if main_start > 0 else 0.35,
+                    "fade_out_sec": 1.5,
                     "loop": True,
                 }
             )
@@ -265,7 +525,7 @@ def build_audio_direction_plan(
                 "asset_path": resolve_bgm_asset(bgm_profile["intro"], manifest, "intro"),
                 "start_sec": 0.0,
                 "end_sec": round(min(total_dur, intro_end + 1.5), 3),
-                "duck_under_vo_db": -23.0,
+                "duck_under_vo_db": -22.5,
                 "pause_swell_db": -12.5,
                 "fade_in_sec": 0.4,
                 "fade_out_sec": 1.8,
@@ -293,7 +553,7 @@ def build_audio_direction_plan(
                     "asset_path": resolve_bgm_asset(track_path, manifest, "main"),
                     "start_sec": round(seg_start, 3),
                     "end_sec": round(seg_end, 3),
-                    "duck_under_vo_db": -25.0,
+                    "duck_under_vo_db": -24.5,
                     "pause_swell_db": -14.0,
                     "fade_in_sec": 1.6,
                     "fade_out_sec": 1.9,
@@ -302,10 +562,11 @@ def build_audio_direction_plan(
             )
 
     return {
-        "schema": "video-project-audio-plan/v2",
-        "niche": script_pkg["niche"],
+        "schema": "video-project-audio-plan/v3",
+        "niche": niche,
         "use_bgm": bool(use_bgm),
         "use_sfx": bool(use_sfx),
+        "sfx_intensity": eff_intensity,
         "voiceover": {
             "source_path": vo_audio_path,
             "highpass_hz": 80,
@@ -315,19 +576,24 @@ def build_audio_direction_plan(
         "standards": {
             "target_lufs": -14.0,
             "true_peak_dbtp": -1.0,
-            "bgm_ducked_db": -25.0,
+            "bgm_ducked_db": -24.0,
             "bgm_pause_swell_db": -14.0,
-            "sfx_range_db": [-23.0, -19.2],
-            "min_sfx_cooldown_sec": MIN_SFX_COOLDOWN_SEC,
-            "sparse_sfx_rule": "SFX strictly limited to cutout evidence highlights, major chapter scene shifts, selective zoom reveals, and Act 0 title anchor — never spammed on regular beats",
+            "sfx_range_db": [-22.0, max_gain_cap],
+            "max_sfx_gain_db": max_gain_cap,
+            "min_sfx_cooldown_sec": base_cooldown,
+            "priority_sfx_cooldown_sec": priority_cooldown,
+            "sfx_rule": (
+                f"Beat-mapped {eff_intensity} cinema sound design matching hooks, shocks/impacts, "
+                "suspense risers, emotional swells, story foley, and visual transitions cleanly under VO"
+            ),
         },
         "sidechain_ducking": {
             "enabled": bool(use_bgm and bgm_beds),
             "key_track": "voiceover",
             "threshold": 0.020,
             "ratio": 6,
-            "attack_ms": 40,
-            "release_ms": 520,
+            "attack_ms": 35,
+            "release_ms": 480,
         },
         "bgm_track": bgm_beds,
         "sfx_track": sfx_events,
@@ -348,6 +614,7 @@ def build_ffmpeg_audio_master_cmd(
     in_idx = 1
     filters: List[str] = []
     norm_fmt = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+    max_cap = float((audio_plan.get("standards") or {}).get("max_sfx_gain_db", MAX_CINEMA_SFX_GAIN_DB))
 
     resolved_bgms: List[tuple] = []
     for bed in audio_plan.get("bgm_track", []):
@@ -362,7 +629,7 @@ def build_ffmpeg_audio_master_cmd(
             f"[{in_idx}:a]{norm_fmt},"
             f"highpass=f=85,"
             f"equalizer=f=240:t=q:w=1.2:g=1.6,"
-            f"equalizer=f=3400:t=q:w=1.4:g=2.2,"
+            f"equalizer=f=3400:t=q:w=1.4:g=2.4,"
             f"acompressor=threshold=-18dB:ratio=3:attack=15:release=180"
             f"{vo_tail}"
         )
@@ -372,7 +639,7 @@ def build_ffmpeg_audio_master_cmd(
     for bi, (bed, p) in enumerate(resolved_bgms):
         dur = max(0.6, float(bed["end_sec"]) - float(bed["start_sec"]))
         delay_ms = int(round(float(bed["start_sec"]) * 1000))
-        fi = float(bed.get("fade_in_sec", 1.2))
+        fi = float(bed.get("fade_in_sec", 1.0))
         fo = float(bed.get("fade_out_sec", 1.5))
         fo_st = max(0.0, dur - fo)
         cmd.extend(["-stream_loop", "-1", "-i", str(p)])
@@ -391,13 +658,13 @@ def build_ffmpeg_audio_master_cmd(
         p = resolve_audio_asset_file(sfx["asset_path"], assets_root=assets_root, role="sfx")
         if not p:
             continue
-        delay_ms = int(round(float(sfx["at_sec"]) * 1000))
-        lp_hz = int(sfx.get("lowpass_hz", 4200))
-        gain_db = min(MAX_LOW_SFX_GAIN_DB, float(sfx["gain_db"]))
+        delay_ms = int(round(max(0.0, float(sfx["at_sec"])) * 1000))
+        lp_hz = int(sfx.get("lowpass_hz", 7200))
+        gain_db = min(max_cap, float(sfx["gain_db"]))
         cmd.extend(["-i", str(p)])
         lbl = f"sfx_{si}"
         filters.append(
-            f"[{in_idx}:a]{norm_fmt},lowpass=f={lp_hz},afade=t=in:st=0:d=0.02,"
+            f"[{in_idx}:a]{norm_fmt},lowpass=f={lp_hz},afade=t=in:st=0:d=0.015,"
             f"volume={gain_db}dB,adelay={delay_ms}|{delay_ms}[{lbl}]"
         )
         sfx_labels.append(f"[{lbl}]")

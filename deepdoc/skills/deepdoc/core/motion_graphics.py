@@ -1131,7 +1131,7 @@ def build_smooth_vzoom_filter(
         f"scale={width}:{height}:flags=lanczos"
     )
 
-    clean_palette_mode = preserve_palette or (visual_style == "sunlit_2d_illustrated")
+    clean_palette_mode = preserve_palette or (visual_style in ("sunlit_2d_illustrated", "anime_cinema"))
     grade_vf = build_style_grade_filter(
         visual_style=visual_style,
         niche=niche,
@@ -1380,7 +1380,8 @@ def build_clean_white_typography_filter(
         "NotoSansDevanagari-Bold.ttf" if _has_devanagari(raw_text) else "Montserrat-Bold.ttf"
     )
     if resolved_fp and resolved_fp.exists():
-        esc_fp = str(resolved_fp.resolve()).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+        # Normalize backslashes to forward slashes FIRST so Windows C:\... paths work cleanly in FFmpeg drawtext!
+        esc_fp = str(resolved_fp.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
         font_arg = f"fontfile='{esc_fp}':"
     else:
         font_arg = ""

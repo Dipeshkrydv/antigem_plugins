@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
 """
-Video Project / DeepDoc — Unified Multi-Niche Backend CLI Orchestrator (v3.0.0 — Phone-First Cinema Parity).
+Video Project / DeepDoc — Unified Multi-Niche Backend CLI Orchestrator (v3.1.0 — Universal Crazy Cinema, Character Consistency & Beat-Mapped SFX Studio).
 
 Subcommands:
   doctor           1-second readiness check for Android Phone (Termux/proot), macOS, Linux & Windows
   palette-extract  Sample exact hex swatches + palette bible from 1..N user reference images (pure PIL)
-  setup            Initialize project workspace & DeepX Google Flow setup blueprint
+  script-audit     Audit script Hook Punch, Zero-Cliché Opening, Open-Loop Re-Hooks, Pacing & SFX Readiness (0-100 score!)
+  setup            Initialize project workspace & DeepX Google Flow setup blueprint (extension_deepx-google-flow + deepx-flow + Reference-Locked Fallback)
   voice            Synthesize neural VO (Cartesia / Gemini AI Studio / ElevenLabs / OpenAI / edge-tts) + word-match sync
-  script           Run Multi-Niche 7-Act Script, Character/Environment Bible & Zero-Loss Slicer (supports cinema_story & vo_beat_sync)
+  script           Run 14-Genre Universal Story Script, Character DNA Bible & Zero-Loss Slicer (supports cinema_story & vo_beat_sync)
   prompts          Run Detailed Cinema Video/Image Prompt Architect + Anti-Dummy-Error Sanitizer
-  deepx-plan       Build Schema-Exact 2-Wave DeepX Batch Queue (Signature-Grouped <=5 Micro-Batches in Agent Mode & Parallel Standard)
-  verify-media     Verify all downloaded DeepX files + run quantitative Consistency Proof Contact Sheet
-  timeline         Generate Captions (Train/Sparrow bold static TTF + optional CTA pill) + V-Zoom + SFX/BGM (or pure VO)
+  deepx-plan       Build Schema-Exact 2-Wave DeepX Batch Queue (Signature-Grouped <=5 Micro-Batches in Agent Mode, Parallel Standard & Reference-Locked Fallback)
+  verify-media     Verify all downloaded media files + run quantitative Consistency Proof Contact Sheet
+  timeline         Generate Captions (bold static TTF + optional CTA pill) + Sub-Pixel Motion + Beat-Mapped Cinema SFX/BGM (or pure VO)
   preview          Export interactive HTML storyboard & pacing preview
   qa               Execute strict 18-Gate Quality Assurance Audit (G01–G18)
-  render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/MediaCodec/x264 + Mobile Anti-LMK Shield)
+  render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/MediaCodec/x264 + Mobile Anti-LMK Shield + Windows Path Fix)
   verify-output    Lock-5 Post-Render QA Proof: ffprobe A/V sync + -14 LUFS ebur128 + blackdetect + 6-frame qa_frames_strip.jpg
-  self-test        Run automated 6-check Phone + Desktop pre-release regression suite (catches dummy errors before shipping!)
+  self-test        Run automated 8-check Phone + Desktop + Windows + SFX + Script-Audit pre-release regression suite
   autopilot        Run setup -> (optional voice) -> script -> prompts -> deepx-plan -> timeline -> preview -> qa -> render
-  niches           List all 9 supported documentary/story/commercial niches
-  styles           List all 9 supported visual style presets (including sunlit_2d_illustrated)
+  niches           List all 14 supported universal storytelling/documentary/commercial genres
+  styles           List all 10 supported visual style presets (including sunlit_2d_illustrated & anime_cinema)
   caption-styles   List all 20 supported documentary animated caption presets
   voice-providers  Inspect configured TTS providers (Cartesia, Gemini AI Studio, ElevenLabs, OpenAI, Edge, macOS)
 """
@@ -44,12 +45,13 @@ from core.render_pipeline import (
     run_12_gate_qa,
     verify_rendered_output,
 )
-from core.script_agent import run_script_agent
+from core.script_agent import audit_story_script, run_script_agent
 from core.trends import get_trending_topics, search_topic_realtime
 from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, format_google_ai_studio_script, generate_voiceover, get_voice_provider_status, probe_audio_duration
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
-STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial", "photoreal_cinematic", "sunlit_2d_illustrated"]
+STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial", "photoreal_cinematic", "sunlit_2d_illustrated", "anime_cinema"]
+SFX_INTENSITY_CHOICES = ["auto", "cinema", "dynamic", "subtle"]
 PIPELINE_CHOICES = ["image_plus_video", "image_only"]
 SCENE_GAP_PRESETS = [0.5, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]
 EDITORIAL_MODE_CHOICES = ["auto", "cinema_story", "anidoc_cinema", "editorial_25d"]
@@ -98,6 +100,18 @@ def cmd_palette_extract(args: argparse.Namespace) -> int:
     res = extract_reference_palette(imgs, output_json=out_p, palette_id=args.palette_id)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
+
+
+def cmd_script_audit(args: argparse.Namespace) -> int:
+    script_text = Path(args.script).read_text(encoding="utf-8")
+    res = audit_story_script(
+        script_text=script_text,
+        language=args.language,
+        target_sec=float(args.target_sec),
+        niche=args.niche,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res.get("passed") else 1
 
 
 def resolve_manifest(path_str: str | None) -> Dict[str, Any]:
@@ -344,6 +358,7 @@ def cmd_timeline(args: argparse.Namespace) -> int:
         transition_mode=getattr(args, "transition_mode", "mixed"),
         use_bgm=not getattr(args, "no_bgm", False),
         use_sfx=not getattr(args, "no_sfx", False),
+        sfx_intensity=getattr(args, "sfx_intensity", "auto"),
         cta_text=str(getattr(args, "cta", "") or ""),
         cta_start_sec=getattr(args, "cta_start", None),
         custom_power_words=custom_pw,
@@ -472,7 +487,7 @@ TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Autopilot Engine Backend CLI (v3.0.0 — Phone-First Cinema Parity)")
+    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Autopilot Engine Backend CLI (v3.1.0 — Universal Crazy Cinema, Character Consistency & SFX Studio)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
@@ -556,7 +571,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_tl.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
     sp_tl.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
     sp_tl.add_argument("--no-bgm", action="store_true", help="Pure VO mode: skip background music track")
-    sp_tl.add_argument("--no-sfx", action="store_true", help="Pure VO mode: skip sparse SFX track")
+    sp_tl.add_argument("--no-sfx", action="store_true", help="Pure VO mode: skip SFX track")
+    sp_tl.add_argument("--sfx-intensity", default="auto", choices=SFX_INTENSITY_CHOICES, help="Beat-mapped SFX design profile (auto|cinema|dynamic|subtle)")
     sp_tl.add_argument("--cta", default="", help="Optional floating sky-zone CTA pill (e.g. 'Subscribe @handle')")
     sp_tl.add_argument("--cta-start", type=float, default=None, help="Start second for optional CTA pill (default: last 5.5s)")
     sp_tl.add_argument("--power-words", default="", help="Comma-separated extra power words to keep highlighted in warm gold")
@@ -608,6 +624,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--preserve-palette", action="store_true")
     sp_auto.add_argument("--no-bgm", action="store_true")
     sp_auto.add_argument("--no-sfx", action="store_true")
+    sp_auto.add_argument("--sfx-intensity", default="auto", choices=SFX_INTENSITY_CHOICES)
     sp_auto.add_argument("--cta", default="")
     sp_auto.add_argument("--cta-start", type=float, default=None)
     sp_auto.add_argument("--power-words", default="")
@@ -671,6 +688,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp_pal.add_argument("--palette-id", default="PALETTE_USER_REFERENCE")
     sp_pal.add_argument("--output", default=None)
     sp_pal.set_defaults(func=cmd_palette_extract)
+
+    sp_sa = sub.add_parser("script-audit")
+    sp_sa.add_argument("--script", required=True, help="Path to draft script.txt to audit for viral hook, pacing, pivots & SFX richness")
+    sp_sa.add_argument("--language", default="hindi", choices=["hindi", "hinglish", "english", "nepali"])
+    sp_sa.add_argument("--target-sec", type=float, default=45.0, help="Target runtime in seconds (e.g. 30, 45, 60, 180, 600)")
+    sp_sa.add_argument("--niche", default="auto")
+    sp_sa.set_defaults(func=cmd_script_audit)
 
     sp_vo = sub.add_parser("verify-output")
     add_common(sp_vo)

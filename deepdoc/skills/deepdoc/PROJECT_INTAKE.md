@@ -9,14 +9,14 @@ Before any question, read the conversation, supplied guide, attachments, and the
 Ask **ONLY the missing questions from these 6 items** in order (using `ask_question` with clickable options when helpful):
 
 1. **Visual Style, Colors, Background & Pipeline (`Q1`)**:
-   - Which visual style do you need? (e.g., `sunlit_2d_illustrated` [Sparrow/Train graphic-storybook look], `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_cinematic`, `photoreal_commercial`, or describe your own custom style — and invite the user to share any **reference image or screenshot**).
-   - What **colors** & **background type** do you want? (When references are shared, extract measured hexes deterministically via `python3 engine.py palette-extract --images references/*.jpg`!)
+   - Which visual style do you need? (e.g., `sunlit_2d_illustrated` [Sparrow/Train graphic-storybook look], `anime_cinema` [theatrical anime film], `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_cinematic`, `photoreal_commercial`, or describe your own custom style — and invite the user to share any **reference image or screenshot**).
+   - What **colors** & **background type** do you want? (When references are shared, NEVER guess hexes — ALWAYS extract measured hexes deterministically via `python3 engine.py palette-extract --images references/* --output plans/extracted_palette.json`!)
    - **Image-Only vs Image + Video**:
-     - *Image-Only (`image_only`)*: Uses the Flow Image model (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite` quota fallback) with our **5-Lock Consistency-Proof Pipeline** (`palette-extract`, Single-Frame Portraits, Wave-1 Pilot `ANCHOR_SCENE_01`, Signature-Grouped `<= 5` Micro-Batches in Agent Mode / Parallel `items[]` in Standard Mode, `verify-media`, and Lock-5 `verify-output`).
+     - *Image-Only (`image_only`)*: Uses the Flow Image model (`Nano Banana 3` -> `2.1` -> `Pro` -> `2 Lite`) OR Tier-3 Reference-Locked fallback with our **5-Lock Consistency-Proof Pipeline** (`palette-extract`, Single-Frame Portraits + `character_dna_fingerprint`, Wave-1 Pilot `ANCHOR_SCENE_01`, Signature-Grouped `<= 5` Micro-Batches in Agent Mode / Parallel `items[]` in Standard Mode, `verify-media`, Beat-Mapped Cinema SFX, and Lock-5 `verify-output`).
      - *Image + Video (`image_plus_video`)*: Uses the image model for character/scene consistency anchors, then generates start-frame locked video clips (`Omni Flash 1.2` / `Veo 3.1 - Lite`).
-2. **Topic or Existing Script (`Q2`)**:
-   - What topic do you want, OR do you already have a script to paste?
-   - Suggest 3–5 **real-time trending topics** fetched right now via `python3 engine.py trends --niche auto --geo IN`, and if the user suggests any topic you lack up-to-date facts on, search real-time data immediately via `python3 engine.py trends --topic "<query>"`!
+2. **Topic / Genre or Existing Script (`Q2`)**:
+   - What topic/story do you want (across ALL **14 universal genres**: `drama_emotional`, `moral_story`, `thriller_horror`, `mythology_epic`, `sci_fi_fantasy`, `psychology_mind`, `crime`, `finance`, `biography`, `history`, `geopolitics`, `tech_science`, `business`, `commercial`), OR do you already have a script to paste?
+   - Suggest 3–5 **real-time trending topics** fetched right now via `python3 engine.py trends --niche auto --geo IN`, and ALWAYS audit every drafted script with `python3 engine.py script-audit` (`score >= 74`, ZERO cliché openers!) before voiceover or art!
 3. **Duration, Aspect Ratio & Language (`Q3`)**:
    - Accept exact duration (or infer from supplied audio), Aspect Ratio (`16:9` Landscape, `9:16` Vertical, or `1:1`), and Language (Hindi, Hinglish, English, Nepali, or custom).
 4. **Voiceover Preference (`Q4`)**:
@@ -26,9 +26,9 @@ Ask **ONLY the missing questions from these 6 items** in order (using `ask_quest
      - Clean **`[Script / Text field]`** using ONLY official angle-bracket vocal cues (`<short pause>`, `<breath>`, `<sigh>`) — strictly **ZERO `[square brackets]`**!
      - Provide both Option A (Single-Turn) and Option B (Multi-Turn), and note that silence removal runs automatically on `--input-audio` unless `--no-trim-silence` is passed.
 5. **Google Flow Mode (`Q5` — Ask ONLY once per project)**:
-   - Choose **Agent Mode (Recommended for fast multi-scene batches)** or **Standard Mode (Parallel `flow_generate_image` / `flow_generate_video` `items[]` with exact per-scene `references` / `start_frame`)**. Always execute via `extension_deepx-google-flow` MCP (`deepx_check_login`, `deepx_model_status`, `flow_generate_image`, `flow_generate_video`, `deepx_generate`, `deepx_job_status`, `flow_get_job`) OR live `deepx-flow` MCP fallback if `extension_deepx-google-flow` is unmounted.
-6. **Scene Gap (`Q6` — Especially for Image-Only)**:
-   - Ask the pacing between consecutive generated scenes according to the voiceover: **`3.0s` clause-synced (Recommended — ~18–22 crisp, ultra-consistent scenes per minute)**, `2.0s`, `2.5s`, `3.5s`, `4.0s`, `4.5s`, or `0.5s–1.5s` ONLY if the user explicitly wants a rapid-fire montage. (Avoid defaulting to `0.5s` on normal stories — 120 stills/min slows generation dramatically and introduces visual flicker/drift.)
+   - Choose **Agent Mode (Recommended for fast multi-scene batches)** or **Standard Mode (Parallel `flow_generate_image` / `flow_generate_video` `items[]` with exact per-scene `references` / `start_frame`)**. Execute via Tier 1 `extension_deepx-google-flow` -> Tier 2 `deepx-flow` Chrome Bridge (exact verified schemas!) -> Tier 3 Reference-Locked `image-generator` auto-fallback if Flow UI submit sticks twice (NEVER ask the user to manually paste prompts!).
+6. **Scene Gap & Sound Design (`Q6` — Especially for Image-Only)**:
+   - Ask pacing between scenes according to voiceover: **`2.2s–2.5s` viral cinema pace for Shorts/Reels (`30s–90s`, ~12–26 dynamic shots — NEVER 5s static slides!)** or **`3.0s` clause-synced for long-form (`2–30 min`)**, plus Beat-Mapped Cinema SFX + Niche Sidechain BGM (default `--sfx-intensity cinema`; `--no-bgm --no-sfx` ONLY if user asks for pure VO).
 
 For supplied factual sources, scripts, notes, or audio: read them thoroughly before drafting; distinguish factual evidence from fictional framing and never fabricate statistics or citations. Keep captions separate from generated artwork (`clean subtitles`, `highlighted spoken words`, or `no captions`) using explicit defaults unless the user overrides them.
 
