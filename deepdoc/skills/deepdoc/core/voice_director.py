@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .platform_env import _linux_total_ram_gb, is_android_mobile
+from .platform_env import _linux_total_ram_gb, get_mobile_render_profile, is_android_mobile
 
 VOICE_PROVIDERS: Tuple[str, ...] = (
     "auto", "cartesia", "elevenlabs", "gemini", "google", "openai", "edge", "macos", "custom_audio"
@@ -789,8 +789,8 @@ def _transcribe_faster_whisper(
 ) -> List[Tuple[str, float, float]]:
     from faster_whisper import WhisperModel  # type: ignore
 
-    max_t = 4 if is_android_mobile() else 6
-    threads = max(2, min(max_t, (os.cpu_count() or 4) // 2))
+    prof = get_mobile_render_profile()
+    threads = int(prof.get("whisper_threads") or (2 if is_android_mobile() else max(2, min(6, (os.cpu_count() or 4) // 2))))
     try:
         model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads, local_files_only=True)
     except Exception:
@@ -833,12 +833,9 @@ def _align_whisper(
     if speech_spans is None and audio_path.exists():
         speech_spans = _detect_acoustic_speech_spans(audio_path, total_dur)
 
-    # Prefer small first on desktop/high-RAM; on <=4.5GB Android phones try base -> tiny -> small to avoid LMK OOM.
-    ram_gb = _linux_total_ram_gb()
-    if is_android_mobile() and ram_gb is not None and ram_gb <= 4.5:
-        model_order = ("base", "tiny", "small")
-    else:
-        model_order = ("small", "base", "tiny")
+    # Mobile Anti-LMK guard: use base -> tiny on Android phones (never OOM on small); desktop uses small -> base -> tiny
+    prof = get_mobile_render_profile()
+    model_order = tuple(prof.get("whisper_models") or ("small", "base", "tiny"))
     best_result: Optional[Tuple[List[Dict[str, Any]], str, float]] = None
 
     for model_name in model_order:
@@ -1570,7 +1567,10 @@ def generate_voiceover(
 
     if not used_provider and prov_req in ("auto", "gemini") and gemini_key:
         try:
-            tts_text = script_text if "[" in script_text else format_google_ai_studio_script(clean_spoken, language=language)["formatted_script"]
+            # Never send formatted_script UI instructions banner into Gemini TTS API!
+            fmt = format_google_ai_studio_script(clean_spoken, language=language)
+            spoken_body = script_text.strip() if ("<" in script_text and "====" not in script_text) else fmt["script_box_text"]
+            tts_text = f"{fmt['style_instructions']}:\n\n{spoken_body}"
             ok, used_model = _synthesize_gemini(tts_text, out_mp3, voice, gemini_key)
             if ok:
                 used_provider = "gemini_tts"

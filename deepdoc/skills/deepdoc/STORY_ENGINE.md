@@ -109,7 +109,7 @@ Before slicing a single beat, lock EVERY recurring character and location:
 - `name_rejection_descriptor`: Safe visual-only physical description if a model safety filter rejects a real person's name
 - `locked_identity`: Exact age, ethnicity/nationality (never allow default Western drift), face structure, complexion, hairstyle, facial hair, glasses, marks, build
 - `wardrobe_registry`: Locked outfit per Act (`act_1_office`, `act_4_press`, `act_5_court`) — never change clothing between connected beats
-- `portrait_office_prompt`: Turnaround reference sheet prompt (`Front View, Three-Quarter View, Side Profile, Close-Up Portrait` in Portrait-Office 2D documentary style with soft rim light and muted office depth)
+- `hero_portrait_prompt`: **SINGLE clean full-bleed 3/4 medium-close hero character portrait** matching `@STYLE_REF_01` (clear face, eyes, hair, age, exact wardrobe — **NEVER a 4-panel turnaround sheet**, which leaks split-screen collage grids into downstream scenes!)
 - **Minor Characters (`CHAR_M01..N`)**: Assign compact locked IDs immediately when a journalist, clerk, officer, or witness appears for ≥2 beats.
 
 ### Environment Continuity Schema (`LOC_01..N`)

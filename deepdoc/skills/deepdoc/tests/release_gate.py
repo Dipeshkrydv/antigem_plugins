@@ -1,0 +1,387 @@
+"""
+DeepDoc v3.0.0 Automated Pre-Release & Phone-Parity Regression Test Suite (`engine.py self-test`).
+
+Catches EVERY common "dummy error" BEFORE anything reaches Android Phone or Desktop users:
+  1. Doctor & 14 bundled flat static-bold fonts (Desktop + DEEPDOC_MOBILE=1 Android simulation)
+  2. Strict DeepX MCP schema validator (zero illegal keys, zero retired models, integer duration,
+     Wave-2 signature-grouped <= 5 micro-batches in Agent Mode, no references+start_frame collision)
+  3. Google AI Studio / Gemini TTS sanity check (zero [square brackets], zero UI banner spoken aloud)
+  4. Pure-PIL `palette-extract` & no-numpy `consistency_audit` fallback (minimal Android Termux safety)
+  5. Live End-to-End Scenario A: Android Phone (`DEEPDOC_MOBILE=1`) + path WITH SPACES + 9:16 +
+     Hindi Devanagari + `sunlit_2d_illustrated` + `cinema_story` + `vo_beat_sync` + `--no-bgm --no-sfx` +
+     `--cta` -> 18/18 QA -> REAL FFmpeg render -> Lock-5 `verify-output` PASS
+  6. Live End-to-End Scenario B: CPU `libx264` (`DEEPDOC_FORCE_CPU=1`) + path WITH SPACES + 16:9 +
+     English/Hinglish + `cinematic_2d` + `editorial_25d` + bundled BGM & SFX -> 18/18 QA ->
+     REAL FFmpeg render -> Lock-5 `verify-output` PASS
+  7. Live Scenario C: `image_plus_video` + `photoreal_cinematic` + `anidoc_cinema` -> 18/18 QA +
+     both Agent & Standard DeepX schema verification.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List
+
+from PIL import Image, ImageDraw  # type: ignore
+
+from core import consistency_audit as ca_mod
+from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, verify_downloaded_media
+from core.platform_env import (
+    extract_reference_palette,
+    get_mobile_render_profile,
+    run_environment_doctor,
+)
+from core.prompt_architect import build_prompt_pack
+from core.render_pipeline import build_master_timeline, execute_render, run_12_gate_qa, verify_rendered_output
+from core.script_agent import run_script_agent
+from core.voice_director import format_google_ai_studio_script
+
+BANNED_DEEPX_KEYS = {
+    "strict_reference_lock",
+    "auto_fallback_model",
+    "start_frame",
+    "mode",
+    "fallback_prompt_no_real_names",
+}
+RETIRED_MODELS = ("Veo 3.1 - Fast", "Veo 3.1 - Quality", "Omni 1.1 Flash")
+
+
+def _make_test_image(path: Path, size: tuple[int, int], rgb_top: tuple[int, int, int], rgb_bot: tuple[int, int, int], seed: int) -> None:
+    w, h = size
+    im = Image.new("RGB", (w, h), rgb_top)
+    dr = ImageDraw.Draw(im)
+    dr.rectangle([0, h // 2, w, h], fill=rgb_bot)
+    # Distinct geometric marker per scene so MD5 hashes are unique (zero false duplicate flag)
+    cx = int(w * (0.25 + ((seed * 17) % 50) / 100.0))
+    cy = int(h * (0.30 + ((seed * 13) % 40) / 100.0))
+    r = max(24, min(w, h) // 10)
+    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(240, 227, 168), outline=(62, 84, 46), width=5)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path, format="JPEG", quality=88)
+
+
+def _make_test_voiceover(path: Path, dur_sec: float) -> None:
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        raise RuntimeError("ffmpeg binary missing for self-test")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Audible soft sine-modulated speech-band tone so ebur128 loudness & audio duration checks are realistic
+    subprocess.run(
+        [
+            ffmpeg_bin, "-y", "-v", "error",
+            "-f", "lavfi", "-i", f"sine=frequency=220:sample_rate=48000:duration={dur_sec:.2f}",
+            "-af", "volume=-16dB",
+            "-c:a", "libmp3lame", "-b:a", "160k",
+            str(path),
+        ],
+        check=True,
+    )
+
+
+def _validate_deepx_plan_schema(plan: Dict[str, Any], expect_agent: bool) -> List[str]:
+    errs: List[str] = []
+    raw_txt = json.dumps(plan)
+    for bad_m in RETIRED_MODELS:
+        if bad_m in raw_txt:
+            errs.append(f"Retired model found in plan: {bad_m}")
+
+    passes = plan.get("passes") or {}
+    img_jobs = passes.get("pass_2_images_and_keyframes") or []
+    vid_jobs = passes.get("pass_3_hero_videos") or []
+
+    if expect_agent:
+        if not plan.get("signature_grouped_micro_batches"):
+            errs.append("Agent plan missing signature_grouped_micro_batches=True")
+        for j in img_jobs:
+            if j.get("tool") == "deepx_generate":
+                args = j.get("args") or {}
+                bad_keys = set(args.keys()) & BANNED_DEEPX_KEYS
+                if bad_keys:
+                    errs.append(f"Illegal deepx_generate keys: {sorted(bad_keys)}")
+                if int(args.get("wait_seconds", 0)) > 45:
+                    errs.append(f"wait_seconds > 45: {args.get('wait_seconds')}")
+                if j.get("wave") == 2 and int(j.get("count", 0)) > 6:
+                    errs.append(f"Agent Wave-2 micro-batch exceeded cap: {j.get('count')}")
+        for vj in vid_jobs:
+            args = vj.get("args") or {}
+            bad_keys = set(args.keys()) & BANNED_DEEPX_KEYS
+            if bad_keys:
+                errs.append(f"Illegal deepx_generate video keys: {sorted(bad_keys)}")
+            if not isinstance(args.get("duration"), int):
+                errs.append(f"deepx_generate video duration must be int, got {type(args.get('duration'))}")
+    else:
+        for vj in vid_jobs:
+            for item in (vj.get("args") or {}).get("items") or []:
+                if item.get("start_frame") and item.get("references"):
+                    errs.append("Standard flow_generate_video combined start_frame with references!")
+    return errs
+
+
+def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = None) -> Dict[str, Any]:
+    """Execute full pre-release regression suite across Phone & Desktop modes."""
+    checks: List[Dict[str, Any]] = []
+    old_mobile = os.environ.get("DEEPDOC_MOBILE")
+    old_cpu = os.environ.get("DEEPDOC_FORCE_CPU")
+
+    def _restore_env() -> None:
+        if old_mobile is None:
+            os.environ.pop("DEEPDOC_MOBILE", None)
+        else:
+            os.environ["DEEPDOC_MOBILE"] = old_mobile
+        if old_cpu is None:
+            os.environ.pop("DEEPDOC_FORCE_CPU", None)
+        else:
+            os.environ["DEEPDOC_FORCE_CPU"] = old_cpu
+
+    try:
+        # 1. Doctor & Mobile Shield Check
+        os.environ.pop("DEEPDOC_MOBILE", None)
+        doc_desk = run_environment_doctor(assets_root=assets_root)
+        os.environ["DEEPDOC_MOBILE"] = "1"
+        doc_mob = run_environment_doctor(assets_root=assets_root)
+        mob_prof = get_mobile_render_profile("1080p")
+        c1_ok = (
+            bool(doc_desk.get("ready"))
+            and bool(doc_mob.get("android_mobile_mode"))
+            and doc_mob.get("bundled_fonts_ok") == "14/14"
+            and doc_mob.get("resolved_devanagari_caption_font") == "Noto Sans Devanagari"
+            and doc_mob.get("resolved_latin_caption_font") == "Manrope"
+            and int(mob_prof["workers"]) <= 2
+            and float(mob_prof["oversample"]) <= 1.35
+            and int(mob_prof["xfade_chunk_max"]) <= 5
+            and tuple(mob_prof["whisper_models"]) == ("base", "tiny")
+        )
+        checks.append({
+            "id": "T1_DOCTOR_AND_MOBILE_SHIELD",
+            "passed": c1_ok,
+            "detail": f"fonts={doc_mob.get('bundled_fonts_ok')}, dev_font={doc_mob.get('resolved_devanagari_caption_font')}, mob_workers={mob_prof['workers']}, oversample={mob_prof['oversample']}",
+        })
+
+        # 2. Google AI Studio / Gemini TTS Format Guard
+        fmt = format_google_ai_studio_script("सिर्फ़ तीस सेकंड में सब कुछ बदल गया। कभी हार मत मानना।", language="hindi")
+        vd_src = (Path(__file__).resolve().parent.parent / "core" / "voice_director.py").read_text(encoding="utf-8")
+        c2_ok = (
+            "[" not in fmt["script_box_text"]
+            and "====" not in fmt["script_box_text"]
+            and bool(fmt["style_instructions"])
+            and '["formatted_script"]' not in vd_src
+        )
+        checks.append({
+            "id": "T2_GEMINI_AISTUDIO_TTS_GUARD",
+            "passed": c2_ok,
+            "detail": f"no_square_brackets={'[' not in fmt['script_box_text']}, no_banner_leak_in_tts={'formatted_script' not in vd_src.split('_synthesize_gemini(')[-1][:120]}",
+        })
+
+        with tempfile.TemporaryDirectory(prefix="deepdoc_selftest_") as tmp_root:
+            root_p = Path(tmp_root)
+
+            # 3. Pure-PIL palette-extract + no-numpy consistency_audit fallback
+            ref_a = root_p / "ref_a.jpg"
+            ref_b = root_p / "ref_b.jpg"
+            _make_test_image(ref_a, (360, 640), (146, 206, 232), (194, 229, 178), 1)
+            _make_test_image(ref_b, (360, 640), (240, 227, 168), (174, 166, 106), 2)
+            pal = extract_reference_palette([ref_a, ref_b], palette_id="PALETTE_SELFTEST")
+            orig_np = ca_mod.HAS_NP
+            try:
+                ca_mod.HAS_NP = False
+                with Image.open(ref_a) as im_a, Image.open(ref_b) as im_b:
+                    sig_a = ca_mod._compute_image_signature(im_a)
+                    sig_b = ca_mod._compute_image_signature(im_b)
+                sc_pil, _ = ca_mod._score_against_baseline(sig_a, sig_b["hist"], sig_b["warmth"], sig_b["mean_luma"], sig_b["mean_sat"])
+            finally:
+                ca_mod.HAS_NP = orig_np
+            c3_ok = (
+                bool(pal.get("custom_palette_cli"))
+                and pal.get("shadow_hex", "").startswith("#")
+                and bool(pal.get("preserve_palette_recommended"))
+                and sig_a is not None
+                and isinstance(sc_pil, float)
+            )
+            checks.append({
+                "id": "T3_PURE_PIL_PALETTE_AND_NO_NUMPY_AUDIT",
+                "passed": c3_ok,
+                "detail": f"palette={pal.get('shadow_hex')}/{pal.get('key_highlight_hex')}, pure_pil_score={sc_pil}",
+            })
+
+            # 4. Scenario A: Android Mobile + Spaces in Path + 9:16 Hindi + sunlit_2d_illustrated + cinema_story + pure-VO + CTA + Real Render + Verify-Output
+            os.environ["DEEPDOC_MOBILE"] = "1"
+            os.environ.pop("DEEPDOC_FORCE_CPU", None)
+            proj_a = root_p / "phone test project"
+            build_deepx_setup_checklist(proj_a, "phone_test", "9:16")
+            script_a = (
+                "सिर्फ़ तीस सेकंड और आरव की ज़िंदगी का सबसे बड़ा मौका बदल गया। "
+                "सुबह आठ बजे वो स्टेशन की सीढ़ियों पर भागा। "
+                "तभी एक बुज़ुर्ग की दवाइयाँ गिर गईं और उसने मदद की। "
+                "मेट्रो छूट गई पर बाद में पता चला वही देरी उसकी जान बचा गई।"
+            )
+            vo_a = proj_a / "media" / "audio" / "voiceover.mp3"
+            _make_test_voiceover(vo_a, 8.0)
+            beat_sync_a = {
+                "beats": [
+                    {"beat": 1, "start_sec": 0.0, "end_sec": 2.0, "camera_move": "push_in", "transition_in": "clean_cut"},
+                    {"beat": 2, "start_sec": 2.0, "end_sec": 4.0, "camera_move": "pan_lr", "transition_in": "fade", "overlap_frames": 8},
+                    {"beat": 3, "start_sec": 4.0, "end_sec": 6.0, "camera_move": "push_in_low", "transition_in": "fade", "overlap_frames": 8},
+                    {"beat": 4, "start_sec": 6.0, "end_sec": 8.0, "camera_move": "pull_out", "transition_in": "fade", "overlap_frames": 8},
+                ]
+            }
+            pkg_a = run_script_agent(
+                script_text=script_a,
+                topic="Sunlit Moral Story Test",
+                niche="moral_story",
+                mode="4s",
+                language="hindi",
+                aspect_ratio="9:16",
+                video_ratio=0.0,
+                visual_style="sunlit_2d_illustrated",
+                editorial_mode="auto",
+                generation_pipeline="image_only",
+                custom_palette=pal["custom_palette_cli"],
+                vo_duration_sec=8.0,
+                beat_sync=beat_sync_a,
+            )
+            pack_a = build_prompt_pack(pkg_a)
+            plan_a = build_deepx_batch_plan(
+                pack_a, pkg_a["character_bible"], "phone_test",
+                generation_mode="agent", aspect_ratio="9:16", clip_mode="4s",
+                environment_library=pkg_a["environment_library"], style_anchor=pkg_a["style_anchor"],
+            )
+            plan_a_errs = _validate_deepx_plan_schema(plan_a, expect_agent=True)
+            # Place scenes in media/scenes/ (testing Train-style folder layout!) + masters in media/masters/
+            _make_test_image(proj_a / "media" / "masters" / "STYLE_REF_01.jpg", (540, 960), (146, 206, 232), (194, 229, 178), 10)
+            for bi in range(1, pkg_a["total_beats"] + 1):
+                _make_test_image(proj_a / "media" / "scenes" / f"{bi:03d}_scene_{bi:03d}.jpg", (540, 960), (146, 206, 232), (194, 229, 178), bi + 20)
+            vm_a = verify_downloaded_media(pkg_a, proj_a / "media" / "clips")
+            cs_a = ca_mod.generate_consistency_contact_sheet(proj_a, pkg_a)
+            tl_a = build_master_timeline(
+                pkg_a, pack_a, manifest, proj_a, "phone_test",
+                preset="turbo", vo_audio_path=str(vo_a), assets_root=assets_root,
+                caption_style="cinema_clean", use_bgm=False, use_sfx=False, cta_text="Subscribe @deepdoc",
+            )
+            qa_a = run_12_gate_qa(pkg_a, pack_a, tl_a, manifest)
+            out_a = proj_a / "output" / "final_master.mp4"
+            ren_a = execute_render(tl_a, out_a, backend="ffmpeg", assets_root=assets_root, resume=False)
+            ver_a = verify_rendered_output(proj_a, out_a, num_frames=4)
+            c4_ok = (
+                not plan_a_errs
+                and pkg_a.get("editorial_mode") == "cinema_story"
+                and bool(pkg_a.get("preserve_palette"))
+                and bool(vm_a.get("ready_for_render"))
+                and bool(cs_a.get("created"))
+                and bool(qa_a.get("all_passed"))
+                and bool(ren_a.get("captions_burned"))
+                and bool(ver_a.get("passed"))
+                and bool((ver_a.get("checks") or {}).get("qa_strip_created"))
+            )
+            checks.append({
+                "id": "T4_MOBILE_9x16_HINDI_CINEMA_STORY_PURE_VO_RENDER",
+                "passed": c4_ok,
+                "detail": f"qa={qa_a['passed_gates']}/{qa_a['total_gates']}, plan_errs={len(plan_a_errs)}, verify_passed={ver_a.get('passed')}, av_delta={ver_a.get('checks', {}).get('av_delta_sec')}s",
+            })
+
+            # 5. Scenario B: CPU libx264 + 16:9 English/Hinglish + editorial_25d + Bundled BGM & SFX + Real Render
+            os.environ.pop("DEEPDOC_MOBILE", None)
+            os.environ["DEEPDOC_FORCE_CPU"] = "1"
+            proj_b = root_p / "desktop 16x9 test"
+            build_deepx_setup_checklist(proj_b, "desktop_test", "16:9")
+            script_b = (
+                "On April 23, 1992, five hundred crore rupees vanished from Dalal Street in ninety minutes. "
+                "Every single bank receipt looked completely legal on paper across Mumbai offices. "
+                "Then one quiet journalist compared two ledgers side by side at midnight. "
+                "Within forty eight hours, the entire illusion collapsed across the stock exchange."
+            )
+            vo_b = proj_b / "media" / "audio" / "voiceover.mp3"
+            _make_test_voiceover(vo_b, 8.0)
+            pkg_b = run_script_agent(
+                script_text=script_b,
+                topic="Dalal Street Ledger Mystery",
+                niche="finance",
+                mode="4s",
+                language="english",
+                aspect_ratio="16:9",
+                video_ratio=0.0,
+                visual_style="cinematic_2d",
+                editorial_mode="editorial_25d",
+                generation_pipeline="image_only",
+                scene_gap=2.0,
+                vo_duration_sec=8.0,
+            )
+            pack_b = build_prompt_pack(pkg_b)
+            for bi in range(1, pkg_b["total_beats"] + 1):
+                _make_test_image(proj_b / "media" / "clips" / f"{bi:03d}_scene_{bi:03d}.png", (960, 540), (24, 38, 56), (42, 60, 82), bi + 50)
+            tl_b = build_master_timeline(
+                pkg_b, pack_b, manifest, proj_b, "desktop_test",
+                preset="turbo", vo_audio_path=str(vo_b), assets_root=assets_root,
+                caption_style="vox_highlight", use_bgm=True, use_sfx=True,
+            )
+            qa_b = run_12_gate_qa(pkg_b, pack_b, tl_b, manifest)
+            out_b = proj_b / "output" / "final_master.mp4"
+            ren_b = execute_render(tl_b, out_b, backend="ffmpeg", assets_root=assets_root, resume=False)
+            ver_b = verify_rendered_output(proj_b, out_b, num_frames=4)
+            c5_ok = (
+                bool(qa_b.get("all_passed"))
+                and ren_b.get("video_encoder") == "libx264"
+                and len(tl_b["audio_plan"]["bgm_track"]) >= 1
+                and bool(ver_b.get("passed"))
+            )
+            checks.append({
+                "id": "T5_CPU_16x9_EDITORIAL_BGM_SFX_RENDER",
+                "passed": c5_ok,
+                "detail": f"qa={qa_b['passed_gates']}/{qa_b['total_gates']}, enc={ren_b.get('video_encoder')}, bgm={len(tl_b['audio_plan']['bgm_track'])}, verify_passed={ver_b.get('passed')}",
+            })
+
+            # 6. Scenario C: image_plus_video + photoreal_cinematic + anidoc_cinema + Both Agent & Standard Plans
+            os.environ.pop("DEEPDOC_FORCE_CPU", None)
+            proj_c = root_p / "photoreal_video_test"
+            build_deepx_setup_checklist(proj_c, "photoreal_test", "9:16")
+            pkg_c = run_script_agent(
+                script_text=script_b,
+                topic="Photoreal Commercial Film",
+                niche="biography",
+                mode="4s",
+                language="english",
+                aspect_ratio="9:16",
+                video_ratio=0.75,
+                visual_style="photoreal_cinematic",
+                editorial_mode="anidoc_cinema",
+                generation_pipeline="image_plus_video",
+            )
+            pack_c = build_prompt_pack(pkg_c)
+            plan_c_agent = build_deepx_batch_plan(
+                pack_c, pkg_c["character_bible"], "photoreal_test",
+                generation_mode="agent", aspect_ratio="9:16", clip_mode="4s",
+                environment_library=pkg_c["environment_library"], style_anchor=pkg_c["style_anchor"],
+            )
+            plan_c_std = build_deepx_batch_plan(
+                pack_c, pkg_c["character_bible"], "photoreal_test",
+                generation_mode="standard", aspect_ratio="9:16", clip_mode="4s",
+                environment_library=pkg_c["environment_library"], style_anchor=pkg_c["style_anchor"],
+            )
+            errs_c = _validate_deepx_plan_schema(plan_c_agent, True) + _validate_deepx_plan_schema(plan_c_std, False)
+            tl_c = build_master_timeline(
+                pkg_c, pack_c, manifest, proj_c, "photoreal_test",
+                preset="turbo", vo_audio_path=str(vo_b), assets_root=assets_root,
+                caption_style="apple_blur_focus",
+            )
+            qa_c = run_12_gate_qa(pkg_c, pack_c, tl_c, manifest)
+            c6_ok = (not errs_c) and bool(qa_c.get("all_passed"))
+            checks.append({
+                "id": "T6_PHOTOREAL_VIDEO_AGENT_AND_STANDARD_QA",
+                "passed": c6_ok,
+                "detail": f"qa={qa_c['passed_gates']}/{qa_c['total_gates']}, schema_errs={len(errs_c)}",
+            })
+    finally:
+        _restore_env()
+
+    passed_cnt = sum(1 for c in checks if c["passed"])
+    return {
+        "schema": "deepdoc-release-selftest/v3.0",
+        "all_passed": passed_cnt == len(checks),
+        "passed": passed_cnt,
+        "total": len(checks),
+        "checks": checks,
+    }

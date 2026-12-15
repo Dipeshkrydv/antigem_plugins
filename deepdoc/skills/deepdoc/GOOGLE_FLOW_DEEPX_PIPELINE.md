@@ -1,4 +1,4 @@
-# GOOGLE FLOW & DEEPX MCP PIPELINE (DEEPDOC v2.6.0 — SCHEMA-EXACT & ULTRA-FAST)
+# GOOGLE FLOW & DEEPX MCP PIPELINE (DEEPDOC v3.0.0 — 5-LOCK SCHEMA-EXACT & ZERO-BLEED)
 
 Every tool name, parameter key, model name, and execution rule below invokes **`extension_deepx-google-flow`** via `call_mcp_tool` (or **`deepx-flow`** fallback only if `extension_deepx-google-flow` is unmounted). **NEVER invent parameters — `deepx_generate` enforces `"additionalProperties": false` and rejects undocumented keys!**
 
@@ -106,7 +106,7 @@ Generate Beat 1 + 2–3 primary character/location beats first, visually inspect
 ```
 - Poll unfinished batches with **`flow_get_job { job_ids: [...], wait_seconds: 45 }`** — NEVER call `flow_generate_image` one prompt at a time!
 
-##### Option 2: Agent Mode — Sync Instructions ONCE, Then Fast Batched `deepx_generate` (NO 1-Shot Fragmentation!)
+##### Option 2: Agent Mode — Sync Instructions ONCE, Then Signature-Grouped `<= 5` Micro-Batches (ZERO Character/Location Bleed!)
 ```json
 // 1. Sync persistent character/style lock ONCE (flow_agent_set_instructions)
 {
@@ -124,24 +124,26 @@ Generate Beat 1 + 2–3 primary character/location beats first, visually inspect
   "quality": "720p"
 }
 
-// 3. Dispatch Wave 2 in clean <=12 (Image-Only) or <=20 (Keyframes) batches (deepx_generate — 100% VALID SCHEMA!)
+// 3. Dispatch Wave 2 in STRICT SIGNATURE-GROUPED MICRO-BATCHES (<= 5 shots sharing exact [STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]!)
+//    Generated automatically by `engine.py deepx-plan --generation-mode agent` (Batch A, Batch B, Batch C1/C2...)
+//    Why <= 5 per signature? Prevents character bleed, location bleed, and Agent context fatigue on both Phone & Desktop!
 {
   "generation_mode": "agent",
   "media_type": "image",
   "image_model": "Nano Banana 3",
   "aspect_ratio": "9:16",
-  "max_per_part": 12,
+  "max_per_part": 5,
   "autopilot": true,
   "download": true,
   "download_concurrency": 12,
   "project_id": "<flow_project_id>",
   "hero_references": ["<STYLE_REF_01_ID>", "<CHAR_01_ID>", "<ANCHOR_SCENE_01_ID>"],
-  "references": ["<STYLE_REF_01_ID>", "<CHAR_01_ID>", "<LOC_01_ID>", "<LOC_02_ID>", "<ANCHOR_SCENE_01_ID>"],
-  "character_names": ["STYLE_REF_01", "CHAR_01", "LOC_01", "LOC_02", "ANCHOR_SCENE_01"],
+  "references": ["<STYLE_REF_01_ID>", "<CHAR_01_ID>", "<LOC_01_ID>", "<ANCHOR_SCENE_01_ID>"],
+  "character_names": ["STYLE_REF_01", "CHAR_01", "LOC_01", "ANCHOR_SCENE_01"],
   "style_lock": "...",
   "prompts": [
     "#002_scene_002 [REFS: @STYLE_REF_01, @CHAR_01, @LOC_01, @ANCHOR_SCENE_01] ...",
-    "#003_scene_003 [REFS: @STYLE_REF_01, @LOC_02, @ANCHOR_SCENE_01] ..."
+    "#004_scene_004 [REFS: @STYLE_REF_01, @CHAR_01, @LOC_01, @ANCHOR_SCENE_01] ..."
   ],
   "wait_seconds": 45
 }

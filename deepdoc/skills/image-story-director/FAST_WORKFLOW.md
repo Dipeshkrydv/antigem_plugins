@@ -1,20 +1,20 @@
-# Fast Production & Selective Revisions (Image-Only v2.0.0)
+# Fast Production & Selective Revisions (Image-Only v3.0.0 — Phone & Desktop)
 
-Use one `project_state.json` per project (initialized from `project_state.template.json`) alongside DeepDoc's `plans/flow_references.json` and `plans/consistency_report.json`. Never waste time re-running unchanged stages or generating images one-by-one!
+Use one `project_state.json` per project (initialized from `project_state.template.json`) alongside DeepDoc's `plans/extracted_palette.json`, `plans/flow_references.json`, `plans/consistency_report.json`, and `output/render_verification.json`. Never waste time re-running unchanged stages or generating images one-by-one!
 
 ---
 
 ## 1. Crazy-Fast Speed Rules (Without Sacrificing 1% of Consistency)
 
-1. **Parallel Pass 1B**: Generate ALL `CHAR_XX` single-frame portraits and `LOC_XX` plates in **ONE parallel `flow_generate_image { items: [...] }` call** (~25 seconds total instead of 3–5 minutes!).
-2. **2-Wave Parallel Scene Generation**:
+1. **Parallel Pass 1B**: Extract exact palette hexes via `engine.py palette-extract` -> generate ALL `CHAR_XX` single-frame portraits and `LOC_XX` plates in **ONE parallel `flow_generate_image { items: [...] }` call** (~25 seconds total instead of 3–5 minutes!).
+2. **2-Wave Zero-Bleed Scene Generation**:
    - **Wave 1 (Pilot — 3–4 shots)**: Generate Beat 1 + primary character/location beats in ONE call -> inspect (`read_file`) -> promote verified hero shot as **`ANCHOR_SCENE_01`**.
-   - **Wave 2 (Full Parallel Remaining Wave)**:
-     - *Standard Mode*: ONE parallel **`flow_generate_image { items: [...] }`** call per 24 scenes (each item attaching `[STYLE_REF_01_ID, CHAR_XX_ID, LOC_XX_ID, ANCHOR_SCENE_01_ID]`) with `wait_seconds: 45`!
-     - *Agent Mode*: Clean `<= 12` scene batches via `deepx_generate` attaching `hero_references` + `references` + `download_concurrency: 12` + `wait_seconds: 45`.
+   - **Wave 2 (Zero-Bleed Remaining Wave)**:
+     - *Agent Mode*: **Signature-Grouped `<= 5`-shot Micro-Batches** (`Batch A`, `Batch B`, `Batch C1/C2`... generated automatically by `engine.py deepx-plan --generation-mode agent`) attaching ONLY that signature's exact `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]` + `download_concurrency: 12` + `wait_seconds: 45` (zero character/location bleed!).
+     - *Standard Mode*: ONE parallel **`flow_generate_image { items: [...] }`** call per 24 scenes (each item attaching its exact `[STYLE_REF_01_ID, CHAR_XX_ID, LOC_XX_ID, ANCHOR_SCENE_01_ID]`) with `wait_seconds: 45`!
 3. **Never Re-Analyze or Re-Generate Accepted Work**:
-   - Keep Wave-1 accepted images as final scene assets (`media/clips/001_scene_001.png` etc.) — never treat Wave 1 as throwaway tests!
-   - Re-use cached FFmpeg rendered segments (`--resume` is ON by default in `engine.py render`) and hardware-accelerated **`h264_videotoolbox`** encoding!
+   - Keep Wave-1 accepted images as final scene assets (`media/clips/001_scene_001.png` or `media/scenes/001_scene_001.jpg`) — never treat Wave 1 as throwaway tests!
+   - Re-use cached FFmpeg rendered segments (`--resume` is ON by default in `engine.py render`) with ultra-fast sub-pixel `yuv444p` crop+lanczos motion & hardware-accelerated **`h264_videotoolbox` / `h264_mediacodec` / ARM64 NEON `libx264`**!
    - Check existing `job_id` before retrying after any timeout so slow requests never create duplicate generations.
 
 ---
@@ -44,4 +44,4 @@ Use one `project_state.json` per project (initialized from `project_state.templa
 1. **Checkpoint 1 (Pass 1B)**: Inspect `STYLE_REF_01`, `CHAR_XX` (confirm single full-bleed portrait, ZERO 4-panel grid!), and `LOC_XX` via `read_file`. Save real IDs in `plans/flow_references.json`.
 2. **Checkpoint 2 (Wave 1 Pilot)**: Inspect all 3–4 pilot beats via `read_file` against Pass-1 masters. Rename best hero shot to `ANCHOR_SCENE_01`.
 3. **Checkpoint 3 (Full Sequence Audit)**: Run `python3 engine.py verify-media --project "<dir>"` -> inspect native-aspect `plans/consistency_contact_sheet.jpg` (`read_file`) AND check `plans/consistency_report.json` (`overall_coherence_score >= 70%`, `flagged_count == 0`). Surgically regenerate ONLY flagged beats (max 2–3 retries per scene).
-4. **Checkpoint 4 (Final Master)**: Run `engine.py qa --strict` (18/18 PASS) -> `engine.py render` -> inspect `ffprobe` + `-14 LUFS` + final rendered beat grid (`read_file`).
+4. **Checkpoint 4 (Final Master — Lock 5)**: Run `engine.py qa --strict` (18/18 PASS) -> `engine.py render` -> **`python3 engine.py verify-output --project "<dir>" --frames 6`** -> inspect `output/qa_frames_strip.jpg` (`read_file`) to confirm bold Devanagari/English captions, A/V sync, `-14 LUFS`, and exact palette fidelity!

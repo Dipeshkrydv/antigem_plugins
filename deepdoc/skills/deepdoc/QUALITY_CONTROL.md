@@ -1,6 +1,6 @@
-# QUALITY CONTROL, CONSISTENCY PROOF & 18-GATE AUTOMATED QA (v2.6.0)
+# QUALITY CONTROL, 5-LOCK CONSISTENCY PROOF & 18-GATE AUTOMATED QA (v3.0.0)
 
-Every DeepDoc production (both **`image_only`** and **`image_plus_video`**, across **2D**, **photorealistic**, and **custom reference** styles) must pass **18 Automated QA Gates (`G01–G18`)** via `engine.py qa --strict` PLUS the **Consistency Proof Visual & Palette Audit** (`engine.py verify-media`) and **Post-Render `ffprobe` / Loudness Audit** before delivery.
+Every DeepDoc production (both **`image_only`** and **`image_plus_video`**, across **2D**, **`sunlit_2d_illustrated`**, **photorealistic**, and **custom reference** styles on BOTH Android Phones and Desktops) must pass **18 Automated QA Gates (`G01–G18`)** via `engine.py qa --strict`, **Lock-4 Consistency Proof Visual & Palette Audit** (`engine.py verify-media`), AND **Lock-5 Post-Render `verify-output`** (`ffprobe` + `-14 LUFS` + `blackdetect` + `output/qa_frames_strip.jpg` visual inspection) before delivery.
 
 ---
 
@@ -37,10 +37,11 @@ Runs automatically BEFORE rendering and produces:
 
 ---
 
-## 3. Post-Render Verification Checks (`output/final_master.mp4`)
+## 3. Lock-5 Post-Render Verification (`python3 engine.py verify-output --project <dir>`)
 
+Runs automatically as ONE command and saves `output/render_verification.json` + **`output/qa_frames_strip.jpg`**:
 1. **Stream & Resolution Check (`ffprobe`)**: Valid H.264 (`yuv420p`) + AAC `48kHz` stereo matching exact target dimensions (`1080x1920` or `1920x1080`) @ `30 fps`.
-2. **A/V Duration Sync**: Video and audio streams match within `±0.25s`.
-3. **Broadcast Loudness (`ebur128`)**: Integrated `-14.0 LUFS ± 1.5 LU`, True Peak `<= -0.8 dBTP`.
-4. **Zero Accidental Black Frames (`blackdetect`)**: No unexpected black stalls > `0.5s`.
-5. **Final Frame Visual Inspection (`read_file`)**: Extract a multi-beat preview grid from `final_master.mp4` and visually verify zero overlapping captions, crisp bubbles, and consistent characters!
+2. **A/V Duration Sync**: Video and audio streams match within `<= 0.40s` (typically `<= 0.02s`).
+3. **Broadcast Loudness (`ebur128`)**: Integrated `-14.0 LUFS` broadcast range (`-18.5` to `-11.0 LUFS`), True Peak clean.
+4. **Zero Accidental Black Frames (`blackdetect`)**: Flags any unexpected black stalls `> 0.45s`.
+5. **6-Frame Native-Aspect Visual Proof Strip (`output/qa_frames_strip.jpg`)**: Open with `read_file` to verify crisp bold Devanagari/English captions, zero bleed across scene cuts, Reels/Shorts safe zones, exact sunlit/custom palette, and clean CTA pill on BOTH Android Phone and Desktop!

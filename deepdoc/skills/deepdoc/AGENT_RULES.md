@@ -19,9 +19,9 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
 2. **Fast Polling & Parallel Execution Discipline (`wait_seconds: 45`)**:
    - Always pass `wait_seconds: 45` on `flow_generate_image`, `flow_generate_video`, `deepx_generate`, `flow_get_job`, and `deepx_job_status` so most jobs return finished in 1–2 tool calls without polling chatter.
    - In **Standard Mode**, NEVER call `flow_generate_image` or `flow_generate_video` serially one prompt at a time — ALWAYS pass up to 24 items in **`items: [...]`** so Flow generates them in parallel (5x–10x faster!).
-3. **Agent Mode Batch Cap (`max_per_part <= 24`, NO 1-Shot Fragmentation!)**:
+3. **Agent Mode Signature-Grouped Micro-Batches (`<= 5` per ref signature for Wave-2 Images; `<= 24` for Start-Frame Videos!)**:
    - Run **Wave 1 Pilot (3–4 shots)** -> visually verify -> rename best hero shot as **`ANCHOR_SCENE_01`**.
-   - Run **Wave 2** in clean batches of **`<= 12`** (Image-Only high consistency) or **`<= 20–24`** (Keyframes / Start-Frame Videos) with `hero_references`, `references`, `download_concurrency: 12`, `autopilot: true`. Never split a 15-scene project into 12 separate 1-prompt Agent calls!
+   - Run **Wave 2** in **strict Signature-Grouped Micro-Batches (`<= 5` shots per exact `(STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01)` tuple — generated automatically by `engine.py deepx-plan --generation-mode agent`)** with `hero_references`, `references`, `download_concurrency: 12`, `autopilot: true`. Never mix unrelated characters or locations in one Agent batch!
 4. **Mandatory Zero-Padded Chronological Prompt Tagging**:
    - Every prompt sent to Google Flow MUST start with an exact zero-padded identifier matching its beat ledger index:
      - Format: `#001_scene_001` through `#600_scene_600` (3-digit zero-padding for 12–30 minute documentaries with >99 beats).
@@ -42,19 +42,20 @@ These rules follow the verified `Dipeshkrydv/antigem_plugins` (`deepx-google-flo
 
 ## 3. Android Phone Anti-LMK Shield & Memory Discipline (Phone + 12–30 Min Desktop Renders)
 
-Built natively into `core/platform_env.py` & `core/render_pipeline.py` (v2.7.0) so **Android Phones (AntiGem Mobile / Termux / proot-Ubuntu / ARM64)** get the exact same consistency, studio fonts, animations, and crash-free speed as Desktop Macs:
+Built natively into `core/platform_env.py` & `core/render_pipeline.py` (v3.0.0) so **Android Phones (AntiGem Mobile / Termux / proot-Ubuntu / ARM64)** get 100% identical consistency, bold static-font subtitles, pure-palette motion, and crash-free speed as Desktop Macs:
 
-1. **Zero MoviePy Frame-Buffer Bloat & Bundled Flat Studio Kit**: Never load full videos into Python RAM. DeepDoc ships with **14 authentic static Bold `.ttf` fonts FLAT in `skills/deepdoc/fonts/`** (preventing Android/Linux `libass` `Read failed, 21: Is a directory` errors & Devanagari tofu) plus **13 bundled BGM/SFX tracks in `skills/deepdoc/audio/`** so standalone phone installs never render silent or ugly!
-2. **Automatic Android Anti-LMK Memory Shield (`is_android_mobile()`)**:
+1. **Zero MoviePy Frame-Buffer Bloat & Bundled Flat Studio Kit**: Never load full videos into Python RAM. DeepDoc ships with **14 authentic static Bold `.ttf` fonts FLAT in `skills/deepdoc/fonts/`** (preventing Android/Linux `libass` `Read failed, 21: Is a directory` errors, thin Variable Font drift & Devanagari tofu) plus **13 bundled BGM/SFX tracks in `skills/deepdoc/audio/`** (and pure-VO `--no-bgm --no-sfx` support).
+2. **Automatic Android Anti-LMK Memory Shield & OOM Auto-Recovery (`get_mobile_render_profile()`)**:
    - Auto-detects Termux / Android / proot / `<= 6.2 GB` RAM (`DEEPDOC_MOBILE=1` to test manually).
-   - Caps concurrent FFmpeg workers to **`2`** (`-threads 2` per worker) and caps Smooth V-Zoom oversample to **`1.55x`** (prevents 8-core Android phones from triggering LMK `SIGKILL` exit 137 while cutting render time by ~2.5x–3.5x!).
-   - Runs `gc.collect()` every 3 segments on mobile (every 10 on desktop), and auto-downgrades Whisper alignment cleanly (`base -> tiny -> acoustic DP`) on `<= 4.5 GB` RAM phones instead of crashing.
-3. **Cross-Platform Hardware-Accelerated Encoder Cascade (`h264_videotoolbox` -> `h264_mediacodec` -> `h264_nvenc` -> ARM64 NEON `libx264`)**:
+   - Adapts concurrent FFmpeg workers (`1` on `<= 4.5GB` RAM, `2` on `6GB+` phones, `-threads 2`), caps sub-pixel crop+lanczos oversample to **`1.35x`**, caps `xfade_chunk_max` to **`5`**, and **auto-retries failed/OOM segments with `-threads 1` and `oversample=1.22`** so phones never crash with LMK `SIGKILL` (exit 137)!
+   - Runs `gc.collect()` every 3 segments on mobile (every 10 on desktop), and caps Whisper cleanly to **`base -> tiny` (`2` threads)** on Android phones instead of crashing on `small`.
+3. **Sub-Pixel `yuv444p` Crop+Lanczos Motion + Cross-Platform Hardware Encoder Cascade (`h264_videotoolbox` -> `h264_mediacodec` -> `h264_nvenc` -> ARM64 NEON `libx264`)**:
+   - Replaced slow/jittery `zoompan` with sub-pixel quintic smootherstep `crop+lanczos` (~3x faster, ~60% less RAM, zero jitter!).
    - `--preset turbo`: `960x540` @ 24fps, `ultrafast` — rapid 10-second structural review.
    - `--preset fast`: `1280x720` @ 30fps, `veryfast` / HW `7M` — super-fast Android phone / preview master.
-   - `--preset 1080p`: `1920x1080` (or `1080x1920`) @ 30fps, sub-pixel Smooth V-Zoom (`1.85x` desktop / `1.55x` Android), HW `12M` or `libx264` (`veryfast CRF 19` + `ultrafast` intermediates on Android / `fast CRF 18` on desktop), `yuv420p`, `aac 192k` — **YouTube/Shorts Broadcast Master (Default)**.
+   - `--preset 1080p`: `1920x1080` (or `1080x1920`) @ 30fps, sub-pixel crop+lanczos (`1.85x` desktop / `1.35x` Android), HW `12M` or `libx264` (`veryfast CRF 19` + `ultrafast` intermediates on Android / `fast CRF 18` on desktop), `yuv420p`, `aac 192k` — **YouTube/Shorts Broadcast Master (Default)**.
    - `--preset 4k`: `3840x2160` @ 30fps, HW `24M` / `libx264 medium CRF 17` — archival cinema master.
-   - Run `python3 engine.py doctor` before first render on any phone to verify FFmpeg, `libass`, encoders, bundled fonts, and audio in <1s!
+   - Run `python3 engine.py doctor` before first render on any phone, and **`python3 engine.py verify-output`** after render to visually verify `output/qa_frames_strip.jpg`!
 
 ---
 

@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 """
-Video Project / DeepDoc — Unified Multi-Niche Backend CLI Orchestrator (v2.7.0 — Android + Desktop Universal).
+Video Project / DeepDoc — Unified Multi-Niche Backend CLI Orchestrator (v3.0.0 — Phone-First Cinema Parity).
 
 Subcommands:
   doctor           1-second readiness check for Android Phone (Termux/proot), macOS, Linux & Windows
+  palette-extract  Sample exact hex swatches + palette bible from 1..N user reference images (pure PIL)
   setup            Initialize project workspace & DeepX Google Flow setup blueprint
   voice            Synthesize neural VO (Cartesia / Gemini AI Studio / ElevenLabs / OpenAI / edge-tts) + word-match sync
-  script           Run Multi-Niche 7-Act Script, Character/Environment Bible & Zero-Loss Slicer
+  script           Run Multi-Niche 7-Act Script, Character/Environment Bible & Zero-Loss Slicer (supports cinema_story & vo_beat_sync)
   prompts          Run Detailed Cinema Video/Image Prompt Architect + Anti-Dummy-Error Sanitizer
-  deepx-plan       Build Schema-Exact 2-Wave DeepX Google Flow Batch Queue (Agent <=24/part & Parallel Standard)
+  deepx-plan       Build Schema-Exact 2-Wave DeepX Batch Queue (Signature-Grouped <=5 Micro-Batches in Agent Mode & Parallel Standard)
   verify-media     Verify all downloaded DeepX files + run quantitative Consistency Proof Contact Sheet
-  timeline         Generate Die-Cut Cutout PNGs + Multi-Layer ASS Captions + V-Zoom + SFX/BGM
+  timeline         Generate Captions (Train/Sparrow bold static TTF + optional CTA pill) + V-Zoom + SFX/BGM (or pure VO)
   preview          Export interactive HTML storyboard & pacing preview
   qa               Execute strict 18-Gate Quality Assurance Audit (G01–G18)
-  render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/x264) OR Clip Polish MCP v1
+  render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/MediaCodec/x264 + Mobile Anti-LMK Shield)
+  verify-output    Lock-5 Post-Render QA Proof: ffprobe A/V sync + -14 LUFS ebur128 + blackdetect + 6-frame qa_frames_strip.jpg
+  self-test        Run automated 6-check Phone + Desktop pre-release regression suite (catches dummy errors before shipping!)
   autopilot        Run setup -> (optional voice) -> script -> prompts -> deepx-plan -> timeline -> preview -> qa -> render
   niches           List all 9 supported documentary/story/commercial niches
-  styles           List all 8 supported visual style presets
+  styles           List all 9 supported visual style presets (including sunlit_2d_illustrated)
   caption-styles   List all 20 supported documentary animated caption presets
   voice-providers  Inspect configured TTS providers (Cartesia, Gemini AI Studio, ElevenLabs, OpenAI, Edge, macOS)
 """
@@ -34,7 +37,13 @@ from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklis
 from core.niches import list_niches, list_visual_styles
 from core.platform_env import BUNDLED_ROOT, extract_reference_palette, run_environment_doctor
 from core.prompt_architect import build_prompt_pack, build_visual_storyboard_template
-from core.render_pipeline import build_master_timeline, execute_render, export_storyboard_preview_html, run_12_gate_qa
+from core.render_pipeline import (
+    build_master_timeline,
+    execute_render,
+    export_storyboard_preview_html,
+    run_12_gate_qa,
+    verify_rendered_output,
+)
 from core.script_agent import run_script_agent
 from core.trends import get_trending_topics, search_topic_realtime
 from core.voice_director import CARTESIA_VOICES, EMOTION_MAP, VOICE_PROVIDERS, format_google_ai_studio_script, generate_voiceover, get_voice_provider_status, probe_audio_duration
@@ -43,7 +52,7 @@ DEFAULT_MANIFEST = Path(__file__).resolve().parent / "assets_manifest.json"
 STYLE_CHOICES = ["cinematic_2d", "painterly_2d", "vox_collage", "noir_dossier", "minimal_editorial", "pixel_8bit", "photoreal_commercial", "photoreal_cinematic", "sunlit_2d_illustrated"]
 PIPELINE_CHOICES = ["image_plus_video", "image_only"]
 SCENE_GAP_PRESETS = [0.5, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]
-EDITORIAL_MODE_CHOICES = ["auto", "anidoc_cinema", "editorial_25d"]
+EDITORIAL_MODE_CHOICES = ["auto", "cinema_story", "anidoc_cinema", "editorial_25d"]
 CAPTION_STYLE_CHOICES = list(CAPTION_STYLES.keys())
 EMOTION_CHOICES = list(EMOTION_MAP.keys())
 PROVIDER_CHOICES = list(VOICE_PROVIDERS)
@@ -165,6 +174,14 @@ def _load_optional_storyboard(proj: Path, explicit_path: str | None) -> Dict[str
     return None
 
 
+def _load_optional_beat_sync(proj: Path, explicit_path: str | None) -> Any:
+    if explicit_path:
+        cand = Path(explicit_path)
+        return load_json(cand) if cand.exists() else None
+    default_bs = proj / "plans" / "vo_beat_sync.json"
+    return load_json(default_bs) if default_bs.exists() else None
+
+
 def cmd_script(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     script_text = Path(args.script).read_text(encoding="utf-8")
@@ -174,6 +191,8 @@ def cmd_script(args: argparse.Namespace) -> int:
     default_vo_audio = proj / "media" / "audio" / "voiceover.mp3"
     vo_dur_sec = probe_audio_duration(default_vo_audio) if default_vo_audio.exists() else 0.0
     storyboard = _load_optional_storyboard(proj, getattr(args, "storyboard", None))
+    beat_sync = _load_optional_beat_sync(proj, getattr(args, "beat_sync", None))
+    pres_pal = True if getattr(args, "preserve_palette", False) else None
     pkg = run_script_agent(
         script_text=script_text,
         topic=args.topic or proj.name.replace("_", " ").title(),
@@ -193,14 +212,18 @@ def cmd_script(args: argparse.Namespace) -> int:
         custom_palette=getattr(args, "custom_palette", "") or "",
         custom_bg=getattr(args, "custom_bg", "") or "",
         vo_duration_sec=vo_dur_sec,
+        beat_sync=beat_sync,
+        preserve_palette=pres_pal,
     )
     out = proj / "plans" / "script_package.json"
     save_json(out, pkg)
     print(
-        f"[script] OK: niche={pkg['niche']} style={pkg['visual_style']} mode={pkg['mode']} beats={pkg['total_beats']} "
+        f"[script] OK: niche={pkg['niche']} style={pkg['visual_style']} editorial={pkg.get('editorial_mode')} "
+        f"preserve_palette={pkg.get('preserve_palette')} mode={pkg['mode']} beats={pkg['total_beats']} "
         f"words={pkg['total_words']} runtime={pkg['estimated_runtime_sec']}s "
         f"video={pkg['video_beats']} vzoom_img={pkg['vzoom_image_beats']} "
-        f"motion_graphics={pkg['cutout_evidence_count']} storyboard={bool(storyboard)} zero_loss={pkg['zero_narration_loss_verified']}"
+        f"motion_graphics={pkg['cutout_evidence_count']} beat_sync={bool(beat_sync)} storyboard={bool(storyboard)} "
+        f"zero_loss={pkg['zero_narration_loss_verified']}"
     )
     return 0 if pkg["zero_narration_loss_verified"] else 2
 
@@ -302,6 +325,9 @@ def cmd_timeline(args: argparse.Namespace) -> int:
     default_vo_audio = proj / "media" / "audio" / "voiceover.mp3"
     vo_dur_sec = probe_audio_duration(default_vo_audio) if default_vo_audio.exists() else 0.0
     cap_style = resolve_caption_style(getattr(args, "caption_style", "cinema_clean"))
+    raw_pw = str(getattr(args, "power_words", "") or "").strip()
+    custom_pw = [x.strip() for x in raw_pw.split(",") if x.strip()] if raw_pw else None
+    pres_pal = True if getattr(args, "preserve_palette", False) else None
     timeline = build_master_timeline(
         script_pkg=pkg,
         prompt_pack=pack,
@@ -316,6 +342,12 @@ def cmd_timeline(args: argparse.Namespace) -> int:
         text_anim=getattr(args, "text_anim", "auto"),
         cutout_anim=getattr(args, "cutout_anim", "auto"),
         transition_mode=getattr(args, "transition_mode", "mixed"),
+        use_bgm=not getattr(args, "no_bgm", False),
+        use_sfx=not getattr(args, "no_sfx", False),
+        cta_text=str(getattr(args, "cta", "") or ""),
+        cta_start_sec=getattr(args, "cta_start", None),
+        custom_power_words=custom_pw,
+        preserve_palette=pres_pal,
     )
     out = proj / "plans" / "master_timeline.json"
     save_json(out, timeline)
@@ -376,6 +408,24 @@ def cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify_output(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    vid = Path(args.video) if getattr(args, "video", None) else None
+    res = verify_rendered_output(proj, video_path=vid, num_frames=getattr(args, "frames", 6))
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res.get("passed") else 1
+
+
+def cmd_self_test(args: argparse.Namespace) -> int:
+    from tests.release_gate import run_release_self_test
+
+    manifest = resolve_manifest(getattr(args, "manifest", None))
+    assets_root = resolve_assets_root(getattr(args, "assets_root", None))
+    res = run_release_self_test(manifest, assets_root=assets_root)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res.get("all_passed") else 1
+
+
 def cmd_autopilot(args: argparse.Namespace) -> int:
     steps = [cmd_setup]
     if getattr(args, "with_voice", False):
@@ -422,7 +472,7 @@ TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Autopilot Engine Backend CLI (v2.7.0 — Android + Desktop Universal)")
+    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Autopilot Engine Backend CLI (v3.0.0 — Phone-First Cinema Parity)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
@@ -465,6 +515,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_script.add_argument("--video-model", default=None)
     sp_script.add_argument("--vo-words", default=None)
     sp_script.add_argument("--storyboard", default=None)
+    sp_script.add_argument("--beat-sync", default=None, help="Optional plans/vo_beat_sync.json with exact cut timestamps & camera_move choreography")
+    sp_script.add_argument("--preserve-palette", action="store_true", help="Preserve exact custom/sunlit reference palette without dark vignette or color-grade shift")
     sp_script.set_defaults(func=cmd_script)
 
     sp_sbt = sub.add_parser("storyboard-template")
@@ -503,6 +555,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp_tl.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
     sp_tl.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
     sp_tl.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
+    sp_tl.add_argument("--no-bgm", action="store_true", help="Pure VO mode: skip background music track")
+    sp_tl.add_argument("--no-sfx", action="store_true", help="Pure VO mode: skip sparse SFX track")
+    sp_tl.add_argument("--cta", default="", help="Optional floating sky-zone CTA pill (e.g. 'Subscribe @handle')")
+    sp_tl.add_argument("--cta-start", type=float, default=None, help="Start second for optional CTA pill (default: last 5.5s)")
+    sp_tl.add_argument("--power-words", default="", help="Comma-separated extra power words to keep highlighted in warm gold")
+    sp_tl.add_argument("--preserve-palette", action="store_true", help="Preserve exact reference palette cleanly (no dark vignette)")
     sp_tl.add_argument("--assets-root", default=None)
     sp_tl.set_defaults(func=cmd_timeline)
 
@@ -546,6 +604,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--video-model", default=None)
     sp_auto.add_argument("--vo-words", default=None)
     sp_auto.add_argument("--storyboard", default=None)
+    sp_auto.add_argument("--beat-sync", default=None)
+    sp_auto.add_argument("--preserve-palette", action="store_true")
+    sp_auto.add_argument("--no-bgm", action="store_true")
+    sp_auto.add_argument("--no-sfx", action="store_true")
+    sp_auto.add_argument("--cta", default="")
+    sp_auto.add_argument("--cta-start", type=float, default=None)
+    sp_auto.add_argument("--power-words", default="")
     sp_auto.add_argument("--with-voice", action="store_true")
     sp_auto.add_argument("--input-audio", default=None)
     sp_auto.add_argument("--no-trim-silence", action="store_true")
@@ -606,6 +671,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp_pal.add_argument("--palette-id", default="PALETTE_USER_REFERENCE")
     sp_pal.add_argument("--output", default=None)
     sp_pal.set_defaults(func=cmd_palette_extract)
+
+    sp_vo = sub.add_parser("verify-output")
+    add_common(sp_vo)
+    sp_vo.add_argument("--video", default=None, help="Path to rendered MP4 (default: <project>/output/final_master.mp4)")
+    sp_vo.add_argument("--frames", type=int, default=6, help="Number of evenly spaced frames in qa_frames_strip.jpg (3..9)")
+    sp_vo.set_defaults(func=cmd_verify_output)
+
+    sp_st = sub.add_parser("self-test")
+    sp_st.add_argument("--manifest", default=None)
+    sp_st.add_argument("--assets-root", default=None)
+    sp_st.set_defaults(func=cmd_self_test)
     return p
 
 

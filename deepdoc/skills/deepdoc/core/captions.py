@@ -472,32 +472,32 @@ def generate_documentary_captions(
             return True
         return bool(POWER_WORD_RE.match(tok))
 
-    # Calibrated per-aspect scaling: 9:16 uses 1080x1920 baseline (66px crisp font, 320px Reels/Shorts safe zone!)
-    # 16:9 uses 1920x1080 baseline (48px crisp font, 68px cinema safe zone)
+    # Calibrated per-aspect scaling: 9:16 uses 1080x1920 mobile-first bold baseline (76px crisp font, 325px Reels/Shorts safe zone!)
+    # 16:9 uses 1920x1080 baseline (52px crisp font, 70px cinema safe zone)
     if is_vert:
         v_scale = height / 1920.0
         scale = v_scale
         if style_key in ("kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup", "blur_in", "wipe_right", "wipe_left", "slide_up", "flicker", "mixed"):
-            font_sz = max(32, int(round(68 * v_scale)))
+            font_sz = max(36, int(round(78 * v_scale)))
         elif style_key in ("apple_blur_focus", "cinema_clean"):
-            font_sz = max(32, int(round(66 * v_scale)))
+            font_sz = max(36, int(round(76 * v_scale)))
         elif style_key in ("typewriter_dossier", "type"):
-            font_sz = max(28, int(round(56 * v_scale)))
-        else:
             font_sz = max(30, int(round(62 * v_scale)))
-        margin_v = int(round(320 * v_scale))
-        margin_lr = int(round(54 * v_scale))
+        else:
+            font_sz = max(34, int(round(72 * v_scale)))
+        margin_v = int(round(325 * v_scale))
+        margin_lr = int(round(56 * v_scale))
     else:
         scale = height / 1080.0
         if style_key in ("kinetic_punch", "viral_reel_pop", "bounce_left", "bounce_right", "smooth_popup", "blur_in", "wipe_right", "wipe_left", "slide_up", "flicker", "mixed"):
-            font_sz = max(24, int(round(50 * scale)))
+            font_sz = max(26, int(round(54 * scale)))
         elif style_key in ("apple_blur_focus", "cinema_clean"):
-            font_sz = max(24, int(round(48 * scale)))
+            font_sz = max(26, int(round(52 * scale)))
         elif style_key in ("typewriter_dossier", "type"):
-            font_sz = max(20, int(round(38 * scale)))
+            font_sz = max(22, int(round(42 * scale)))
         else:
-            font_sz = max(22, int(round(44 * scale)))
-        margin_v = int(round(68 * scale))
+            font_sz = max(24, int(round(48 * scale)))
+        margin_v = int(round(70 * scale))
         margin_lr = int(round(48 * scale))
 
     pos_x = width // 2
@@ -509,11 +509,11 @@ def generate_documentary_captions(
     cyan = "&H00F8BD38"          # crisp slate sky (#38BDF8)
     accent = "&H004444EF"        # understated crimson (#EF4444)
     secondary = "&H00E2E8F0"     # pre-sweep slate-white
-    outline_col = "&H50141C16"   # soft deep olive-charcoal outline (harmonizes on both bright sunlit & dark scenes)
+    outline_col = "&H180B100D"   # deep crisp charcoal-olive outline (high contrast on bright sunlit & dark scenes)
     pill_fill = "&H000D0B09"     # deep translucent obsidian glass
 
     spacing = 0 if (_has_devanagari(full_text) or "Devanagari" in font_name or "Baloo" in font_name or "Khand" in font_name) else 0.3
-    cta_sz = max(22, int(round((36 * (height / 1920.0)) if is_vert else (30 * (height / 1080.0)))))
+    cta_sz = max(24, int(round((42 * (height / 1920.0)) if is_vert else (32 * (height / 1080.0)))))
 
     header = "\n".join([
         "[Script Info]",
@@ -526,9 +526,9 @@ def generate_documentary_captions(
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         f"Style: Pill,{font_name},{font_sz},{pill_fill},{pill_fill},&HFF000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1",
-        f"Style: Glow,{font_name},{font_sz},&H00000000,&H00000000,&H000A100D,&H00000000,-1,0,0,0,100,100,{spacing},0,1,5.2,0,2,{margin_lr},{margin_lr},{margin_v},1",
-        f"Style: DocCap,{font_name},{font_sz},{primary},{secondary},{outline_col},&H7008100C,-1,0,0,0,100,100,{spacing},0,1,2.2,2.2,2,{margin_lr},{margin_lr},{margin_v},1",
-        f"Style: CtaTag,{cta_font},{cta_sz},&H00FFFFFF,&H00FFFFFF,&H881A271F,&H801A271F,-1,0,0,0,100,100,0.6,0,1,1.6,0,5,32,32,40,1",
+        f"Style: Glow,{font_name},{font_sz},&H00000000,&H00000000,&H00080D0A,&H00000000,-1,0,0,0,100,100,{spacing},0,1,7.2,0,2,{margin_lr},{margin_lr},{margin_v},1",
+        f"Style: DocCap,{font_name},{font_sz},{primary},{secondary},{outline_col},&H58080D0A,-1,0,0,0,100,100,{spacing},0,1,3.6,2.8,2,{margin_lr},{margin_lr},{margin_v},1",
+        f"Style: CtaTag,{cta_font},{cta_sz},&H00FFFFFF,&H00FFFFFF,&H22080D0A,&H60080D0A,-1,0,0,0,100,100,0.4,0,1,2.0,1.0,5,32,32,40,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -870,13 +870,13 @@ def generate_documentary_captions(
     # Optional clean sky-zone Subscribe / CTA floating pill synced smoothly to closing beat (Sparrow gold standard!)
     cta_clean = str(cta_text or "").strip()
     if cta_clean and total_dur >= 2.0:
-        c_st = float(cta_start_sec) if (cta_start_sec is not None and cta_start_sec >= 0.0) else max(0.0, total_dur - 3.2)
+        c_st = float(cta_start_sec) if (cta_start_sec is not None and cta_start_sec >= 0.0) else max(0.0, total_dur - 4.2)
         c_en = max(c_st + 0.8, total_dur - 0.05)
         cta_w_px = _measure_text_width(cta_clean, cta_sz, cta_font, "cinema_clean")
-        pill_w = min(width - 96, max(280, int(round(cta_w_px + cta_sz * 2.2))))
-        pill_h = max(54, int(round(cta_sz * 2.05)))
+        pill_w = min(width - 96, max(320, int(round(cta_w_px + cta_sz * 2.4))))
+        pill_h = max(62, int(round(cta_sz * 2.15)))
         pill_r = pill_h // 2
-        pill_y = int(round(height * (0.165 if is_vert else 0.14)))
+        pill_y = int(round(height * (0.145 if is_vert else 0.135)))
         pill_vec = _ass_rounded_rect(pill_w, pill_h, r=pill_r)
         cta_parts = cta_clean.split(" ")
         cta_styled = " ".join(
@@ -885,11 +885,11 @@ def generate_documentary_captions(
         )
         ass_lines.append(
             f"Dialogue: 2,{_ass_ts(c_st)},{_ass_ts(c_en)},CtaTag,,0,0,0,,"
-            f"{{\\an5\\pos({pos_x},{pill_y})\\1c&H002F3B28&\\1a&H28&\\3c&H00A0E2F5&\\bord2.4\\fad(180,140)\\p1}}{pill_vec}{{\\p0}}"
+            f"{{\\an5\\pos({pos_x},{pill_y})\\1c&H0018201A&\\1a&H18&\\3c&H004CC8FA&\\3a&H10&\\bord2.8\\shad0\\fad(140,140)\\p1}}{pill_vec}{{\\p0}}"
         )
         ass_lines.append(
             f"Dialogue: 3,{_ass_ts(c_st)},{_ass_ts(c_en)},CtaTag,,0,0,0,,"
-            f"{{\\an5\\move({pos_x},{pill_y + 12},{pos_x},{pill_y},0,220)\\1c{primary}\\fad(180,140)}}{cta_styled}"
+            f"{{\\an5\\move({pos_x},{pill_y + 10},{pos_x},{pill_y},0,180)\\1c{primary}\\fad(140,140)}}{cta_styled}"
         )
 
     ass_content = "\n".join(ass_lines) + "\n"

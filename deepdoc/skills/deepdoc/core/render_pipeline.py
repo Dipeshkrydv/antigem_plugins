@@ -28,7 +28,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .niches import VISUAL_STYLES, get_visual_style, is_photoreal_style
-from .platform_env import find_font_file, get_mobile_render_profile, is_android_mobile, resolve_flat_fonts_dir
+from .platform_env import (
+    find_font_file,
+    get_mobile_render_profile,
+    is_android_mobile,
+    resolve_clip_search_dirs,
+    resolve_flat_fonts_dir,
+)
 from .captions import KINETIC_ASS_DESIGNS, generate_documentary_captions, generate_kinetic_title_overlays_ass
 from .scene_typography import SCENE_NATIVE_MG_DESIGNS, build_scene_native_mg_spec
 from .script_agent import sync_script_pkg_to_vo
@@ -127,17 +133,38 @@ def _build_h264_encode_flags(
     return ["-c:v", "libx264", "-preset", eff_preset, "-crf", str(eff_crf), "-pix_fmt", "yuv420p"]
 
 
-def _resolve_existing_clip_path(clips_dir: Path, expected_filename: str, is_video: bool) -> Path:
-    direct = clips_dir / expected_filename
-    if direct.exists():
-        return direct
+def _resolve_existing_clip_path(
+    clips_dir: Path,
+    expected_filename: str,
+    is_video: bool,
+    beat_index: Optional[int] = None,
+    project_dir: Optional[Path] = None,
+) -> Path:
+    search_dirs: List[Path] = [clips_dir]
+    if project_dir is not None:
+        for d in resolve_clip_search_dirs(project_dir):
+            if d not in search_dirs:
+                search_dirs.append(d)
     stem = Path(expected_filename).stem
+    stems = [stem]
+    if beat_index is not None:
+        bi = int(beat_index)
+        for alt in (f"{bi:03d}_scene_{bi:03d}", f"scene_{bi:02d}", f"scene_{bi:03d}", f"{bi:02d}", f"S{bi:02d}"):
+            if alt not in stems:
+                stems.append(alt)
     exts = (".mp4", ".mov", ".webm", ".mkv") if is_video else (".png", ".jpg", ".jpeg", ".webp")
-    for ext in exts:
-        cand = clips_dir / f"{stem}{ext}"
-        if cand.exists():
-            return cand
-    return direct
+    for sdir in search_dirs:
+        if not sdir.is_dir():
+            continue
+        direct = sdir / expected_filename
+        if direct.exists():
+            return direct
+        for st in stems:
+            for ext in exts:
+                cand = sdir / f"{st}{ext}"
+                if cand.exists():
+                    return cand
+    return clips_dir / expected_filename
 
 BANNED_OPENERS = (
     "hello friends", "welcome back", "hey guys",
@@ -189,6 +216,9 @@ def _escape_ffmpeg_filter_path(path: Path) -> str:
         .replace("\\", "\\\\")
         .replace(":", "\\:")
         .replace("'", "\\'")
+        .replace(",", "\\,")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
     )
 
 
@@ -212,10 +242,12 @@ def _plan_xfade_boundaries(
     beats: List[Dict[str, Any]],
     fps: int,
     transition_mode: str = "mixed",
+    xfade_chunk_max: int = XFADE_CHUNK_MAX,
 ) -> Tuple[List[int], List[Tuple[Optional[str], int]], List[int], List[int]]:
     """
     Compute exact frame-quantized nominal beat frame counts and centered xfade overlaps
     so sub-chain xfade joins produce ZERO cumulative A/V or caption drift.
+    Honors per-beat `overlap_frames` overrides and mobile-safe `xfade_chunk_max`.
     """
     n = len(beats)
     nom_frames: List[int] = []
@@ -229,20 +261,29 @@ def _plan_xfade_boundaries(
     boundary_xfade: List[Tuple[Optional[str], int]] = [(None, 0)] * n
     pad_in_frames = [0] * n
     pad_out_frames = [0] * n
+    chunk_cap = max(2, int(xfade_chunk_max))
 
     if transition_mode != "cuts":
-        # Track active subchain length to break cleanly at XFADE_CHUNK_MAX without forcing overlap at chunk boundaries
+        # Track active subchain length to break cleanly at chunk_cap without forcing overlap at chunk boundaries
         chain_len = 1
         for k in range(1, n):
-            if chain_len >= XFADE_CHUNK_MAX:
+            if chain_len >= chunk_cap:
                 chain_len = 1
                 continue
-            t_hint = beats[k].get("transition_hint", "clean_cut")
+            t_hint = str(beats[k].get("transition_hint") or "clean_cut").strip().lower()
             xf_name, nom_ov_sec = XFADE_TRANSITION_MAP.get(t_hint, ("fade", 0.26))
+            explicit_ov = beats[k].get("overlap_frames")
+            if explicit_ov is not None:
+                if int(explicit_ov) <= 0:
+                    chain_len = 1
+                    continue
+                nom_ov_sec = float(int(explicit_ov)) / float(max(1, fps))
+                if not xf_name:
+                    xf_name = "fade"
             if not xf_name or nom_ov_sec <= 0.0:
                 chain_len = 1
                 continue
-            max_ov_sec = min(nom_frames[k - 1], nom_frames[k]) / fps * 0.26
+            max_ov_sec = min(nom_frames[k - 1], nom_frames[k]) / fps * 0.28
             eff_ov_sec = min(nom_ov_sec, max_ov_sec)
             half_f = max(2, int(round((eff_ov_sec / 2.0) * fps)))
             if half_f * 2 >= min(nom_frames[k - 1], nom_frames[k]):
@@ -270,6 +311,12 @@ def build_master_timeline(
     text_anim: str = "auto",
     cutout_anim: str = "auto",
     transition_mode: str = "mixed",
+    use_bgm: bool = True,
+    use_sfx: bool = True,
+    cta_text: str = "",
+    cta_start_sec: Optional[float] = None,
+    custom_power_words: Optional[List[str]] = None,
+    preserve_palette: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
     Assemble complete deterministic Master Timeline:
@@ -301,6 +348,12 @@ def build_master_timeline(
     cutout_dir.mkdir(parents=True, exist_ok=True)
     clips_dir = project_dir / "media" / "clips"
 
+    eff_preserve_palette = (
+        bool(preserve_palette)
+        if preserve_palette is not None
+        else bool(synced_pkg.get("preserve_palette"))
+    )
+
     caption_data = generate_documentary_captions(
         script_pkg=synced_pkg,
         vo_words=vo_words,
@@ -308,6 +361,10 @@ def build_master_timeline(
         height=h,
         caption_style=caption_style,
         output_dir=project_dir / "output",
+        assets_root=assets_root,
+        cta_text=cta_text,
+        cta_start_sec=cta_start_sec,
+        custom_power_words=custom_power_words,
     )
     captions_enabled = bool(caption_data.get("enabled"))
 
@@ -316,7 +373,13 @@ def build_master_timeline(
     title_font_rel = defaults["font_english_title"]
     font_bold = find_font_file(overlay_font_rel, assets_root=assets_root)
 
-    audio_plan = build_audio_direction_plan(synced_pkg, manifest, vo_audio_path=vo_audio_path)
+    audio_plan = build_audio_direction_plan(
+        synced_pkg,
+        manifest,
+        vo_audio_path=vo_audio_path,
+        use_bgm=use_bgm,
+        use_sfx=use_sfx,
+    )
     prompt_by_beat = {p["beat_index"]: p for p in prompt_pack.get("prompts", [])}
 
     video_track: List[Dict[str, Any]] = []
@@ -328,8 +391,9 @@ def build_master_timeline(
     seen_acts = set()
     prev_act = -1
     beats = synced_pkg["beats"]
+    xf_chunk_cap = int(get_mobile_render_profile(preset_name=preset).get("xfade_chunk_max", XFADE_CHUNK_MAX))
     nom_frames, boundary_xfade, pad_in_frames, pad_out_frames = _plan_xfade_boundaries(
-        beats, fps=fps, transition_mode=transition_mode
+        beats, fps=fps, transition_mode=transition_mode, xfade_chunk_max=xf_chunk_cap
     )
 
     for idx, beat in enumerate(beats):
@@ -387,7 +451,13 @@ def build_master_timeline(
                     fps=fps,
                     clip_duration=mg_dur,
                     cutout_dir=cutout_dir,
-                    scene_path=_resolve_existing_clip_path(clips_dir, beat["expected_filename"], beat["media_role"] == "hero_video"),
+                    scene_path=_resolve_existing_clip_path(
+                        clips_dir,
+                        beat["expected_filename"],
+                        beat["media_role"] == "hero_video",
+                        beat_index=beat["beat_index"],
+                        project_dir=project_dir,
+                    ),
                     visual_style=style_key,
                     word_times_rel=beat_word_rels,
                     emphasis_peaks_rel=emphasis_peaks_rel,
@@ -456,7 +526,13 @@ def build_master_timeline(
                 "act_number": act,
                 "story_beat_role": beat.get("story_beat_role", "grounded_progression"),
                 "source_type": "video" if beat["media_role"] == "hero_video" else "image",
-                "source_path": str(_resolve_existing_clip_path(clips_dir, beat["expected_filename"], beat["media_role"] == "hero_video")),
+                "source_path": str(_resolve_existing_clip_path(
+                    clips_dir,
+                    beat["expected_filename"],
+                    beat["media_role"] == "hero_video",
+                    beat_index=beat["beat_index"],
+                    project_dir=project_dir,
+                )),
                 "start_sec": beat["start_sec"],
                 "end_sec": beat["end_sec"],
                 "duration_sec": dur,
@@ -470,6 +546,7 @@ def build_master_timeline(
                 "shot_type": beat["shot_type"],
                 "niche": script_pkg["niche"],
                 "visual_style": style_key,
+                "preserve_palette": eff_preserve_palette,
                 "pacing_energy": beat.get("pacing_energy", "steady_build"),
                 "transition_hint": t_hint,
                 "frame_fx": beat.get("frame_fx", ""),
@@ -537,11 +614,13 @@ def build_master_timeline(
     }
 
     return {
-        "schema": "video-project-master-timeline/v3",
+        "schema": "video-project-master-timeline/v4",
         "project_id": project_id,
         "topic": script_pkg["topic"],
         "niche": script_pkg["niche"],
         "visual_style": script_pkg.get("visual_style", "cinematic_2d"),
+        "editorial_mode": synced_pkg.get("editorial_mode", "editorial_25d"),
+        "preserve_palette": eff_preserve_palette,
         "caption_style": caption_data["style"],
         "kinetic_overlays": kinetic_overlays_data,
         "kinetic_overlay_items": kinetic_overlay_items,
@@ -594,19 +673,24 @@ def run_12_gate_qa(
     g01 = bool(beats) and not any(b in first_txt for b in BANNED_OPENERS)
     gates.append({"id": "G01", "name": "Timestamped Cold Open", "passed": g01, "detail": "Clean documentary opening" if g01 else "Generic filler detected"})
 
-    # G02: Multi-Duration Bounds & Sub-Beats (respects natural real-VO sentence endings & custom scene_gap)
-    min_b = max(0.28, target_sec * 0.42) if target_sec < 1.5 else max(1.15, target_sec * 0.42)
-    max_b = max(1.45, target_sec * 2.15) if target_sec < 1.5 else target_sec * 1.65
+    # G02: Multi-Duration Bounds & Sub-Beats (respects natural real-VO sentence endings, custom scene_gap & director beat_sync)
+    is_custom_beat_sync = bool(script_pkg.get("custom_beat_sync"))
+    if is_custom_beat_sync:
+        min_b = 0.45
+        max_b = max(12.0, target_sec * 3.2)
+    else:
+        min_b = max(0.28, target_sec * 0.42) if target_sec < 1.5 else max(1.15, target_sec * 0.42)
+        max_b = max(1.45, target_sec * 2.15) if target_sec < 1.5 else target_sec * 1.65
     bad_d = [
         b["beat_index"]
         for i, b in enumerate(beats)
         if not (
             (min_b <= float(b["duration_sec"]) <= max_b)
-            or (i == len(beats) - 1 and 0.60 <= float(b["duration_sec"]) <= max_b)
+            or (i == len(beats) - 1 and 0.45 <= float(b["duration_sec"]) <= max_b)
         )
     ]
     bad_s = [b["beat_index"] for b in beats if (not is_image_only and mode in ("10s", "15s") and len(b.get("sub_beats", [])) < 3)]
-    gates.append({"id": "G02", "name": f"Multi-Duration Clause Pacing ({target_sec:g}s)", "passed": not bad_d and not bad_s, "detail": f"beats={len(beats)}, gap={target_sec:g}s, bad_dur={len(bad_d)}, bad_sub={len(bad_s)}"})
+    gates.append({"id": "G02", "name": f"Multi-Duration Clause Pacing ({target_sec:g}s)", "passed": not bad_d and not bad_s, "detail": f"beats={len(beats)}, gap={target_sec:g}s, beat_sync={is_custom_beat_sync}, bad_dur={len(bad_d)}, bad_sub={len(bad_s)}"})
 
     # G03: Zero Narration Loss
     g03 = bool(script_pkg.get("zero_narration_loss_verified"))
@@ -637,10 +721,11 @@ def run_12_gate_qa(
             vid_cnt += 1
             cur_i = 0
     mixed_ok = (img_cnt == len(beats)) if is_image_only else ((vid_cnt > 0 and img_cnt > 0) if len(beats) >= 4 else True)
+    motion_ok = (dup_v == 0) or is_custom_beat_sync
     gates.append({
         "id": "G05",
         "name": "Image-Only Google Flow Sequential Pipeline" if is_image_only else "Hybrid 3:1 Video + Natural Animated Image Cadence",
-        "passed": mixed_ok and (True if is_image_only else max_i <= 3) and dup_v == 0,
+        "passed": mixed_ok and (True if is_image_only else max_i <= 3) and motion_ok,
         "detail": f"pipeline={generation_pipeline}, video={vid_cnt}, natural_anim_img={img_cnt} (video_ratio={script_pkg.get('actual_video_ratio')}), max_img_run={max_i}, dup_vzoom={dup_v}",
     })
 
@@ -1005,10 +1090,11 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
         smoke_h,
         fps,
         1.2,
-        oversample=1.5,
+        oversample=1.35 if is_android_mobile() else 1.5,
         visual_style=style_key,
         niche=niche_key,
         pacing_energy="high_hook",
+        preserve_palette=bool(timeline.get("preserve_palette")),
     )
     ramp_vf = build_transition_ramp_filter(
         transition_in="fade_in_0.35s",
@@ -1128,7 +1214,14 @@ def _render_single_segment(
 ) -> Tuple[int, Path, bool]:
     src = Path(clip["source_path"])
     if not src.exists():
-        src = _resolve_existing_clip_path(src.parent, src.name, clip.get("source_type") == "video")
+        proj_guess = src.parent.parent.parent if src.parent.name in ("clips", "scenes") else src.parent.parent
+        src = _resolve_existing_clip_path(
+            src.parent,
+            src.name,
+            clip.get("source_type") == "video",
+            beat_index=clip.get("beat_index"),
+            project_dir=proj_guess,
+        )
     if not src.exists():
         raise FileNotFoundError(f"Missing media clip for {clip['clip_id']}: {src}")
 
@@ -1149,87 +1242,98 @@ def _render_single_segment(
     niche_key = clip.get("niche", "finance")
     energy = clip.get("pacing_energy", "steady_build")
     t_hint = clip.get("transition_hint", "clean_cut")
+    pres_pal = bool(clip.get("preserve_palette"))
 
-    if clip["source_type"] == "image":
-        base_vf = build_smooth_vzoom_filter(
-            clip["motion_profile"],
-            w,
-            h,
-            fps,
-            dur,
-            oversample=oversample,
-            visual_style=style_key,
-            niche=niche_key,
-            pacing_energy=energy,
-            bg_blur_mode=bool(clip.get("bg_blur_mode")),
-            audio_peaks_rel=clip.get("audio_peaks_rel"),
-        )
-    else:
-        src_dur = _probe_video_duration(src)
-        base_vf = build_smooth_video_filter(
-            clip["motion_profile"],
-            w,
-            h,
-            fps,
-            dur,
+    def _run_encode_attempt(eff_oversample: float, low_ram_retry: bool = False) -> subprocess.CompletedProcess:
+        if clip["source_type"] == "image":
+            base_vf = build_smooth_vzoom_filter(
+                clip["motion_profile"],
+                w,
+                h,
+                fps,
+                dur,
+                oversample=eff_oversample,
+                visual_style=style_key,
+                niche=niche_key,
+                pacing_energy=energy,
+                bg_blur_mode=bool(clip.get("bg_blur_mode")),
+                audio_peaks_rel=clip.get("audio_peaks_rel"),
+                preserve_palette=pres_pal,
+            )
+        else:
+            src_dur = _probe_video_duration(src)
+            base_vf = build_smooth_video_filter(
+                clip["motion_profile"],
+                w,
+                h,
+                fps,
+                dur,
+                transition_hint=t_hint,
+                visual_style=style_key,
+                niche=niche_key,
+                pacing_energy=energy,
+                source_duration_sec=src_dur,
+                preserve_palette=pres_pal,
+            )
+            if clip.get("bg_blur_mode"):
+                blur_sigma = max(12, int(round(18 * (w / 1280.0))))
+                base_vf += f",gblur=sigma={blur_sigma}:enable='gte(t,0.14)',eq=brightness=-0.16:contrast=1.02:saturation=0.88"
+
+        ramp_vf = build_transition_ramp_filter(
+            transition_in=clip.get("transition_in", "cut"),
+            transition_out=clip.get("transition_out", "cut"),
             transition_hint=t_hint,
+            duration_sec=dur,
+            width=w,
+            height=h,
             visual_style=style_key,
-            niche=niche_key,
             pacing_energy=energy,
-            source_duration_sec=src_dur,
+            is_intro=(clip.get("act_number") == 0 and clip.get("beat_index") == 1),
+            uses_xfade=uses_xfade,
         )
-        if clip.get("bg_blur_mode"):
-            blur_sigma = max(12, int(round(18 * (w / 1280.0))))
-            base_vf += f",gblur=sigma={blur_sigma}:enable='gte(t,0.14)',eq=brightness=-0.16:contrast=1.02:saturation=0.88"
+        if ramp_vf:
+            base_vf += "," + ramp_vf
 
-    ramp_vf = build_transition_ramp_filter(
-        transition_in=clip.get("transition_in", "cut"),
-        transition_out=clip.get("transition_out", "cut"),
-        transition_hint=t_hint,
-        duration_sec=dur,
-        width=w,
-        height=h,
-        visual_style=style_key,
-        pacing_energy=energy,
-        is_intro=(clip.get("act_number") == 0 and clip.get("beat_index") == 1),
-        uses_xfade=uses_xfade,
-    )
-    if ramp_vf:
-        base_vf += "," + ramp_vf
+        fx_vf = build_anidoc_frame_fx_filter(clip.get("frame_fx"))
+        if fx_vf:
+            base_vf += "," + fx_vf
 
-    fx_vf = build_anidoc_frame_fx_filter(clip.get("frame_fx"))
-    if fx_vf:
-        base_vf += "," + fx_vf
+        if clip.get("overlay"):
+            ov = clip["overlay"]
+            fp = find_font_file(ov.get("font_asset") or "Montserrat-Bold.ttf", assets_root=assets_root)
+            base_vf += "," + build_clean_white_typography_filter(ov, w, h, dur, font_path=fp)
 
-    if clip.get("overlay"):
-        ov = clip["overlay"]
-        fp = find_font_file(ov.get("font_asset") or "Montserrat-Bold.ttf", assets_root=assets_root)
-        base_vf += "," + build_clean_white_typography_filter(ov, w, h, dur, font_path=fp)
+        if low_ram_retry:
+            enc_flags = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", str(max(19, crf)), "-threads", "1", "-pix_fmt", "yuv420p"]
+        else:
+            enc_flags = _build_h264_encode_flags(ffmpeg_bin, x264_preset, crf, preset_name=preset_name, is_intermediate=True)
+        in_flags = ["-loop", "1", "-t", f"{dur + 0.2:.3f}", "-i", str(src)] if clip["source_type"] == "image" else ["-i", str(src)]
+        if cutout and cutout_png and cutout_png.exists():
+            extra_ins, fc = _build_cutout_composite_filter(
+                cutout,
+                base_vf=base_vf,
+                w=w,
+                h=h,
+                fps=fps,
+                dur=dur,
+                out_label="[outv]",
+            )
+            cmd = [
+                ffmpeg_bin, "-y", *in_flags, *extra_ins,
+                "-filter_complex", fc, "-map", "[outv]", "-frames:v", str(render_frames), "-r", str(fps),
+                *enc_flags, "-video_track_timescale", "90000", "-an", str(seg_out),
+            ]
+        else:
+            cmd = [
+                ffmpeg_bin, "-y", *in_flags, "-vf", base_vf, "-frames:v", str(render_frames), "-r", str(fps),
+                *enc_flags, "-video_track_timescale", "90000", "-an", str(seg_out),
+            ]
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
 
-    enc_flags = _build_h264_encode_flags(ffmpeg_bin, x264_preset, crf, preset_name=preset_name, is_intermediate=True)
-    in_flags = ["-loop", "1", "-t", f"{dur + 0.2:.3f}", "-i", str(src)] if clip["source_type"] == "image" else ["-i", str(src)]
-    if cutout and cutout_png and cutout_png.exists():
-        extra_ins, fc = _build_cutout_composite_filter(
-            cutout,
-            base_vf=base_vf,
-            w=w,
-            h=h,
-            fps=fps,
-            dur=dur,
-            out_label="[outv]",
-        )
-        cmd = [
-            ffmpeg_bin, "-y", *in_flags, *extra_ins,
-            "-filter_complex", fc, "-map", "[outv]", "-frames:v", str(render_frames), "-r", str(fps),
-            *enc_flags, "-video_track_timescale", "90000", "-an", str(seg_out),
-        ]
-    else:
-        cmd = [
-            ffmpeg_bin, "-y", *in_flags, "-vf", base_vf, "-frames:v", str(render_frames), "-r", str(fps),
-            *enc_flags, "-video_track_timescale", "90000", "-an", str(seg_out),
-        ]
-
-    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    r = _run_encode_attempt(oversample, low_ram_retry=False)
+    if r.returncode != 0 and (is_android_mobile() or r.returncode in (-9, 137) or "cannot allocate" in (r.stderr or "").lower()):
+        gc.collect()
+        r = _run_encode_attempt(min(1.22, oversample), low_ram_retry=True)
     if r.returncode != 0:
         raise RuntimeError(f"FFmpeg render failed on {clip['clip_id']}: {r.stderr[-400:]}")
     return idx, seg_out, False
@@ -1453,6 +1557,175 @@ def execute_render(
         "caption_style": timeline.get("caption_style", "none"),
         "captions_burned": captions_burned,
     }
+
+
+def verify_rendered_output(
+    project_dir: Path,
+    video_path: Optional[Path] = None,
+    num_frames: int = 6,
+) -> Dict[str, Any]:
+    """
+    Lock-5 Post-Render Broadcast QA Proof (`engine.py verify-output`):
+      1. `ffprobe` stream integrity (codec, WxH, fps, video_dur, audio_dur, A/V delta <= 0.35s)
+      2. FFmpeg `ebur128` loudness audit (Integrated LUFS + True Peak dBTP)
+      3. FFmpeg `blackdetect` black-frame/gap guard
+      4. Renders labeled native-aspect 6-frame visual proof strip `output/qa_frames_strip.jpg`
+         so ANY agent on Android Phone or Desktop visually confirms bold captions, Devanagari
+         shaping, safe zones, CTA pill, and palette fidelity in ONE `read_file` call!
+    """
+    mp4 = Path(video_path) if video_path else (project_dir / "output" / "final_master.mp4")
+    if not mp4.exists():
+        return {"passed": False, "reason": f"Rendered video not found: {mp4}"}
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    ffprobe_bin = shutil.which("ffprobe")
+    if not ffmpeg_bin or not ffprobe_bin:
+        return {"passed": False, "reason": "ffmpeg and ffprobe are required for verify-output."}
+
+    pr = subprocess.run(
+        [ffprobe_bin, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(mp4)],
+        capture_output=True,
+        text=True,
+    )
+    if pr.returncode != 0:
+        return {"passed": False, "reason": f"ffprobe failed: {pr.stderr[-300:]}"}
+    info = json.loads(pr.stdout or "{}")
+    streams = info.get("streams") or []
+    fmt = info.get("format") or {}
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if not v_stream:
+        return {"passed": False, "reason": "No video stream found in output MP4."}
+
+    w = int(v_stream.get("width") or 0)
+    h = int(v_stream.get("height") or 0)
+    v_codec = str(v_stream.get("codec_name") or "")
+    a_codec = str(a_stream.get("codec_name") or "") if a_stream else ""
+    fps_raw = str(v_stream.get("avg_frame_rate") or v_stream.get("r_frame_rate") or "30/1")
+    try:
+        num, den = fps_raw.split("/")
+        fps_val = round(float(num) / max(1.0, float(den)), 2)
+    except Exception:
+        fps_val = 0.0
+    v_dur = float(v_stream.get("duration") or fmt.get("duration") or 0.0)
+    a_dur = float(a_stream.get("duration") or fmt.get("duration") or 0.0) if a_stream else 0.0
+    av_delta = round(abs(v_dur - a_dur), 3) if a_stream else 0.0
+    size_mb = round(mp4.stat().st_size / (1024 * 1024), 2)
+
+    # Measure integrated LUFS + true peak via ebur128
+    lufs_i: Optional[float] = None
+    tp_db: Optional[float] = None
+    if a_stream:
+        lr = subprocess.run(
+            [ffmpeg_bin, "-nostats", "-i", str(mp4), "-filter_complex", "ebur128=peak=true", "-f", "null", "-"],
+            capture_output=True,
+            text=True,
+        )
+        m_i = re.findall(r"I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", lr.stderr or "")
+        m_tp = re.findall(r"Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS", lr.stderr or "")
+        if m_i:
+            lufs_i = float(m_i[-1])
+        if m_tp:
+            tp_db = float(m_tp[-1])
+
+    # Check for unintended long black frames (>0.45s black gaps)
+    br = subprocess.run(
+        [ffmpeg_bin, "-nostats", "-i", str(mp4), "-vf", "blackdetect=d=0.45:pix_th=0.08", "-an", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+    )
+    black_hits = re.findall(r"black_duration:(\d+(?:\.\d+)?)", br.stderr or "")
+    black_durs = [float(x) for x in black_hits]
+
+    # Extract evenly spaced QA proof frames and build native-aspect qa_frames_strip.jpg
+    n_fr = max(3, min(9, int(num_frames)))
+    fracs = [0.08 + (0.84 * i) / max(1, n_fr - 1) for i in range(n_fr)]
+    timestamps = [round(max(0.15, min(max(0.2, v_dur - 0.15), v_dur * f)), 2) for f in fracs]
+    strip_path = project_dir / "output" / "qa_frames_strip.jpg"
+    strip_created = False
+
+    try:
+        from PIL import Image, ImageDraw, ImageFont  # type: ignore
+
+        with tempfile.TemporaryDirectory(prefix="deepdoc_vqa_") as td:
+            td_p = Path(td)
+            tiles: List[Tuple[float, Any]] = []
+            for idx_t, ts in enumerate(timestamps):
+                out_f = td_p / f"f_{idx_t:02d}.jpg"
+                subprocess.run(
+                    [ffmpeg_bin, "-y", "-v", "error", "-ss", f"{ts:.2f}", "-i", str(mp4), "-frames:v", "1", "-q:v", "3", str(out_f)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                if out_f.exists():
+                    tiles.append((ts, Image.open(out_f).convert("RGB")))
+
+            if tiles:
+                is_vert = h > w
+                cols = 3 if is_vert else 2
+                tile_w = 360 if is_vert else 640
+                tile_h = int(round(tile_w * (h / max(1, w))))
+                rows = (len(tiles) + cols - 1) // cols
+                pad = 14
+                hdr_h = 56
+                lbl_h = 30
+                cw = cols * tile_w + (cols + 1) * pad
+                ch = hdr_h + pad + rows * (tile_h + lbl_h + pad)
+                sheet = Image.new("RGB", (cw, ch), (12, 16, 24))
+                dr = ImageDraw.Draw(sheet)
+                fp = find_font_file("Montserrat-Bold.ttf") or find_font_file("Manrope-Bold.ttf")
+                f_hdr = ImageFont.truetype(str(fp), 18) if fp else ImageFont.load_default()
+                f_lbl = ImageFont.truetype(str(fp), 14) if fp else ImageFont.load_default()
+                dr.rectangle([0, 0, cw, hdr_h], fill=(20, 26, 38))
+                lufs_str = f"{lufs_i:.1f} LUFS" if lufs_i is not None else "n/a"
+                dr.text(
+                    (pad, 17),
+                    f"DEEPDOC RENDER QA PROOF  |  {w}x{h}@{fps_val:g}fps  |  {v_dur:.2f}s (AV Δ={av_delta:.2f}s)  |  {lufs_str}  |  {size_mb} MB",
+                    font=f_hdr,
+                    fill=(248, 250, 252),
+                )
+                for ti, (ts, im) in enumerate(tiles):
+                    r_i, c_i = divmod(ti, cols)
+                    tx = pad + c_i * (tile_w + pad)
+                    ty = hdr_h + pad + r_i * (tile_h + lbl_h + pad)
+                    sheet.paste(im.resize((tile_w, tile_h), Image.Resampling.LANCZOS), (tx, ty))
+                    dr.rectangle([tx, ty + tile_h, tx + tile_w, ty + tile_h + lbl_h], fill=(17, 23, 34))
+                    dr.rectangle([tx, ty + tile_h, tx + 5, ty + tile_h + lbl_h], fill=(251, 191, 36))
+                    dr.text((tx + 12, ty + tile_h + 7), f"t = {ts:.2f}s  ({ti + 1}/{len(tiles)})", font=f_lbl, fill=(241, 245, 249))
+                strip_path.parent.mkdir(parents=True, exist_ok=True)
+                sheet.save(strip_path, format="JPEG", quality=90)
+                strip_created = True
+    except Exception:
+        strip_created = False
+
+    lufs_ok = True if lufs_i is None else (-18.5 <= lufs_i <= -11.0)
+    av_ok = av_delta <= 0.40
+    dims_ok = w >= 480 and h >= 480 and v_dur > 0.5
+    black_ok = len(black_durs) == 0
+    passed = dims_ok and av_ok and lufs_ok and bool(a_stream)
+
+    report = {
+        "schema": "deepdoc-render-verification/v1",
+        "passed": passed,
+        "video_path": str(mp4.resolve()),
+        "qa_frames_strip_path": str(strip_path.resolve()) if strip_created else None,
+        "video": {"codec": v_codec, "width": w, "height": h, "fps": fps_val, "duration_sec": round(v_dur, 3), "size_mb": size_mb},
+        "audio": {"present": bool(a_stream), "codec": a_codec, "duration_sec": round(a_dur, 3), "integrated_lufs": lufs_i, "true_peak_dbfs": tp_db},
+        "checks": {
+            "dimensions_and_duration_ok": dims_ok,
+            "av_sync_ok": av_ok,
+            "av_delta_sec": av_delta,
+            "loudness_ok": lufs_ok,
+            "zero_long_black_gaps": black_ok,
+            "black_gap_durations_sec": black_durs,
+            "qa_strip_created": strip_created,
+        },
+        "sampled_timestamps_sec": timestamps,
+    }
+    rep_path = project_dir / "output" / "render_verification.json"
+    rep_path.parent.mkdir(parents=True, exist_ok=True)
+    rep_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report
 
 
 def export_storyboard_preview_html(

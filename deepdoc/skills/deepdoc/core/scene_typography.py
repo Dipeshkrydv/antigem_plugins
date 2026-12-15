@@ -108,6 +108,9 @@ def _escape_ffmpeg_ass_path(p: Path) -> str:
         .replace("\\", "\\\\")
         .replace(":", "\\:")
         .replace("'", "\\'")
+        .replace(",", "\\,")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
     )
 
 
@@ -305,15 +308,31 @@ def _load_scene_pil_thumbnail(scene_path: Optional[Path]) -> Optional["Image.Ima
         if scene_path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
             with Image.open(scene_path) as im:
                 return im.convert("RGB").resize((144, 81), Image.Resampling.BILINEAR)
-        if scene_path.suffix.lower() in (".mp4", ".mov", ".webm"):
-            import cv2  # type: ignore
+        if scene_path.suffix.lower() in (".mp4", ".mov", ".webm", ".mkv"):
+            try:
+                import cv2  # type: ignore
 
-            cap = cv2.VideoCapture(str(scene_path))
-            ok, frame = cap.read()
-            cap.release()
-            if ok and frame is not None:
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                return Image.fromarray(rgb).resize((144, 81), Image.Resampling.BILINEAR)
+                cap = cv2.VideoCapture(str(scene_path))
+                ok, frame = cap.read()
+                cap.release()
+                if ok and frame is not None:
+                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    return Image.fromarray(rgb).resize((144, 81), Image.Resampling.BILINEAR)
+            except Exception:
+                pass
+            # Android/Termux universal fallback when OpenCV (cv2) is not installed
+            ffmpeg_bin = shutil.which("ffmpeg")
+            if ffmpeg_bin:
+                with tempfile.TemporaryDirectory(prefix="vp_thumb_") as td:
+                    out_jpg = Path(td) / "f0.jpg"
+                    r = subprocess.run(
+                        [ffmpeg_bin, "-y", "-v", "error", "-ss", "0.20", "-i", str(scene_path), "-frames:v", "1", "-q:v", "4", str(out_jpg)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    if r.returncode == 0 and out_jpg.exists():
+                        with Image.open(out_jpg) as im:
+                            return im.convert("RGB").resize((144, 81), Image.Resampling.BILINEAR)
     except Exception:
         return None
     return None

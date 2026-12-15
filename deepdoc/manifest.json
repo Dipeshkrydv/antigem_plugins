@@ -1,6 +1,6 @@
 {
   "author": "Dipesh Kr Yadav",
-  "description": "DeepDoc v2.7.0 (Android Phone & Desktop Universal Consistency-Proof Edition): standalone documentary, moral story, and commercial video studio with 14 bundled FLAT studio fonts (Baloo 2, Noto Sans/Serif Devanagari, Montserrat, Manrope, Kalam, Playfair Display, Lora, Space Mono — zero Android libass subdir bugs or tofu glyphs), bundled studio BGM & SFX audio kit, Android Anti-LMK Memory Shield (auto 2-worker cap, 1.55x oversample, h264_mediacodec / ARM64 NEON veryfast + h264_videotoolbox), schema-exact DeepX Google Flow parallel batching (Image-Only 2-Wave Anchor-Pilot & Image+Video Start-Frame Lock), single-frame hero portraits, official Google AI Studio TTS formatting, 9:16 & 16:9 auto-placed typography/bubbles, quantitative Consistency Contact Sheet audit, and 18-Gate Strict QA.",
+  "description": "DeepDoc v3.0.0 (Phone-First Cinema Parity & 5-Lock Consistency-Proof Studio): standalone documentary, moral story, and commercial video studio engineered so Android Phones (Termux / AntiGem Mobile / proot) AND Desktops produce identical Sparrow/Train cinema-grade results. Features 9 visual styles (including sunlit_2d_illustrated with palette-preserving motion), pure-PIL reference palette-extract, 14 bundled FLAT static-bold studio fonts (Noto Sans Devanagari Bold, Baloo 2 Bold, Manrope Bold, Montserrat Bold — pixel-identical Hindi/Devanagari/English captions with beat-locked lookahead gold highlight & optional CTA pill), bundled BGM/SFX kit (+ pure-VO --no-bgm/--no-sfx), Signature-Grouped <=5 Micro-Batches in Agent Mode & parallel items[] in Standard Mode, cinema_story zero-clutter mode, custom vo_beat_sync choreography, ultra-fast sub-pixel yuv444p dynamic crop+lanczos engine with Android Anti-LMK OOM shield, 18-Gate Strict QA, and Lock-5 post-render verify-output (ffprobe + -14 LUFS + 6-frame qa_frames_strip.jpg).",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
   "id": "deepdoc",
@@ -26,5 +26,5 @@
   "manifest_version": 3,
   "name": "DeepDoc · Documentary & Ad Video Studio",
   "skills": "skills",
-  "version": "2.7.0"
+  "version": "3.0.0"
 }

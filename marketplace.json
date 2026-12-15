@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v2.5.4), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v3.5.9), Facebook Automation & SEO Studio (v1.8.9), Meta Suite Page Management (v2.9.9), DeepX Google Flow Studio (v1.2.9), DeepDoc (v3.0.0), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.0).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -114,8 +114,8 @@
       "name": "deepdoc",
       "source": "./deepdoc",
       "displayName": "DeepDoc · Documentary & Ad Video Studio",
-      "description": "DeepDoc v2.7.0 (Android Phone & Desktop Universal Consistency-Proof Edition): standalone documentary, moral story, and commercial video studio with 14 bundled FLAT studio fonts (zero Android libass subdir bugs or Devanagari tofu), bundled studio BGM & SFX audio kit, Android Anti-LMK Memory Shield (h264_mediacodec / ARM64 NEON veryfast + h264_videotoolbox), schema-exact DeepX Google Flow parallel batching (Image-Only 2-Wave Anchor-Pilot & Image+Video Start-Frame Lock), single-frame hero portraits, official Google AI Studio TTS formatting, 9:16 & 16:9 auto-placed typography/bubbles, quantitative Consistency Contact Sheet audit, reference palette extractor, and 18-Gate Strict QA.",
-      "version": "2.7.0",
+      "description": "DeepDoc v3.0.0 (Phone-First Cinema Parity & 5-Lock Consistency-Proof Studio): standalone documentary, moral story, and commercial video studio engineered so Android Phones (Termux / AntiGem Mobile) AND Desktops produce identical Sparrow/Train cinema-grade results. Features 9 styles (incl. sunlit_2d_illustrated), pure-PIL reference palette-extract, 14 bundled FLAT static-bold studio fonts (pixel-identical Hindi/English beat-locked gold captions + optional CTA pill), bundled BGM/SFX (+ pure-VO --no-bgm/--no-sfx), Signature-Grouped <=5 Micro-Batches in Agent Mode & parallel items[] in Standard Mode, cinema_story zero-clutter mode, custom vo_beat_sync choreography, ultra-fast sub-pixel yuv444p crop+lanczos motion with Android Anti-LMK OOM Shield, 18-Gate Strict QA, Lock-5 verify-output visual proof strip, and automated 6-check engine.py self-test.",
+      "version": "3.0.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"

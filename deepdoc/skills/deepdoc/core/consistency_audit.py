@@ -39,7 +39,7 @@ try:
 except ImportError:
     HAS_NP = False
 
-from .platform_env import find_font_file
+from .platform_env import find_font_file, resolve_clip_search_dirs, resolve_master_search_dirs
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv")
@@ -77,9 +77,10 @@ def _find_first_existing(candidates: List[Path]) -> Optional[Path]:
     return None
 
 
-def _find_ref_asset(project_dir: Path, stem_candidates: List[str], subdirs: List[str]) -> Optional[Path]:
-    for sub in subdirs:
-        base = project_dir / sub
+def _find_ref_asset(project_dir: Path, stem_candidates: List[str], subdirs: Optional[List[str]] = None) -> Optional[Path]:
+    raw_dirs = subdirs if subdirs is not None else resolve_master_search_dirs(project_dir)
+    search_bases = [d if isinstance(d, Path) else (project_dir / str(d)) for d in raw_dirs]
+    for base in search_bases:
         if not base.is_dir():
             continue
         for stem in stem_candidates:
@@ -138,9 +139,45 @@ def _fit_thumbnail(im: "Image.Image", thumb_w: int, thumb_h: int) -> "Image.Imag
 
 
 def _compute_image_signature(im: "Image.Image") -> Optional[Dict[str, Any]]:
-    """Compute compact color-temperature, luminance, saturation, histogram, and split-grid artifact features."""
-    if not HAS_NP:
+    """Compute compact color-temperature, luminance, saturation, histogram, and split-grid artifact features.
+    Works with numpy when available AND falls back cleanly to pure Pillow on minimal Android/Termux installs."""
+    if not HAS_PIL or im is None:
         return None
+    if not HAS_NP:
+        small = im.resize((64, 64), Image.Resampling.BILINEAR).convert("RGB")
+        px = list(small.getdata())
+        n_px = max(1, len(px))
+        r_vals = [p[0] / 255.0 for p in px]
+        g_vals = [p[1] / 255.0 for p in px]
+        b_vals = [p[2] / 255.0 for p in px]
+        lumas = [0.299 * r + 0.587 * g + 0.114 * b for r, g, b in zip(r_vals, g_vals, b_vals)]
+        sats = [((max(r, g, b) - min(r, g, b)) / max(r, g, b)) if max(r, g, b) > 1e-4 else 0.0 for r, g, b in zip(r_vals, g_vals, b_vals)]
+        mean_l = sum(lumas) / n_px
+        std_l = (sum((v - mean_l) ** 2 for v in lumas) / n_px) ** 0.5
+        warmth = sum(r - b for r, b in zip(r_vals, b_vals)) / n_px
+        mean_sat = sum(sats) / n_px
+        hist = [0.0] * 36
+        for r, g, b in zip(r_vals, g_vals, b_vals):
+            hist[min(11, int(r * 12))] += 1.0
+            hist[12 + min(11, int(g * 12))] += 1.0
+            hist[24 + min(11, int(b * 12))] += 1.0
+        h_sum = max(1.0, sum(hist))
+        hist = [v / h_sum for v in hist]
+        # Pure-PIL center cross-seam detector on 64x64 grid
+        v_seam = sum(abs(lumas[y * 64 + 32] - lumas[y * 64 + 31]) for y in range(64)) / 64.0
+        h_seam = sum(abs(lumas[32 * 64 + x] - lumas[31 * 64 + x]) for x in range(64)) / 64.0
+        v_bg = (sum(abs(lumas[y * 64 + x] - lumas[y * 64 + x - 1]) for y in range(64) for x in range(22, 42)) / (64.0 * 20.0)) + 1e-4
+        h_bg = (sum(abs(lumas[y * 64 + x] - lumas[(y - 1) * 64 + x]) for y in range(22, 42) for x in range(64)) / (20.0 * 64.0)) + 1e-4
+        split_grid_suspect = (v_seam / v_bg > 3.6 and h_seam / h_bg > 3.6 and v_seam > 0.14 and h_seam > 0.14)
+        return {
+            "mean_rgb": [sum(r_vals) / n_px, sum(g_vals) / n_px, sum(b_vals) / n_px],
+            "mean_luma": mean_l,
+            "std_luma": std_l,
+            "mean_sat": mean_sat,
+            "warmth": warmth,
+            "hist": hist,
+            "split_grid_suspect": bool(split_grid_suspect),
+        }
     small = im.resize((128, 128), Image.Resampling.BILINEAR)
     arr = np.asarray(small, dtype=np.float32) / 255.0
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
@@ -181,10 +218,13 @@ def _compute_image_signature(im: "Image.Image") -> Optional[Dict[str, Any]]:
 
 def _score_against_baseline(sig: Dict[str, Any], base_hist: Any, base_warmth: float, base_luma: float, base_sat: float) -> Tuple[float, List[str]]:
     """Return (0..100 coherence score, list of specific drift flags)."""
-    if not HAS_NP or sig is None:
+    if sig is None:
         return 100.0, []
-    # Histogram intersection similarity (0..1)
-    hist_sim = float(np.sum(np.minimum(sig["hist"], base_hist)))
+    # Histogram intersection similarity (0..1) — works for both numpy arrays and pure-Python lists
+    if HAS_NP and not isinstance(sig["hist"], list):
+        hist_sim = float(np.sum(np.minimum(sig["hist"], base_hist)))
+    else:
+        hist_sim = float(sum(min(float(a), float(b)) for a, b in zip(sig["hist"], base_hist)))
     warmth_diff = abs(sig["warmth"] - base_warmth)
     luma_diff = abs(sig["mean_luma"] - base_luma)
     sat_diff = abs(sig["mean_sat"] - base_sat)
@@ -241,18 +281,20 @@ def generate_consistency_contact_sheet(
     ref_tiles: List[Tuple[str, Path, Tuple[int, int, int], str]] = []
     style_path = _find_ref_asset(
         project_dir,
-        ["STYLE_REF_01"],
-        ["references", "media/environments", "media/characters", "media/references"],
+        ["STYLE_REF_01", "STYLE_REF"],
     )
     if style_path:
         ref_tiles.append(("STYLE_REF_01 (MASTER STYLE)", style_path, (234, 179, 8), "STYLE_REF_01"))
+
+    anchor_path = _find_ref_asset(project_dir, ["ANCHOR_SCENE_01"])
+    if anchor_path and anchor_path != style_path:
+        ref_tiles.append(("ANCHOR_SCENE_01 (WAVE-1)", anchor_path, (251, 146, 60), "ANCHOR_SCENE_01"))
 
     for c in script_pkg.get("character_bible", []):
         cid = str(c["id"]).upper()
         cp = _find_ref_asset(
             project_dir,
             [cid, f"{cid}_sheet", f"{cid}_portrait"],
-            ["media/characters", "references", "media/references"],
         )
         if cp:
             ref_tiles.append((f"{cid} · {str(c.get('name', cid))[:20]}", cp, (56, 189, 248), cid))
@@ -262,22 +304,26 @@ def generate_consistency_contact_sheet(
         lp = _find_ref_asset(
             project_dir,
             [lid, f"{lid}_plate"],
-            ["media/environments", "references", "media/references"],
         )
         if lp:
             ref_tiles.append((f"{lid} · {str(l.get('name', lid))[:20]}", lp, (52, 211, 153), lid))
 
     beats = script_pkg.get("beats", [])
-    clips_dir = project_dir / "media" / "clips"
+    clip_dirs = resolve_clip_search_dirs(project_dir)
     kf_dir = project_dir / "media" / "keyframes"
     available_beats: List[Tuple[Dict[str, Any], Path]] = []
     for b in beats:
         bi = int(b["beat_index"])
         exp = str(b.get("expected_filename") or f"{bi:03d}_scene_{bi:03d}.png")
         stem = Path(exp).stem
-        cands = [clips_dir / exp] + [clips_dir / f"{stem}{ext}" for ext in (*VIDEO_EXTS, *IMAGE_EXTS)] + [
-            kf_dir / f"{bi:03d}_scene_{bi:03d}_kf{ext}" for ext in IMAGE_EXTS
-        ]
+        alt_stems = [stem, f"{bi:03d}_scene_{bi:03d}", f"scene_{bi:02d}", f"scene_{bi:03d}", f"{bi:02d}", f"S{bi:02d}"]
+        cands: List[Path] = []
+        for cdir in clip_dirs:
+            cands.append(cdir / exp)
+            for st in alt_stems:
+                for ext in (*VIDEO_EXTS, *IMAGE_EXTS):
+                    cands.append(cdir / f"{st}{ext}")
+        cands.extend(kf_dir / f"{bi:03d}_scene_{bi:03d}_kf{ext}" for ext in IMAGE_EXTS)
         found = _find_first_existing(cands)
         if found:
             available_beats.append((b, found))
@@ -314,23 +360,44 @@ def generate_consistency_contact_sheet(
             beat_pils[bi] = im
             beat_sigs[bi] = _compute_image_signature(im) if im is not None else None
 
-        # Compute baseline signature from STYLE_REF_01 + median of generated beats (handles custom lighting smoothly)
+        # Compute baseline signature from STYLE_REF_01 + median of generated beats (handles both numpy & pure-PIL)
         valid_sigs = [s for s in beat_sigs.values() if s is not None]
         style_sig = ref_sigs.get("STYLE_REF_01")
-        if HAS_NP and valid_sigs:
-            med_hist = np.median(np.stack([s["hist"] for s in valid_sigs], axis=0), axis=0)
-            med_hist /= max(1e-5, float(np.sum(med_hist)))
-            med_warmth = float(np.median([s["warmth"] for s in valid_sigs]))
-            med_luma = float(np.median([s["mean_luma"] for s in valid_sigs]))
-            med_sat = float(np.median([s["mean_sat"] for s in valid_sigs]))
-            if style_sig is not None:
-                base_hist = 0.45 * style_sig["hist"] + 0.55 * med_hist
-                base_hist /= max(1e-5, float(np.sum(base_hist)))
-                base_warmth = 0.45 * style_sig["warmth"] + 0.55 * med_warmth
-                base_luma = 0.45 * style_sig["mean_luma"] + 0.55 * med_luma
-                base_sat = 0.45 * style_sig["mean_sat"] + 0.55 * med_sat
+        if valid_sigs:
+            if HAS_NP and not isinstance(valid_sigs[0]["hist"], list):
+                med_hist: Any = np.median(np.stack([s["hist"] for s in valid_sigs], axis=0), axis=0)
+                med_hist /= max(1e-5, float(np.sum(med_hist)))
+                med_warmth = float(np.median([s["warmth"] for s in valid_sigs]))
+                med_luma = float(np.median([s["mean_luma"] for s in valid_sigs]))
+                med_sat = float(np.median([s["mean_sat"] for s in valid_sigs]))
+                if style_sig is not None:
+                    base_hist: Any = 0.45 * style_sig["hist"] + 0.55 * med_hist
+                    base_hist /= max(1e-5, float(np.sum(base_hist)))
+                    base_warmth = 0.45 * style_sig["warmth"] + 0.55 * med_warmth
+                    base_luma = 0.45 * style_sig["mean_luma"] + 0.55 * med_luma
+                    base_sat = 0.45 * style_sig["mean_sat"] + 0.55 * med_sat
+                else:
+                    base_hist, base_warmth, base_luma, base_sat = med_hist, med_warmth, med_luma, med_sat
             else:
-                base_hist, base_warmth, base_luma, base_sat = med_hist, med_warmth, med_luma, med_sat
+                def _med(vals: List[float]) -> float:
+                    sv = sorted(vals)
+                    return sv[len(sv) // 2]
+                hlen = len(valid_sigs[0]["hist"])
+                med_h = [_med([float(s["hist"][k]) for s in valid_sigs]) for k in range(hlen)]
+                mh_sum = max(1e-5, sum(med_h))
+                med_h = [v / mh_sum for v in med_h]
+                med_warmth = _med([float(s["warmth"]) for s in valid_sigs])
+                med_luma = _med([float(s["mean_luma"]) for s in valid_sigs])
+                med_sat = _med([float(s["mean_sat"]) for s in valid_sigs])
+                if style_sig is not None:
+                    bh = [0.45 * float(style_sig["hist"][k]) + 0.55 * med_h[k] for k in range(hlen)]
+                    bh_sum = max(1e-5, sum(bh))
+                    base_hist = [v / bh_sum for v in bh]
+                    base_warmth = 0.45 * float(style_sig["warmth"]) + 0.55 * med_warmth
+                    base_luma = 0.45 * float(style_sig["mean_luma"]) + 0.55 * med_luma
+                    base_sat = 0.45 * float(style_sig["mean_sat"]) + 0.55 * med_sat
+                else:
+                    base_hist, base_warmth, base_luma, base_sat = med_h, med_warmth, med_luma, med_sat
 
             scores_list: List[float] = []
             for b, bpath in sampled_beats:

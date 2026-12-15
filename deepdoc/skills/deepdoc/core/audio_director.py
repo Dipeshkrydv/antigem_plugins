@@ -126,11 +126,14 @@ def build_audio_direction_plan(
     script_pkg: Dict[str, Any],
     manifest: Dict[str, Any],
     vo_audio_path: str = "media/audio/voiceover.mp3",
+    use_bgm: bool = True,
+    use_sfx: bool = True,
 ) -> Dict[str, Any]:
     """
     Build deterministic SPARSE Low-Sound SFX cue list + Niche-Matched BGM schedule.
     Rotates curated manifest SFX pools matched to the exact visual action and keeps
     short-form BGM cohesive while long-form BGM evolves across story chapters.
+    Supports pure-VO cinema mode (`use_bgm=False`, `use_sfx=False`) cleanly via CLI.
     """
     niche_bible = get_niche_bible(script_pkg["niche"])
     bgm_profile = niche_bible["bgm_profile"]
@@ -190,7 +193,7 @@ def build_audio_direction_plan(
             pool_key = "zoom_air_soft"
 
         required_gap = CUTOUT_SFX_MIN_GAP_SEC if chosen_key == "cutout_highlight_soft" else MIN_SFX_COOLDOWN_SEC
-        if chosen_key and (start_s - last_sfx_sec) >= required_gap:
+        if use_sfx and chosen_key and (start_s - last_sfx_sec) >= required_gap:
             prof = LOW_SOUND_SFX_PROFILE[chosen_key]
             m_cue = cue_map.get(prof["manifest_cue"])
             if m_cue:
@@ -217,7 +220,9 @@ def build_audio_direction_plan(
     intro_end = act_spans.get(0, [0.0, min(10.0, total_dur)])[1]
     bgm_beds: List[Dict[str, Any]] = []
 
-    if total_dur < 105.0:
+    if not use_bgm:
+        pass
+    elif total_dur < 105.0:
         intro_dur = max(0.0, intro_end)
         if intro_dur >= 4.0:
             bgm_beds.append(
@@ -299,6 +304,8 @@ def build_audio_direction_plan(
     return {
         "schema": "video-project-audio-plan/v2",
         "niche": script_pkg["niche"],
+        "use_bgm": bool(use_bgm),
+        "use_sfx": bool(use_sfx),
         "voiceover": {
             "source_path": vo_audio_path,
             "highpass_hz": 80,
@@ -315,7 +322,7 @@ def build_audio_direction_plan(
             "sparse_sfx_rule": "SFX strictly limited to cutout evidence highlights, major chapter scene shifts, selective zoom reveals, and Act 0 title anchor — never spammed on regular beats",
         },
         "sidechain_ducking": {
-            "enabled": True,
+            "enabled": bool(use_bgm and bgm_beds),
             "key_track": "voiceover",
             "threshold": 0.020,
             "ratio": 6,
@@ -342,23 +349,27 @@ def build_ffmpeg_audio_master_cmd(
     filters: List[str] = []
     norm_fmt = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
 
+    resolved_bgms: List[tuple] = []
+    for bed in audio_plan.get("bgm_track", []):
+        p = resolve_audio_asset_file(bed["asset_path"], assets_root=assets_root, role="bgm")
+        if p:
+            resolved_bgms.append((bed, p))
+
     if has_vo:
         cmd.extend(["-i", str(vo_path)])
+        vo_tail = ",asplit=2[vo_bus][vo_key]" if resolved_bgms else "[vo_bus]"
         filters.append(
             f"[{in_idx}:a]{norm_fmt},"
             f"highpass=f=85,"
             f"equalizer=f=240:t=q:w=1.2:g=1.6,"
             f"equalizer=f=3400:t=q:w=1.4:g=2.2,"
-            f"acompressor=threshold=-18dB:ratio=3:attack=15:release=180,"
-            f"asplit=2[vo_bus][vo_key]"
+            f"acompressor=threshold=-18dB:ratio=3:attack=15:release=180"
+            f"{vo_tail}"
         )
         in_idx += 1
 
     bgm_labels: List[str] = []
-    for bi, bed in enumerate(audio_plan.get("bgm_track", [])):
-        p = resolve_audio_asset_file(bed["asset_path"], assets_root=assets_root, role="bgm")
-        if not p:
-            continue
+    for bi, (bed, p) in enumerate(resolved_bgms):
         dur = max(0.6, float(bed["end_sec"]) - float(bed["start_sec"]))
         delay_ms = int(round(float(bed["start_sec"]) * 1000))
         fi = float(bed.get("fade_in_sec", 1.2))

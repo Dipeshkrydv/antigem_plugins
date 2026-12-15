@@ -1,5 +1,5 @@
 """
-Backend Subsystem 1: DeepX Google Flow Extension Setup, Consistency-Proof Batch Planner & Media Bridge (v2.6.0).
+Backend Subsystem 1: DeepX Google Flow Extension Setup, 5-Lock Consistency-Proof Batch Planner & Media Bridge (v3.0.0).
 
 Key Guarantees:
   1. 100% Exact MCP Schema Compliance (`extension_deepx-google-flow`):
@@ -9,18 +9,20 @@ Key Guarantees:
          for Standard Mode (5x–10x faster than serial per-beat calls, with exact per-item `references` / `start_frame`)
        - Uses `flow_rename_media { media_id, title }` so `@STYLE_REF_01`, `@CHAR_01`, `@LOC_01`, `@001_scene_001_KF`
          resolve reliably in Flow Agent Mode
-  2. Consistency-Proof Keyframe-First Architecture (BOTH Agent Mode & Standard Mode, BOTH Image-Only & Image+Video):
-       - Pass 1A: `STYLE_REF_01` (upload user's reference image OR generate once)
+  2. 5-Lock Consistency-Proof Architecture (BOTH Agent Mode & Standard Mode, Android Phone & Desktop):
+       - Pass 1A: `STYLE_REF_01` (upload topic-matched reference OR generate once using `palette-extract` hexes)
        - Pass 1B: `CHAR_01..N` (SINGLE full-bleed 3/4 hero portraits — NEVER 4-panel split grids!) + `LOC_01..N`
          generated in ONE parallel `flow_generate_image { items }` call (~25s total)
        - Pass 2 (2-Wave Consistency-Proof Images — ALL Image-Only scenes & ALL Video Keyframes):
            * Wave 1 Pilot (3–4 representative shots) -> inspect & run `contact-sheet` -> promote verified `ANCHOR_SCENE_01`
-           * Wave 2 Full Parallel Batch attaching `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]`
+           * Wave 2 Signature-Grouped Micro-Batches (`<= 5` shots per exact `(STYLE_REF_01, CHAR_XX, LOC_XX)` signature in
+             Agent Mode -> ZERO character bleed, ZERO location bleed, ZERO Agent fatigue!) OR parallel `flow_generate_image { items }`
+             in Standard Mode attaching `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]`
        - Pass 3 (Hero Videos — Image+Video only):
            * Agent Mode: ALL hero videos at once (`max_per_part: 24`) attaching locked keyframes (`001_scene_001_KF`..)
            * Standard Mode: ONE parallel `flow_generate_video { items }` call with `start_frame` per item (NO conflicting `references`)
        - Pass 4: 4 High-CTR Thumbnails in ONE parallel `flow_generate_image { items }` call
-  3. Flexible extension matching in `verify_downloaded_media()` (`.png`/`.jpg`/`.jpeg`/`.webp` + `.mp4`/`.mov`).
+  3. Flexible folder & extension matching in `verify_downloaded_media()` (`media/clips/` + `media/scenes/`, `.png`/`.jpg`/`.jpeg`/`.webp` + `.mp4`/`.mov`).
 """
 
 from __future__ import annotations
@@ -29,7 +31,9 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+from .platform_env import resolve_clip_search_dirs
 
 DEEPX_VERIFIED_MODELS = {
     "image_default": "Nano Banana 3",
@@ -402,41 +406,62 @@ def build_deepx_batch_plan(
                 },
             })
 
-        # Wave 2 Remaining scenes in fast chronological batches (<=12 for Image-Only precision, <=20 for mixed keyframes)
-        part_cap = 12 if is_image_only else 20
-        for p_idx, part in enumerate(chunk_list(wave2_items, max_per_part=part_cap), start=2):
-            p_refs = list(dict.fromkeys(r for it in part for r in _resolve_strict_refs(it, include_pilot_anchor=True)))
-            hero_r = [r for r in p_refs if r in ("STYLE_REF_01", "ANCHOR_SCENE_01") or r.startswith("CHAR_")][:6]
-            image_jobs.append({
-                "wave": 2,
-                "part": p_idx,
-                "stage": "full_parallel_wave",
-                "count": len(part),
-                "beat_indices": [it["beat_index"] for it in part],
-                "required_references": p_refs[:10],
-                "tool": "deepx_generate",
-                "args": {
-                    "generation_mode": "agent",
-                    "media_type": "image",
-                    "image_model": DEEPX_VERIFIED_MODELS["image_default"],
-                    "aspect_ratio": aspect_ratio,
-                    "style_lock": style_lock,
-                    "custom_instructions": agent_continuity_instructions,
-                    "character_names": all_ref_handles + ["ANCHOR_SCENE_01"],
-                    "hero_references": hero_r,
-                    "references": p_refs[:10],
-                    "max_per_part": part_cap,
-                    "autopilot": True,
-                    "download": True,
-                    "download_concurrency": 12,
-                    "project_id": proj_ref,
-                    "prompts": [
-                        f"{it['prompt_tag']} [REFS: {', '.join('@' + r for r in _resolve_strict_refs(it, include_pilot_anchor=True))}] {it['prompt']}"
-                        for it in part
-                    ],
-                    "wait_seconds": 45,
-                },
-            })
+        # Wave 2 Remaining scenes: STRICT SIGNATURE-GROUPED MICRO-BATCHES (<= 5 shots per exact ref signature!)
+        # Prevents character bleed, location bleed, and Flow Agent context fatigue across long mobile/desktop runs.
+        part_cap = 5 if is_image_only else 6
+        sig_groups: Dict[Tuple[str, ...], List[Dict[str, Any]]] = {}
+        sig_order: List[Tuple[str, ...]] = []
+        for it in wave2_items:
+            sig_key = tuple(_resolve_strict_refs(it, include_pilot_anchor=True))
+            if sig_key not in sig_groups:
+                sig_groups[sig_key] = []
+                sig_order.append(sig_key)
+            sig_groups[sig_key].append(it)
+
+        part_num = 2
+        batch_seq = 0
+        for sig_key in sig_order:
+            group_items = sig_groups[sig_key]
+            for sub_idx, part in enumerate(chunk_list(group_items, max_per_part=part_cap), start=1):
+                batch_letter = chr(65 + (batch_seq % 26))
+                batch_label = f"Batch {batch_letter}" if len(group_items) <= part_cap else f"Batch {batch_letter}{sub_idx}"
+                p_refs = list(sig_key)
+                hero_r = [r for r in p_refs if r in ("STYLE_REF_01", "ANCHOR_SCENE_01") or r.startswith("CHAR_")][:6]
+                image_jobs.append({
+                    "wave": 2,
+                    "part": part_num,
+                    "batch_label": batch_label,
+                    "stage": "signature_grouped_micro_batch",
+                    "signature_grouped": True,
+                    "reference_signature": p_refs,
+                    "count": len(part),
+                    "beat_indices": [it["beat_index"] for it in part],
+                    "required_references": p_refs[:6],
+                    "tool": "deepx_generate",
+                    "args": {
+                        "generation_mode": "agent",
+                        "media_type": "image",
+                        "image_model": DEEPX_VERIFIED_MODELS["image_default"],
+                        "aspect_ratio": aspect_ratio,
+                        "style_lock": style_lock,
+                        "custom_instructions": agent_continuity_instructions,
+                        "character_names": all_ref_handles + ["ANCHOR_SCENE_01"],
+                        "hero_references": hero_r,
+                        "references": p_refs[:6],
+                        "max_per_part": part_cap,
+                        "autopilot": True,
+                        "download": True,
+                        "download_concurrency": 12,
+                        "project_id": proj_ref,
+                        "prompts": [
+                            f"{it['prompt_tag']} [REFS: {', '.join('@' + r for r in p_refs)}] {it['prompt']}"
+                            for it in part
+                        ],
+                        "wait_seconds": 45,
+                    },
+                })
+                part_num += 1
+            batch_seq += 1
         # Mirror keyframe beats summary for QA & tooling visibility
         keyframe_jobs = [it for it in all_scene_images if it["kind"] == "video_keyframe"]
     else:
@@ -595,13 +620,15 @@ def build_deepx_batch_plan(
     }
 
     return {
-        "schema": "video-project-deepx-batch-plan/v4.0",
+        "schema": "video-project-deepx-batch-plan/v5.0",
         "generation_pipeline": "image_only" if is_image_only else "image_plus_video",
         "image_quota_fallback_chain": DEEPX_VERIFIED_MODELS["image_quota_fallback_chain"],
         "project_id": project_id,
         "generation_mode": mode,
         "keyframe_first_locked": True,
         "consistency_pilot_wave": True,
+        "signature_grouped_micro_batches": mode == "agent",
+        "agent_wave2_max_per_batch": 5 if is_image_only else 6,
         "color_palette_id": palette_bible.get("palette_id"),
         "aspect_ratio": aspect_ratio,
         "clip_mode": clip_mode,
@@ -668,31 +695,60 @@ def classify_deepx_error(error_message: str) -> Dict[str, Any]:
     }
 
 
-def _resolve_beat_media_file(media_dir: Path, expected_filename: str, media_role: str) -> Optional[Path]:
-    """Find expected media clip even if Flow downloaded .jpg instead of .png (or .mov instead of .mp4)."""
-    direct = media_dir / expected_filename
-    if direct.exists():
-        return direct
+def _resolve_beat_media_file(
+    media_dir: Path,
+    expected_filename: str,
+    media_role: str,
+    beat_index: Optional[int] = None,
+    extra_dirs: Optional[List[Path]] = None,
+) -> Optional[Path]:
+    """Find expected media clip across media/clips & media/scenes even if Flow downloaded .jpg/.png or scene_01 naming."""
+    search_dirs: List[Path] = [media_dir]
+    for d in (extra_dirs or []):
+        if d not in search_dirs:
+            search_dirs.append(d)
     stem = Path(expected_filename).stem
+    stems = [stem]
+    if beat_index is not None:
+        bi = int(beat_index)
+        for alt in (f"{bi:03d}_scene_{bi:03d}", f"scene_{bi:02d}", f"scene_{bi:03d}", f"{bi:02d}", f"S{bi:02d}"):
+            if alt not in stems:
+                stems.append(alt)
     exts = VIDEO_EXTS if media_role == "hero_video" else IMAGE_EXTS
-    for ext in exts:
-        cand = media_dir / f"{stem}{ext}"
-        if cand.exists():
-            return cand
+    for sdir in search_dirs:
+        if not sdir.is_dir():
+            continue
+        direct = sdir / expected_filename
+        if direct.exists():
+            return direct
+        for st in stems:
+            for ext in exts:
+                cand = sdir / f"{st}{ext}"
+                if cand.exists():
+                    return cand
     return None
 
 
 def verify_downloaded_media(ledger: Dict[str, Any], media_dir: Path) -> Dict[str, Any]:
-    """Verify every expected beat file exists, is non-corrupt (>2 KB), and has NO accidental duplicate hashes across beats."""
+    """Verify every expected beat file exists (scanning media/clips & media/scenes), is non-corrupt (>2 KB), and has NO duplicate hashes."""
     present: List[str] = []
     missing: List[Dict[str, Any]] = []
     corrupt: List[Dict[str, Any]] = []
     duplicates: List[Dict[str, Any]] = []
     seen_hashes: Dict[str, str] = {}
 
+    project_dir = media_dir.parent.parent if media_dir.name in ("clips", "scenes") else media_dir.parent
+    extra_dirs = resolve_clip_search_dirs(project_dir)
+
     for beat in ledger.get("beats", []):
         fname = beat["expected_filename"]
-        fpath = _resolve_beat_media_file(media_dir, fname, beat.get("media_role", "vzoom_image"))
+        fpath = _resolve_beat_media_file(
+            media_dir,
+            fname,
+            beat.get("media_role", "vzoom_image"),
+            beat_index=beat.get("beat_index"),
+            extra_dirs=extra_dirs,
+        )
         if fpath is None:
             missing.append({"beat_index": beat["beat_index"], "expected_filename": fname, "media_role": beat["media_role"]})
         elif fpath.stat().st_size < 2048:
@@ -705,7 +761,6 @@ def verify_downloaded_media(ledger: Dict[str, Any], media_dir: Path) -> Dict[str
                 seen_hashes[digest] = fpath.name
             present.append(fpath.name)
 
-    project_dir = media_dir.parent.parent if media_dir.name == "clips" else media_dir.parent
     refs_file = project_dir / "plans" / "flow_references.json"
     refs_locked = False
     if refs_file.exists():

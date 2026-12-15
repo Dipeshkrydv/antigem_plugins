@@ -288,10 +288,12 @@ def build_style_anchor(
     region: str,
     era: str,
     style_profile: Optional[Dict[str, Any]] = None,
+    palette_override: Optional[Dict[str, Any]] = None,
+    custom_locations: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Build Pass-1 Master Style Anchor (STYLE_REF_01) locking identical medium, lighting & unified Color Palette Bible across 100% of beats."""
     bible = get_niche_bible(niche)
-    palette_bible = bible.get("color_palette_bible", {})
+    palette_bible = palette_override or bible.get("color_palette_bible", {})
     palette_lock = palette_bible.get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     sp = style_profile or {}
     style_id = str(sp.get("id") or "cinematic_2d")
@@ -313,13 +315,26 @@ def build_style_anchor(
             "NEVER photorealistic photo, NEVER soft oil painting smudge, NEVER 3D CGI, NEVER split panels"
         )
         anchor_name = "Master Ink, Shading & Unified Color Palette Anchor"
+    # Topic-matched environment anchor: if custom locations are supplied, showcase LOC_01 instead of unrelated niche props
+    if custom_locations and isinstance(custom_locations, list) and custom_locations[0]:
+        loc0 = custom_locations[0]
+        setting_showcase = (
+            f"{loc0.get('name', region.split('(')[0].strip())}, {era}, "
+            f"key props ({str(loc0.get('props') or 'story-authentic environment details').split(',')[0].strip()})"
+        )
+        lighting_txt = str(loc0.get("lighting") or palette_bible.get("temperature_lock") or bible["lighting_signature"])
+    else:
+        setting_showcase = (
+            f"{region.split('(')[0].strip()}, {era}, featuring authentic architecture/environment, "
+            f"key props ({bible['environment_props'].split(',')[0].strip()})"
+        )
+        lighting_txt = str(palette_bible.get("temperature_lock") or bible["lighting_signature"])
     prompt = (
         f"STYLE_REF_01 master art-direction & unified color-palette reference frame — {anchor_cue}. "
         f"Style Lock: {style_lock}. "
-        f"{palette_lock}. Lighting temperature: {palette_bible.get('temperature_lock', bible['lighting_signature'])}. "
-        f"Setting mood showcase: {region.split('(')[0].strip()}, {era}, featuring authentic architecture/environment, "
-        f"key props ({bible['environment_props'].split(',')[0].strip()}), and natural lighting contrast "
-        f"({bible['lighting_signature']}). "
+        f"{palette_lock}. Lighting temperature: {lighting_txt}. "
+        f"Setting mood showcase: {setting_showcase}, and natural lighting contrast "
+        f"({lighting_txt}). "
         f"Single continuous full-bleed master color, lighting, and texture calibration frame — {medium_guard}"
     )
     return {
@@ -338,10 +353,12 @@ def build_character_bible(
     era: str,
     custom_characters: Optional[List[Dict[str, Any]]] = None,
     style_profile: Optional[Dict[str, Any]] = None,
+    palette_override: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Build locked Character Bible (CHAR_01..N) with single-frame hero portraits (NEVER 4-panel grids that leak split-screens!)."""
     bible = get_niche_bible(niche)
-    palette_lock = bible.get("color_palette_bible", {}).get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
+    palette_bible = palette_override or bible.get("color_palette_bible", {})
+    palette_lock = palette_bible.get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     sp = style_profile or {}
     style_id = str(sp.get("id") or "cinematic_2d")
     photoreal = is_photoreal_style(style_id, str(sp.get("style_lock") or ""))
@@ -454,9 +471,11 @@ def build_environment_library(
     era: str,
     style_profile: Optional[Dict[str, Any]] = None,
     custom_locations: Optional[List[Dict[str, Any]]] = None,
+    palette_override: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     bible = get_niche_bible(niche)
-    palette_lock = bible.get("color_palette_bible", {}).get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
+    palette_bible = palette_override or bible.get("color_palette_bible", {})
+    palette_lock = palette_bible.get("palette_lock_prompt", f"Color grade: {bible['color_grade']}")
     sp = style_profile or {}
     style_id = str(sp.get("id") or "cinematic_2d")
     photoreal = is_photoreal_style(style_id, str(sp.get("style_lock") or ""))
@@ -1020,10 +1039,14 @@ def detect_evidence_cutout(
                 extra=storyboard_mg.get("extra"),
             )
 
+    # Cinema Story Mode (Sparrow / Train clean storytelling): NEVER auto-spam bubbles/cards over full-bleed artwork!
+    if editorial_mode == "cinema_story":
+        return None
+
     if total_beats < 4:
         return None
     is_anidoc_clean = editorial_mode == "anidoc_cinema"
-    max_graphics = max(2, int(math.floor(total_beats * (0.58 if is_image_only else (0.28 if is_anidoc_clean else 0.32)))))
+    max_graphics = max(2, int(math.floor(total_beats * (0.28 if is_image_only else (0.26 if is_anidoc_clean else 0.30)))))
     if cutout_count_so_far >= max_graphics:
         return None
 
@@ -1089,12 +1112,11 @@ def detect_evidence_cutout(
         return None
 
     if is_image_only:
-        # Organic cadence in image_only mode: allow ~every 2nd beat (skip back-to-back after blur_type_card)
-        beat_gap_req = 2 if last_design == "blur_type_card" else 1
+        # Restrained documentary cadence in editorial_25d image_only mode: leave breathing room so art never feels cluttered
+        beat_gap_req = 3 if last_design == "blur_type_card" else 2
         if (idx - last_cutout_beat) <= beat_gap_req:
             return None
-        # Rotate seamlessly between: (1) thought/speech bubbles inside scene, (2) blurred-scene hero typography, (3) minimal scene typography, and metrics
-        max_blur = max(1, int(round(total_beats * 0.18)))
+        max_blur = max(1, int(round(total_beats * 0.12)))
         if (has_impact_turn or has_revelation or (act_changed and total_beats >= 12)) and blur_count_so_far < max_blur and last_design != "blur_type_card" and idx >= 2:
             k_txt, h_txt = _extract_blur_type_pair(text)
             if h_txt:
@@ -1288,10 +1310,20 @@ def sync_script_pkg_to_vo(
     vo_words: Optional[List[Dict[str, Any]]] = None,
     vo_audio_dur: float = 0.0,
 ) -> Dict[str, Any]:
-    """Return a synchronized copy of script_pkg aligned contiguously to vo_words & actual audio duration."""
+    """Return a synchronized copy of script_pkg aligned contiguously to vo_words & actual audio duration.
+    Honors exact director-supplied `custom_beat_sync` cut points without overwriting them."""
     pkg = copy.deepcopy(script_pkg)
     beats = pkg.get("beats") or []
     if not beats:
+        return pkg
+
+    if pkg.get("custom_beat_sync"):
+        if vo_audio_dur > 0.0 and float(beats[-1].get("end_sec", 0.0)) < vo_audio_dur:
+            beats[-1]["end_sec"] = round(vo_audio_dur, 3)
+            beats[-1]["duration_sec"] = round(beats[-1]["end_sec"] - float(beats[-1]["start_sec"]), 3)
+        final_dur = round(float(beats[-1]["end_sec"]), 3)
+        pkg["estimated_runtime_sec"] = final_dur
+        pkg["estimated_runtime_min"] = round(final_dur / 60.0, 2)
         return pkg
 
     word_slices = [normalize_tokens(b.get("narration", "")) for b in beats]
@@ -1339,6 +1371,94 @@ def sync_script_pkg_to_vo(
     return pkg
 
 
+def _parse_beat_sync_entries(beat_sync: Any) -> List[Dict[str, Any]]:
+    """Normalize plans/vo_beat_sync.json (dict with 'beats'/'scenes' list OR plain list) into ordered beat timing entries."""
+    if not beat_sync:
+        return []
+    raw_list = beat_sync
+    if isinstance(beat_sync, dict):
+        raw_list = beat_sync.get("beats") or beat_sync.get("scenes") or []
+    if not isinstance(raw_list, list):
+        return []
+    entries: List[Dict[str, Any]] = []
+    for i, item in enumerate(raw_list):
+        if not isinstance(item, dict):
+            continue
+        st = item.get("start_sec", item.get("start"))
+        en = item.get("end_sec", item.get("end"))
+        if st is None or en is None:
+            continue
+        st_f = float(st)
+        en_f = float(en)
+        if en_f <= st_f:
+            continue
+        entries.append({
+            "beat_index": int(item.get("beat_index") or item.get("beat") or item.get("scene") or (i + 1)),
+            "start_sec": round(st_f, 3),
+            "end_sec": round(en_f, 3),
+            "duration_sec": round(en_f - st_f, 3),
+            "narration": str(item.get("narration") or item.get("text") or item.get("vo_text") or "").strip(),
+            "camera_move": str(item.get("camera_move") or item.get("motion_profile") or item.get("camera") or "").strip(),
+            "transition_in": str(item.get("transition_in") or item.get("transition_hint") or item.get("transition") or "").strip(),
+            "overlap_frames": item.get("overlap_frames", item.get("xfade_frames")),
+            "visual_action": str(item.get("visual_action") or item.get("visual_direction") or item.get("scene_summary") or item.get("label") or "").strip(),
+        })
+    return entries
+
+
+def _slice_words_into_beat_sync(
+    raw_words: List[str],
+    bs_entries: List[Dict[str, Any]],
+    aligned_vo_words: Optional[List[Dict[str, Any]]],
+) -> Tuple[List[List[str]], List[Dict[str, float]]]:
+    """Partition raw_words into exact vo_beat_sync.json time windows with 100% zero-narration-loss guarantee."""
+    n_beats = len(bs_entries)
+    windows: List[Dict[str, float]] = [
+        {
+            "start_sec": e["start_sec"],
+            "end_sec": e["end_sec"],
+            "duration_sec": e["duration_sec"],
+            "spoken_start_sec": e["start_sec"],
+            "spoken_end_sec": e["end_sec"],
+        }
+        for e in bs_entries
+    ]
+    # Fast-path 1: if beat_sync carries exact narration slices matching raw_words verbatim
+    if all(e["narration"] for e in bs_entries):
+        cand_slices = [normalize_tokens(e["narration"]) for e in bs_entries]
+        if [w for s in cand_slices for w in s] == raw_words:
+            return cand_slices, windows
+
+    # Fast-path 2: assign aligned VO words into beat_sync windows by word midpoint timestamp
+    if aligned_vo_words and len(aligned_vo_words) == len(raw_words):
+        slices: List[List[str]] = [[] for _ in range(n_beats)]
+        b_idx = 0
+        for tok, vw in zip(raw_words, aligned_vo_words):
+            mid = 0.5 * (float(vw.get("start", 0.0)) + float(vw.get("end", 0.0)))
+            while b_idx < n_beats - 1 and mid >= bs_entries[b_idx]["end_sec"]:
+                b_idx += 1
+            slices[b_idx].append(tok)
+        # Ensure zero empty visual beats by borrowing only if possible, while keeping exact token order
+        if all(len(s) > 0 for s in slices) or len(raw_words) < n_beats:
+            return slices, windows
+
+    # Fallback: proportional duration-weighted slice over raw_words (100% lossless)
+    total_d = max(0.1, sum(e["duration_sec"] for e in bs_entries))
+    slices = []
+    cursor = 0
+    for idx, e in enumerate(bs_entries):
+        if idx == n_beats - 1:
+            slices.append(raw_words[cursor:])
+        else:
+            rem_beats = n_beats - 1 - idx
+            rem_words = len(raw_words) - cursor
+            want = max(1, int(round((e["duration_sec"] / total_d) * len(raw_words))))
+            take = max(0, min(want, max(0, rem_words - rem_beats)))
+            slices.append(raw_words[cursor : cursor + take])
+            cursor += take
+    return slices, windows
+
+
 def run_script_agent(
     script_text: str,
     topic: str = "Untitled Documentary",
@@ -1359,6 +1479,8 @@ def run_script_agent(
     custom_palette: str = "",
     custom_bg: str = "",
     vo_duration_sec: float = 0.0,
+    beat_sync: Optional[Any] = None,
+    preserve_palette: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Full Script & Story Production Agent: returns structured Story Bible + Zero-Loss Beat Ledger."""
     if mode not in MODE_SPECS:
@@ -1393,21 +1515,55 @@ def run_script_agent(
         custom_palette=custom_palette or str(sb.get("custom_palette") or ""),
         custom_bg=custom_bg or str(sb.get("custom_bg") or ""),
     )
-    if custom_palette or sb.get("custom_palette"):
+    eff_custom_palette = str(custom_palette or sb.get("custom_palette") or "").strip()
+    if eff_custom_palette:
         pal = dict(niche_bible.get("color_palette_bible") or {})
-        cp = str(custom_palette or sb.get("custom_palette") or "").strip()
         pal["palette_id"] = "PALETTE_USER_CUSTOM"
-        pal["palette_lock_prompt"] = f"Unified Palette [PALETTE_USER_CUSTOM]: {cp}"
-        niche_bible = {**niche_bible, "color_palette_bible": pal, "color_grade": cp}
+        pal["palette_lock_prompt"] = f"Unified Palette [PALETTE_USER_CUSTOM]: {eff_custom_palette}"
+        niche_bible = {**niche_bible, "color_palette_bible": pal, "color_grade": eff_custom_palette}
     req_editorial = str(sb.get("editorial_mode") or editorial_mode or "auto").strip().lower()
-    if req_editorial not in ("anidoc_cinema", "editorial_25d"):
-        resolved_editorial = "anidoc_cinema" if resolved_niche in ("biography", "history", "crime", "geopolitics") else "editorial_25d"
+    if req_editorial not in ("anidoc_cinema", "editorial_25d", "cinema_story"):
+        if is_image_only and (
+            resolved_niche == "moral_story"
+            or style_key in ("sunlit_2d_illustrated", "photoreal_cinematic", "photoreal_commercial")
+            or bool(eff_custom_palette)
+        ):
+            resolved_editorial = "cinema_story"
+        elif resolved_niche in ("biography", "history", "crime", "geopolitics"):
+            resolved_editorial = "anidoc_cinema"
+        else:
+            resolved_editorial = "editorial_25d"
     else:
         resolved_editorial = req_editorial
+
+    eff_preserve_palette = (
+        bool(preserve_palette)
+        if preserve_palette is not None
+        else bool(
+            eff_custom_palette
+            or style_profile.get("preserve_palette_default")
+            or resolved_editorial == "cinema_story"
+        )
+    )
+    pal_override = niche_bible.get("color_palette_bible") if eff_custom_palette else None
     region, era = detect_region_and_era(script_text, resolved_niche)
-    style_anchor = build_style_anchor(resolved_niche, region, era, style_profile=style_profile)
-    characters = build_character_bible(script_text, resolved_niche, region, era, sb_chars, style_profile=style_profile)
-    locations = build_environment_library(script_text, resolved_niche, region, era, style_profile=style_profile, custom_locations=sb_locs)
+    style_anchor = build_style_anchor(
+        resolved_niche, region, era,
+        style_profile=style_profile,
+        palette_override=pal_override,
+        custom_locations=sb_locs,
+    )
+    characters = build_character_bible(
+        script_text, resolved_niche, region, era, sb_chars,
+        style_profile=style_profile,
+        palette_override=pal_override,
+    )
+    locations = build_environment_library(
+        script_text, resolved_niche, region, era,
+        style_profile=style_profile,
+        custom_locations=sb_locs,
+        palette_override=pal_override,
+    )
 
     spoken_script = strip_expression_tags(script_text) or script_text
     raw_words = normalize_tokens(spoken_script)
@@ -1420,7 +1576,14 @@ def run_script_agent(
     clip_sec = float(eff_gap) if eff_gap is not None else (3.0 if is_image_only else float(spec["sec"]))
     wpm = WPM_BY_LANG[language]
     aligned_vo_words = _align_vo_words_to_tokens(raw_words, vo_words, total_audio_dur=vo_duration_sec)
-    if aligned_vo_words and len(aligned_vo_words) == len(raw_words):
+    bs_entries = _parse_beat_sync_entries(beat_sync)
+    has_custom_beat_sync = bool(bs_entries)
+    if has_custom_beat_sync:
+        word_slices, beat_windows = _slice_words_into_beat_sync(raw_words, bs_entries, aligned_vo_words)
+        avg_bs_dur = sum(e["duration_sec"] for e in bs_entries) / max(1, len(bs_entries))
+        clip_sec = round(avg_bs_dur, 3)
+        target_words = max(1, int(round(len(raw_words) / max(1, len(bs_entries)))))
+    elif aligned_vo_words and len(aligned_vo_words) == len(raw_words):
         vo_span = max(
             1.0,
             float(aligned_vo_words[-1].get("end", clip_sec)) - float(aligned_vo_words[0].get("start", 0.0)),
@@ -1464,6 +1627,7 @@ def run_script_agent(
     for idx, w_slice in enumerate(word_slices):
         beat_num = idx + 1
         sb_beat = sb_beats_by_idx.get(beat_num, {})
+        bs_entry = bs_entries[idx] if (has_custom_beat_sync and idx < len(bs_entries)) else {}
         tag = f"#{beat_num:03d}_scene_{beat_num:03d}"
         narration = " ".join(w_slice)
         progress = idx / max(1, total_beats)
@@ -1570,6 +1734,10 @@ def run_script_agent(
                 if motion_profile == prev_vzoom_motion:
                     mi = VZOOM_ROTATION.index(motion_profile) if motion_profile in VZOOM_ROTATION else 0
                     motion_profile = VZOOM_ROTATION[(mi + 1) % len(VZOOM_ROTATION)]
+            # Honor explicit Sparrow/Train choreography overrides from storyboard or vo_beat_sync.json
+            explicit_cam = str(sb_beat.get("camera_move") or sb_beat.get("motion_profile") or bs_entry.get("camera_move") or "").strip()
+            if explicit_cam:
+                motion_profile = explicit_cam
             prev_vzoom_motion = motion_profile
         prev_motion = motion_profile
 
@@ -1677,8 +1845,9 @@ def run_script_agent(
         if loc["id"] not in scene_refs and shot_type != "illustrated_map":
             scene_refs.append(loc["id"])
         scene_refs = scene_refs[:4]
-        if sb_beat.get("transition_hint"):
-            transition_hint = str(sb_beat["transition_hint"]).strip().lower()
+        if sb_beat.get("transition_hint") or bs_entry.get("transition_in"):
+            transition_hint = str(sb_beat.get("transition_hint") or bs_entry.get("transition_in")).strip().lower()
+        explicit_ov_frames = sb_beat.get("overlap_frames", bs_entry.get("overlap_frames"))
         frame_fx = str(sb_beat.get("frame_fx") or "").strip().lower()
 
         same_scene_continuity = bool(
@@ -1699,6 +1868,7 @@ def run_script_agent(
                 "story_pacing_cue": story_pacing_cue,
                 "pacing_energy": pacing_energy,
                 "transition_hint": transition_hint,
+                **({"overlap_frames": int(explicit_ov_frames)} if explicit_ov_frames is not None else {}),
                 "frame_fx": frame_fx,
                 "visual_continuity_bridge": continuity_bridge,
                 "chapter_reset": (idx > 0 and int(cursor_sec // 210) > int(max(0.0, cursor_sec - duration_sec) // 210)),
@@ -1709,7 +1879,7 @@ def run_script_agent(
                 "spoken_end_sec": spoken_end_sec,
                 "word_count": len(w_slice),
                 "narration": narration,
-                "visual_direction": sb_beat.get("visual_action") or sb_beat.get("visual_direction") or "",
+                "visual_direction": sb_beat.get("visual_action") or sb_beat.get("visual_direction") or bs_entry.get("visual_action") or "",
                 "lighting_mood_override": sb_beat.get("lighting_mood") or "",
                 "media_role": media_role,
                 "deepx_media_type": "video" if media_role == "hero_video" else "image",
@@ -1745,7 +1915,7 @@ def run_script_agent(
     zero_loss = reconstructed == raw_words
 
     return {
-        "schema": "video-project-script-package/v3.3",
+        "schema": "video-project-script-package/v3.4",
         "topic": topic,
         "niche": resolved_niche,
         "niche_display_name": niche_bible["display_name"],
@@ -1753,6 +1923,8 @@ def run_script_agent(
         "visual_style_profile": style_profile,
         "color_palette_bible": niche_bible.get("color_palette_bible", {}),
         "editorial_mode": resolved_editorial,
+        "preserve_palette": eff_preserve_palette,
+        "custom_beat_sync": has_custom_beat_sync,
         "style_anchor": style_anchor,
         "region_lock": region,
         "era_lock": era,
