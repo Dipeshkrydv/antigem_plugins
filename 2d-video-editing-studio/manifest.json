@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "2d-video-editing-studio",
   "name": "2D Video Editing Studio",
-  "version": "3.5.9",
-  "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.5.9): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+  "version": "3.6.0",
+  "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.6.0): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -208,13 +208,22 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ]
           },
           "model": {
@@ -349,6 +358,23 @@
               "type": "string"
             },
             "description": "Character @handles to preserve and lock across Agent Mode and Standard Mode batches."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "additionalProperties": false
@@ -509,16 +535,44 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "16:9, 9:16 or 1:1.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
               "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
               "1:1"
-            ]
+            ],
+            "description": "Default aspect ratio (14 options for images; 16:9 or 9:16 for videos)."
           },
           "quality": {
             "type": "string",
             "description": "720p, 1080p, 2k or 4k."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Default image resolution in Agent Image defaults: 1k or 2k."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Default Nano Banana 3 Thinking level: Low, Medium, or High."
           }
         },
         "additionalProperties": false
@@ -552,16 +606,44 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "16:9, 9:16 or 1:1.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
               "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
               "1:1"
-            ]
+            ],
+            "description": "Default aspect ratio (14 options for images; 16:9 or 9:16 for videos)."
           },
           "quality": {
             "type": "string",
             "description": "720p, 1080p, 2k or 4k."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Default image resolution in Agent Image defaults: 1k or 2k."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Default Nano Banana 3 Thinking level: Low, Medium, or High."
           }
         },
         "additionalProperties": false
@@ -630,13 +712,22 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ]
           },
           "image_model": {
@@ -743,13 +834,22 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ]
           },
           "image_model": {
@@ -856,13 +956,22 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ]
           },
           "image_model": {
@@ -940,7 +1049,7 @@
     },
     {
       "name": "deepx_upscale_media",
-      "description": "Upscale a Flow image (2K/4K) or video (1080p/4K). Omit media_id to upscale the latest media.",
+      "description": "Upscale a Flow image (2K/4K/8K) or video (1080p/4K). Omit media_id to upscale the latest media.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -958,7 +1067,7 @@
           },
           "quality": {
             "type": "string",
-            "description": "1080p, 2k or 4k."
+            "description": "1080p, 2k, 4k, or 8k (8k for images)."
           },
           "wait_seconds": {
             "type": "integer",
@@ -1251,21 +1360,30 @@
             "enum": [
               "Nano Banana 3",
               "Nano Banana 2.1",
-              "Nano Banana Pro",
-              "Nano Banana 2 Lite"
+              "Nano Banana 2 Lite",
+              "Nano Banana Pro"
             ],
             "description": "Default Nano Banana 3 (auto quota fallback -> 2.1 -> Pro -> 2 Lite)"
           },
           "aspect_ratio": {
             "type": "string",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
+              "3:2",
               "4:3",
-              "1:1",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
               "3:4",
-              "9:16"
+              "4:5",
+              "1:1"
             ],
-            "description": "Default 16:9"
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "count": {
             "type": "integer",
@@ -1300,6 +1418,23 @@
               "type": "object"
             },
             "maxItems": 500
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         }
       }
@@ -1692,21 +1827,30 @@
             "enum": [
               "Nano Banana 3",
               "Nano Banana 2.1",
-              "Nano Banana Pro",
-              "Nano Banana 2 Lite"
+              "Nano Banana 2 Lite",
+              "Nano Banana Pro"
             ],
             "description": "Optional; default keeps Flow's current model"
           },
           "aspect_ratio": {
             "type": "string",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
+              "3:2",
               "4:3",
-              "1:1",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
               "3:4",
-              "9:16"
+              "4:5",
+              "1:1"
             ],
-            "description": "Optional; default keeps the current aspect"
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "references": {
             "type": "array",
@@ -1802,7 +1946,8 @@
             "type": "string",
             "enum": [
               "2K",
-              "4K"
+              "4K",
+              "8K"
             ],
             "description": "Default 2K"
           },
@@ -1880,13 +2025,22 @@
           },
           "aspect_ratio": {
             "default": "16:9",
-            "description": "Target aspect ratio ('16:9' landscape, '9:16' vertical/shorts, '1:1' square).",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
             "type": "string"
           },
@@ -1950,7 +2104,24 @@
             "type": "string"
           },
           "aspect_ratio": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ],
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "duration": {
             "type": "integer"
@@ -2172,6 +2343,23 @@
           },
           "tag_filenames": {
             "type": "boolean"
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "additionalProperties": false
@@ -2209,13 +2397,22 @@
           },
           "aspect_ratio": {
             "default": "16:9",
-            "description": "Target aspect ratio ('16:9' landscape, '9:16' vertical/shorts, '1:1' square).",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
             "type": "string"
           },
@@ -2515,7 +2712,24 @@
             "type": "string"
           },
           "aspect_ratio": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ],
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "duration": {
             "type": "integer"
@@ -2828,7 +3042,24 @@
             "type": "string"
           },
           "aspect_ratio": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ],
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "duration": {
             "type": "integer"
@@ -2861,6 +3092,17 @@
           },
           "native_studio": {
             "type": "boolean"
+          },
+          "format_prompt": {
+            "type": "boolean",
+            "description": "Click Character Studio 'Format prompt' chip before generating."
+          },
+          "reference_assets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional reference asset names or media IDs."
           }
         },
         "additionalProperties": false
@@ -2977,7 +3219,24 @@
             "type": "string"
           },
           "aspect_ratio": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ],
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "duration": {
             "type": "integer"
@@ -3389,13 +3648,22 @@
         "properties": {
           "aspect_ratio": {
             "default": "16:9",
-            "description": "Aspect ratio: '16:9', '9:16', '1:1', etc.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
             "type": "string"
           },
@@ -3438,6 +3706,23 @@
           "max_credits": {
             "type": "number",
             "minimum": 0
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "required": [
@@ -3454,7 +3739,24 @@
         "additionalProperties": false,
         "properties": {
           "aspect_ratio": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ],
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "auto_download": {
             "type": "boolean"
@@ -3700,6 +4002,23 @@
           },
           "tag_filenames": {
             "type": "boolean"
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "type": "object"
@@ -3713,7 +4032,24 @@
         "additionalProperties": false,
         "properties": {
           "aspect_ratio": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ],
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "auto_breakdown": {
             "type": "boolean"
@@ -4343,6 +4679,17 @@
           },
           "native_studio": {
             "type": "boolean"
+          },
+          "format_prompt": {
+            "type": "boolean",
+            "description": "Click Character Studio 'Format prompt' chip before generating."
+          },
+          "reference_assets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional reference asset names or media IDs."
           }
         },
         "required": [
@@ -4362,13 +4709,23 @@
           "aspect_ratio": {
             "default": "16:9",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
-            "type": "string"
+            "type": "string",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "duration": {
             "type": "integer",
@@ -4515,6 +4872,32 @@
           "duration_ms": {
             "type": "integer",
             "description": "Highlight duration in ms (800-8000, default 3000)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "deepx_open_character_studio",
+      "description": "Open Google Flow's native Character Studio via official Dec 15 2026 entry points (Add media menu -> Create character, Characters filter -> New character, or /project/<id>/character).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "flow_open_character_studio",
+      "description": "Open Google Flow's native Character Studio from the current project canvas.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
           }
         },
         "additionalProperties": false

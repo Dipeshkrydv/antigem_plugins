@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "Master Autonomous Meta Suite Production Engine (v2.9.9): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+  "description": "Master Autonomous Meta Suite Production Engine (v3.0.0): Facebook Page management that posts through Meta Business Suite (business.facebook.com composer, native scheduling, Reels thumbnails, screen locked while working, asks timing / thumbnail / caption approval first, batch projects run to completion, proof screenshot after every post), 1-click publishing & scheduling of Page Reels, Videos, Photos, Stories with custom thumbnails/covers, scheduled-queue manager, viral SEO + Meta algorithm audit, live trend radar (Google/YouTube, Reddit, X), anti-ad organic shield, and built-in DeepX Google Flow media engine (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
   "entrypoint": "mcp_server/server.py",
   "host_permissions": [
     "*://*.business.facebook.com/*",
@@ -1269,8 +1269,24 @@
         "properties": {
           "aspect_ratio": {
             "default": "4:5",
-            "description": "4:5 / 3:4 portrait feed (4:5 maps to 3:4), 1:1 square, 9:16 story, 16:9 landscape.",
-            "type": "string"
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
+            "type": "string",
+            "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
+            ]
           },
           "generation_mode": {
             "description": "User's answer to 'Agent Mode or Standard mode (without Agent)?'. Omit until answered: the tool then returns ASK_GENERATION_MODE (after the Google login check).",
@@ -1477,13 +1493,22 @@
         "additionalProperties": false,
         "properties": {
           "aspect_ratio": {
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
             "type": "string"
           },
@@ -1654,6 +1679,23 @@
               "type": "string"
             },
             "description": "Character @handles to preserve and lock across Agent Mode and Standard Mode batches."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "type": "object"
@@ -1761,13 +1803,24 @@
         "additionalProperties": false,
         "properties": {
           "aspect_ratio": {
-            "description": "16:9, 9:16 or 1:1.",
+            "type": "string",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
               "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
               "1:1"
             ],
-            "type": "string"
+            "description": "Default aspect ratio (14 options for images; 16:9 or 9:16 for videos)."
           },
           "autopilot": {
             "description": "Set Confirm before generating: Never (default true).",
@@ -1792,6 +1845,23 @@
           "video_model": {
             "description": "Default agent video model.",
             "type": "string"
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Default image resolution in Agent Image defaults: 1k or 2k."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Default Nano Banana 3 Thinking level: Low, Medium, or High."
           }
         },
         "type": "object"
@@ -1836,13 +1906,22 @@
         "additionalProperties": false,
         "properties": {
           "aspect_ratio": {
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
             "type": "string"
           },
@@ -1944,7 +2023,7 @@
       "name": "deepx_flow_agent_batch_queue"
     },
     {
-      "description": "Upscale a Flow image (2K/4K) or video (1080p/4K). Omit media_id to upscale the latest media.",
+      "description": "Upscale a Flow image (2K/4K/8K) or video (1080p/4K). Omit media_id to upscale the latest media.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1953,7 +2032,7 @@
             "type": "string"
           },
           "quality": {
-            "description": "1080p, 2k or 4k.",
+            "description": "1080p, 2k, 4k, or 8k (8k for images).",
             "type": "string"
           },
           "type": {
@@ -2328,6 +2407,6 @@
   ],
   "skills": "skills",
   "tool_count": 54,
-  "version": "2.9.9",
+  "version": "3.0.0",
   "worker": "worker.js"
 }

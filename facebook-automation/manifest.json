@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "facebook-automation",
   "name": "Facebook Automation & SEO Studio",
-  "version": "1.8.9",
-  "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.8.9): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+  "version": "1.9.0",
+  "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.9.0): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -566,13 +566,22 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ]
           },
           "model": {
@@ -707,6 +716,23 @@
               "type": "string"
             },
             "description": "Character @handles to preserve and lock across Agent Mode and Standard Mode batches."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "additionalProperties": false
@@ -835,16 +861,44 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "16:9, 9:16 or 1:1.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
               "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
               "1:1"
-            ]
+            ],
+            "description": "Default aspect ratio (14 options for images; 16:9 or 9:16 for videos)."
           },
           "quality": {
             "type": "string",
             "description": "720p, 1080p, 2k or 4k."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Default image resolution in Agent Image defaults: 1k or 2k."
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Default Nano Banana 3 Thinking level: Low, Medium, or High."
           }
         },
         "additionalProperties": false
@@ -913,13 +967,22 @@
           },
           "aspect_ratio": {
             "type": "string",
-            "description": "Aspect ratio. Video supports 16:9 / 9:16.",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16.",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ]
           },
           "image_model": {
@@ -997,7 +1060,7 @@
     },
     {
       "name": "deepx_upscale_media",
-      "description": "Upscale a Flow image (2K/4K) or video (1080p/4K). Omit media_id to upscale the latest media.",
+      "description": "Upscale a Flow image (2K/4K/8K) or video (1080p/4K). Omit media_id to upscale the latest media.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1015,7 +1078,7 @@
           },
           "quality": {
             "type": "string",
-            "description": "1080p, 2k or 4k."
+            "description": "1080p, 2k, 4k, or 8k (8k for images)."
           },
           "wait_seconds": {
             "type": "integer",

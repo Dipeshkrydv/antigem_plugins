@@ -1,13 +1,14 @@
 import { RPC, HELPER_VERSION } from './constants.js';
-export const IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-export const LIVE_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-export const IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+export const IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+export const LIVE_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+export const IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+export const ALL_IMAGE_ASPECTS = ['8:1', '4:1', '21:9', '16:9', '3:2', '4:3', '5:4', '1:8', '1:4', '9:16', '2:3', '3:4', '4:5', '1:1'];
 export const VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
 export const LIVE_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
 const IMAGE_KEYS = {
   'Nano Banana 3': 'BELUGA_THINKING_MED',
   'Nano Banana 2.1': 'BELUGA',
-  'Nano Banana Pro': 'GEM_PIX_2',
+  'Nano Banana Pro': 'BELUGA',
   'Nano Banana 2 Lite': 'HARBOR_SEAL'
 };
 const IMAGE_ASPECTS = { '1:1':1, '9:16':2, '16:9':3, '3:4':4, '4:3':5 };
@@ -132,17 +133,26 @@ export class FlowClient {
     if(!this.heartbeat)this.heartbeat=setInterval(()=>{for(const tabId of this.active.keys())this.chrome.antigem.automation({tabId,busy:true}).catch(console.error);},15000);
   }
   async end(tabId) { const count = Math.max(0, (this.active.get(tabId) || 0) - 1); if (count) { this.active.set(tabId,count); return; } this.active.delete(tabId); if(!this.active.size){clearInterval(this.heartbeat);this.heartbeat=null;} await this.js(tabId, '(s.blurAll(),s.freezeZoom(false))').catch(() => {}); await this.chrome.antigem.automation({ tabId,busy:false }).catch(() => {}); }
-  async tapOrClick(tabId, target, domFallbackJs = null, capAfterSeq = null) {
-    const hasFrac = Number.isFinite(target?.fx) && Number.isFinite(target?.fy);
-    const hasPx = Number.isFinite(target?.x) && Number.isFinite(target?.y);
+  async tapOrClick(tabId, target, domFallbackJs = null, capAfterSeq = null, opts = {}) {
+    const expectSubmit = !!(opts.expectSubmit || capAfterSeq != null);
     let lastErr = null, shotDims = null;
-    const armTap = () => this.js(tabId, 's.tapArm().seq').catch(() => null);
-    const checkTap = async (seq) => {
-      if (seq == null && capAfterSeq == null) return { hit: true };
+    const armTap = () => this.js(tabId, 's.tapArm()').catch(() => null);
+    const checkTap = async (arm) => {
+      if (arm == null && capAfterSeq == null) return { hit: true };
+      const seq = arm?.seq ?? 0;
+      const submitSeq = arm?.submitSeq ?? 0;
       for (const waitMs of [40, 80, 140, 220]) {
         await sleep(waitMs);
-        const r = await this.js(tabId, `({tap:s.tapSeen(${seq ?? 0}), sent:${capAfterSeq != null ? `s.capSent(${capAfterSeq})` : 'null'}})`).catch(() => null);
-        if (r?.tap?.hit || r?.sent?.found) return { hit: true };
+        const r = await this.js(tabId, `({tap:s.tapSeen(${seq}, ${submitSeq}), sent:${capAfterSeq != null ? `s.capSent(${capAfterSeq})` : 'null'}})`).catch(() => null);
+        if (r?.sent?.found) return { hit: true, sent: true };
+        if (expectSubmit) {
+          // On Android WebView, a missed native touch still triggers window touchstart/pointerdown.
+          // Only accept native tap as hitting Submit when the event actually landed on submitButton()!
+          if (r?.tap?.hitSubmit) return { hit: true, hitSubmit: true };
+          if (r?.tap?.hit && !r?.tap?.hitSubmit) return { hit: false, missedTarget: r.tap.last || true };
+        } else if (r?.tap?.hit) {
+          return { hit: true };
+        }
       }
       return { hit: false };
     };
@@ -170,12 +180,20 @@ export class FlowClient {
       await this.chrome.tabs.update?.(tabId, { active: true }).catch(() => {});
       const dataUrl = await this.chrome.tabs.captureVisibleTab(null, { format: 'jpeg', quality: 15 }).catch(() => null);
       if (dataUrl) shotDims = imgSizeFromDataUrl(dataUrl);
+      // Re-measure target after tab activation/capture in case Android WebView viewport shifted.
+      if (opts.refreshJs) {
+        const fresh = await this.js(tabId, opts.refreshJs).catch(() => null);
+        if (fresh?.canTap && !fresh.disabled && Number.isFinite(fresh.fx) && Number.isFinite(fresh.fy)) target = fresh;
+      }
     }
+    const hasFrac = Number.isFinite(target?.fx) && Number.isFinite(target?.fy);
+    const hasPx = Number.isFinite(target?.x) && Number.isFinite(target?.y);
     if (hasFrac && this.chrome.antigem?.automation) {
       try {
-        const seq = await armTap();
+        const arm = await armTap();
         await this.chrome.antigem.automation({ tabId, tap: { fx: target.fx, fy: target.fy } });
-        if ((await checkTap(seq)).hit) return { method: 'antigem_frac' };
+        const chk = await checkTap(arm);
+        if (chk.hit) return { method: 'antigem_frac' };
       } catch (e) { lastErr = e; }
     }
     if ((hasPx || hasFrac) && await this.attachDebugger(tabId, 2000)) {
@@ -192,26 +210,26 @@ export class FlowClient {
           const zoom = await this.chrome.tabs.getZoom?.(tabId).catch(() => 1) || 1;
           if (Math.abs(zoom - 1) > 0.01) { clickX = Math.round(target.x * zoom); clickY = Math.round(target.y * zoom); }
         }
-        const seq = await armTap();
+        const arm = await armTap();
         for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
           await this.chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
             type, x: clickX, y: clickY, button: 'left', clickCount: 1,
             buttons: type === 'mousePressed' ? 1 : 0
           });
         }
-        if ((await checkTap(seq)).hit) return { method: 'cdp_mouse' };
+        if ((await checkTap(arm)).hit) return { method: 'cdp_mouse' };
       } catch (e) { lastErr = e; } finally { await this.detachDebugger(tabId); }
-    }
-    if (hasPx && this.chrome.antigem?.automation) {
-      try {
-        const seq = await armTap();
-        await this.chrome.antigem.automation({ tabId, tap: { x: target.x, y: target.y, ...(hasFrac ? { fx: target.fx, fy: target.fy } : {}) } });
-        if ((await checkTap(seq)).hit) return { method: 'antigem_px' };
-      } catch (e) { lastErr = e; }
     }
     if (domFallbackJs) {
       const res = await this.js(tabId, domFallbackJs).catch(() => null);
       if (res?.ok !== false) return { method: 'dom_click', res };
+    }
+    if (hasPx && this.chrome.antigem?.automation) {
+      try {
+        const arm = await armTap();
+        await this.chrome.antigem.automation({ tabId, tap: { x: target.x, y: target.y, ...(hasFrac ? { fx: target.fx, fy: target.fy } : {}) } });
+        if ((await checkTap(arm)).hit) return { method: 'antigem_px' };
+      } catch (e) { lastErr = e; }
     }
     throw lastErr || new Error('Flow tap could not be dispatched');
   }
@@ -228,7 +246,7 @@ export class FlowClient {
   }
   async settings(tabId, req) {
     const subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : req.references?.length ? 'ingredients' : 'frames') : 'image';
-    const key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.duration, req.count, subMode]);
+    const key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.thinking_level || null, req.duration, req.count, subMode]);
     const cached = await this.js(tabId, `s.cachedSettings(${quoted(key)})`);
     if (cached?.matches) return cached.cost;
     await this.js(tabId, 's.invalidateSettings()');
@@ -261,8 +279,9 @@ export class FlowClient {
       if (req.video) await radio(subMode === 'ingredients' ? 'Ingredients' : 'Frames', true);
       await this.wait(async () => !!(await this.js(tabId, 's.modelButton()?.found')), 1200, 25).catch(() => {});
       const curModel = (await this.js(tabId, 's.modelButton()'))?.label || '';
-      const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni Flash 1.2', 'Omni 1.2 Flash', 'Omni Flash']
+      const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni 1.2 Flash', 'Omni Flash 1.2', 'Omni Flash']
         : req.model === 'Omni 1.1 Flash' ? ['Omni 1.1 Flash', 'Omni Flash']
+        : req.model === 'Nano Banana Pro' ? ['Nano Banana Pro', 'Nano Banana 2.1']
         : [req.model];
       if (!candidateModels.some(m => matches(curModel, m))) {
         if (!(await this.js(tabId, 's.clickModelButton()'))?.ok) throw new Error('Model selector unavailable');
@@ -311,8 +330,14 @@ export class FlowClient {
       if (req.video) {
         if (req.resolution) await radio(req.resolution, true);
         if (req.duration != null) await this.js(tabId, `s.setDuration(${Number(req.duration)})`);
-      } else if (req.resolution) {
-        await radio(req.resolution, true);
+      } else {
+        if (req.image_resolution || (req.resolution && /^(1k|2k)$/i.test(String(req.resolution)))) {
+          const imgRes = String(req.image_resolution || req.resolution).toLowerCase();
+          await this.js(tabId, `s.setImageResolution(${quoted(imgRes)})`).catch(() => {});
+        }
+        if (req.thinking_level) {
+          await this.js(tabId, `s.setThinkingLevel(${quoted(req.thinking_level)})`).catch(() => {});
+        }
       }
       await radio('x' + req.count, req.count === 1);
       cost = (await this.js(tabId, 's.cost()'))?.cost ?? null;
@@ -449,8 +474,13 @@ export class FlowClient {
   }
 
   expectation(req, refs, start, end) {
-    const exp = { count:req.count, dryRun:req.dry_run };
-    if (!req.video) return { ...exp,rpcs:[RPC.GENERATE_IMAGES], modelKey:IMAGE_KEYS[req.model],aspect:IMAGE_ASPECTS[req.aspect],refs };
+    const exp = {
+      count: req.count,
+      dryRun: req.dry_run,
+      isVideo: !!req.video,
+      promptHead: String(req.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 48)
+    };
+    if (!req.video) return { ...exp, rpcs:[RPC.GENERATE_IMAGES], modelKey:IMAGE_KEYS[req.model], aspect:IMAGE_ASPECTS[req.aspect] ?? null, refs };
     const kind = start && end ? 'VIDEO_START_END' : start ? 'VIDEO_START' : refs.length ? 'VIDEO_REFERENCES' : 'VIDEO_TEXT';
     const must = start && end ? ['first_last|_fl$|interpolation'] : start ? ['i2v'] : refs.length ? ['r2v'] : ['t2v'];
     const mustNot = start && !end ? ['first_last|_fl$|interpolation'] : [];
@@ -458,10 +488,14 @@ export class FlowClient {
     else if (req.model.includes('Omni')) { must.push('^(abra|omni)_', '_' + req.duration + 's'); if (req.resolution === '360p') must.push('_360p$'); else mustNot.push('_360p'); }
     else if (req.model.includes('Lite')) must.push('^veo_3_1_.*lite');
     else { must.push(req.model.includes('Fast') ? '^veo_3_1_.*fast' : '^veo_3_1_'); if (!req.model.includes('Fast')) mustNot.push('lite|fast'); if (req.aspect === '9:16') must.push('portrait'); else mustNot.push('portrait'); }
-    return { ...exp,rpcs:[RPC[kind]],aspect:req.aspect === '9:16' ? 1 : 2,keyMust:must,keyMustNot:mustNot,refs:refs.length ? refs : undefined,start,end };
+    return { ...exp, rpcs:[RPC[kind]], aspect:req.aspect === '9:16' ? 1 : 2, keyMust:must, keyMustNot:mustNot, refs:refs.length ? refs : undefined, start, end };
   }
-  async send(tabId, expectation, trigger, prepared) {
+  async send(tabId, expectation, trigger, prepared, reqPrompt = null) {
     const armed = prepared || await this.js(tabId, `(s.expect(${quoted(JSON.stringify(expectation))}),s.capMark())`);
+    const beforeTiles = await this.js(tabId, 's.tileStats()').catch(() => ({ total: 0, generating: 0 }));
+    const knownBefore = (!expectation.dryRun && this.currentProjectId)
+      ? (await this.contents(tabId, this.currentProjectId, true).catch(() => [])).map(m => m.mediaId)
+      : null;
     try {
       if (trigger) {
         await trigger();
@@ -478,24 +512,60 @@ export class FlowClient {
           }, 10000, 30).catch(() => { throw new Error('Flow Send button is not ready'); });
           if (target?.insufficientCredits) throw new Error('Insufficient Google Flow credits for this generation (switch to a lower-credit/0-credit model or top up credits)');
         }
-        await this.tapOrClick(tabId, target, 's.clickSubmit()', armed.n).catch(() => {});
+        await this.tapOrClick(tabId, target, 's.clickSubmit()', armed.n, { expectSubmit: true, refreshJs: 's.submitInfo()' }).catch(() => {});
       }
       const sentAt = Date.now();
-      let domRetried = false, enterRetried = false;
+      let domRetried = false, enterRetried = false, hardRetried = false;
       const outcome = await this.wait(async () => {
         const r = await this.js(tabId, `s.capSent(${armed.n})`);
         if (r?.found) return r;
-        if (!trigger && !domRetried && Date.now() - sentAt >= 1800) {
+        const elapsed = Date.now() - sentAt;
+        if (!trigger && !domRetried && elapsed >= 1200) {
           domRetried = true;
-          const retryTarget = await this.js(tabId, 's.submitInfo()').catch(() => null);
-          if (retryTarget?.canTap && !retryTarget.disabled) await this.tapOrClick(tabId, retryTarget, 's.clickSubmit()', armed.n).catch(() => null);
-          else await this.js(tabId, 's.clickSubmit()').catch(() => null);
-        } else if (!trigger && !enterRetried && Date.now() - sentAt >= 4000) {
+          // If a missed phone tap accidentally toggled Agent Mode or cleared prompt, self-heal immediately and fire DOM clickSubmit().
+          const st = await this.js(tabId, '({agent:s.agentState(),val:s.promptValue().value})').catch(() => null);
+          if (st?.agent?.on) await this.ensureStandardMode(tabId).catch(() => {});
+          if (reqPrompt && !(st?.val || '').trim()) await this.js(tabId, `s.fastInsertPrompt(${quoted(reqPrompt)})`).catch(() => {});
+          await this.js(tabId, 's.clickSubmit()').catch(() => null);
+        } else if (!trigger && !enterRetried && elapsed >= 2800) {
           enterRetried = true;
           await this.js(tabId, 's.pressEnter()').catch(() => null);
+          await sleep(180);
+          const r2 = await this.js(tabId, `s.capSent(${armed.n})`).catch(() => null);
+          if (r2?.found) return r2;
+          await this.js(tabId, 's.clickSubmit()').catch(() => null);
+        } else if (!trigger && !hardRetried && elapsed >= 5200) {
+          hardRetried = true;
+          // Check if Flow visibly started generating a tile despite an unknown transport/RPC.
+          const ts = await this.js(tabId, 's.tileStats()').catch(() => null);
+          if (!expectation.dryRun && ts && (ts.generating > beforeTiles.generating || ts.total > beforeTiles.total)) {
+            return { found: true, recoveredByTile: true, knownBefore: knownBefore || [], sent: {} };
+          }
+          const retryTarget = await this.js(tabId, 's.submitInfo()').catch(() => null);
+          if (retryTarget?.canTap && !retryTarget.disabled) {
+            await this.tapOrClick(tabId, retryTarget, 's.clickSubmit()', armed.n, { expectSubmit: true, refreshJs: 's.submitInfo()' }).catch(() => null);
+          } else {
+            await this.js(tabId, 's.clickSubmit()').catch(() => null);
+          }
+        } else if (!expectation.dryRun && elapsed >= 9000 && Math.floor(elapsed / 2500) !== Math.floor((elapsed - 100) / 2500)) {
+          const ts = await this.js(tabId, 's.tileStats()').catch(() => null);
+          if (ts && (ts.generating > beforeTiles.generating || ts.total > beforeTiles.total)) {
+            return { found: true, recoveredByTile: true, knownBefore: knownBefore || [], sent: {} };
+          }
         }
         return false;
-      }, 28000, 25).catch(() => { throw new Error('Flow did not issue a generation request'); });
+      }, 22000, 35).catch(async () => {
+        // Final check: did Flow actually create a new library item or generating tile?
+        if (!expectation.dryRun && this.currentProjectId && knownBefore) {
+          const afterItems = await this.contents(tabId, this.currentProjectId, false).catch(() => []);
+          const freshIds = afterItems.filter(m => !knownBefore.includes(m.mediaId)).map(m => m.mediaId);
+          if (freshIds.length) return { found: true, recoveredByTile: true, knownBefore, freshIds, sent: {} };
+        }
+        const diag = await this.js(tabId, `({submit:s.submitInfo(),promptLen:s.promptValue().value.length,agent:s.agentState().on,rpcs:s.recentRpcs(${sentAt - 2000}),tap:s.tapSeen(0).last,vp:s.viewportProfile()})`).catch(() => null);
+        const rpcSummary = diag?.rpcs?.length ? ` [rpcs=${diag.rpcs.map(r => r.rpcids.join(',')).join('|')}]` : '';
+        const submitSummary = diag ? ` [submit=${diag.submit?.found ? (diag.submit.disabled ? 'disabled' : 'ready') : 'missing'}, promptLen=${diag.promptLen}, agent=${!!diag.agent}, vp=${diag.vp?.kind || '?'}]` : '';
+        throw new Error(`Flow did not issue a generation request${submitSummary}${rpcSummary}`);
+      });
       if (outcome.blocked && outcome.problems?.[0] !== 'dry-run') { await this.js(tabId,'s.invalidateSettings()'); throw new Error('Request blocked before sending: ' + outcome.problems.join('; ')); }
       if (outcome.problems?.[0] === 'dry-run') { await sleep(350); return { ...outcome,dryRun:true,sent:{ ...outcome.sent,guard_ok:outcome.problems.length === 1,guard_problems:outcome.problems.slice(1) } }; }
       this.pending++; return outcome;
@@ -527,7 +597,7 @@ export class FlowClient {
       // Warm batches use synchronous page prep + worker polling to validate cached settings and locate Send.
       if(!req.new_project&&!req.references.length&&!req.start_frame&&!req.end_frame){
         const expectation=this.expectation(req,[],null,null);
-        const fastReq={project_id:req.project_id,video:req.video,model:req.model,aspect:req.aspect,resolution:req.resolution,duration:req.duration,count:req.count,budget:req.budget,dry_run:req.dry_run,prompt:req.prompt};
+        const fastReq={project_id:req.project_id,video:req.video,model:req.model,aspect:req.aspect,resolution:req.resolution,thinking_level:req.thinking_level||null,duration:req.duration,count:req.count,budget:req.budget,dry_run:req.dry_run,prompt:req.prompt};
         const prep=await this.js(tabId,`s.fastPrep(${quoted(JSON.stringify(fastReq))})`).catch(()=>null);
         if(prep?.error)throw new Error(prep.error);
         if(prep?.ok){
@@ -536,7 +606,7 @@ export class FlowClient {
           if(target){
             const armed=await this.js(tabId,`(s.expect(${quoted(JSON.stringify(expectation))}),s.capMark())`);
             const fast={...armed,target,projectId:prep.projectId,cost:prep.cost};
-            job.abort.signal.throwIfAborted();this.currentProjectId=fast.projectId;job.fast_path=true;job.project_id=fast.projectId;job.credits_used=req.dry_run?0:fast.cost;if(req.budget&&fast.cost!=null&&!req.dry_run){req.budget.used+=fast.cost;job.reserved=fast.cost;}job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,expectation,null,fast);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
+            job.abort.signal.throwIfAborted();this.currentProjectId=fast.projectId;job.fast_path=true;job.project_id=fast.projectId;job.credits_used=req.dry_run?0:fast.cost;if(req.budget&&fast.cost!=null&&!req.dry_run){req.budget.used+=fast.cost;job.reserved=fast.cost;}job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,expectation,null,fast,req.prompt);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
           }
         }
       }
@@ -574,13 +644,30 @@ export class FlowClient {
       const nonMentionTail = normExpected.replace(/@[A-Za-z0-9_.-]+/g,' ').replace(/\s+/g,' ').trim();
       const hasPrompt = curPromptVal === normExpected || (nonMentionTail.length >= 6 && curPromptVal.includes(nonMentionTail.slice(0, 24))) || curPromptVal.length > 0;
       if(!hasPrompt)if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Prompt was lost while attaching references');
-      job.abort.signal.throwIfAborted();job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,this.expectation(req,refs,start,end));if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
+      job.abort.signal.throwIfAborted();job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,this.expectation(req,refs,start,end),null,null,req.prompt);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
     } catch(error) { if(job.reserved&&(!job.send_attempted||/Request blocked before sending/.test(error.message))){req.budget.used-=job.reserved;job.credits_used=0;}else if(!job.send_attempted)job.credits_used=0;await this.end(tabId);throw error; }
   }
   async collect(job, sub) {
     const tabId=job.tabId;
     try {
       if(sub.dryRun){job.request_sent=sub.sent;job.status='done';job.stage='dry run: blocked before sending';return;}
+      if(sub.recoveredByTile){
+        job.stage=job.request.video?'waiting for video tile':'waiting for generated image';
+        const known=new Set(sub.knownBefore||[]);
+        const wantType=job.request.video?'video':'image';
+        try{
+          const fresh=await this.wait(async()=>{
+            const items=await this.contents(tabId,job.project_id,false);
+            const mine=items.filter(m=>!known.has(m.mediaId)&&!m.trashed&&(!m.type||m.type===wantType));
+            const settled=mine.filter(m=>!m.pending);
+            return settled.length>=Math.max(1,job.request.count||1)?settled:(mine.length&&settled.length===mine.length?settled:false);
+          },job.request.video?300000:180000,1200,job.abort.signal);
+          job.media_ids=fresh.map(m=>m.mediaId);
+          job.files=await this.files(tabId,fresh.map(m=>({id:m.mediaId,type:wantType})));
+          this.history.push(...job.files);this.history=this.history.slice(-200);job.status='done';job.stage='done';
+          return;
+        }finally{this.pending=Math.max(0,this.pending-1);}
+      }
       job.stage=job.request.video?'submitting video':'generating image';let reply;
       try{reply=await this.wait(async()=>{const r=await this.js(tabId,`s.capResult(${sub.seq})`);if(r.lost)throw new Error('Flow page reloaded before its reply; check flow_list_media before retrying');return r.done&&r;},job.request.video?60000:240000,500,job.abort.signal);}finally{this.pending=Math.max(0,this.pending-1);}
       if(reply.error)throw new Error(reply.error);

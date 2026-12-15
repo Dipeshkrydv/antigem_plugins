@@ -31,22 +31,23 @@ const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
-const HELPER_VERSION = 35;
+const HELPER_VERSION = 36;
 
 return { RPC, HELPER_VERSION };
 })();
 __m['flow-client'] = (function () {
 'use strict';
 const { RPC, HELPER_VERSION } = __m['constants'];
-const IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-const LIVE_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-const IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
+const IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+const LIVE_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+const IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+const ALL_IMAGE_ASPECTS = ['8:1', '4:1', '21:9', '16:9', '3:2', '4:3', '5:4', '1:8', '1:4', '9:16', '2:3', '3:4', '4:5', '1:1'];
 const VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
 const LIVE_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
 const IMAGE_KEYS = {
   'Nano Banana 3': 'BELUGA_THINKING_MED',
   'Nano Banana 2.1': 'BELUGA',
-  'Nano Banana Pro': 'GEM_PIX_2',
+  'Nano Banana Pro': 'BELUGA',
   'Nano Banana 2 Lite': 'HARBOR_SEAL'
 };
 const IMAGE_ASPECTS = { '1:1':1, '9:16':2, '16:9':3, '3:4':4, '4:3':5 };
@@ -171,17 +172,26 @@ class FlowClient {
     if(!this.heartbeat)this.heartbeat=setInterval(()=>{for(const tabId of this.active.keys())this.chrome.antigem.automation({tabId,busy:true}).catch(console.error);},15000);
   }
   async end(tabId) { const count = Math.max(0, (this.active.get(tabId) || 0) - 1); if (count) { this.active.set(tabId,count); return; } this.active.delete(tabId); if(!this.active.size){clearInterval(this.heartbeat);this.heartbeat=null;} await this.js(tabId, '(s.blurAll(),s.freezeZoom(false))').catch(() => {}); await this.chrome.antigem.automation({ tabId,busy:false }).catch(() => {}); }
-  async tapOrClick(tabId, target, domFallbackJs = null, capAfterSeq = null) {
-    const hasFrac = Number.isFinite(target?.fx) && Number.isFinite(target?.fy);
-    const hasPx = Number.isFinite(target?.x) && Number.isFinite(target?.y);
+  async tapOrClick(tabId, target, domFallbackJs = null, capAfterSeq = null, opts = {}) {
+    const expectSubmit = !!(opts.expectSubmit || capAfterSeq != null);
     let lastErr = null, shotDims = null;
-    const armTap = () => this.js(tabId, 's.tapArm().seq').catch(() => null);
-    const checkTap = async (seq) => {
-      if (seq == null && capAfterSeq == null) return { hit: true };
+    const armTap = () => this.js(tabId, 's.tapArm()').catch(() => null);
+    const checkTap = async (arm) => {
+      if (arm == null && capAfterSeq == null) return { hit: true };
+      const seq = arm?.seq ?? 0;
+      const submitSeq = arm?.submitSeq ?? 0;
       for (const waitMs of [40, 80, 140, 220]) {
         await sleep(waitMs);
-        const r = await this.js(tabId, `({tap:s.tapSeen(${seq ?? 0}), sent:${capAfterSeq != null ? `s.capSent(${capAfterSeq})` : 'null'}})`).catch(() => null);
-        if (r?.tap?.hit || r?.sent?.found) return { hit: true };
+        const r = await this.js(tabId, `({tap:s.tapSeen(${seq}, ${submitSeq}), sent:${capAfterSeq != null ? `s.capSent(${capAfterSeq})` : 'null'}})`).catch(() => null);
+        if (r?.sent?.found) return { hit: true, sent: true };
+        if (expectSubmit) {
+          // On Android WebView, a missed native touch still triggers window touchstart/pointerdown.
+          // Only accept native tap as hitting Submit when the event actually landed on submitButton()!
+          if (r?.tap?.hitSubmit) return { hit: true, hitSubmit: true };
+          if (r?.tap?.hit && !r?.tap?.hitSubmit) return { hit: false, missedTarget: r.tap.last || true };
+        } else if (r?.tap?.hit) {
+          return { hit: true };
+        }
       }
       return { hit: false };
     };
@@ -209,12 +219,20 @@ class FlowClient {
       await this.chrome.tabs.update?.(tabId, { active: true }).catch(() => {});
       const dataUrl = await this.chrome.tabs.captureVisibleTab(null, { format: 'jpeg', quality: 15 }).catch(() => null);
       if (dataUrl) shotDims = imgSizeFromDataUrl(dataUrl);
+      // Re-measure target after tab activation/capture in case Android WebView viewport shifted.
+      if (opts.refreshJs) {
+        const fresh = await this.js(tabId, opts.refreshJs).catch(() => null);
+        if (fresh?.canTap && !fresh.disabled && Number.isFinite(fresh.fx) && Number.isFinite(fresh.fy)) target = fresh;
+      }
     }
+    const hasFrac = Number.isFinite(target?.fx) && Number.isFinite(target?.fy);
+    const hasPx = Number.isFinite(target?.x) && Number.isFinite(target?.y);
     if (hasFrac && this.chrome.antigem?.automation) {
       try {
-        const seq = await armTap();
+        const arm = await armTap();
         await this.chrome.antigem.automation({ tabId, tap: { fx: target.fx, fy: target.fy } });
-        if ((await checkTap(seq)).hit) return { method: 'antigem_frac' };
+        const chk = await checkTap(arm);
+        if (chk.hit) return { method: 'antigem_frac' };
       } catch (e) { lastErr = e; }
     }
     if ((hasPx || hasFrac) && await this.attachDebugger(tabId, 2000)) {
@@ -231,26 +249,26 @@ class FlowClient {
           const zoom = await this.chrome.tabs.getZoom?.(tabId).catch(() => 1) || 1;
           if (Math.abs(zoom - 1) > 0.01) { clickX = Math.round(target.x * zoom); clickY = Math.round(target.y * zoom); }
         }
-        const seq = await armTap();
+        const arm = await armTap();
         for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
           await this.chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
             type, x: clickX, y: clickY, button: 'left', clickCount: 1,
             buttons: type === 'mousePressed' ? 1 : 0
           });
         }
-        if ((await checkTap(seq)).hit) return { method: 'cdp_mouse' };
+        if ((await checkTap(arm)).hit) return { method: 'cdp_mouse' };
       } catch (e) { lastErr = e; } finally { await this.detachDebugger(tabId); }
-    }
-    if (hasPx && this.chrome.antigem?.automation) {
-      try {
-        const seq = await armTap();
-        await this.chrome.antigem.automation({ tabId, tap: { x: target.x, y: target.y, ...(hasFrac ? { fx: target.fx, fy: target.fy } : {}) } });
-        if ((await checkTap(seq)).hit) return { method: 'antigem_px' };
-      } catch (e) { lastErr = e; }
     }
     if (domFallbackJs) {
       const res = await this.js(tabId, domFallbackJs).catch(() => null);
       if (res?.ok !== false) return { method: 'dom_click', res };
+    }
+    if (hasPx && this.chrome.antigem?.automation) {
+      try {
+        const arm = await armTap();
+        await this.chrome.antigem.automation({ tabId, tap: { x: target.x, y: target.y, ...(hasFrac ? { fx: target.fx, fy: target.fy } : {}) } });
+        if ((await checkTap(arm)).hit) return { method: 'antigem_px' };
+      } catch (e) { lastErr = e; }
     }
     throw lastErr || new Error('Flow tap could not be dispatched');
   }
@@ -267,7 +285,7 @@ class FlowClient {
   }
   async settings(tabId, req) {
     const subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : req.references?.length ? 'ingredients' : 'frames') : 'image';
-    const key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.duration, req.count, subMode]);
+    const key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.thinking_level || null, req.duration, req.count, subMode]);
     const cached = await this.js(tabId, `s.cachedSettings(${quoted(key)})`);
     if (cached?.matches) return cached.cost;
     await this.js(tabId, 's.invalidateSettings()');
@@ -300,8 +318,9 @@ class FlowClient {
       if (req.video) await radio(subMode === 'ingredients' ? 'Ingredients' : 'Frames', true);
       await this.wait(async () => !!(await this.js(tabId, 's.modelButton()?.found')), 1200, 25).catch(() => {});
       const curModel = (await this.js(tabId, 's.modelButton()'))?.label || '';
-      const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni Flash 1.2', 'Omni 1.2 Flash', 'Omni Flash']
+      const candidateModels = req.model === 'Omni Flash 1.2' ? ['Omni 1.2 Flash', 'Omni Flash 1.2', 'Omni Flash']
         : req.model === 'Omni 1.1 Flash' ? ['Omni 1.1 Flash', 'Omni Flash']
+        : req.model === 'Nano Banana Pro' ? ['Nano Banana Pro', 'Nano Banana 2.1']
         : [req.model];
       if (!candidateModels.some(m => matches(curModel, m))) {
         if (!(await this.js(tabId, 's.clickModelButton()'))?.ok) throw new Error('Model selector unavailable');
@@ -350,8 +369,14 @@ class FlowClient {
       if (req.video) {
         if (req.resolution) await radio(req.resolution, true);
         if (req.duration != null) await this.js(tabId, `s.setDuration(${Number(req.duration)})`);
-      } else if (req.resolution) {
-        await radio(req.resolution, true);
+      } else {
+        if (req.image_resolution || (req.resolution && /^(1k|2k)$/i.test(String(req.resolution)))) {
+          const imgRes = String(req.image_resolution || req.resolution).toLowerCase();
+          await this.js(tabId, `s.setImageResolution(${quoted(imgRes)})`).catch(() => {});
+        }
+        if (req.thinking_level) {
+          await this.js(tabId, `s.setThinkingLevel(${quoted(req.thinking_level)})`).catch(() => {});
+        }
       }
       await radio('x' + req.count, req.count === 1);
       cost = (await this.js(tabId, 's.cost()'))?.cost ?? null;
@@ -488,8 +513,13 @@ class FlowClient {
   }
 
   expectation(req, refs, start, end) {
-    const exp = { count:req.count, dryRun:req.dry_run };
-    if (!req.video) return { ...exp,rpcs:[RPC.GENERATE_IMAGES], modelKey:IMAGE_KEYS[req.model],aspect:IMAGE_ASPECTS[req.aspect],refs };
+    const exp = {
+      count: req.count,
+      dryRun: req.dry_run,
+      isVideo: !!req.video,
+      promptHead: String(req.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 48)
+    };
+    if (!req.video) return { ...exp, rpcs:[RPC.GENERATE_IMAGES], modelKey:IMAGE_KEYS[req.model], aspect:IMAGE_ASPECTS[req.aspect] ?? null, refs };
     const kind = start && end ? 'VIDEO_START_END' : start ? 'VIDEO_START' : refs.length ? 'VIDEO_REFERENCES' : 'VIDEO_TEXT';
     const must = start && end ? ['first_last|_fl$|interpolation'] : start ? ['i2v'] : refs.length ? ['r2v'] : ['t2v'];
     const mustNot = start && !end ? ['first_last|_fl$|interpolation'] : [];
@@ -497,10 +527,14 @@ class FlowClient {
     else if (req.model.includes('Omni')) { must.push('^(abra|omni)_', '_' + req.duration + 's'); if (req.resolution === '360p') must.push('_360p$'); else mustNot.push('_360p'); }
     else if (req.model.includes('Lite')) must.push('^veo_3_1_.*lite');
     else { must.push(req.model.includes('Fast') ? '^veo_3_1_.*fast' : '^veo_3_1_'); if (!req.model.includes('Fast')) mustNot.push('lite|fast'); if (req.aspect === '9:16') must.push('portrait'); else mustNot.push('portrait'); }
-    return { ...exp,rpcs:[RPC[kind]],aspect:req.aspect === '9:16' ? 1 : 2,keyMust:must,keyMustNot:mustNot,refs:refs.length ? refs : undefined,start,end };
+    return { ...exp, rpcs:[RPC[kind]], aspect:req.aspect === '9:16' ? 1 : 2, keyMust:must, keyMustNot:mustNot, refs:refs.length ? refs : undefined, start, end };
   }
-  async send(tabId, expectation, trigger, prepared) {
+  async send(tabId, expectation, trigger, prepared, reqPrompt = null) {
     const armed = prepared || await this.js(tabId, `(s.expect(${quoted(JSON.stringify(expectation))}),s.capMark())`);
+    const beforeTiles = await this.js(tabId, 's.tileStats()').catch(() => ({ total: 0, generating: 0 }));
+    const knownBefore = (!expectation.dryRun && this.currentProjectId)
+      ? (await this.contents(tabId, this.currentProjectId, true).catch(() => [])).map(m => m.mediaId)
+      : null;
     try {
       if (trigger) {
         await trigger();
@@ -517,24 +551,60 @@ class FlowClient {
           }, 10000, 30).catch(() => { throw new Error('Flow Send button is not ready'); });
           if (target?.insufficientCredits) throw new Error('Insufficient Google Flow credits for this generation (switch to a lower-credit/0-credit model or top up credits)');
         }
-        await this.tapOrClick(tabId, target, 's.clickSubmit()', armed.n).catch(() => {});
+        await this.tapOrClick(tabId, target, 's.clickSubmit()', armed.n, { expectSubmit: true, refreshJs: 's.submitInfo()' }).catch(() => {});
       }
       const sentAt = Date.now();
-      let domRetried = false, enterRetried = false;
+      let domRetried = false, enterRetried = false, hardRetried = false;
       const outcome = await this.wait(async () => {
         const r = await this.js(tabId, `s.capSent(${armed.n})`);
         if (r?.found) return r;
-        if (!trigger && !domRetried && Date.now() - sentAt >= 1800) {
+        const elapsed = Date.now() - sentAt;
+        if (!trigger && !domRetried && elapsed >= 1200) {
           domRetried = true;
-          const retryTarget = await this.js(tabId, 's.submitInfo()').catch(() => null);
-          if (retryTarget?.canTap && !retryTarget.disabled) await this.tapOrClick(tabId, retryTarget, 's.clickSubmit()', armed.n).catch(() => null);
-          else await this.js(tabId, 's.clickSubmit()').catch(() => null);
-        } else if (!trigger && !enterRetried && Date.now() - sentAt >= 4000) {
+          // If a missed phone tap accidentally toggled Agent Mode or cleared prompt, self-heal immediately and fire DOM clickSubmit().
+          const st = await this.js(tabId, '({agent:s.agentState(),val:s.promptValue().value})').catch(() => null);
+          if (st?.agent?.on) await this.ensureStandardMode(tabId).catch(() => {});
+          if (reqPrompt && !(st?.val || '').trim()) await this.js(tabId, `s.fastInsertPrompt(${quoted(reqPrompt)})`).catch(() => {});
+          await this.js(tabId, 's.clickSubmit()').catch(() => null);
+        } else if (!trigger && !enterRetried && elapsed >= 2800) {
           enterRetried = true;
           await this.js(tabId, 's.pressEnter()').catch(() => null);
+          await sleep(180);
+          const r2 = await this.js(tabId, `s.capSent(${armed.n})`).catch(() => null);
+          if (r2?.found) return r2;
+          await this.js(tabId, 's.clickSubmit()').catch(() => null);
+        } else if (!trigger && !hardRetried && elapsed >= 5200) {
+          hardRetried = true;
+          // Check if Flow visibly started generating a tile despite an unknown transport/RPC.
+          const ts = await this.js(tabId, 's.tileStats()').catch(() => null);
+          if (!expectation.dryRun && ts && (ts.generating > beforeTiles.generating || ts.total > beforeTiles.total)) {
+            return { found: true, recoveredByTile: true, knownBefore: knownBefore || [], sent: {} };
+          }
+          const retryTarget = await this.js(tabId, 's.submitInfo()').catch(() => null);
+          if (retryTarget?.canTap && !retryTarget.disabled) {
+            await this.tapOrClick(tabId, retryTarget, 's.clickSubmit()', armed.n, { expectSubmit: true, refreshJs: 's.submitInfo()' }).catch(() => null);
+          } else {
+            await this.js(tabId, 's.clickSubmit()').catch(() => null);
+          }
+        } else if (!expectation.dryRun && elapsed >= 9000 && Math.floor(elapsed / 2500) !== Math.floor((elapsed - 100) / 2500)) {
+          const ts = await this.js(tabId, 's.tileStats()').catch(() => null);
+          if (ts && (ts.generating > beforeTiles.generating || ts.total > beforeTiles.total)) {
+            return { found: true, recoveredByTile: true, knownBefore: knownBefore || [], sent: {} };
+          }
         }
         return false;
-      }, 28000, 25).catch(() => { throw new Error('Flow did not issue a generation request'); });
+      }, 22000, 35).catch(async () => {
+        // Final check: did Flow actually create a new library item or generating tile?
+        if (!expectation.dryRun && this.currentProjectId && knownBefore) {
+          const afterItems = await this.contents(tabId, this.currentProjectId, false).catch(() => []);
+          const freshIds = afterItems.filter(m => !knownBefore.includes(m.mediaId)).map(m => m.mediaId);
+          if (freshIds.length) return { found: true, recoveredByTile: true, knownBefore, freshIds, sent: {} };
+        }
+        const diag = await this.js(tabId, `({submit:s.submitInfo(),promptLen:s.promptValue().value.length,agent:s.agentState().on,rpcs:s.recentRpcs(${sentAt - 2000}),tap:s.tapSeen(0).last,vp:s.viewportProfile()})`).catch(() => null);
+        const rpcSummary = diag?.rpcs?.length ? ` [rpcs=${diag.rpcs.map(r => r.rpcids.join(',')).join('|')}]` : '';
+        const submitSummary = diag ? ` [submit=${diag.submit?.found ? (diag.submit.disabled ? 'disabled' : 'ready') : 'missing'}, promptLen=${diag.promptLen}, agent=${!!diag.agent}, vp=${diag.vp?.kind || '?'}]` : '';
+        throw new Error(`Flow did not issue a generation request${submitSummary}${rpcSummary}`);
+      });
       if (outcome.blocked && outcome.problems?.[0] !== 'dry-run') { await this.js(tabId,'s.invalidateSettings()'); throw new Error('Request blocked before sending: ' + outcome.problems.join('; ')); }
       if (outcome.problems?.[0] === 'dry-run') { await sleep(350); return { ...outcome,dryRun:true,sent:{ ...outcome.sent,guard_ok:outcome.problems.length === 1,guard_problems:outcome.problems.slice(1) } }; }
       this.pending++; return outcome;
@@ -566,7 +636,7 @@ class FlowClient {
       // Warm batches use synchronous page prep + worker polling to validate cached settings and locate Send.
       if(!req.new_project&&!req.references.length&&!req.start_frame&&!req.end_frame){
         const expectation=this.expectation(req,[],null,null);
-        const fastReq={project_id:req.project_id,video:req.video,model:req.model,aspect:req.aspect,resolution:req.resolution,duration:req.duration,count:req.count,budget:req.budget,dry_run:req.dry_run,prompt:req.prompt};
+        const fastReq={project_id:req.project_id,video:req.video,model:req.model,aspect:req.aspect,resolution:req.resolution,thinking_level:req.thinking_level||null,duration:req.duration,count:req.count,budget:req.budget,dry_run:req.dry_run,prompt:req.prompt};
         const prep=await this.js(tabId,`s.fastPrep(${quoted(JSON.stringify(fastReq))})`).catch(()=>null);
         if(prep?.error)throw new Error(prep.error);
         if(prep?.ok){
@@ -575,7 +645,7 @@ class FlowClient {
           if(target){
             const armed=await this.js(tabId,`(s.expect(${quoted(JSON.stringify(expectation))}),s.capMark())`);
             const fast={...armed,target,projectId:prep.projectId,cost:prep.cost};
-            job.abort.signal.throwIfAborted();this.currentProjectId=fast.projectId;job.fast_path=true;job.project_id=fast.projectId;job.credits_used=req.dry_run?0:fast.cost;if(req.budget&&fast.cost!=null&&!req.dry_run){req.budget.used+=fast.cost;job.reserved=fast.cost;}job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,expectation,null,fast);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
+            job.abort.signal.throwIfAborted();this.currentProjectId=fast.projectId;job.fast_path=true;job.project_id=fast.projectId;job.credits_used=req.dry_run?0:fast.cost;if(req.budget&&fast.cost!=null&&!req.dry_run){req.budget.used+=fast.cost;job.reserved=fast.cost;}job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,expectation,null,fast,req.prompt);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
           }
         }
       }
@@ -613,13 +683,30 @@ class FlowClient {
       const nonMentionTail = normExpected.replace(/@[A-Za-z0-9_.-]+/g,' ').replace(/\s+/g,' ').trim();
       const hasPrompt = curPromptVal === normExpected || (nonMentionTail.length >= 6 && curPromptVal.includes(nonMentionTail.slice(0, 24))) || curPromptVal.length > 0;
       if(!hasPrompt)if(!(await this.js(tabId,`s.fastInsertPrompt(${quoted(req.prompt)})`)).success)throw new Error('Prompt was lost while attaching references');
-      job.abort.signal.throwIfAborted();job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,this.expectation(req,refs,start,end));if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
+      job.abort.signal.throwIfAborted();job.stage='submitting';job.send_attempted=true;const sub=await this.send(tabId,this.expectation(req,refs,start,end),null,null,req.prompt);if(!sub.dryRun){job.reserved=0;job.submitted=true;}return sub;
     } catch(error) { if(job.reserved&&(!job.send_attempted||/Request blocked before sending/.test(error.message))){req.budget.used-=job.reserved;job.credits_used=0;}else if(!job.send_attempted)job.credits_used=0;await this.end(tabId);throw error; }
   }
   async collect(job, sub) {
     const tabId=job.tabId;
     try {
       if(sub.dryRun){job.request_sent=sub.sent;job.status='done';job.stage='dry run: blocked before sending';return;}
+      if(sub.recoveredByTile){
+        job.stage=job.request.video?'waiting for video tile':'waiting for generated image';
+        const known=new Set(sub.knownBefore||[]);
+        const wantType=job.request.video?'video':'image';
+        try{
+          const fresh=await this.wait(async()=>{
+            const items=await this.contents(tabId,job.project_id,false);
+            const mine=items.filter(m=>!known.has(m.mediaId)&&!m.trashed&&(!m.type||m.type===wantType));
+            const settled=mine.filter(m=>!m.pending);
+            return settled.length>=Math.max(1,job.request.count||1)?settled:(mine.length&&settled.length===mine.length?settled:false);
+          },job.request.video?300000:180000,1200,job.abort.signal);
+          job.media_ids=fresh.map(m=>m.mediaId);
+          job.files=await this.files(tabId,fresh.map(m=>({id:m.mediaId,type:wantType})));
+          this.history.push(...job.files);this.history=this.history.slice(-200);job.status='done';job.stage='done';
+          return;
+        }finally{this.pending=Math.max(0,this.pending-1);}
+      }
       job.stage=job.request.video?'submitting video':'generating image';let reply;
       try{reply=await this.wait(async()=>{const r=await this.js(tabId,`s.capResult(${sub.seq})`);if(r.lost)throw new Error('Flow page reloaded before its reply; check flow_list_media before retrying');return r.done&&r;},job.request.video?60000:240000,500,job.abort.signal);}finally{this.pending=Math.max(0,this.pending-1);}
       if(reply.error)throw new Error(reply.error);
@@ -667,7 +754,7 @@ class FlowClient {
   }
 }
 
-return { IMAGE_MODELS, LIVE_IMAGE_MODELS, IMAGE_QUOTA_CHAIN, VIDEO_MODELS, LIVE_VIDEO_MODELS, DOWNLOAD_CONCURRENCY, FlowClient };
+return { IMAGE_MODELS, LIVE_IMAGE_MODELS, IMAGE_QUOTA_CHAIN, ALL_IMAGE_ASPECTS, VIDEO_MODELS, LIVE_VIDEO_MODELS, DOWNLOAD_CONCURRENCY, FlowClient };
 })();
 __m['storyboard-analyzer'] = (function () {
 'use strict';
@@ -1412,7 +1499,7 @@ __m['deepx-agent'] = (function () {
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 const AGENT_MAX_PER_PART = 24;
-const AGENT_PAGE_VERSION = 20;
+const AGENT_PAGE_VERSION = 22;
 const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -1485,14 +1572,14 @@ const isBlockError = text => BLOCK_RE.test(String(text || ''));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clampPart = n => Math.max(1, Math.min(AGENT_MAX_PER_PART, Math.floor(Number(n) || AGENT_MAX_PER_PART)));
 
-const AGENT_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-const AGENT_IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-const AGENT_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
+const AGENT_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+const AGENT_IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+const AGENT_VIDEO_MODELS = ['Omni 1.2 Flash', 'Veo 3.1 - Lite'];
 
 function agentImageModel(value) {
   const v = String(value || '').replace(/^🍌\s*/, '').trim().toLowerCase();
-  if (!v || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(v)) return 'Nano Banana 3';
-  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(v) || (v.includes('pro') && !v.includes('project'))) return 'Nano Banana Pro';
+  if (!v || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking/.test(v)) return 'Nano Banana 3';
+  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(v) || (v.includes('pro') && !v.includes('project'))) return 'Nano Banana 2.1';
   if (v.includes('2.1') || v === 'nano banana' || v === 'nano-banana-2' || v === 'beluga') return 'Nano Banana 2.1';
   if (v.includes('lite') || v === 'nano banana 2' || v === 'harbor_seal') return 'Nano Banana 2 Lite';
   return String(value).replace(/^🍌\s*/, '');
@@ -1500,7 +1587,7 @@ function agentImageModel(value) {
 function agentVideoModel(value) {
   const v = String(value || '').trim().toLowerCase();
   if (v.includes('lite') || v.includes('fast')) return 'Veo 3.1 - Lite';
-  return 'Omni Flash 1.2';
+  return 'Omni 1.2 Flash';
 }
 
 /** Split a free-text bulk request ("100 images of cars", "1 to 1000 numbers") into numbered items. */
@@ -1748,9 +1835,12 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     await client.js(tabId, 's.invalidateSettings()').catch(() => {});
     await sleep(300);
     const conf = await page(tabId, 'configure', {
+      mediaType: cfg.mediaType || null,
       autopilot: cfg.autopilot !== false,
       aspectRatio: cfg.aspectRatio,
       quality: cfg.quality,
+      imageResolution: cfg.imageResolution || (cfg.resolution && /^(1k|2k)$/i.test(String(cfg.resolution)) ? String(cfg.resolution).toLowerCase() : null),
+      thinkingLevel: cfg.thinkingLevel || null,
       agentVideoModel: cfg.mediaType === 'video' ? agentVideoModel(cfg.videoModel) : null,
       agentImageModel: cfg.mediaType === 'image' ? agentImageModel(cfg.imageModel) : null
     }).catch(e => ({ success: false, reason: e.message }));
@@ -2000,7 +2090,7 @@ __m['flow-workflows'] = (function () {
 'use strict';
 // Flow workflows adapted from the Chrome flow_mcp bridge. All page work uses the shared WebView APIs.
 const { analyzeAndBreakdownScript, setLocalAssetIndex } = __m['storyboard-analyzer'];
-const { IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN } = __m['flow-client'];
+const { IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN, ALL_IMAGE_ASPECTS } = __m['flow-client'];
 const { remodifyPromptForSafety } = __m['deepx-agent'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const WORKFLOW_QUOTA_RE=/\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|returned error \[?8\b)\b|Flow model unavailable:/i;
@@ -2055,9 +2145,8 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
   const imageModel=value=>{
     const raw=String(value||'Nano Banana 3').replace(/^🍌\s*/,'').trim();
     const low=raw.toLowerCase();
-    if(['imagen-3','narwhal','imagen 3','beluga_thinking_med','nano-banana-3','nano banana 3','banana-3','nb3'].includes(low))return 'Nano Banana 3';
-    if(['nano-banana-pro','nano banana pro','banana-pro','nb-pro','gem_pix_2'].includes(low))return 'Nano Banana Pro';
-    if(['nano-banana-2.1','nano banana 2.1','nano-banana-2','nano banana','beluga'].includes(low))return 'Nano Banana 2.1';
+    if(['imagen-3','narwhal','imagen 3','beluga_thinking_med','beluga_thinking_low','beluga_thinking_high','nano-banana-3','nano banana 3','banana-3','nb3'].includes(low))return 'Nano Banana 3';
+    if(['nano-banana-pro','nano banana pro','banana-pro','nb-pro','gem_pix_2','nano-banana-2.1','nano banana 2.1','nano-banana-2','nano banana','beluga'].includes(low))return 'Nano Banana 2.1';
     if(['nano-banana-2-lite','nano banana 2 lite','nano banana 2','harbor_seal'].includes(low))return 'Nano Banana 2 Lite';
     if(!IMAGE_MODELS.includes(raw))throw new Error('Unsupported image model: '+raw);return raw;
   };
@@ -2102,28 +2191,98 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
     const tabId=await client.tab();const project=args.project_id||(await client.js(tabId,'s.ui()')).projectId;
     const stored=Object.values(await registry()).filter(c=>!project||c.project_id===project);
     const readDom=()=>client.evaluate(tabId,()=>{
+      const BAD_ICON_RE=/^(?:account_circle|person|face|add|add_2|close|edit|delete|more_vert|auto_awesome|spark|spark_off|check|done|save|cancel|characters?|avatars?|new character|create character|upload|upload media)$/i;
       const clean=(el)=>{let t=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();el.querySelectorAll('mat-icon,.material-symbols-outlined,.material-symbols-rounded,.google-symbols,i').forEach(ic=>{const s=String(ic.textContent||'').trim();if(s)t=t.replace(s,' ');});return t.replace(/\s+/g,' ').trim();};
-      return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')).map(el=>{
+      return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile,flow-add-menu-popover-content button.asset-item')).map(el=>{
         const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';
         const mid=el.getAttribute('data-media-id')||el.getAttribute('media-id')||/\/(?:image|media)\/([^?/#]+)/.exec(src)?.[1]||null;
-        const name=(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||clean(el)||'').split('\n')[0].replace(/^(add|close|edit|delete|more_vert|person|face)\s+/i,'').trim();
+        const raw=(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||clean(el)||'').split('\n')[0];
+        const name=raw.replace(/^(?:account_circle|person|face|add|close|edit|delete|more_vert)\s+/i,'').trim();
         return {name,media_id:mid,type:'native_character'};
-      }).filter(c=>c.name&&!/^(add|close|cancel|save|done|characters?)$/i.test(c.name));
+      }).filter(c=>c.name&&c.name.length<=80&&!BAD_ICON_RE.test(c.name));
     });
     let native=await readDom().catch(()=>[]);
     if(args.scan_menu!==false && native.length===0){
       try{
         await client.js(tabId,'s.openAddMenu()').catch(()=>null);
         await sleep(180);
-        await client.js(tabId,"s.switchAddMenuTab('Characters')").catch(()=>null);
-        await sleep(180);
-        const menuNative=await readDom().catch(()=>[]);
-        if(menuNative.length)native=menuNative;
+        const found=[];
+        for(const tabName of ['Characters','Avatars']){
+          const sw=await client.js(tabId,`s.switchAddMenuTab(${JSON.stringify(tabName)})`).catch(()=>null);
+          if(sw?.ok){
+            await sleep(180);
+            const list=await readDom().catch(()=>[]);
+            for(const item of list)if(!found.some(x=>handleOf(x.name)===handleOf(item.name)))found.push(item);
+          }
+        }
+        if(found.length)native=found;
       }finally{
         await client.js(tabId,'(s.closeAddMenu(), s.escape())').catch(()=>null);
       }
     }
     return [...stored,...native.filter(n=>!stored.some(s=>s.handle===handleOf(n.name)))];
+  }
+  async function openCharacterStudio(args={}) {
+    return client.exclusive(async()=>{
+      const tabId=await client.tab();await client.begin(tabId);
+      try{
+        const project=await client.project(tabId,args.project_id);
+        let entryMethod='already_open';
+        const isInStudio=()=>client.evaluate(tabId,()=>/\/character(\/|$|\?|#)/i.test(location.href||'')||!!document.querySelector('flow-character-page,flow-character-prompt-box'));
+        if(!(await isInStudio())){
+          // Official Dec 15 2026 Entry Path 1: top-right "Add media menu" (+) -> "Create character"
+          const triedMenu=await client.evaluate(tabId,()=>{
+            const btn=document.querySelector('button[aria-label="Add media menu"]');
+            if(!btn||btn.offsetWidth===0)return false;
+            btn.click();return true;
+          }).catch(()=>false);
+          if(triedMenu){
+            const clickedItem=await client.wait(()=>client.evaluate(tabId,()=>{
+              const item=Array.from(document.querySelectorAll('.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane flow-menu-item,.cdk-overlay-pane button')).find(el=>el.offsetWidth>0&&/create character/i.test(el.innerText||el.getAttribute('aria-label')||''));
+              if(!item)return false;
+              (item.querySelector('button')||item).click();return true;
+            }),1800,40).catch(()=>false);
+            if(clickedItem){
+              entryMethod='add_media_menu';
+              await client.wait(isInStudio,4000,60).catch(()=>{});
+            }else{
+              await client.js(tabId,'s.escape()').catch(()=>{});
+            }
+          }
+          // Official Entry Path 2: top filter bar "Characters" -> "New character"
+          if(!(await isInStudio())){
+            const triedFilter=await client.evaluate(tabId,()=>{
+              const f=document.querySelector('flow-media-filter-bar button[aria-label="Characters"]');
+              if(!f||f.offsetWidth===0)return false;
+              f.click();return true;
+            }).catch(()=>false);
+            if(triedFilter){
+              const clickedNew=await client.wait(()=>client.evaluate(tabId,()=>{
+                const nb=Array.from(document.querySelectorAll('button,[role="button"]')).find(b=>b.offsetWidth>0&&/^(?:\+\s*)?(?:new|create)\s+character$/i.test((b.innerText||b.getAttribute('aria-label')||'').replace(/\b(?:add|add_2|person_add)\b/gi,'').trim()));
+                if(!nb)return false;
+                nb.click();return true;
+              }),2000,50).catch(()=>false);
+              if(clickedNew){
+                entryMethod='characters_filter_new';
+                await client.wait(isInStudio,4000,60).catch(()=>{});
+              }
+            }
+          }
+          // Official Entry Path 3: direct route /project/<id>/character
+          if(!(await isInStudio())){
+            entryMethod='direct_route';
+            await client.page(tabId,project,'/character');
+          }
+        }
+        const info=await client.evaluate(tabId,()=>{
+          const modelBtn=document.querySelector('flow-character-prompt-box button[aria-label="Select model family"],button[aria-label="Select model family"]');
+          const box=document.querySelector('flow-character-prompt-box div.ProseMirror[role="textbox"],flow-character-prompt-box [contenteditable="true"],textarea[placeholder*="character" i]');
+          const formatChip=Array.from(document.querySelectorAll('flow-character-prompt-box button,button')).find(b=>b.offsetWidth>0&&/format prompt/i.test(b.innerText||b.getAttribute('aria-label')||''));
+          return {url:location.href,in_character_studio:!!box||/\/character(\/|$)/i.test(location.pathname||''),prompt_ready:!!box,active_model:modelBtn?modelBtn.innerText.replace(/arrow_drop_down/g,'').trim():null,has_format_prompt:!!formatChip};
+        });
+        return {success:true,project_id:project,entry_method:entryMethod,...info};
+      }finally{await client.end(tabId);}
+    });
   }
   async function studio(args,parent) {
     return client.exclusive(async()=>{
@@ -2132,25 +2291,77 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
       try{
         if(args.max_credits!=null&&!args.dry_run)throw new Error('Native Character Studio cannot enforce max_credits; use native_studio=false');
         project=await client.project(tabId,args.project_id);parent.project_id=project;
-        parent.stage='opening Character Studio';await client.page(tabId,project,'/character');
+        parent.stage='opening Character Studio';
+        // Try SPA entry (Add media menu -> Create character) first, fall back to direct route
+        const openedViaMenu=await client.evaluate(tabId,()=>{
+          if(/\/character(\/|$)/i.test(location.pathname||'')&&document.querySelector('flow-character-prompt-box'))return 'already';
+          const btn=document.querySelector('button[aria-label="Add media menu"]');
+          if(btn&&btn.offsetWidth>0){btn.click();return 'menu';}
+          return 'none';
+        }).catch(()=>'none');
+        if(openedViaMenu==='menu'){
+          const ok=await client.wait(()=>client.evaluate(tabId,()=>{
+            const item=Array.from(document.querySelectorAll('.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane flow-menu-item,.cdk-overlay-pane button')).find(el=>el.offsetWidth>0&&/create character/i.test(el.innerText||el.getAttribute('aria-label')||''));
+            if(!item)return false;
+            (item.querySelector('button')||item).click();return true;
+          }),1800,40).catch(()=>false);
+          if(ok)await client.wait(()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-prompt-box [contenteditable="true"],flow-character-prompt-box div.ProseMirror,textarea[placeholder*="character" i]')),4500,60).catch(()=>{});
+          else await client.js(tabId,'s.escape()').catch(()=>{});
+        }
+        const ready=await client.evaluate(tabId,()=>!!document.querySelector('flow-character-prompt-box [contenteditable="true"],flow-character-prompt-box div.ProseMirror,textarea[placeholder*="character" i]')).catch(()=>false);
+        if(!ready)await client.page(tabId,project,'/character');
+        // Select model inside Character Studio if requested
+        if(args.model){
+          const wantModel=imageModel(args.model);
+          await client.evaluate(tabId,async want=>{
+            const btn=document.querySelector('flow-character-prompt-box button[aria-label="Select model family"],button[aria-label="Select model family"]');
+            if(!btn||btn.offsetWidth===0)return false;
+            if((btn.innerText||'').toLowerCase().includes(want.toLowerCase()))return true;
+            btn.click();
+            await new Promise(r=>setTimeout(r,220));
+            const items=Array.from(document.querySelectorAll('.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane flow-menu-item,.cdk-overlay-pane button'));
+            const hit=items.find(el=>el.offsetWidth>0&&(el.innerText||'').toLowerCase().includes(want.toLowerCase()));
+            if(hit){(hit.querySelector('button')||hit).click();return true;}
+            document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+            return false;
+          },[wantModel]).catch(()=>{});
+          await sleep(150);
+        }
         const before=await client.evaluate(tabId,()=>[...document.querySelectorAll('img')].map(i=>i.currentSrc||i.src));
         await client.evaluate(tabId,promptText=>{
           const normWs=s=>String(s||'').replace(/\s+/g,' ').trim();
-          const box=document.querySelector("textarea[placeholder*='character' i],input[placeholder*='character' i],flow-character-prompt-box [contenteditable=true],div.ProseMirror,[contenteditable=true]");
+          const box=document.querySelector("flow-character-prompt-box div.ProseMirror[role='textbox'],flow-character-prompt-box [contenteditable='true'],textarea[placeholder*='character' i],input[placeholder*='character' i],div.ProseMirror,[contenteditable='true']");
           if(!box)throw new Error('Character Studio prompt box not found');
           box.focus();if('value'in box){const setter=Object.getOwnPropertyDescriptor(box.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(box,promptText);box.dispatchEvent(new Event('input',{bubbles:true}));}else{document.execCommand('selectAll');document.execCommand('insertText',false,promptText);}
           if(normWs(box.value||box.innerText||'')!==normWs(promptText))throw new Error('Character Studio did not accept the prompt');
           return true;
         },[args.prompt]);
+        if(args.format_prompt){
+          await client.evaluate(tabId,()=>{
+            const chip=Array.from(document.querySelectorAll('flow-character-prompt-box button,button')).find(b=>b.offsetWidth>0&&!b.disabled&&/format prompt/i.test(b.innerText||b.getAttribute('aria-label')||''));
+            if(chip)chip.click();
+          }).catch(()=>{});
+          await sleep(1200);
+        }
         const prepared=await client.wait(async()=>client.evaluate(tabId,()=>{
-          const buttons=[...document.querySelectorAll('button')];const button=buttons.find(b=>/generate|start generation/i.test(b.getAttribute('aria-label')||''))||buttons.find(b=>b.querySelector('mat-icon')?.textContent.trim()==='arrow_forward');
-          if(!button||button.disabled)return false;const r=button.getBoundingClientRect(),v=visualViewport,hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+          const scope=document.querySelector('flow-character-prompt-box')||document;
+          const buttons=[...scope.querySelectorAll('button')];const button=buttons.find(b=>b.matches('button.generate-icon-button,flow-generate-icon-button button')||/generate|start generation/i.test(b.getAttribute('aria-label')||''))||buttons.find(b=>b.querySelector('mat-icon')?.textContent.trim()==='arrow_forward');
+          if(!button||button.disabled||button.classList.contains('mat-mdc-button-disabled'))return false;const r=button.getBoundingClientRect(),v=visualViewport,hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
           if(!(r.width>0&&r.height>0&&(hit===button||button.contains(hit))))return false;
           const cx=r.left+r.width/2-(v?.offsetLeft||0),cy=r.top+r.height/2-(v?.offsetTop||0);
           return {x:Math.round(cx),y:Math.round(cy),fx:cx/(v?.width||innerWidth),fy:cy/(v?.height||innerHeight)};
         }),5000,30).catch(()=>{throw new Error('Character Studio Send is not ready');});
-        if(args.dry_run){parent.stage='dry run: Character Studio prepared without sending';parent.request_sent={validated_ui:true,character_name:args.character_name,sent:false};return;}
-        parent.abort.signal.throwIfAborted();await client.tapOrClick(tabId,prepared);parent.stage='waiting for character candidates';
+        if(args.dry_run){parent.stage='dry run: Character Studio prepared without sending';parent.request_sent={validated_ui:true,character_name:args.character_name,model:args.model?imageModel(args.model):'Nano Banana 3',sent:false};return;}
+        parent.abort.signal.throwIfAborted();
+        await client.tapOrClick(tabId,prepared,null,null,{expectSubmit:false}).catch(()=>{});
+        // Direct DOM fallback in case Android WebView tap missed the Character Studio generate button
+        await sleep(500);
+        await client.evaluate(tabId,()=>{
+          const scope=document.querySelector('flow-character-prompt-box')||document;
+          const button=scope.querySelector('button.generate-icon-button,flow-generate-icon-button button,button[aria-label="Start generation"]');
+          if(button&&!button.disabled&&!button.classList.contains('mat-mdc-button-disabled'))button.click();
+        }).catch(()=>{});
+        parent.stage='waiting for character candidates';
         await client.wait(async()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item,button[aria-label="Edit name"],input.name-input,input.editable-text-input,input[aria-label="Character name"]')),180000,500,parent.abort.signal);
         await client.evaluate(tabId,()=>{const candidate=document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item');if(candidate)candidate.click();const edit=document.querySelector("button[aria-label='Edit name'],button[aria-label*='edit name' i]");if(edit)edit.click();});
         const result=await client.wait(async()=>client.evaluate(tabId,(name,before)=>{
@@ -2221,14 +2432,15 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
     });
   }
   async function call(tool,args={}) {
-    const canonical={deepx_status:'flow_status',deepx_get_options:'flow_get_options',deepx_generate_video:'generate_video',deepx_generate_image:'generate_image',deepx_batch_generate:'flow_batch_generate',deepx_rapid_batch_dispatch:'flow_batch_generate',deepx_analyze_and_breakdown_script:'flow_analyze_script',deepx_rapid_storyboard_autopilot:'flow_storyboard',deepx_auto_character_pipeline:'flow_character_pipeline',deepx_check_status:'flow_video_status',deepx_upload_asset:'flow_upload_media',deepx_list_characters:'flow_list_characters',deepx_download_media:'flow_download_media',deepx_cancel_job:'flow_cancel',deepx_rename_project:'flow_rename_project',deepx_open_new_project:'flow_create_project',deepx_rename_character:'flow_rename_character',deepx_upload_character:'flow_upload_character',deepx_generate_character:'flow_generate_character',deepx_attach_library_reference:'flow_attach_references',deepx_attach_references_batch:'flow_attach_references',deepx_auto_chain_scene:'flow_chain_scene',deepx_eval_script:'flow_eval_script'}[tool]||tool;
+    const canonical={deepx_status:'flow_status',deepx_get_options:'flow_get_options',deepx_generate_video:'generate_video',deepx_generate_image:'generate_image',deepx_batch_generate:'flow_batch_generate',deepx_rapid_batch_dispatch:'flow_batch_generate',deepx_analyze_and_breakdown_script:'flow_analyze_script',deepx_rapid_storyboard_autopilot:'flow_storyboard',deepx_auto_character_pipeline:'flow_character_pipeline',deepx_check_status:'flow_video_status',deepx_upload_asset:'flow_upload_media',deepx_list_characters:'flow_list_characters',deepx_download_media:'flow_download_media',deepx_cancel_job:'flow_cancel',deepx_rename_project:'flow_rename_project',deepx_open_new_project:'flow_create_project',deepx_rename_character:'flow_rename_character',deepx_upload_character:'flow_upload_character',deepx_generate_character:'flow_generate_character',deepx_open_character_studio:'flow_open_character_studio',deepx_attach_library_reference:'flow_attach_references',deepx_attach_references_batch:'flow_attach_references',deepx_auto_chain_scene:'flow_chain_scene',deepx_eval_script:'flow_eval_script'}[tool]||tool;
     if(canonical==='generate_video'||canonical==='generate_image')return execute(canonical==='generate_video'?'flow_generate_video':'flow_generate_image',{...generation(args,canonical==='generate_video'),wait_seconds:args.wait_seconds??(args.wait_for_completion?45:0)});
+    if(canonical==='flow_open_character_studio')return openCharacterStudio(args);
     if(tool==='deepx_check_status')return execute('flow_video_status',{media_ids:[args.media_id],download:args.download!==false});
     if(tool==='deepx_upload_asset'){const uploaded=await execute('flow_upload_media',{file_paths:[args.file_path],project_id:args.project_id});const title=args.asset_name||args.file_name;if(title){await execute('flow_rename_media',{media_id:uploaded[0].media_id,title});client.libraryCache.clear();uploaded[0].title=title;uploaded[0].asset_name=title;}if(args.auto_attach){await call('flow_attach_references',{project_id:args.project_id,references:[uploaded[0].media_id]});uploaded[0].attached=true;}return uploaded;}
     if(tool==='deepx_cancel_job')return execute('flow_cancel',{job_id:args.batch_id||args.job_id});
     if(tool==='deepx_rename_project'){const tab=await client.tab();return execute('flow_rename_project',{project_id:args.project_id||(await client.js(tab,'s.ui()')).projectId,title:args.new_name});}
     if(canonical!==tool&&['flow_status','flow_create_project'].includes(canonical))return execute(canonical,args);
-    if(canonical==='flow_get_options')return {image_models:IMAGE_MODELS,video_models:VIDEO_MODELS,image_aspects:['1:1','16:9','9:16','4:3','3:4'],video_aspects:['16:9','9:16'],omni:{durations:[3,4,5,6,7,8,9,10,11,12,13,14,15],resolutions:['360p','720p','1080p'],can_extend:true,default_model:'Omni Flash 1.2'},omni_1_1:{durations:[4,5,6,8,10],resolutions:['360p','720p'],retiring_on:'2026-12-05'},veo:{durations:[4,6,8],duration:8,resolution:'720p',resolutions:['720p','1080p'],can_extend:false,extend_retired:'2026-11-05'},count:[1,2,3,4],references:'Media IDs, local paths or registered @handles; ingredients and start/end frames are separate modes',batch_limit:500,caching:'Settings fingerprint and 30-second tab readiness cache; warm text-only requests fill and send directly',character_modes:['native_studio','named_reference_asset'],dry_run:'Build and validate generation requests without sending to Google'};
+    if(canonical==='flow_get_options')return {image_models:IMAGE_MODELS,video_models:['Omni 1.2 Flash','Veo 3.1 - Lite'],image_quota_fallback_chain:IMAGE_QUOTA_CHAIN,image_aspects:ALL_IMAGE_ASPECTS,image_resolutions:['1k','2k'],thinking_levels:['Low','Medium','High'],image_upscale_resolutions:['2K','4K','8K'],video_aspects:['16:9','9:16'],video_upscale_resolutions:['1080p','4K'],omni:{durations:[3,4,5,6,7,8,9,10,11,12,13,14,15],resolutions:['360p','720p','1080p'],can_extend:true,default_model:'Omni 1.2 Flash'},veo:{durations:[4,6,8],duration:8,resolution:'720p',resolutions:['720p','1080p'],can_extend:false,extend_retired:'2026-11-05'},count:[1,2,3,4],add_ingredients_tabs:['All','Style','Images','Videos','Voices','Characters','Avatars','Uploads'],character_studio_entry:['Add media menu (+) -> Create character','Characters filter -> New character','Direct route /project/<id>/character'],references:'Media IDs, local paths or registered @handles; ingredients and start/end frames are separate modes',batch_limit:500,caching:'Settings fingerprint and 30-second tab readiness cache; warm text-only requests fill and send directly',character_modes:['native_studio','named_reference_asset'],dry_run:'Build and validate generation requests without sending to Google'};
     if(canonical==='flow_analyze_script')return analyze(args);
     if(canonical==='flow_batch_generate'){const rapid=tool==='deepx_rapid_batch_dispatch';const image=args.mode==='textToImage'||/banana|imagen/i.test(args.model||'');return batch({...args,...(rapid?{auto_breakdown:args.auto_breakdown!==false,mode:image?'textToImage':'textToVideo',rapid_dispatch:true}:{})});}
     if(canonical==='flow_storyboard')return workflow('storyboard',args,async parent=>{
@@ -2272,6 +2484,14 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
       const data=await registry(),tab=await client.tab(),project=args.project_id||(await client.js(tab,'s.ui()')).projectId;const entry=data[project+':'+old];
       if(entry&&entry.type!=='native_character'){if(entry.media_id)await execute('flow_rename_media',{media_id:entry.media_id,title:name});delete data[project+':'+old];return remember({...entry,handle:name,name,mentionSyntax:'@'+name});}
       return client.exclusive(async()=>{await client.begin(tab);try{
+        const switchedToChars=await client.evaluate(tab,oldName=>{
+          const hasTile=()=>[...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].some(t=>(t.getAttribute('data-character-name')||t.innerText.split('\n')[0]).trim().toLowerCase()===oldName.toLowerCase());
+          if(hasTile())return false;
+          const filterBtn=document.querySelector('flow-media-filter-bar button[aria-label="Characters"]');
+          if(filterBtn&&filterBtn.offsetWidth>0){filterBtn.click();return true;}
+          return false;
+        },[args.old_name]).catch(()=>false);
+        if(switchedToChars)await sleep(350);
         await client.evaluate(tab,oldName=>{
           const tile=[...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].find(t=>(t.getAttribute('data-character-name')||t.innerText.split('\n')[0]).trim().toLowerCase()===oldName.toLowerCase());
           if(!tile)throw new Error('Native character was not found in the current view');const more=tile.querySelector("button[aria-label*='more' i],button.more-button");if(more)more.click();else tile.click();
@@ -2321,27 +2541,29 @@ return { createFlowWorkflows };
 })();
 __m['deepx-knowledge'] = (function () {
 'use strict';
-// DeepX Knowledge Base for Google Flow (Nano Banana 3, Omni Flash 1.2, Veo 3.1 Lite) - updated Dec 9 2026
+// DeepX Knowledge Base for Google Flow (Dec 15, 2026 live UI: Nano Banana 3, Omni 1.2 Flash, Veo 3.1 - Lite)
 
 const FLOW_OPTIONS = {
-  // Active Google Flow Dec 2026 models only.
+  // Active Google Flow Dec 15, 2026 models only.
   videoModels: [
     {
-      id: "omni-flash-1.2",
-      name: "⚡ Omni Flash 1.2 (Default)",
+      id: "omni-1.2-flash",
+      name: "Omni 1.2 Flash (Default)",
       status: "current",
-      description: "Default Flow video model. Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p (also 1080p). Clips 3-15s (10s on free plan). Supports Omni Extend (3-10s), Ingredients, Frames, and @Voice.",
-      durations: [3, 5, 8, 10, 15],
+      description: "Default Flow video model (also accepts alias 'Omni Flash 1.2'). Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p (also 1080p). Clips 3-15s (10s on free plan). Supports Omni Extend (3-10s), Ingredients, Frames, and @Voice.",
+      durations: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
       aspectRatios: ["16:9", "9:16"],
+      resolutions: ["360p", "720p", "1080p"],
       canExtend: true
     },
     {
-      id: "veo-lite",
-      name: "Veo 3.1 Lite",
+      id: "veo-3.1-lite",
+      name: "Veo 3.1 - Lite",
       status: "current",
       description: "Fast, low-cost Veo model: 10 credits per generation (5 on Ultra), 4s/6s/8s clips at 720p/1080p.",
       durations: [4, 6, 8],
       aspectRatios: ["16:9", "9:16"],
+      resolutions: ["720p", "1080p"],
       canExtend: false
     }
   ],
@@ -2349,40 +2571,35 @@ const FLOW_OPTIONS = {
   imageModels: [
     {
       id: "🍌 Nano Banana 3",
-      internalKey: "BANANA_3",
+      internalKey: "BELUGA_THINKING_MED",
       name: "🍌 Nano Banana 3 (Default)",
       status: "current",
-      description: "Flagship model launched Dec 8 2026. Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated @Style, editable SVG/PNG outputs, and hover object/layer Edit/Extract. Free: 20/day (1K). Plus/Pro: 150/day (1K), 75/day (2K). Ultra: 600/day (1K), 300/day (2K). Auto-falls back in order: Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite.",
-      outputsPerPrompt: [1, 2, 4],
-      resolutions: ["1K", "2K"],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      description: "Flagship model (Dec 2026). Native 1k/2k + 2K/4K/8K upscale, Thinking level (Low / Medium / High), 14 aspect ratios, up to 14 reference images, curated @Style, editable SVG/PNG outputs, and hover object/layer Edit/Extract. Auto-falls back in order: Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana 2 Lite.",
+      outputsPerPrompt: [1, 2, 3, 4],
+      resolutions: ["1k", "2k"],
+      thinkingLevels: ["Low", "Medium", "High"],
+      upscaleResolutions: ["2K", "4K", "8K"],
+      aspectRatios: ["8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4", "1:8", "1:4", "9:16", "2:3", "3:4", "4:5", "1:1"]
     },
     {
       id: "🍌 Nano Banana 2.1",
       internalKey: "BELUGA",
       name: "🍌 Nano Banana 2.1 (Quota Fallback #1)",
       status: "current",
-      description: "High-detail model; first automatic fallback when Nano Banana 3 hits daily quota.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
-    },
-    {
-      id: "🍌 Nano Banana Pro",
-      internalKey: "GEM_PIX_2",
-      name: "🍌 Nano Banana Pro (Quota Fallback #2)",
-      status: "current",
-      description: "Pro-tier image model; second automatic fallback when Nano Banana 3 & 2.1 hit quota.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      description: "High-detail model; first automatic fallback when Nano Banana 3 hits daily quota (also maps legacy alias 'Nano Banana Pro').",
+      outputsPerPrompt: [1, 2, 3, 4],
+      resolutions: ["1k", "2k"],
+      aspectRatios: ["8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4", "1:8", "1:4", "9:16", "2:3", "3:4", "4:5", "1:1"]
     },
     {
       id: "🍌 Nano Banana 2 Lite",
       internalKey: "HARBOR_SEAL",
-      name: "🍌 Nano Banana 2 Lite (Free / Quota Fallback #3)",
+      name: "🍌 Nano Banana 2 Lite (Free / Quota Fallback #2)",
       status: "current",
-      description: "Fastest low-cost model and final automatic fallback when Nano Banana 3 / 2.1 / Pro quota limits are reached.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      description: "Fastest low-cost model and final automatic fallback when Nano Banana 3 & 2.1 quota limits are reached.",
+      outputsPerPrompt: [1, 2, 3, 4],
+      resolutions: ["1k", "2k"],
+      aspectRatios: ["8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4", "1:8", "1:4", "9:16", "2:3", "3:4", "4:5", "1:1"]
     }
   ],
 
@@ -2432,21 +2649,39 @@ const FLOW_OPTIONS = {
   ],
 
   aspectRatios: {
-    "16:9": "Landscape (1920x1080) - Ideal for YouTube, cinema, desktop displays",
-    "9:16": "Portrait (1080x1920) - Ideal for Shorts, Reels, TikTok, mobile feeds",
-    "1:1": "Square (1080x1080) - Ideal for Instagram, square feeds, avatars",
-    "4:3": "Standard / Retro television format",
-    "3:4": "Vertical portrait classic",
-    "2:3": "Vertical photography",
-    "3:2": "Horizontal photography"
+    "8:1": "Wide Banner (ultra-wide header)",
+    "4:1": "Panoramic banner",
+    "21:9": "Cinematic widescreen",
+    "16:9": "Widescreen / Landscape (YouTube, cinema, desktop displays)",
+    "3:2": "Photo horizontal (35mm classic)",
+    "4:3": "TV / Standard retro format",
+    "5:4": "Print classic horizontal",
+    "1:8": "Skyscraper ultra-tall vertical",
+    "1:4": "Tall Banner vertical",
+    "9:16": "Stories / Portrait (Shorts, Reels, TikTok, mobile feeds)",
+    "2:3": "Poster vertical photography",
+    "3:4": "Portrait classic vertical",
+    "4:5": "Social vertical feed",
+    "1:1": "Profile / Square (Instagram, square feeds, avatars)"
   },
 
   qualityResolutions: {
-    "1080p": "Full HD / 1080p - Default director-grade cinematic resolution",
-    "720p": "Standard HD / 720p - High speed, rapid generation and fast draft preview",
-    "2k": "QHD / 2K - Enhanced high resolution export and upscale",
-    "4k": "Ultra HD / 4K - Maximum fidelity upscale and master export"
+    "1k": "Image native 1K (default, fastest)",
+    "2k": "Image native 2K / QHD export and upscale",
+    "4k": "Ultra HD / 4K image & video upscale",
+    "8k": "Master 8K image upscale (Nano Banana 3)",
+    "360p": "Video draft 360p (Omni 1.2 Flash 1 credit/s)",
+    "720p": "Video standard HD 720p (Omni 1.2 Flash 3 credits/s, Veo 3.1 - Lite)",
+    "1080p": "Video Full HD 1080p export and upscale"
   },
+
+  thinkingLevels: ["Low", "Medium", "High"],
+
+  characterStudioEntryPoints: [
+    "Top-right header 'Add media menu' (+) -> 'Create character'",
+    "Top media filter bar 'Characters' -> 'New character'",
+    "Direct SPA route '/project/<id>/character' (via deepx_open_character_studio)"
+  ],
 
   promptEngineeringTips: [
     "Specify Camera Motion: 'smooth slow pan left', 'tracking drone shot', 'low-angle push in', 'handheld documentary style'.",
@@ -2459,19 +2694,25 @@ const FLOW_OPTIONS = {
 };
 
 function getDeepXKnowledgeMarkdown() {
-  return `# DeepX Knowledge Base: Google Flow (Nano Banana 3, Omni Flash 1.2 & Veo 3.1 Lite)
+  return `# DeepX Knowledge Base: Google Flow (Dec 15, 2026 Live UI — Nano Banana 3, Omni 1.2 Flash & Veo 3.1 - Lite)
 
-## Active Video Models (Dec 2026)
-- **omni-flash-1.2** (Omni Flash 1.2, default): Multimodal video + audio, 3–15s (10s on free plan), 360p (1 credit/s) / 720p (3 credits/s) / 1080p, \`@Voice\`, Ingredients & Frames. Only model supporting video extension (**Omni Extend**, 3–10s per extension, Google AI Plus/Pro/Ultra, web only).
-- **veo-lite** (Veo 3.1 Lite): Fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s at 720p/1080p.
+## Active Video Models (Dec 15, 2026)
+- **Omni 1.2 Flash** (default, alias \`Omni Flash 1.2\`): Multimodal video + audio, 3–15s (10s on free plan), 360p (1 credit/s) / 720p (3 credits/s) / 1080p, \`@Voice\`, Ingredients & Frames. Supports **Omni Extend** (3–10s per extension, paid plans, web).
+- **Veo 3.1 - Lite**: Fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s at 720p/1080p.
 
-## Image Generation & Quota Fallback Chain (Dec 8 2026)
-- **Nano Banana 3** *(Default since Dec 8 2026)*: Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated \`@Style\`, editable SVG/transparent PNG, hover object/layer Edit/Extract. Free 20/day (1K); Plus/Pro 150/day (1K), 75/day (2K); Ultra 600/day (1K), 300/day (2K).
-- **Automatic Quota Fallback**: \`Nano Banana 3\` -> \`Nano Banana 2.1\` -> \`Nano Banana Pro\` -> \`Nano Banana 2 Lite\`.
+## Image Generation, Thinking Level & Quota Fallback Chain (Dec 15, 2026)
+- **Nano Banana 3** *(Default)*: Native \`1k\`/\`2k\` + \`2K\`/\`4K\`/\`8K\` upscale, **Thinking level** (\`Low\` / \`Medium\` / \`High\`), **14 aspect ratios** (\`8:1\`, \`4:1\`, \`21:9\`, \`16:9\`, \`3:2\`, \`4:3\`, \`5:4\`, \`1:8\`, \`1:4\`, \`9:16\`, \`2:3\`, \`3:4\`, \`4:5\`, \`1:1\`), up to 14 reference images, curated \`@Style\`, editable SVG/PNG, hover object/layer Edit/Extract.
+- **Automatic Quota Fallback (3 Live Tiers)**: \`Nano Banana 3\` -> \`Nano Banana 2.1\` -> \`Nano Banana 2 Lite\` (legacy alias \`Nano Banana Pro\` maps to \`Nano Banana 2.1\`).
 
-## Dec 8 2026 UI & Mobile Fixes
-- Standard upload supports \`Add (+)\` / \`Add ingredients\` -> \`Upload media\` / \`Images\` inside Angular Material overlay portals (\`[role="menu"]\`, \`[role="listbox"]\`, \`[role="dialog"]\`, \`.cdk-overlay-container\`) with icon-stripped labels, dynamic \`<input type="file">\` capture, and \`DragEvent\` fallback.
-- Prompt / Generate automation supports centered full-screen Flow Agent layout, excludes Nano Banana 3 tile hover edit/extract bars, and handles desktop, mobile (\`<=640px\`), and desktop-in-phone touch viewports with center-scrolled buttons and pointer+mouse+click dispatch.
+## Dec 15, 2026 UI & Mobile WebView Fixes (v1.3.0)
+- **Phone Standard Mode Submit Fix**: Verifies trusted native Android taps actually hit \`Start generation\` (\`flow-generate-icon-button button\`), falls back immediately to center-coordinate Pointer+Mouse+click DOM dispatch if WebView zoom/DPI offsets a touch, dynamically captures rotated \`batchexecute\` RPCs & generating tiles, and auto-recovers into Agent Mode if Standard Mode still cannot dispatch.
+- **Character Studio (3 Official Entry Paths)**:
+  1. Top-right header \`Add media menu\` (\`+\`) -> \`Create character\`
+  2. Top media filter bar \`Characters\` -> \`New character\`
+  3. Direct route \`/project/<id>/character\` (or call \`deepx_open_character_studio\`)
+  Supports model picker (\`Nano Banana 3\` / \`2.1\` / \`2 Lite\`), \`Format prompt\` chip, and \`@character\` discovery across both \`Characters\` and \`Avatars\` tabs (with \`account_circle\` icon-ligature scrubbing).
+- **Add Ingredients Popover (\`+\`)**: Live tabs are \`All\`, \`Style\`, \`Images\`, \`Videos\`, \`Voices\`, \`Characters\`, \`Avatars\`, \`Uploads\`. On the \`Characters\` tab \`Upload media\` is hidden, so DeepX automatically switches to \`All\`/\`Uploads\` or uses header \`Add media menu -> Upload\`.
+- **Agent Mode (Dec 15, 2026)**: Toggled via \`flow-agent-mode-switch\` (\`Flow Agent\`, \`spark\`/\`spark_off\`), side panel via \`Use side panel\` (\`right_panel_open\`), sessions via \`Open session history\` (\`forum\`) -> \`Create new session\`, instructions via **Agent settings -> Memory -> Add new** (\`Memory title\` / \`Memory description\` / \`Use memory\`), and defaults via \`Image defaults\` (including \`1k\`/\`2k\` & \`Thinking level\`) & \`Video defaults\`.
 
 ## Video & Image Modes
 1. **textToVideo**: Text prompt -> video.
@@ -2602,7 +2843,7 @@ __m['deepx-core'] = (function () {
 // trusted Android touch, request guard, job polling). Agent Mode is the DeepX engine
 // (deepx-agent.js / deepx-agent-page.js). When Google Flow rejects standard generation with
 // an "unusual activity / extension / captcha" block, prompts are re-sent through Agent Mode.
-const { FlowClient, IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN } = __m['flow-client'];
+const { FlowClient, IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN, ALL_IMAGE_ASPECTS } = __m['flow-client'];
 const { RPC } = __m['constants'];
 const { createFlowWorkflows } = __m['flow-workflows'];
 const { getDeepXKnowledgeMarkdown } = __m['deepx-knowledge'];
@@ -2610,7 +2851,7 @@ const { analyzeAndBreakdownScript, detectProtagonistEntities, setLocalAssetIndex
 const { createDeepXAgent, buildAgentParts, expandBulkRequest, isBlockError, remodifyPromptForSafety, formatOrderlyFilename, DEFAULT_MASTER_AGENT_INSTRUCTIONS, AGENT_MAX_PER_PART, agentImageModel, agentVideoModel, AGENT_IMAGE_MODELS, AGENT_VIDEO_MODELS } = __m['deepx-agent'];
 // Shared by every plugin that embeds DeepX (deepx-google-flow, 2d-video-editing-studio, facebook-automation).
 let PLUGIN_ID = "deepx-google-flow";
-let PLUGIN_VERSION = "1.2.9";
+let PLUGIN_VERSION = "1.3.0";
 function configureDeepX({ pluginId, version } = {}) { if (pluginId) PLUGIN_ID = pluginId; if (version) PLUGIN_VERSION = version; }
 
 const MODEL_ALIASES = {
@@ -2619,7 +2860,9 @@ const MODEL_ALIASES = {
   'nano banana 3': 'Nano Banana 3',
   'banana-3': 'Nano Banana 3',
   'nb3': 'Nano Banana 3',
+  'beluga_thinking_low': 'Nano Banana 3',
   'beluga_thinking_med': 'Nano Banana 3',
+  'beluga_thinking_high': 'Nano Banana 3',
   'gemini-nano-banana-2.1': 'Nano Banana 2.1',
   'beluga': 'Nano Banana 2.1',
   'imagen-3': 'Nano Banana 3',
@@ -2629,16 +2872,17 @@ const MODEL_ALIASES = {
   'nano-banana-2': 'Nano Banana 2.1',
   'nano-banana-2.1': 'Nano Banana 2.1',
   'nano banana 2': 'Nano Banana 2.1',
-  'nano-banana-pro': 'Nano Banana Pro',
-  'nano banana pro': 'Nano Banana Pro',
-  'nb-pro': 'Nano Banana Pro',
-  'gem_pix_2': 'Nano Banana Pro',
+  'nano-banana-pro': 'Nano Banana 2.1',
+  'nano banana pro': 'Nano Banana 2.1',
+  'nb-pro': 'Nano Banana 2.1',
+  'gem_pix_2': 'Nano Banana 2.1',
   'nano-banana-lite': 'Nano Banana 2 Lite',
   'nano-banana-2-lite': 'Nano Banana 2 Lite',
   'nano banana 2 lite': 'Nano Banana 2 Lite',
   'harbor_seal': 'Nano Banana 2 Lite',
   'omni-flash-1.2': 'Omni Flash 1.2',
   'omni-1.2-flash': 'Omni Flash 1.2',
+  'omni 1.2 flash': 'Omni Flash 1.2',
   'omni flash 1.2': 'Omni Flash 1.2',
   'omni-flash': 'Omni Flash 1.2',
   'omni flash': 'Omni Flash 1.2',
@@ -2664,6 +2908,21 @@ const normResolution = r => {
   if (low === 'low') return 'Low';
   return VALID_VIDEO_RESOLUTIONS.has(low) ? low : String(r);
 };
+const normThinkingLevel = t => {
+  if (!t) return null;
+  const low = String(t).trim().toLowerCase();
+  if (low === 'low') return 'Low';
+  if (low === 'medium' || low === 'med') return 'Medium';
+  if (low === 'high') return 'High';
+  return null;
+};
+const normImageResolution = r => {
+  if (!r) return null;
+  const low = String(r).trim().toLowerCase();
+  if (low === '1k') return '1k';
+  if (low === '2k') return '2k';
+  return null;
+};
 
 const client = new FlowClient(chrome), jobs = new Map();
 const finished = job => ['done','failed','cancelled'].includes(job.status);
@@ -2682,18 +2941,19 @@ function request(args, video) {
   const model = normalizeModel(args.model, video);
   if (!(video ? VIDEO_MODELS : IMAGE_MODELS).includes(model)) throw new Error('Unknown Flow model: ' + model);
   const prompt = String(args.prompt || '').trim(); if(!prompt)throw new Error('prompt is required');
-  const aspect = args.aspect_ratio || '16:9'; if(!(video?['16:9','9:16']:['16:9','4:3','1:1','3:4','9:16']).includes(aspect))throw new Error('Unsupported aspect ratio');
+  const aspect = args.aspect_ratio || '16:9'; if(!(video?['16:9','9:16']:ALL_IMAGE_ASPECTS).includes(aspect))throw new Error('Unsupported aspect ratio: ' + aspect);
   const count = args.count ?? 1; if(!Number.isInteger(count)||count<1||count>4)throw new Error('count must be 1–4; use items for different prompts');
   const references = args.references || []; if(!Array.isArray(references)||references.some(x=>typeof x!=='string'||!x.trim()))throw new Error('references must contain image ids or paths');
   if(args.end_frame&&!args.start_frame)throw new Error('end_frame requires start_frame'); if(video&&references.length&&args.start_frame)throw new Error('Use ingredients or start/end frames, not both');
   const defaultDur = model === 'Omni Flash 1.2' ? 10 : 8;
   const duration = args.duration != null ? Number(args.duration) : defaultDur;
-  const resolution = normResolution(args.resolution);
+  const resolution = video ? normResolution(args.resolution) : (normImageResolution(args.image_resolution || args.resolution) || undefined);
+  const thinking_level = !video ? normThinkingLevel(args.thinking_level || (args.quality && /^(low|medium|high)$/i.test(String(args.quality).trim()) ? args.quality : null)) : null;
   if (video && !VALID_VIDEO_RESOLUTIONS.has(String(resolution).toLowerCase())) throw new Error('Unsupported video resolution: ' + resolution);
   if (video && model === 'Omni Flash 1.2' && (!Number.isInteger(duration) || duration < 3 || duration > 15)) throw new Error('Omni Flash 1.2 supports 3–15 seconds');
   if (video && !model.includes('Omni') && ![4, 5, 6, 8].includes(duration)) throw new Error('Veo 3.1 Lite supports 4, 6, or 8 seconds');
   if(args.seed!=null)throw new Error('seed cannot be selected by the current Flow website UI');
-  return {...args,prompt,video,model,aspect,count,references,duration,resolution};
+  return {...args,prompt,video,model,aspect,count,references,duration,resolution,image_resolution:!video?resolution:undefined,thinking_level};
 }
 
 function engineEnqueue(req) {
@@ -2715,7 +2975,7 @@ async function readBlob(tabId, result, filename) {
 // AntiGem native Flow engine tool handlers (flow_* + compatibility deepx_* through workflows.call)
 async function engineExecute(tool,args={}) {
   // Google Flow & DeepX Rapid Flow Workflows
-  if(tool.startsWith("deepx_")||["flow_get_options","flow_analyze_script","flow_batch_generate","flow_storyboard","flow_character_pipeline","flow_list_characters","flow_generate_character","flow_upload_character","flow_rename_character","flow_attach_references","flow_chain_scene","flow_download_media","flow_eval_script"].includes(tool)){const value=await workflows.call(tool,args);if(!value?.__unhandled)return value;}
+  if(tool.startsWith("deepx_")||["flow_get_options","flow_analyze_script","flow_batch_generate","flow_storyboard","flow_character_pipeline","flow_list_characters","flow_generate_character","flow_open_character_studio","flow_upload_character","flow_rename_character","flow_attach_references","flow_chain_scene","flow_download_media","flow_eval_script"].includes(tool)){const value=await workflows.call(tool,args);if(!value?.__unhandled)return value;}
   if(tool==='flow_generate_image'||tool==='flow_generate_video'){
     const items=args.items?.length?args.items:[args];if(items.length>500)throw new Error('At most 500 items per call');
     const budget=args.max_credits==null?null:{limit:args.max_credits,used:0};if(budget&&(!Number.isFinite(budget.limit)||budget.limit<0))throw new Error('max_credits must be non-negative');
@@ -2838,8 +3098,8 @@ async function collectItems(args) {
 
 const STD_IMAGE = v => {
   const s = String(v || '').replace(/^🍌\s*/, '').trim().toLowerCase();
-  if (!s || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(s)) return 'Nano Banana 3';
-  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(s) || (s.includes('pro') && !s.includes('project'))) return 'Nano Banana Pro';
+  if (!s || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking/.test(s)) return 'Nano Banana 3';
+  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(s) || (s.includes('pro') && !s.includes('project'))) return 'Nano Banana 2.1';
   if (s.includes('2.1') || s === 'nano banana' || s === 'nano-banana-2' || s === 'beluga') return 'Nano Banana 2.1';
   if (s.includes('lite') || s === 'nano banana 2' || s === 'harbor_seal') return 'Nano Banana 2 Lite';
   return 'Nano Banana 3';
@@ -2851,6 +3111,7 @@ const STD_VIDEO = v => {
 };
 const SAFETY_ERR_RE = /safety|policy|violat|prohibited|sensitive|inappropriate|guideline|harmful|nsfw|content moderation|prompt.*(?:flag|reject)/i;
 const QUOTA_ERR_RE = /\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|returned error \[?8\b)\b/i;
+const STANDARD_SUBMIT_FAIL_RE = /Flow did not issue a generation request|Flow Send button is not ready|Flow tap could not be dispatched/i;
 const nextQuotaFallbackModel = (current, exhaustedSet) => {
   const idx = IMAGE_QUOTA_CHAIN.indexOf(current);
   const start = idx >= 0 ? idx + 1 : 0;
@@ -2865,7 +3126,7 @@ function standardRequest(args, prompt, media) {
   const model = video ? STD_VIDEO(args.video_model || args.model) : STD_IMAGE(args.image_model || args.model);
   let aspect = args.aspect_ratio || '16:9';
   if (video && !['16:9', '9:16'].includes(aspect)) aspect = '16:9';
-  if (!video && !['16:9', '4:3', '1:1', '3:4', '9:16'].includes(aspect)) aspect = '16:9';
+  if (!video && !ALL_IMAGE_ASPECTS.includes(aspect)) aspect = '16:9';
   let duration = 8;
   if (video) {
     const d = Number(args.duration);
@@ -2878,7 +3139,10 @@ function standardRequest(args, prompt, media) {
   const references = [...new Set([...baseRefs, ...mentionRefs].filter(Boolean))];
   return request({
     prompt, model, aspect_ratio: aspect, count: Math.max(1, Math.min(4, Number(args.count) || 1)), references,
-    duration, resolution: video ? normResolution(args.resolution) : undefined,
+    duration,
+    resolution: video ? normResolution(args.resolution) : (normImageResolution(args.image_resolution || args.resolution) || undefined),
+    image_resolution: !video ? normImageResolution(args.image_resolution || args.resolution) : undefined,
+    thinking_level: !video ? normThinkingLevel(args.thinking_level || args.quality) : undefined,
     start_frame: args.start_frame, end_frame: args.end_frame, project_id: args.project_id, dry_run: args.dry_run,
     max_credits: args.max_credits, no_agent_fallback: true
   }, video);
@@ -2887,6 +3151,8 @@ function standardRequest(args, prompt, media) {
 function agentOptions(args, media, extra = {}) {
   return {
     mediaType: media, aspectRatio: args.aspect_ratio || (media === 'video' ? '16:9' : '16:9'), quality: args.quality,
+    imageResolution: normImageResolution(args.image_resolution || args.resolution),
+    thinkingLevel: normThinkingLevel(args.thinking_level),
     imageModel: args.image_model || (media === 'image' ? args.model : null), videoModel: args.video_model || (media === 'video' ? args.model : null),
     duration: args.duration, maxPerPart: args.max_per_part || args.max_per_batch || AGENT_MAX_PER_PART,
     customInstructions: args.custom_instructions, autopilot: args.autopilot !== false, projectId: args.project_id,
@@ -3085,6 +3351,27 @@ function runStandard(args, items, media) {
             }
             if (await looksBlocked(c.error, tabId, mark)) {
               onBlock(c.error);
+              return;
+            }
+            if (STANDARD_SUBMIT_FAIL_RE.test(c.error || '') && !parent.abort.signal.aborted && !args.dry_run) {
+              // Retry once in Standard Mode after invalidating cached settings/mode state; if Flow still refuses to dispatch on mobile/WebView, seamlessly hand off to Agent Mode.
+              parent.scenes[i].stage = 'retrying standard submit cleanly';
+              await client.js(tabId, 's.invalidateSettings()').catch(() => {});
+              const retryReq = standardRequest({ ...args, ...(activeImageModel ? { image_model: activeImageModel, model: activeImageModel } : {}) }, items[i], media);
+              const rc = enqueue(retryReq);
+              children[i] = rc;
+              parent.child_job_ids.push(rc.job_id);
+              parent.scenes[i].job_id = rc.job_id;
+              await rc.completion.catch(() => {});
+              if (rc.status === 'done') {
+                parent.scenes[i].error = null;
+                await attachDone(rc, i);
+                return;
+              }
+              parent.scenes[i].error = rc.error || c.error;
+              if (parent.auto_fallback && (STANDARD_SUBMIT_FAIL_RE.test(rc.error || '') || await looksBlocked(rc.error, tabId, mark))) {
+                onBlock(rc.error || c.error);
+              }
               return;
             }
             if (SAFETY_ERR_RE.test(c.error || '') && !parent.abort.signal.aborted) {
@@ -3321,6 +3608,8 @@ async function execute(tool, args = {}) {
         autopilot: args.autopilot !== false,
         aspectRatio: args.aspect_ratio,
         quality: args.quality,
+        imageResolution: normImageResolution(args.image_resolution || args.resolution),
+        thinkingLevel: normThinkingLevel(args.thinking_level),
         agentVideoModel: (media !== 'image' || args.video_model) ? (args.video_model || media === 'video' ? agentVideoModel(args.video_model) : null) : null,
         agentImageModel: (media !== 'video' || args.image_model) ? (args.image_model || media === 'image' ? agentImageModel(args.image_model) : null) : null
       });
@@ -3338,7 +3627,7 @@ async function execute(tool, args = {}) {
       if (!type) { try { const tabId = await client.tab(); type = (await client.media(tabId, id))?.type; } catch (_) {} }
       const video = type === 'video';
       const q = String(args.quality || (video ? '1080p' : '2K'));
-      return engineExecute(video ? 'flow_upscale_video' : 'flow_upscale_image', { media_id: id, resolution: video ? (/4k/i.test(q) ? '4K' : '1080p') : (/4k/i.test(q) ? '4K' : '2K'), wait_seconds: args.wait_seconds });
+      return engineExecute(video ? 'flow_upscale_video' : 'flow_upscale_image', { media_id: id, resolution: video ? (/4k/i.test(q) ? '4K' : '1080p') : (/8k/i.test(q) ? '8K' : /4k/i.test(q) ? '4K' : '2K'), wait_seconds: args.wait_seconds });
     }
     case 'deepx_extract_last_frame': return engineExecute('flow_extract_frame', { media_id: args.media_id, upload: args.upload !== false, project_id: args.project_id });
     case 'deepx_set_zoom': { const tabId = await client.tab(); await chrome.tabs.setZoom(tabId, Number(args.zoom_factor) || 0.8); return { success: true, zoom: await chrome.tabs.getZoom(tabId) }; }
@@ -3363,7 +3652,7 @@ async function execute(tool, args = {}) {
     case 'flow_highlight_controls': {
       const tabId = await client.tab();
       const highlight = tool === 'flow_highlight_controls' || args.highlight === true;
-      const diag = await client.js(tabId, '({ ui: s.ui(), viewport: s.viewportProfile?.(), quota: s.detectQuotaNotice?.(), submit: s.submitInfo?.() })').catch(e => ({ error: e.message }));
+      const diag = await client.js(tabId, '({ ui: s.ui(), diagnostics: s.uiDiagnostics?.(), viewport: s.viewportProfile?.(), quota: s.detectQuotaNotice?.(), submit: s.submitInfo?.() })').catch(e => ({ error: e.message }));
       const agentDiag = highlight ? await agent.page(tabId, 'highlightControls', Number(args.duration_ms) || 3000).catch(() => null) : await agent.page(tabId, 'status').catch(() => null);
       return { plugin: PLUGIN_ID, version: PLUGIN_VERSION, tab_id: tabId, ...diag, agent: agentDiag };
     }
@@ -3377,9 +3666,13 @@ async function execute(tool, args = {}) {
       return {
         current_date_utc: new Date().toISOString(),
         default_image_model: 'Nano Banana 3',
-        default_video_model: 'Omni Flash 1.2',
+        default_video_model: 'Omni 1.2 Flash',
         image_models: IMAGE_MODELS,
-        video_models: ['Omni Flash 1.2', 'Veo 3.1 - Lite'],
+        video_models: ['Omni 1.2 Flash', 'Veo 3.1 - Lite'],
+        image_aspect_ratios: ALL_IMAGE_ASPECTS,
+        image_resolutions: ['1k', '2k'],
+        thinking_levels: ['Low', 'Medium', 'High'],
+        image_upscale_resolutions: ['2K', '4K', '8K'],
         quota_fallback_chain: IMAGE_QUOTA_CHAIN,
         recommended_next_model: next
       };

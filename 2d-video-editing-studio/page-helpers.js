@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 35) {
+        if (!window.__agFlow || window.__agFlow.v !== 36) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -8,6 +8,7 @@
             var EXTEND_RPC = 'fZytfe';
             var UPSCALE_VIDEO_RPC = 'p0UkFb';
             var GEN_RPCS = [IMAGE_RPC, 'YhhmEf', 'eb1hJf', 'nprQif', 'MZZa6b', EDIT_RPC, UPSCALE_RPC, EXTEND_RPC, UPSCALE_VIDEO_RPC];
+            var READ_ONLY_RPCS = ['nzlxg', 'HTrJv', 'UpteDb', 'Zzl0ze', 'as29s', 'jwpduf', 'IxdSwd', 'jHPbke', 'o8DA4', 'mYWVGd', 'pGCYOe', 'GjQLTd', 'QZasKb', 'rqZuUc'];
             var UPLOAD_RPC = 'maseQ';
             var REFS_RPC = 'MZZa6b';
 
@@ -34,17 +35,18 @@
             // Backgrounded Flow tabs can stall the fade-out splash animation with pointer-events: auto over the canvas.
             function clearStuckLoader() {
               try {
-                var lp = document.querySelector('flow-loading-page.loading-page-fade-out');
+                var lp = document.querySelector('flow-loading-page.loading-page-fade-out, flow-loading-page');
                 if (!lp) return;
-                var w = window.WIZ_global_data;
-                if (!(w && w.SNlM0e)) return;
-                if (!document.querySelector('flow-base-prompt-box, flow-prompt-box, button.settings-trigger-button, [aria-label="Settings trigger"], [aria-label="Flow agent"]')) return;
+                if (!document.querySelector('flow-base-prompt-box, flow-prompt-box, flow-character-page, flow-home-page, button.settings-trigger-button, [aria-label="Settings trigger"], [aria-label="Flow Agent"], [aria-label="Flow agent"]')) return;
                 lp.style.pointerEvents = 'none';
+                lp.style.display = 'none';
                 try { lp.dispatchEvent(new Event('animationend', { bubbles: true })); } catch (e) {}
                 try { lp.dispatchEvent(new Event('transitionend', { bubbles: true })); } catch (e) {}
               } catch (e) {}
             }
-            function disabled(el) { return !!el.disabled || el.getAttribute('aria-disabled') === 'true'; }
+            function disabled(el) {
+              return !el || !!el.disabled || el.getAttribute('aria-disabled') === 'true' || !!(el.classList && (el.classList.contains('mat-mdc-button-disabled') || el.classList.contains('read-only')));
+            }
             function norm(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
             function normPrompt(t) { return String(t || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim(); }
             function label(el) {
@@ -370,10 +372,13 @@
               return out.toLowerCase();
             }
             function isNoiseNode(el) {
-              return !!(el && el.closest && el.closest('flow-agent-chat-message, flow-agent-message, .agent-message-container, flow-grid-tile-container, flow-tile-container, .cdk-overlay-pane, mat-dialog-container, nav, header'));
+              return !!(el && el.closest && el.closest('flow-project-nav-list, mat-sidenav, flow-navigation-header, flow-media-filter-bar, flow-agent-chat-message, flow-agent-message, .agent-message-container, flow-grid-tile-container, flow-tile-container, .cdk-overlay-pane, mat-dialog-container, nav, header'));
             }
             function agentPill() {
               var root = promptRoot();
+              var directSwitch = (root && root.querySelector('flow-agent-mode-switch button, flow-agent-mode-switch [role="switch"]')) ||
+                document.querySelector('flow-prompt-box flow-agent-mode-switch button, flow-base-prompt-box flow-agent-mode-switch button, flow-agent-mode-switch button');
+              if (directSwitch && shown(directSwitch)) return directSwitch;
               var scopes = root ? [root, document] : [document];
               for (var s = 0; s < scopes.length; s++) {
                 var list = scopes[s].querySelectorAll("button[role='switch'], [role='switch'], mat-slide-toggle, mat-mdc-slide-toggle, .mat-mdc-slide-toggle, .mdc-switch, button.agent-mode-chip, button.agent-chip, button.agent-toggle, button.spark-toggle, [class*='agent-mode-chip'], [class*='agent-switch'], [class*='agent-toggle'], [class*='spark-switch'], [class*='spark-toggle'], button[aria-pressed], button, [role='button'], mat-chip, mat-chip-option, mat-button-toggle");
@@ -381,7 +386,7 @@
                   var el = list[i];
                   if (!shown(el) || isNoiseNode(el)) continue;
                   var aria = norm((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('mattooltip') || el.getAttribute('title') || ''));
-                  var txt = norm(el.innerText || el.textContent).replace(/\b(?:spark|auto_awesome|magic_button|wand_stars|close)\b/gi, '').trim();
+                  var txt = norm(el.innerText || el.textContent).replace(/\b(?:spark|spark_off|auto_awesome|magic_button|wand_stars|close)\b/gi, '').trim();
                   if (AGENT_TOGGLE_REJECT_RE.test(aria) || AGENT_TOGGLE_REJECT_RE.test(txt)) continue;
                   var ic = iconTxt(el);
                   var cls = String(el.className || '').toLowerCase();
@@ -389,7 +394,7 @@
                     return el.matches("button, [role='switch'], [role='button']") ? el : (el.querySelector("button[role='switch'], [role='switch'], button, input[type='checkbox']") || el);
                   }
                   if (!/article_spark|tune|settings|arrow_forward|send|arrow_upward/.test(ic) &&
-                      (/agent|spark|brainstorm/i.test(aria) || /(^|\s)(spark|auto_awesome|magic_button|wand_stars)(\s|$)/.test(ic) || /(agent|spark)[-_]?(switch|toggle)|agent-mode-chip/.test(cls))) {
+                      (/agent|spark|brainstorm/i.test(aria) || /(^|\s)(spark|spark_off|auto_awesome|magic_button|wand_stars)(\s|$)/.test(ic) || /(agent|spark)[-_]?(switch|toggle)|agent-mode-chip/.test(cls))) {
                     return el.matches("button, [role='switch'], [role='button']") ? el : (el.querySelector("button[role='switch'], [role='switch'], button, input[type='checkbox']") || el);
                   }
                 }
@@ -411,6 +416,9 @@
               if (dataState === 'on' || dataState === 'checked' || p.getAttribute('data-active') === 'true' || p.getAttribute('data-selected') === 'true') return true;
               if (sel === 'true' || hostSel === 'true' || cls.indexOf('agent-mode-chip-checked') >= 0 || /(^|\s)(active|selected)(\s|$)/.test(cls) || cls.indexOf('mat-mdc-tab-active') >= 0) return true;
               if (sel === 'false' || hostSel === 'false' || dataState === 'off' || dataState === 'unchecked') return false;
+              var ic = iconTxt(p);
+              if (/(^|\s)spark_off(\s|$)/.test(ic)) return false;
+              if (/(^|\s)spark(\s|$)/.test(ic)) return true;
               return false;
             }
             function agentState() {
@@ -529,15 +537,23 @@
               if (!el) return { ok: false, error: 'element_not_found' };
               if (disabled(el)) return { ok: false, error: 'element_disabled' };
               try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (e) {}
-              var opts = { bubbles: true, cancelable: true, composed: true, view: window };
-              try { el.dispatchEvent(new PointerEvent('pointerdown', opts)); } catch (e) {}
-              try { el.dispatchEvent(new MouseEvent('mousedown', opts)); } catch (e) {}
-              try { el.dispatchEvent(new PointerEvent('pointerup', opts)); } catch (e) {}
-              try { el.dispatchEvent(new MouseEvent('mouseup', opts)); } catch (e) {}
+              var r = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+              var cx = Math.round(r.left + r.width / 2), cy = Math.round(r.top + r.height / 2);
+              var downOpts = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, buttons: 1, clientX: cx, clientY: cy };
+              var upOpts = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, buttons: 0, clientX: cx, clientY: cy };
+              var pDown = Object.assign({ pointerId: 1, isPrimary: true, pointerType: 'mouse' }, downOpts);
+              var pUp = Object.assign({ pointerId: 1, isPrimary: true, pointerType: 'mouse' }, upOpts);
+              try { el.dispatchEvent(new PointerEvent('pointerdown', pDown)); } catch (e) {}
+              try { el.dispatchEvent(new MouseEvent('mousedown', downOpts)); } catch (e) {}
+              try { if (typeof el.focus === 'function') el.focus({ preventScroll: true }); } catch (e) {}
+              try { el.dispatchEvent(new PointerEvent('pointerup', pUp)); } catch (e) {}
+              try { el.dispatchEvent(new MouseEvent('mouseup', upOpts)); } catch (e) {}
               if (typeof el.click === 'function') {
                 el.click();
+              } else {
+                try { el.dispatchEvent(new MouseEvent('click', upOpts)); } catch (e) {}
               }
-              return { ok: true, label: label(el) };
+              return { ok: true, label: label(el), x: cx, y: cy };
             }
             function findRadio(pattern, root) {
               if (!root) return null;
@@ -606,7 +622,12 @@
               var want = String(ratio || '').trim();
               if (!want) return { ok: false, error: 'invalid_ratio' };
               var re = new RegExp('(?:^|[^0-9])' + want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^0-9])');
-              var aliases = { '16:9': /widescreen|landscape|horizontal/i, '9:16': /stories|portrait|vertical/i, '1:1': /profile|square/i, '4:3': /\btv\b|standard/i, '3:4': /portrait/i };
+              var aliases = {
+                '8:1': /wide banner/i, '4:1': /panoramic/i, '21:9': /cinematic/i,
+                '16:9': /widescreen|landscape|horizontal/i, '3:2': /\bphoto\b/i, '4:3': /\btv\b|standard/i, '5:4': /\bprint\b/i,
+                '1:8': /skyscraper/i, '1:4': /tall banner/i, '9:16': /stories|portrait|vertical/i,
+                '2:3': /\bposter\b/i, '3:4': /\bportrait\b/i, '4:5': /\bsocial\b/i, '1:1': /profile|square/i
+              };
               var aliasRe = aliases[want] || null;
               var best = null, bestLen = Infinity, fallback = null, fallbackLen = Infinity;
               var els = document.querySelectorAll('.cdk-overlay-pane flow-menu-item, .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="menuitemradio"], .cdk-overlay-pane [role="option"], .cdk-overlay-pane button.mat-mdc-menu-item');
@@ -620,6 +641,35 @@
               if (!pick) return { ok: false, error: 'aspect_option_not_found' };
               var target = pick.tagName === 'FLOW-MENU-ITEM' ? (pick.querySelector('button, [role="menuitem"], [role="menuitemradio"]') || pick) : pick;
               if (disabled(target)) return { ok: false, disabled: true };
+              return clickEl(target);
+            }
+            function setThinkingLevel(level) {
+              var want = String(level || '').trim().toLowerCase();
+              if (!/^(low|medium|high)$/.test(want)) return { ok: false, error: 'invalid_thinking_level' };
+              var root = pane();
+              if (!root) return { ok: false, error: 'pane_not_found' };
+              var groups = root.querySelectorAll('mat-button-toggle-group, [role="radiogroup"]');
+              var targetGroup = null;
+              for (var i = 0; i < groups.length; i++) {
+                var txt = norm(groups[i].innerText || groups[i].textContent).toLowerCase();
+                if (/\blow\b/.test(txt) && /\bmedium\b/.test(txt) && /\bhigh\b/.test(txt)) { targetGroup = groups[i]; break; }
+              }
+              var scope = targetGroup || root;
+              var btn = findRadio('^\\s*' + want + '\\s*$', scope);
+              if (!btn) return { ok: false, error: 'thinking_level_not_offered' };
+              if (isElChecked(btn)) return { ok: true, alreadyChecked: true, level: want };
+              var target = btn.tagName === 'MAT-BUTTON-TOGGLE' ? (btn.querySelector('[role="radio"], button') || btn) : btn;
+              return clickEl(target);
+            }
+            function setImageResolution(res) {
+              var want = String(res || '').trim().toLowerCase();
+              if (!/^(1k|2k)$/.test(want)) return { ok: false, error: 'invalid_image_resolution' };
+              var root = pane();
+              if (!root) return { ok: false, error: 'pane_not_found' };
+              var btn = findRadio('^\\s*' + want + '(?:\\s+info)?\\s*$', root);
+              if (!btn) return { ok: false, error: 'image_resolution_not_offered' };
+              if (isElChecked(btn)) return { ok: true, alreadyChecked: true, resolution: want };
+              var target = btn.tagName === 'MAT-BUTTON-TOGGLE' ? (btn.querySelector('[role="radio"], button') || btn) : btn;
               return clickEl(target);
             }
             function clickPickerTab(name) {
@@ -637,17 +687,33 @@
             function submitButton() {
               var root = promptRoot();
               if (!root) return null;
-              var buttons = Array.prototype.filter.call(root.querySelectorAll('button'), shown);
+              var buttons = Array.prototype.filter.call(root.querySelectorAll('button'), function (b) {
+                if (!shown(b)) return false;
+                if (b.closest && b.closest('flow-agent-mode-switch, flow-project-nav-list, mat-sidenav, flow-navigation-header, flow-media-filter-bar')) return false;
+                if (b.matches('.add-menu-trigger, .settings-trigger-button, .aspect-ratio-menu-trigger, .agent-mode-chip')) return false;
+                return true;
+              });
               return buttons.find(function (b) {
-                return b.matches("button.generate-icon-button, button[aria-label='Start generation'], div.submit-controls button[type='submit']");
+                return b.matches("flow-generate-icon-button button, button.generate-icon-button, button[aria-label='Start generation'], button[aria-label='Submit prompt'], div.submit-controls button[type='submit']");
               }) || buttons.find(function (b) {
                 var icon = b.querySelector('mat-icon');
-                return icon && (norm(icon.textContent) === 'arrow_forward' || norm(icon.textContent) === 'send');
+                return icon && /^(arrow_forward|arrow_right_alt|east|send|arrow_upward)$/.test(norm(icon.textContent));
               }) || null;
             }
             function clickSubmit() {
+              clearStuckLoader();
               var btn = submitButton();
               if (!btn) return { ok: false, error: 'submit_button_not_found' };
+              if (disabled(btn)) {
+                var box = promptEl();
+                if (box && normPrompt(box.innerText || box.textContent || box.value || '').length > 0) {
+                  try {
+                    box.focus({ preventScroll: true });
+                    box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }));
+                    box.dispatchEvent(new Event('change', { bubbles: true }));
+                  } catch (e) {}
+                }
+              }
               if (disabled(btn)) return { ok: false, error: 'submit_button_disabled' };
               return clickEl(btn);
             }
@@ -676,29 +742,55 @@
               return clickEl(el);
             }
             function tapArm() {
+              window.__agFlowTapHitCheck = function (ev) {
+                var btn = submitButton();
+                if (!btn) return false;
+                if (ev.target && (ev.target === btn || btn.contains(ev.target))) return true;
+                var pt = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev;
+                if (pt && typeof pt.clientX === 'number' && typeof pt.clientY === 'number') {
+                  var r = btn.getBoundingClientRect();
+                  if (r.width > 0 && r.height > 0 && pt.clientX >= r.left - 4 && pt.clientX <= r.right + 4 && pt.clientY >= r.top - 4 && pt.clientY <= r.bottom + 4) return true;
+                }
+                return false;
+              };
               if (!window.__agFlowTapListen) {
                 window.__agFlowTapListen = true;
                 window.__agFlowTapSeq = 0;
+                window.__agFlowTapSubmitSeq = 0;
                 window.__agFlowTapLast = null;
                 ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (evName) {
                   window.addEventListener(evName, function (ev) {
                     if (!ev.isTrusted) return;
                     window.__agFlowTapSeq++;
+                    var hitSubmit = false;
+                    try { hitSubmit = !!(window.__agFlowTapHitCheck && window.__agFlowTapHitCheck(ev)); } catch (e) {}
+                    if (hitSubmit) window.__agFlowTapSubmitSeq = (window.__agFlowTapSubmitSeq || 0) + 1;
+                    var pt = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev;
                     window.__agFlowTapLast = {
                       seq: window.__agFlowTapSeq,
+                      submitSeq: window.__agFlowTapSubmitSeq || 0,
+                      hitSubmit: hitSubmit,
                       ev: evName,
-                      x: Math.round(ev.clientX || 0),
-                      y: Math.round(ev.clientY || 0),
-                      tag: ev.target && ev.target.tagName
+                      x: Math.round((pt && pt.clientX) || 0),
+                      y: Math.round((pt && pt.clientY) || 0),
+                      tag: ev.target && ev.target.tagName,
+                      aria: ev.target && ev.target.getAttribute ? (ev.target.getAttribute('aria-label') || '') : ''
                     };
                   }, true);
                 });
               }
-              return { seq: window.__agFlowTapSeq || 0 };
+              return { seq: window.__agFlowTapSeq || 0, submitSeq: window.__agFlowTapSubmitSeq || 0 };
             }
-            function tapSeen(sinceSeq) {
+            function tapSeen(sinceSeq, sinceSubmitSeq) {
               var cur = window.__agFlowTapSeq || 0;
-              return { hit: cur > (sinceSeq || 0), seq: cur, last: window.__agFlowTapLast || null };
+              var curSub = window.__agFlowTapSubmitSeq || 0;
+              return {
+                hit: cur > (sinceSeq || 0),
+                hitSubmit: sinceSubmitSeq == null ? (curSub > 0) : (curSub > sinceSubmitSeq),
+                seq: cur,
+                submitSeq: curSub,
+                last: window.__agFlowTapLast || null
+              };
             }
             function submitInfo() {
               clearStuckLoader();
@@ -1132,8 +1224,8 @@
                 }
 
                 const root = promptRoot() || document;
-                const addBtn = root.querySelector("button.add-menu-trigger, button[aria-label*='Add media' i], button[aria-label*='Add ingredients' i], flow-add-menu button")
-                  || document.querySelector("button.add-menu-trigger, button[aria-label*='Add media' i], button[aria-label*='Add ingredients' i], flow-add-menu button");
+                const addBtn = root.querySelector("button.add-menu-trigger, button[aria-label*='Add ingredients' i], flow-add-menu button")
+                  || document.querySelector("flow-prompt-box button.add-menu-trigger, flow-base-prompt-box button.add-menu-trigger, button.add-menu-trigger, button[aria-label*='Add ingredients' i], flow-add-menu button");
                 if (addBtn) {
                   clickEl(addBtn);
                   await poll(() => findMenuPane(), 1200, 15);
@@ -1206,7 +1298,7 @@
                 if (!targetName) continue;
                 if (getPromptChips().length >= 5) break;
 
-                const tabNames = ["Characters", "All", "Images", "Uploads", "Videos"];
+                const tabNames = ["Characters", "Avatars", "All", "Images", "Uploads", "Style", "Voices", "Videos"];
                 let hitMatch = false;
                 // First try current visible view before cycling tabs (avoids unnecessary clicks)
                 if (await ensureMenuOpen()) {
@@ -1455,7 +1547,7 @@
                 return { ok: false };
               }
               var subMode = req.video ? (req.start_frame || req.end_frame ? 'frames' : (req.references && req.references.length ? 'ingredients' : 'frames')) : 'image';
-              var key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.duration, req.count, subMode]);
+              var key = JSON.stringify([req.video, req.model, req.aspect, req.resolution, req.thinking_level || null, req.duration, req.count, subMode]);
               var cached = cachedSettings(key);
               if (!cached.matches) return { ok: false };
               if (req.budget && cached.cost != null && !req.dry_run && req.budget.used + cached.cost > req.budget.limit) {
@@ -1471,20 +1563,32 @@
                 window.__agFlowRes[key] = err ? { done: true, error: String(err) } : { done: true, value: val };
               }
               function findUpload() {
-                var els = document.querySelectorAll('.sidebar-upload-btn,button[aria-label*="Upload" i],.cdk-overlay-pane button[role="menuitem"]');
+                var els = document.querySelectorAll('.sidebar-upload-btn,button[aria-label*="Upload" i],.cdk-overlay-pane button[role="menuitem"],.cdk-overlay-pane flow-menu-item button');
                 for (var i = 0; i < els.length; i++) {
                   var el = els[i];
                   if (!shown(el)) continue;
                   var lblEl = el.querySelector('.label');
-                  var t = ((lblEl ? lblEl.textContent : '') || el.getAttribute('aria-label') || el.innerText || '').trim();
+                  var t = cleanTextWithoutIcons(lblEl || el) || el.getAttribute('aria-label') || '';
                   if (el.classList.contains('sidebar-upload-btn') || /^upload(?: media| files)?$/i.test(t)) return el;
                 }
                 return null;
               }
+              function switchPopoverOffCharacters() {
+                var p = picker();
+                if (!p) return false;
+                var tabs = Array.prototype.filter.call(p.querySelectorAll('[role="tab"], mat-list-item[role="tab"], flow-add-menu-side-nav button'), shown);
+                var target = tabs.find(function (t) { return /^(all|uploads)$/i.test(cleanTextWithoutIcons(t)); });
+                if (target && target.getAttribute('aria-selected') !== 'true') {
+                  clickEl(target);
+                  return true;
+                }
+                return false;
+              }
               function findAddBtn() {
                 var a = document.querySelector('button[aria-label="Add media menu"]');
                 if (a && shown(a)) return a;
-                var list = document.querySelectorAll('button[aria-label*="Add ingredients" i],button.add-menu-trigger,flow-add-menu button');
+                var root = promptRoot() || document;
+                var list = root.querySelectorAll('button.add-menu-trigger,button[aria-label*="Add ingredients" i],flow-add-menu button');
                 for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
                 return null;
               }
@@ -1497,14 +1601,22 @@
               }
 
               if (!findUpload()) {
-                var add = findAddBtn();
-                if (!add) { finish(null, 'Flow Add ingredients button was not found'); return { ok: false }; }
-                clickEl(add);
+                if (picker()) switchPopoverOffCharacters();
+                if (!findUpload()) {
+                  var add = findAddBtn();
+                  if (!add) { finish(null, 'Flow Add ingredients button was not found'); return { ok: false }; }
+                  clickEl(add);
+                }
               }
 
+              var switchedTab = false;
               var deadline1 = Date.now() + 6000;
               function waitUpload1() {
                 var upload = findUpload();
+                if (!upload && !switchedTab && picker()) {
+                  switchedTab = switchPopoverOffCharacters();
+                  upload = findUpload();
+                }
                 if (!upload) {
                   if (Date.now() < deadline1) return setTimeout(waitUpload1, 25);
                   return finish(null, 'Flow upload button did not become ready');
@@ -1706,9 +1818,17 @@
             function expect(json) { window.__agFlowExpect = JSON.parse(json); watch(); return { ok: true }; }
             function clearExpect() { window.__agFlowExpect = null; return { ok: true }; }
             function sameList(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
-            function validate(rpc, a, exp) {
+            function modelKeyMatches(actualKey, expectedKey) {
+              if (!expectedKey) return true;
+              if (actualKey === expectedKey) return true;
+              // Nano Banana 3 (Dec 15 2026) supports Thinking level Low / Medium / High -> accept any BELUGA_THINKING* / BANANA_3* key when Nano Banana 3 is requested.
+              if (/^BELUGA_THINKING/i.test(expectedKey) && (/^BELUGA_THINKING/i.test(actualKey) || /^BANANA_3/i.test(actualKey))) return true;
+              return false;
+            }
+            function validate(rpc, a, exp, isDynamic) {
               var p = [];
               if (!a) return ['Could not decode the outgoing request; stopped before sending'];
+              if (isDynamic) return p;
               if ((exp.rpcs || []).indexOf(rpc) < 0) return ['wrong request kind ' + rpc + ' (expected ' + (exp.rpcs || []).join('/') + ')'];
               if (rpc === UPSCALE_RPC) {
                 if (a[0] !== exp.mediaId) p.push('upscale media ' + a[0] + ' != ' + exp.mediaId);
@@ -1730,7 +1850,7 @@
               entries.forEach(function (e) {
                 var key = String(isImage ? e[5] : isRefs ? e[2] : e[1]);
                 var aspect = isImage ? e[4] : isRefs ? e[3] : e[2];
-                if (exp.modelKey && key !== exp.modelKey) p.push('model ' + key + ' != ' + exp.modelKey);
+                if (exp.modelKey && !modelKeyMatches(key, exp.modelKey)) p.push('model ' + key + ' != ' + exp.modelKey);
                 (exp.keyMust || []).forEach(function (re) { if (!new RegExp(re).test(key)) p.push('model key ' + key + ' does not match ' + re); });
                 (exp.keyMustNot || []).forEach(function (re) { if (new RegExp(re).test(key)) p.push('model key ' + key + ' must not match ' + re); });
                 if (exp.aspect != null && aspect !== exp.aspect) p.push('aspect ' + aspect + ' != ' + exp.aspect);
@@ -1752,32 +1872,74 @@
             }
 
             // ---------- capture of the page's own generate request + response ----------
-            // Each generate/upload request gets a sequence number when it is SENT; its reply is attached
-            // to the same entry when it arrives, so several requests can be in flight at once.
+            // Upgradeable hook so newer page-helpers versions replace start/finish without double-wrapping fetch/XHR.
             function watch() {
-              if (window.__agFlowCapOn) return;
-              window.__agFlowCapOn = true;
-              window.__agFlowCap = [];
-              window.__agFlowCapN = 0;
-              function start(url, reqBody) {
+              window.__agFlowCap = window.__agFlowCap || [];
+              window.__agFlowCapN = window.__agFlowCapN || 0;
+              window.__agFlowAllRpcs = window.__agFlowAllRpcs || [];
+
+              function decodeFreq(reqBody, targetId) {
+                try {
+                  var rawReq = (reqBody && typeof reqBody.get === 'function') ? reqBody.get('f.req') : (typeof reqBody === 'string' ? new URLSearchParams(reqBody).get('f.req') : null);
+                  if (!rawReq) return null;
+                  var outer = JSON.parse(rawReq);
+                  var batch = Array.isArray(outer) && Array.isArray(outer[0]) ? outer[0] : [];
+                  for (var i = 0; i < batch.length; i++) {
+                    if (batch[i] && (!targetId || batch[i][0] === targetId) && typeof batch[i][1] === 'string') {
+                      return { id: batch[i][0], args: JSON.parse(batch[i][1]) };
+                    }
+                  }
+                  if (batch[0] && typeof batch[0][1] === 'string') return { id: batch[0][0], args: JSON.parse(batch[0][1]) };
+                } catch (e) {}
+                return null;
+              }
+
+              function startImpl(url, reqBody) {
                 try {
                   var u = new URL(url, location.href);
                   if (u.pathname.indexOf('batchexecute') < 0) return null;
-                  var id = (u.searchParams.get('rpcids') || '').split(',').filter(function (r) {
+                  var rpcList = (u.searchParams.get('rpcids') || '').split(',').filter(Boolean);
+                  var rpcRec = { at: Date.now(), rpcids: rpcList, path: u.pathname, status: 0 };
+                  window.__agFlowAllRpcs.push(rpcRec);
+                  if (window.__agFlowAllRpcs.length > 40) window.__agFlowAllRpcs.shift();
+
+                  var id = rpcList.filter(function (r) {
                     return GEN_RPCS.indexOf(r) >= 0 || r === UPLOAD_RPC;
                   })[0];
-                  if (!id) return null;
-                  var args = null;
-                  try {
-                    var rawReq = (reqBody && typeof reqBody.get === 'function') ? reqBody.get('f.req') : (typeof reqBody === 'string' ? new URLSearchParams(reqBody).get('f.req') : null);
-                    if (rawReq) args = JSON.parse(JSON.parse(rawReq)[0][0][1]);
-                  } catch (e) {}
-                  window.__agFlowCapN++;
-                  var entry = { n: window.__agFlowCapN, rpc: id, args: args, done: false, status: 0, body: '' };
+                  var isDynamic = false;
+                  var decoded = null;
                   var exp = window.__agFlowExpect;
+
+                  if (!id && exp) {
+                    // Auto-detect rotated generation RPCs when expectation is armed right before Submit.
+                    var unknownIds = rpcList.filter(function (r) { return READ_ONLY_RPCS.indexOf(r) < 0 && r !== UPLOAD_RPC; });
+                    for (var uiIdx = 0; uiIdx < unknownIds.length; uiIdx++) {
+                      var candId = unknownIds[uiIdx];
+                      var dec = decodeFreq(reqBody, candId);
+                      if (!dec || !dec.args) continue;
+                      var flat = JSON.stringify(dec.args);
+                      var hasPrompt = exp.promptHead && exp.promptHead.length >= 4 && flat.toLowerCase().indexOf(exp.promptHead.toLowerCase()) >= 0;
+                      var hasModel = /BELUGA|BANANA|GEM_PIX|HARBOR_SEAL|NARWHAL|IMAGEN|VEO_3|ABRA_|OMNI_|MACARON/i.test(flat);
+                      if (hasPrompt || hasModel) {
+                        id = candId;
+                        decoded = dec;
+                        isDynamic = true;
+                        break;
+                      }
+                    }
+                  }
+                  if (!id) return { __rpcRec: rpcRec };
+
+                  var args = decoded ? decoded.args : ((decodeFreq(reqBody, id) || {}).args || null);
+                  window.__agFlowCapN++;
+                  var entry = {
+                    n: window.__agFlowCapN, rpc: id, args: args, dynamicRpc: isDynamic,
+                    isImage: id === IMAGE_RPC || (isDynamic && !exp?.isVideo),
+                    done: false, status: 0, body: '', __rpcRec: rpcRec
+                  };
                   if (exp && id !== UPLOAD_RPC) {
                     if (!exp.dryRun) window.__agFlowExpect = null;
-                    var problems = validate(id, args, exp);
+                    var problems = validate(id, args, exp, isDynamic);
                     if (exp.dryRun) problems = ['dry-run'].concat(problems);
                     entry.guarded = true;
                     if (problems.length) {
@@ -1791,18 +1953,25 @@
                   return entry;
                 } catch (e) { return null; }
               }
-              function finish(entry, status, body) {
+              function finishImpl(entry, status, body) {
                 if (!entry) return;
+                if (entry.__rpcRec) entry.__rpcRec.status = status;
+                if (entry.n == null) return;
                 entry.status = status;
                 entry.body = String(body || '');
                 entry.done = true;
               }
+              window.__agFlowWatchHook = { start: startImpl, finish: finishImpl };
+
+              if (window.__agFlowCapOn) return;
+              window.__agFlowCapOn = true;
+
               var oo = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;
               XMLHttpRequest.prototype.open = function (m, u) { this.__agU = u; return oo.apply(this, arguments); };
               XMLHttpRequest.prototype.send = function (b) {
-                var x = this, entry = start(x.__agU, b);
+                var x = this, hook = window.__agFlowWatchHook;
+                var entry = hook ? hook.start(x.__agU, b) : null;
                 if (entry && entry.blocked) {
-                  // Blocked by the guard: send an empty request to a dead path instead, so the page sees a failure
                   oo.call(x, 'POST', '/_/AiSandboxAngularFrontend/data/agBlocked', true);
                   return os.call(x, '');
                 }
@@ -1810,7 +1979,8 @@
                   x.addEventListener('loadend', function () {
                     var body = '';
                     try { if (x.responseType === '' || x.responseType === 'text') body = x.responseText; } catch (e) {}
-                    finish(entry, x.status, body);
+                    var h = window.__agFlowWatchHook;
+                    if (h) h.finish(entry, x.status, body);
                   });
                 }
                 return os.apply(this, arguments);
@@ -1819,18 +1989,17 @@
               window.fetch = async function (input, init) {
                 var url = typeof input === 'string' ? input : (input && input.url) || '';
                 var body = init && init.body;
-                // Angular also calls fetch(new Request(...)) without an init argument. Read a clone
-                // for validation, leaving the original request body and headers untouched.
                 if (url.indexOf('batchexecute') >= 0 && body == null && input && typeof input.clone === 'function') {
                   body = await input.clone().text();
                 }
-                var entry = url.indexOf('batchexecute') >= 0 ? start(url, body) : null;
+                var hook = window.__agFlowWatchHook;
+                var entry = (url.indexOf('batchexecute') >= 0 && hook) ? hook.start(url, body) : null;
                 if (entry && entry.blocked) throw new TypeError('Blocked by AntiGem send guard');
                 var p = of.apply(window, arguments);
                 if (entry) {
                   p.then(function (res) {
-                    res.clone().text().then(function (t) { finish(entry, res.status, t); }, function () { finish(entry, res.status, ''); });
-                  }, function () { finish(entry, 0, ''); });
+                    res.clone().text().then(function (t) { var h = window.__agFlowWatchHook; if (h) h.finish(entry, res.status, t); }, function () { var h = window.__agFlowWatchHook; if (h) h.finish(entry, res.status, ''); });
+                  }, function () { var h = window.__agFlowWatchHook; if (h) h.finish(entry, 0, ''); });
                 }
                 return p;
               };
@@ -1878,13 +2047,29 @@
                 out.mediaId = str(at(R, [0, 0]));
                 return out;
               }
-              if (c.rpc === IMAGE_RPC) {
+              if (c.rpc === IMAGE_RPC || (c.dynamicRpc && c.isImage)) {
                 out.images = (at(R, [0]) || []).map(function (it, idx) {
                   var url = flowUrl(at(it, [6, 0, 13])) || findUrl(it, 0);
                   var id = str(at(it, [0]));
                   if (!id && url) { var m = /\/image\/([^?\/#]+)/.exec(url); id = m ? m[1] : null; }
                   return { mediaId: id, url: url, title: str(at(R, [1, idx, 3, 0])) || '', w: at(it, [6, 2, 0]) || 0, h: at(it, [6, 2, 1]) || 0 };
                 }).filter(function (r) { return r.mediaId; });
+                if (!out.images.length && c.dynamicRpc) {
+                  var seenUrls = {};
+                  (function walk(x, d) {
+                    if (x == null || d > 12) return;
+                    if (typeof x === 'string') {
+                      var u = flowUrl(x);
+                      if (u && !seenUrls[u]) {
+                        seenUrls[u] = true;
+                        var mm = /\/(?:image|media)\/([^?\/#]+)/.exec(u);
+                        if (mm) out.images.push({ mediaId: mm[1], url: u, title: '', w: 0, h: 0 });
+                      }
+                    } else if (Array.isArray(x)) {
+                      for (var wi = 0; wi < x.length; wi++) walk(x[wi], d + 1);
+                    }
+                  })(R, 0);
+                }
               } else {
                 var ids = (at(R, [3]) || []).map(function (m) { return str(at(m, [0])); }).filter(Boolean);
                 if (!ids.length) ids = (at(R, [2]) || []).map(function (w) { return str(at(w, [3, 4])); }).filter(Boolean);
@@ -1892,6 +2077,57 @@
                 out.creditsLeft = at(R, [1]);
               }
               return out;
+            }
+            function tileStats() {
+              var all = document.querySelectorAll('flow-grid-tile-container, flow-tile-container, flow-media-tile, flow-video-tile, flow-image-tile');
+              var gen = 0;
+              for (var i = 0; i < all.length; i++) {
+                var t = all[i].innerText || '';
+                if (/(?:^|\s)(?:[0-9]|[1-9][0-9])%|generating|rendering|queued|starting|preparing|in queue/i.test(t) ||
+                    all[i].querySelector('mat-progress-bar, mat-spinner, [role="progressbar"], .progress-bar, .generating')) {
+                  gen++;
+                }
+              }
+              return { total: all.length, generating: gen };
+            }
+            function recentRpcs(sinceAt) {
+              var list = window.__agFlowAllRpcs || [];
+              return sinceAt ? list.filter(function (r) { return r.at >= sinceAt; }) : list.slice(-15);
+            }
+            function uiDiagnostics() {
+              clearStuckLoader();
+              var path = location.pathname || '';
+              var pageView = /\/character(\/|$)/i.test(path) ? 'character_studio'
+                : /\/edit(\/|$)/i.test(path) ? 'asset_editor'
+                : /\/tools(\/|$)/i.test(path) ? 'tools_view'
+                : /\/trash(\/|$)/i.test(path) ? 'trash_view'
+                : /\/project\/[^/]+/i.test(path) ? 'project_canvas'
+                : 'home_or_projects';
+              var st = agentState();
+              var sub = submitInfo();
+              var addMedia = document.querySelector('button[aria-label="Add media menu"]');
+              var charFilter = document.querySelector('flow-media-filter-bar button[aria-label="Characters"]');
+              var trig = byAria('Settings trigger');
+              var lp = document.querySelector('flow-loading-page');
+              return {
+                page_view: pageView,
+                mode: st.on ? 'agent' : 'standard',
+                url: location.href,
+                project_id: (/\/project\/([^/?#]+)/i.exec(path) || [])[1] || null,
+                settings_summary: trig ? norm(trig.innerText || trig.textContent) : null,
+                prompt_ready: !!promptEl(),
+                prompt_len: promptValue().value.length,
+                submit: sub,
+                agent: st,
+                character_studio_entry: {
+                  add_media_menu_visible: !!(addMedia && shown(addMedia)),
+                  characters_filter_visible: !!(charFilter && shown(charFilter)),
+                  direct_route: (/\/project\/([^/?#]+)/i.exec(path) || [])[1] ? ('/project/' + (/\/project\/([^/?#]+)/i.exec(path))[1] + '/character') : null
+                },
+                tiles: tileStats(),
+                stuck_loader_overlay: !!(lp && shown(lp)),
+                recent_rpcs: recentRpcs(Date.now() - 30000).slice(-10)
+              };
             }
 
             function uploadsAfter(n) {
@@ -1925,11 +2161,12 @@
                 }
                 return { quota_hit: hits.length > 0, messages: hits.slice(0, 5) };
               },
-              v: 35,
+              v: 36,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
-              modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
+              modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, setThinkingLevel: setThinkingLevel, setImageResolution: setImageResolution, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,
               capMark: capMark, capSent: capSent, capResult: capResult, uploadsAfter: uploadsAfter,
+              tileStats: tileStats, recentRpcs: recentRpcs, uiDiagnostics: uiDiagnostics,
               pickerButton: pickerButton, pickerSearch: pickerSearch, pickerItem: pickerItem, pickerScroll: pickerScroll,
               pickerTab: pickerTab, pickerOptions: pickerOptions, pickerOptionAt: pickerOptionAt,
               agentState: agentState, agentOff: agentOff, gridSearch: gridSearch, tileCount: tileCount, tileMenu: tileMenu,

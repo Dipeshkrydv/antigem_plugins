@@ -1,8 +1,8 @@
 {
   "name": "instagram-automation",
   "displayName": "Instagram Automation, Cover & SEO Studio",
-  "version": "1.1.0",
-  "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.0): Fast, human-like Desktop & Phone Desktop Mode (980px collapsed-rail, natural touch/pointer taps, top-docked HUD, stale modal self-heal) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers (auto-dismissing Reels modals & detached cover upload), and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Pro 2026 Reels Video SEO (7-archetype 5 A/B <=125-char hooks in EN/Hinglish/HI, 5-Surface Search Entity Map, 0-40s Retention Script, 6-Dim Audit + Auto-Fix, Google+YouTube Suggest, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, and built-in DeepX Google Flow v1.2.9.",
+  "version": "1.1.1",
+  "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.1): Fast, human-like Desktop & Phone Desktop Mode (980px collapsed-rail, natural touch/pointer taps, top-docked HUD, stale modal self-heal) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers (auto-dismissing Reels modals & detached cover upload), and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Pro 2026 Reels Video SEO (7-archetype 5 A/B <=125-char hooks in EN/Hinglish/HI, 5-Surface Search Entity Map, 0-40s Retention Script, 6-Dim Audit + Auto-Fix, Google+YouTube Suggest, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, and built-in DeepX Google Flow v1.3.0.",
   "logo": "assets/logo.png",
   "author": {
     "name": "Dipesh Kr Yadav",

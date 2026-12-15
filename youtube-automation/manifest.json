@@ -3,7 +3,7 @@
   "background": {
     "service_worker": "worker.js"
   },
-  "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.0): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse & DeepX v1.2.9.",
+  "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.1): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse & DeepX v1.3.0.",
   "host_permissions": [
     "*://studio.youtube.com/*",
     "*://*.youtube.com/*",
@@ -2265,10 +2265,23 @@
           "aspect_ratio": {
             "default": "16:9",
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16"
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
-            "type": "string"
+            "type": "string",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "auto_fallback": {
             "default": true,
@@ -2421,13 +2434,23 @@
         "properties": {
           "aspect_ratio": {
             "enum": [
+              "8:1",
+              "4:1",
+              "21:9",
               "16:9",
-              "9:16",
-              "1:1",
+              "3:2",
               "4:3",
-              "3:4"
+              "5:4",
+              "1:8",
+              "1:4",
+              "9:16",
+              "2:3",
+              "3:4",
+              "4:5",
+              "1:1"
             ],
-            "type": "string"
+            "type": "string",
+            "description": "Image aspect ratio (14 live Dec 15 2026 Flow options: 8:1, 4:1, 21:9, 16:9, 3:2, 4:3, 5:4, 1:8, 1:4, 9:16, 2:3, 3:4, 4:5, 1:1). Videos use 16:9 or 9:16."
           },
           "auto_fallback": {
             "default": true,
@@ -2491,6 +2514,23 @@
             "maximum": 45,
             "minimum": 0,
             "type": "integer"
+          },
+          "thinking_level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High"
+            ],
+            "description": "Nano Banana 3 Thinking level (Dec 15 2026 UI): Low, Medium, or High."
+          },
+          "image_resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Native image generation resolution: 1k or 2k."
           }
         },
         "type": "object"
@@ -2584,7 +2624,7 @@
       "name": "deepx_flow_agent_toggle"
     },
     {
-      "description": "Upscale a Flow image or video.",
+      "description": "Upscale a Flow image (2K/4K/8K) or video (1080p/4K). Omit media_id to upscale the latest media.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2592,7 +2632,8 @@
             "type": "string"
           },
           "quality": {
-            "type": "string"
+            "type": "string",
+            "description": "1080p, 2k, 4k, or 8k (8k for images)."
           },
           "type": {
             "enum": [
@@ -2794,6 +2835,6 @@
   ],
   "skills": "skills",
   "tool_count": 56,
-  "version": "3.2.0",
+  "version": "3.2.1",
   "worker": "worker.js"
 }

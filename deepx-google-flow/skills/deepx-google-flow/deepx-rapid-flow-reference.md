@@ -59,7 +59,7 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - NEVER run `node -e` test scripts.
    - Call `deepx_status` once (or `deepx_check_login`) to verify Google Flow is signed in and ready (<10ms).
 
-6. **Bidirectional Mode Toggle & Readiness Protocol (v1.2.8)**:
+6. **Bidirectional Mode Toggle & Readiness Protocol (v1.3.0)**:
    - **Check Mode**: Call `deepx_flow_agent_status` / `flow_agent_status` (`active`, `control: "spark_switch" | "agent_pill" | "agent_panel"`, `standard_trigger`, `sub_editor`, `in_project`).
    - **Switch Mode**: Call `deepx_flow_agent_toggle {active: true}` for Agent Mode or `deepx_flow_agent_toggle {active: false}` for Standard Mode. Expanded Agent side panels are closed before toggling off, stale settings caches are invalidated, and Standard `Settings trigger` + main prompt box readiness are awaited cleanly without page reloads.
    - **Standard Auto-Exit**: Running `deepx_generate {generation_mode: "standard"}` or any `flow_generate_*` / `flow_batch_generate` tool automatically exits Agent Mode (`ensureStandardMode`) before configuring settings or inserting prompts.
@@ -93,15 +93,15 @@ This skill governs the high-speed, zero-latency execution pipeline between Antig
    - `flow_agent_open_chat` / `deepx_flow_agent_open_chat`: Open the full Agent chat (clicks "Use side panel" / "Read more" on the quick answer above the prompt box).
    - `flow_search_assets` / `deepx_search_assets`: Search project assets by name, prompt, or a description of what they look like. Returns `exact` matches first, then Flow's `similar` results (color, subject, mood).
    - `flow_agent_configure` / `deepx_flow_agent_configure`: Sets confirmation policy ('Confirm before generating: Never' for zero-interruption autonomous generation), default video model (`Omni Flash 1.2`, `Veo 3.1 - Lite`), default image model (`🍌 Nano Banana 3`, `🍌 Nano Banana 2.1`, `🍌 Nano Banana 2 Lite`), and canvas aspect ratio directly inside Google Flow Agent settings.
-   - `flow_agent_set_instructions`: Injects persistent directorial rules, style guidelines, and character directives directly into Flow Agent ('article_spark' panel) so the agent maintains visual consistency across all autonomous scenes.
+   - `flow_agent_set_instructions`: Injects persistent directorial rules, style guidelines, and character directives directly into Flow Agent (Agent settings -> Memory -> Add new, with legacy 'article_spark' fallback) so the agent maintains visual consistency across all autonomous scenes.
    - `flow_agent_approve_all` / `deepx_flow_agent_approve_all`: Instantly approves any pending credit confirmation card in Google Flow Agent ('Always approve in project' or 'Approve') for zero-interruption execution.
    - `flow_agent_batch_queue` / `deepx_flow_agent_batch_queue`: Autonomously shards large bulk generation requests (e.g. 1 to 1000 items, or multi-scene storyboards >24 scenes) into sequential batches of up to 24 items, dispatches them back-to-back, and auto-approves all credit prompts on 100% Autopilot.
 
 10. **Google Flow Agent Mode 100% Autopilot & Zero-Approval Mandate**:
    - **Autopilot Policy**: Google Flow Agent Mode must NEVER halt or pause for credit approval cards (*"Would you like me to kick off this 1 video generation, costing X credits?"*). DeepX automatically sets 'Confirm before generating: Never' in Flow Agent settings, and maintains an active 400ms background watcher to immediately click 'Always approve in project' or 'Approve' on any stray confirmation card.
    - **Model & Media Type Freedom**: In Agent Mode, users can select between Video and Image modes, and pick any active model (`Omni Flash 1.2` with 3–15s audio, `Veo 3.1 - Lite`, `🍌 Nano Banana 3`, `🍌 Nano Banana 2.1`, `🍌 Nano Banana 2 Lite`).
-   - **Persistent Custom Instructions**: Directorial rules (e.g. 2D Documentary Realism, Chiaroscuro Lighting, Zero AI Morphing, Die-Cut Contours) are injected into the Agent's persistent instructions panel via `article_spark` and remain active throughout the entire project session.
-   - **Lifecycle Management**: Cleanly toggle between Flow Agent Mode and Standard prompt mode using `flow_agent_toggle {active:true|false}` without page reloads (v1.2.8 handles spark switch + expanded side panel exit + Standard `Settings trigger` readiness + cache invalidation).
+   - **Persistent Custom Instructions**: Directorial rules (e.g. 2D Documentary Realism, Chiaroscuro Lighting, Zero AI Morphing, Die-Cut Contours) are injected into the Agent's persistent **Agent settings -> Memory -> Add new** (`Use memory` switch + `Memory title` / `Memory description`, with legacy `article_spark` fallback) and remain active throughout the entire project session.
+   - **Lifecycle Management**: Cleanly toggle between Flow Agent Mode and Standard prompt mode using `flow_agent_toggle {active:true|false}` without page reloads (v1.3.0 handles spark switch + expanded side panel exit + Standard `Settings trigger` readiness + cache invalidation).
 
 11. **Google Flow Agent 24-Item Hard Ceiling & 1-to-1000 Auto-Chunking Architecture**:
    - **Platform Guard**: Google Flow Agent enforces a strict server-side ceiling: *"I can only generate up to 24 items per request. Please specify a smaller count (up to 24) or let me know which specific numbers you'd like to create first."*

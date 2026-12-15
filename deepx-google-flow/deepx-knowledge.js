@@ -1,24 +1,26 @@
-// DeepX Knowledge Base for Google Flow (Nano Banana 3, Omni Flash 1.2, Veo 3.1 Lite) - updated Dec 9 2026
+// DeepX Knowledge Base for Google Flow (Dec 15, 2026 live UI: Nano Banana 3, Omni 1.2 Flash, Veo 3.1 - Lite)
 
 export const FLOW_OPTIONS = {
-  // Active Google Flow Dec 2026 models only.
+  // Active Google Flow Dec 15, 2026 models only.
   videoModels: [
     {
-      id: "omni-flash-1.2",
-      name: "⚡ Omni Flash 1.2 (Default)",
+      id: "omni-1.2-flash",
+      name: "Omni 1.2 Flash (Default)",
       status: "current",
-      description: "Default Flow video model. Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p (also 1080p). Clips 3-15s (10s on free plan). Supports Omni Extend (3-10s), Ingredients, Frames, and @Voice.",
-      durations: [3, 5, 8, 10, 15],
+      description: "Default Flow video model (also accepts alias 'Omni Flash 1.2'). Per-second billing: 3 credits/s at 720p, 1 credit/s at 360p (also 1080p). Clips 3-15s (10s on free plan). Supports Omni Extend (3-10s), Ingredients, Frames, and @Voice.",
+      durations: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
       aspectRatios: ["16:9", "9:16"],
+      resolutions: ["360p", "720p", "1080p"],
       canExtend: true
     },
     {
-      id: "veo-lite",
-      name: "Veo 3.1 Lite",
+      id: "veo-3.1-lite",
+      name: "Veo 3.1 - Lite",
       status: "current",
       description: "Fast, low-cost Veo model: 10 credits per generation (5 on Ultra), 4s/6s/8s clips at 720p/1080p.",
       durations: [4, 6, 8],
       aspectRatios: ["16:9", "9:16"],
+      resolutions: ["720p", "1080p"],
       canExtend: false
     }
   ],
@@ -26,40 +28,35 @@ export const FLOW_OPTIONS = {
   imageModels: [
     {
       id: "🍌 Nano Banana 3",
-      internalKey: "BANANA_3",
+      internalKey: "BELUGA_THINKING_MED",
       name: "🍌 Nano Banana 3 (Default)",
       status: "current",
-      description: "Flagship model launched Dec 8 2026. Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated @Style, editable SVG/PNG outputs, and hover object/layer Edit/Extract. Free: 20/day (1K). Plus/Pro: 150/day (1K), 75/day (2K). Ultra: 600/day (1K), 300/day (2K). Auto-falls back in order: Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana Pro -> Nano Banana 2 Lite.",
-      outputsPerPrompt: [1, 2, 4],
-      resolutions: ["1K", "2K"],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      description: "Flagship model (Dec 2026). Native 1k/2k + 2K/4K/8K upscale, Thinking level (Low / Medium / High), 14 aspect ratios, up to 14 reference images, curated @Style, editable SVG/PNG outputs, and hover object/layer Edit/Extract. Auto-falls back in order: Nano Banana 3 -> Nano Banana 2.1 -> Nano Banana 2 Lite.",
+      outputsPerPrompt: [1, 2, 3, 4],
+      resolutions: ["1k", "2k"],
+      thinkingLevels: ["Low", "Medium", "High"],
+      upscaleResolutions: ["2K", "4K", "8K"],
+      aspectRatios: ["8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4", "1:8", "1:4", "9:16", "2:3", "3:4", "4:5", "1:1"]
     },
     {
       id: "🍌 Nano Banana 2.1",
       internalKey: "BELUGA",
       name: "🍌 Nano Banana 2.1 (Quota Fallback #1)",
       status: "current",
-      description: "High-detail model; first automatic fallback when Nano Banana 3 hits daily quota.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
-    },
-    {
-      id: "🍌 Nano Banana Pro",
-      internalKey: "GEM_PIX_2",
-      name: "🍌 Nano Banana Pro (Quota Fallback #2)",
-      status: "current",
-      description: "Pro-tier image model; second automatic fallback when Nano Banana 3 & 2.1 hit quota.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      description: "High-detail model; first automatic fallback when Nano Banana 3 hits daily quota (also maps legacy alias 'Nano Banana Pro').",
+      outputsPerPrompt: [1, 2, 3, 4],
+      resolutions: ["1k", "2k"],
+      aspectRatios: ["8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4", "1:8", "1:4", "9:16", "2:3", "3:4", "4:5", "1:1"]
     },
     {
       id: "🍌 Nano Banana 2 Lite",
       internalKey: "HARBOR_SEAL",
-      name: "🍌 Nano Banana 2 Lite (Free / Quota Fallback #3)",
+      name: "🍌 Nano Banana 2 Lite (Free / Quota Fallback #2)",
       status: "current",
-      description: "Fastest low-cost model and final automatic fallback when Nano Banana 3 / 2.1 / Pro quota limits are reached.",
-      outputsPerPrompt: [1, 2, 4],
-      aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4"]
+      description: "Fastest low-cost model and final automatic fallback when Nano Banana 3 & 2.1 quota limits are reached.",
+      outputsPerPrompt: [1, 2, 3, 4],
+      resolutions: ["1k", "2k"],
+      aspectRatios: ["8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4", "1:8", "1:4", "9:16", "2:3", "3:4", "4:5", "1:1"]
     }
   ],
 
@@ -109,21 +106,39 @@ export const FLOW_OPTIONS = {
   ],
 
   aspectRatios: {
-    "16:9": "Landscape (1920x1080) - Ideal for YouTube, cinema, desktop displays",
-    "9:16": "Portrait (1080x1920) - Ideal for Shorts, Reels, TikTok, mobile feeds",
-    "1:1": "Square (1080x1080) - Ideal for Instagram, square feeds, avatars",
-    "4:3": "Standard / Retro television format",
-    "3:4": "Vertical portrait classic",
-    "2:3": "Vertical photography",
-    "3:2": "Horizontal photography"
+    "8:1": "Wide Banner (ultra-wide header)",
+    "4:1": "Panoramic banner",
+    "21:9": "Cinematic widescreen",
+    "16:9": "Widescreen / Landscape (YouTube, cinema, desktop displays)",
+    "3:2": "Photo horizontal (35mm classic)",
+    "4:3": "TV / Standard retro format",
+    "5:4": "Print classic horizontal",
+    "1:8": "Skyscraper ultra-tall vertical",
+    "1:4": "Tall Banner vertical",
+    "9:16": "Stories / Portrait (Shorts, Reels, TikTok, mobile feeds)",
+    "2:3": "Poster vertical photography",
+    "3:4": "Portrait classic vertical",
+    "4:5": "Social vertical feed",
+    "1:1": "Profile / Square (Instagram, square feeds, avatars)"
   },
 
   qualityResolutions: {
-    "1080p": "Full HD / 1080p - Default director-grade cinematic resolution",
-    "720p": "Standard HD / 720p - High speed, rapid generation and fast draft preview",
-    "2k": "QHD / 2K - Enhanced high resolution export and upscale",
-    "4k": "Ultra HD / 4K - Maximum fidelity upscale and master export"
+    "1k": "Image native 1K (default, fastest)",
+    "2k": "Image native 2K / QHD export and upscale",
+    "4k": "Ultra HD / 4K image & video upscale",
+    "8k": "Master 8K image upscale (Nano Banana 3)",
+    "360p": "Video draft 360p (Omni 1.2 Flash 1 credit/s)",
+    "720p": "Video standard HD 720p (Omni 1.2 Flash 3 credits/s, Veo 3.1 - Lite)",
+    "1080p": "Video Full HD 1080p export and upscale"
   },
+
+  thinkingLevels: ["Low", "Medium", "High"],
+
+  characterStudioEntryPoints: [
+    "Top-right header 'Add media menu' (+) -> 'Create character'",
+    "Top media filter bar 'Characters' -> 'New character'",
+    "Direct SPA route '/project/<id>/character' (via deepx_open_character_studio)"
+  ],
 
   promptEngineeringTips: [
     "Specify Camera Motion: 'smooth slow pan left', 'tracking drone shot', 'low-angle push in', 'handheld documentary style'.",
@@ -136,19 +151,25 @@ export const FLOW_OPTIONS = {
 };
 
 export function getDeepXKnowledgeMarkdown() {
-  return `# DeepX Knowledge Base: Google Flow (Nano Banana 3, Omni Flash 1.2 & Veo 3.1 Lite)
+  return `# DeepX Knowledge Base: Google Flow (Dec 15, 2026 Live UI — Nano Banana 3, Omni 1.2 Flash & Veo 3.1 - Lite)
 
-## Active Video Models (Dec 2026)
-- **omni-flash-1.2** (Omni Flash 1.2, default): Multimodal video + audio, 3–15s (10s on free plan), 360p (1 credit/s) / 720p (3 credits/s) / 1080p, \`@Voice\`, Ingredients & Frames. Only model supporting video extension (**Omni Extend**, 3–10s per extension, Google AI Plus/Pro/Ultra, web only).
-- **veo-lite** (Veo 3.1 Lite): Fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s at 720p/1080p.
+## Active Video Models (Dec 15, 2026)
+- **Omni 1.2 Flash** (default, alias \`Omni Flash 1.2\`): Multimodal video + audio, 3–15s (10s on free plan), 360p (1 credit/s) / 720p (3 credits/s) / 1080p, \`@Voice\`, Ingredients & Frames. Supports **Omni Extend** (3–10s per extension, paid plans, web).
+- **Veo 3.1 - Lite**: Fast, low-cost generation (10 credits, 5 on Ultra), 4/6/8s at 720p/1080p.
 
-## Image Generation & Quota Fallback Chain (Dec 8 2026)
-- **Nano Banana 3** *(Default since Dec 8 2026)*: Native 1K/2K + 4K/8K upscale, up to 14 reference images, curated \`@Style\`, editable SVG/transparent PNG, hover object/layer Edit/Extract. Free 20/day (1K); Plus/Pro 150/day (1K), 75/day (2K); Ultra 600/day (1K), 300/day (2K).
-- **Automatic Quota Fallback**: \`Nano Banana 3\` -> \`Nano Banana 2.1\` -> \`Nano Banana Pro\` -> \`Nano Banana 2 Lite\`.
+## Image Generation, Thinking Level & Quota Fallback Chain (Dec 15, 2026)
+- **Nano Banana 3** *(Default)*: Native \`1k\`/\`2k\` + \`2K\`/\`4K\`/\`8K\` upscale, **Thinking level** (\`Low\` / \`Medium\` / \`High\`), **14 aspect ratios** (\`8:1\`, \`4:1\`, \`21:9\`, \`16:9\`, \`3:2\`, \`4:3\`, \`5:4\`, \`1:8\`, \`1:4\`, \`9:16\`, \`2:3\`, \`3:4\`, \`4:5\`, \`1:1\`), up to 14 reference images, curated \`@Style\`, editable SVG/PNG, hover object/layer Edit/Extract.
+- **Automatic Quota Fallback (3 Live Tiers)**: \`Nano Banana 3\` -> \`Nano Banana 2.1\` -> \`Nano Banana 2 Lite\` (legacy alias \`Nano Banana Pro\` maps to \`Nano Banana 2.1\`).
 
-## Dec 8 2026 UI & Mobile Fixes
-- Standard upload supports \`Add (+)\` / \`Add ingredients\` -> \`Upload media\` / \`Images\` inside Angular Material overlay portals (\`[role="menu"]\`, \`[role="listbox"]\`, \`[role="dialog"]\`, \`.cdk-overlay-container\`) with icon-stripped labels, dynamic \`<input type="file">\` capture, and \`DragEvent\` fallback.
-- Prompt / Generate automation supports centered full-screen Flow Agent layout, excludes Nano Banana 3 tile hover edit/extract bars, and handles desktop, mobile (\`<=640px\`), and desktop-in-phone touch viewports with center-scrolled buttons and pointer+mouse+click dispatch.
+## Dec 15, 2026 UI & Mobile WebView Fixes (v1.3.0)
+- **Phone Standard Mode Submit Fix**: Verifies trusted native Android taps actually hit \`Start generation\` (\`flow-generate-icon-button button\`), falls back immediately to center-coordinate Pointer+Mouse+click DOM dispatch if WebView zoom/DPI offsets a touch, dynamically captures rotated \`batchexecute\` RPCs & generating tiles, and auto-recovers into Agent Mode if Standard Mode still cannot dispatch.
+- **Character Studio (3 Official Entry Paths)**:
+  1. Top-right header \`Add media menu\` (\`+\`) -> \`Create character\`
+  2. Top media filter bar \`Characters\` -> \`New character\`
+  3. Direct route \`/project/<id>/character\` (or call \`deepx_open_character_studio\`)
+  Supports model picker (\`Nano Banana 3\` / \`2.1\` / \`2 Lite\`), \`Format prompt\` chip, and \`@character\` discovery across both \`Characters\` and \`Avatars\` tabs (with \`account_circle\` icon-ligature scrubbing).
+- **Add Ingredients Popover (\`+\`)**: Live tabs are \`All\`, \`Style\`, \`Images\`, \`Videos\`, \`Voices\`, \`Characters\`, \`Avatars\`, \`Uploads\`. On the \`Characters\` tab \`Upload media\` is hidden, so DeepX automatically switches to \`All\`/\`Uploads\` or uses header \`Add media menu -> Upload\`.
+- **Agent Mode (Dec 15, 2026)**: Toggled via \`flow-agent-mode-switch\` (\`Flow Agent\`, \`spark\`/\`spark_off\`), side panel via \`Use side panel\` (\`right_panel_open\`), sessions via \`Open session history\` (\`forum\`) -> \`Create new session\`, instructions via **Agent settings -> Memory -> Add new** (\`Memory title\` / \`Memory description\` / \`Use memory\`), and defaults via \`Image defaults\` (including \`1k\`/\`2k\` & \`Thinking level\`) & \`Video defaults\`.
 
 ## Video & Image Modes
 1. **textToVideo**: Text prompt -> video.

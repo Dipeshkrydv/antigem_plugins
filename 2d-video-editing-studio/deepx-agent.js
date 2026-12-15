@@ -4,7 +4,7 @@
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 export const AGENT_MAX_PER_PART = 24;
-export const AGENT_PAGE_VERSION = 20;
+export const AGENT_PAGE_VERSION = 22;
 export const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -77,14 +77,14 @@ export const isBlockError = text => BLOCK_RE.test(String(text || ''));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clampPart = n => Math.max(1, Math.min(AGENT_MAX_PER_PART, Math.floor(Number(n) || AGENT_MAX_PER_PART)));
 
-export const AGENT_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-export const AGENT_IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'];
-export const AGENT_VIDEO_MODELS = ['Omni Flash 1.2', 'Veo 3.1 - Lite'];
+export const AGENT_IMAGE_MODELS = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+export const AGENT_IMAGE_QUOTA_CHAIN = ['Nano Banana 3', 'Nano Banana 2.1', 'Nano Banana 2 Lite'];
+export const AGENT_VIDEO_MODELS = ['Omni 1.2 Flash', 'Veo 3.1 - Lite'];
 
 export function agentImageModel(value) {
   const v = String(value || '').replace(/^🍌\s*/, '').trim().toLowerCase();
-  if (!v || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking_med/.test(v)) return 'Nano Banana 3';
-  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(v) || (v.includes('pro') && !v.includes('project'))) return 'Nano Banana Pro';
+  if (!v || /\b(?:nano[- ]*)?banana[- ]*3\b|\bnb3\b|imagen|narwhal|beluga_thinking/.test(v)) return 'Nano Banana 3';
+  if (/banana.*pro|\bnb[- ]*pro\b|gem_pix_2/.test(v) || (v.includes('pro') && !v.includes('project'))) return 'Nano Banana 2.1';
   if (v.includes('2.1') || v === 'nano banana' || v === 'nano-banana-2' || v === 'beluga') return 'Nano Banana 2.1';
   if (v.includes('lite') || v === 'nano banana 2' || v === 'harbor_seal') return 'Nano Banana 2 Lite';
   return String(value).replace(/^🍌\s*/, '');
@@ -92,7 +92,7 @@ export function agentImageModel(value) {
 export function agentVideoModel(value) {
   const v = String(value || '').trim().toLowerCase();
   if (v.includes('lite') || v.includes('fast')) return 'Veo 3.1 - Lite';
-  return 'Omni Flash 1.2';
+  return 'Omni 1.2 Flash';
 }
 
 /** Split a free-text bulk request ("100 images of cars", "1 to 1000 numbers") into numbered items. */
@@ -340,9 +340,12 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     await client.js(tabId, 's.invalidateSettings()').catch(() => {});
     await sleep(300);
     const conf = await page(tabId, 'configure', {
+      mediaType: cfg.mediaType || null,
       autopilot: cfg.autopilot !== false,
       aspectRatio: cfg.aspectRatio,
       quality: cfg.quality,
+      imageResolution: cfg.imageResolution || (cfg.resolution && /^(1k|2k)$/i.test(String(cfg.resolution)) ? String(cfg.resolution).toLowerCase() : null),
+      thinkingLevel: cfg.thinkingLevel || null,
       agentVideoModel: cfg.mediaType === 'video' ? agentVideoModel(cfg.videoModel) : null,
       agentImageModel: cfg.mediaType === 'image' ? agentImageModel(cfg.imageModel) : null
     }).catch(e => ({ success: false, reason: e.message }));

@@ -1,6 +1,6 @@
 // Flow workflows adapted from the Chrome flow_mcp bridge. All page work uses the shared WebView APIs.
 import { analyzeAndBreakdownScript, setLocalAssetIndex } from './storyboard-analyzer.js';
-import { IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN } from './flow-client.js';
+import { IMAGE_MODELS, VIDEO_MODELS, IMAGE_QUOTA_CHAIN, ALL_IMAGE_ASPECTS } from './flow-client.js';
 import { remodifyPromptForSafety } from './deepx-agent.js';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const WORKFLOW_QUOTA_RE=/\b(quota|limit reached|daily limit|usage limit|generation limit|too many requests|rate limit|resource_exhausted|429|out of credits|insufficient credits|not enough credits|credits? exhausted|exceeded.*limit|returned error \[?8\b)\b|Flow model unavailable:/i;
@@ -55,9 +55,8 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
   const imageModel=value=>{
     const raw=String(value||'Nano Banana 3').replace(/^🍌\s*/,'').trim();
     const low=raw.toLowerCase();
-    if(['imagen-3','narwhal','imagen 3','beluga_thinking_med','nano-banana-3','nano banana 3','banana-3','nb3'].includes(low))return 'Nano Banana 3';
-    if(['nano-banana-pro','nano banana pro','banana-pro','nb-pro','gem_pix_2'].includes(low))return 'Nano Banana Pro';
-    if(['nano-banana-2.1','nano banana 2.1','nano-banana-2','nano banana','beluga'].includes(low))return 'Nano Banana 2.1';
+    if(['imagen-3','narwhal','imagen 3','beluga_thinking_med','beluga_thinking_low','beluga_thinking_high','nano-banana-3','nano banana 3','banana-3','nb3'].includes(low))return 'Nano Banana 3';
+    if(['nano-banana-pro','nano banana pro','banana-pro','nb-pro','gem_pix_2','nano-banana-2.1','nano banana 2.1','nano-banana-2','nano banana','beluga'].includes(low))return 'Nano Banana 2.1';
     if(['nano-banana-2-lite','nano banana 2 lite','nano banana 2','harbor_seal'].includes(low))return 'Nano Banana 2 Lite';
     if(!IMAGE_MODELS.includes(raw))throw new Error('Unsupported image model: '+raw);return raw;
   };
@@ -102,28 +101,98 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
     const tabId=await client.tab();const project=args.project_id||(await client.js(tabId,'s.ui()')).projectId;
     const stored=Object.values(await registry()).filter(c=>!project||c.project_id===project);
     const readDom=()=>client.evaluate(tabId,()=>{
+      const BAD_ICON_RE=/^(?:account_circle|person|face|add|add_2|close|edit|delete|more_vert|auto_awesome|spark|spark_off|check|done|save|cancel|characters?|avatars?|new character|create character|upload|upload media)$/i;
       const clean=(el)=>{let t=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();el.querySelectorAll('mat-icon,.material-symbols-outlined,.material-symbols-rounded,.google-symbols,i').forEach(ic=>{const s=String(ic.textContent||'').trim();if(s)t=t.replace(s,' ');});return t.replace(/\s+/g,' ').trim();};
-      return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')).map(el=>{
+      return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile,flow-add-menu-popover-content button.asset-item')).map(el=>{
         const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';
         const mid=el.getAttribute('data-media-id')||el.getAttribute('media-id')||/\/(?:image|media)\/([^?/#]+)/.exec(src)?.[1]||null;
-        const name=(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||clean(el)||'').split('\n')[0].replace(/^(add|close|edit|delete|more_vert|person|face)\s+/i,'').trim();
+        const raw=(el.getAttribute('data-character-name')||el.getAttribute('aria-label')||clean(el)||'').split('\n')[0];
+        const name=raw.replace(/^(?:account_circle|person|face|add|close|edit|delete|more_vert)\s+/i,'').trim();
         return {name,media_id:mid,type:'native_character'};
-      }).filter(c=>c.name&&!/^(add|close|cancel|save|done|characters?)$/i.test(c.name));
+      }).filter(c=>c.name&&c.name.length<=80&&!BAD_ICON_RE.test(c.name));
     });
     let native=await readDom().catch(()=>[]);
     if(args.scan_menu!==false && native.length===0){
       try{
         await client.js(tabId,'s.openAddMenu()').catch(()=>null);
         await sleep(180);
-        await client.js(tabId,"s.switchAddMenuTab('Characters')").catch(()=>null);
-        await sleep(180);
-        const menuNative=await readDom().catch(()=>[]);
-        if(menuNative.length)native=menuNative;
+        const found=[];
+        for(const tabName of ['Characters','Avatars']){
+          const sw=await client.js(tabId,`s.switchAddMenuTab(${JSON.stringify(tabName)})`).catch(()=>null);
+          if(sw?.ok){
+            await sleep(180);
+            const list=await readDom().catch(()=>[]);
+            for(const item of list)if(!found.some(x=>handleOf(x.name)===handleOf(item.name)))found.push(item);
+          }
+        }
+        if(found.length)native=found;
       }finally{
         await client.js(tabId,'(s.closeAddMenu(), s.escape())').catch(()=>null);
       }
     }
     return [...stored,...native.filter(n=>!stored.some(s=>s.handle===handleOf(n.name)))];
+  }
+  async function openCharacterStudio(args={}) {
+    return client.exclusive(async()=>{
+      const tabId=await client.tab();await client.begin(tabId);
+      try{
+        const project=await client.project(tabId,args.project_id);
+        let entryMethod='already_open';
+        const isInStudio=()=>client.evaluate(tabId,()=>/\/character(\/|$|\?|#)/i.test(location.href||'')||!!document.querySelector('flow-character-page,flow-character-prompt-box'));
+        if(!(await isInStudio())){
+          // Official Dec 15 2026 Entry Path 1: top-right "Add media menu" (+) -> "Create character"
+          const triedMenu=await client.evaluate(tabId,()=>{
+            const btn=document.querySelector('button[aria-label="Add media menu"]');
+            if(!btn||btn.offsetWidth===0)return false;
+            btn.click();return true;
+          }).catch(()=>false);
+          if(triedMenu){
+            const clickedItem=await client.wait(()=>client.evaluate(tabId,()=>{
+              const item=Array.from(document.querySelectorAll('.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane flow-menu-item,.cdk-overlay-pane button')).find(el=>el.offsetWidth>0&&/create character/i.test(el.innerText||el.getAttribute('aria-label')||''));
+              if(!item)return false;
+              (item.querySelector('button')||item).click();return true;
+            }),1800,40).catch(()=>false);
+            if(clickedItem){
+              entryMethod='add_media_menu';
+              await client.wait(isInStudio,4000,60).catch(()=>{});
+            }else{
+              await client.js(tabId,'s.escape()').catch(()=>{});
+            }
+          }
+          // Official Entry Path 2: top filter bar "Characters" -> "New character"
+          if(!(await isInStudio())){
+            const triedFilter=await client.evaluate(tabId,()=>{
+              const f=document.querySelector('flow-media-filter-bar button[aria-label="Characters"]');
+              if(!f||f.offsetWidth===0)return false;
+              f.click();return true;
+            }).catch(()=>false);
+            if(triedFilter){
+              const clickedNew=await client.wait(()=>client.evaluate(tabId,()=>{
+                const nb=Array.from(document.querySelectorAll('button,[role="button"]')).find(b=>b.offsetWidth>0&&/^(?:\+\s*)?(?:new|create)\s+character$/i.test((b.innerText||b.getAttribute('aria-label')||'').replace(/\b(?:add|add_2|person_add)\b/gi,'').trim()));
+                if(!nb)return false;
+                nb.click();return true;
+              }),2000,50).catch(()=>false);
+              if(clickedNew){
+                entryMethod='characters_filter_new';
+                await client.wait(isInStudio,4000,60).catch(()=>{});
+              }
+            }
+          }
+          // Official Entry Path 3: direct route /project/<id>/character
+          if(!(await isInStudio())){
+            entryMethod='direct_route';
+            await client.page(tabId,project,'/character');
+          }
+        }
+        const info=await client.evaluate(tabId,()=>{
+          const modelBtn=document.querySelector('flow-character-prompt-box button[aria-label="Select model family"],button[aria-label="Select model family"]');
+          const box=document.querySelector('flow-character-prompt-box div.ProseMirror[role="textbox"],flow-character-prompt-box [contenteditable="true"],textarea[placeholder*="character" i]');
+          const formatChip=Array.from(document.querySelectorAll('flow-character-prompt-box button,button')).find(b=>b.offsetWidth>0&&/format prompt/i.test(b.innerText||b.getAttribute('aria-label')||''));
+          return {url:location.href,in_character_studio:!!box||/\/character(\/|$)/i.test(location.pathname||''),prompt_ready:!!box,active_model:modelBtn?modelBtn.innerText.replace(/arrow_drop_down/g,'').trim():null,has_format_prompt:!!formatChip};
+        });
+        return {success:true,project_id:project,entry_method:entryMethod,...info};
+      }finally{await client.end(tabId);}
+    });
   }
   async function studio(args,parent) {
     return client.exclusive(async()=>{
@@ -132,25 +201,77 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
       try{
         if(args.max_credits!=null&&!args.dry_run)throw new Error('Native Character Studio cannot enforce max_credits; use native_studio=false');
         project=await client.project(tabId,args.project_id);parent.project_id=project;
-        parent.stage='opening Character Studio';await client.page(tabId,project,'/character');
+        parent.stage='opening Character Studio';
+        // Try SPA entry (Add media menu -> Create character) first, fall back to direct route
+        const openedViaMenu=await client.evaluate(tabId,()=>{
+          if(/\/character(\/|$)/i.test(location.pathname||'')&&document.querySelector('flow-character-prompt-box'))return 'already';
+          const btn=document.querySelector('button[aria-label="Add media menu"]');
+          if(btn&&btn.offsetWidth>0){btn.click();return 'menu';}
+          return 'none';
+        }).catch(()=>'none');
+        if(openedViaMenu==='menu'){
+          const ok=await client.wait(()=>client.evaluate(tabId,()=>{
+            const item=Array.from(document.querySelectorAll('.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane flow-menu-item,.cdk-overlay-pane button')).find(el=>el.offsetWidth>0&&/create character/i.test(el.innerText||el.getAttribute('aria-label')||''));
+            if(!item)return false;
+            (item.querySelector('button')||item).click();return true;
+          }),1800,40).catch(()=>false);
+          if(ok)await client.wait(()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-prompt-box [contenteditable="true"],flow-character-prompt-box div.ProseMirror,textarea[placeholder*="character" i]')),4500,60).catch(()=>{});
+          else await client.js(tabId,'s.escape()').catch(()=>{});
+        }
+        const ready=await client.evaluate(tabId,()=>!!document.querySelector('flow-character-prompt-box [contenteditable="true"],flow-character-prompt-box div.ProseMirror,textarea[placeholder*="character" i]')).catch(()=>false);
+        if(!ready)await client.page(tabId,project,'/character');
+        // Select model inside Character Studio if requested
+        if(args.model){
+          const wantModel=imageModel(args.model);
+          await client.evaluate(tabId,async want=>{
+            const btn=document.querySelector('flow-character-prompt-box button[aria-label="Select model family"],button[aria-label="Select model family"]');
+            if(!btn||btn.offsetWidth===0)return false;
+            if((btn.innerText||'').toLowerCase().includes(want.toLowerCase()))return true;
+            btn.click();
+            await new Promise(r=>setTimeout(r,220));
+            const items=Array.from(document.querySelectorAll('.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane flow-menu-item,.cdk-overlay-pane button'));
+            const hit=items.find(el=>el.offsetWidth>0&&(el.innerText||'').toLowerCase().includes(want.toLowerCase()));
+            if(hit){(hit.querySelector('button')||hit).click();return true;}
+            document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+            return false;
+          },[wantModel]).catch(()=>{});
+          await sleep(150);
+        }
         const before=await client.evaluate(tabId,()=>[...document.querySelectorAll('img')].map(i=>i.currentSrc||i.src));
         await client.evaluate(tabId,promptText=>{
           const normWs=s=>String(s||'').replace(/\s+/g,' ').trim();
-          const box=document.querySelector("textarea[placeholder*='character' i],input[placeholder*='character' i],flow-character-prompt-box [contenteditable=true],div.ProseMirror,[contenteditable=true]");
+          const box=document.querySelector("flow-character-prompt-box div.ProseMirror[role='textbox'],flow-character-prompt-box [contenteditable='true'],textarea[placeholder*='character' i],input[placeholder*='character' i],div.ProseMirror,[contenteditable='true']");
           if(!box)throw new Error('Character Studio prompt box not found');
           box.focus();if('value'in box){const setter=Object.getOwnPropertyDescriptor(box.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(box,promptText);box.dispatchEvent(new Event('input',{bubbles:true}));}else{document.execCommand('selectAll');document.execCommand('insertText',false,promptText);}
           if(normWs(box.value||box.innerText||'')!==normWs(promptText))throw new Error('Character Studio did not accept the prompt');
           return true;
         },[args.prompt]);
+        if(args.format_prompt){
+          await client.evaluate(tabId,()=>{
+            const chip=Array.from(document.querySelectorAll('flow-character-prompt-box button,button')).find(b=>b.offsetWidth>0&&!b.disabled&&/format prompt/i.test(b.innerText||b.getAttribute('aria-label')||''));
+            if(chip)chip.click();
+          }).catch(()=>{});
+          await sleep(1200);
+        }
         const prepared=await client.wait(async()=>client.evaluate(tabId,()=>{
-          const buttons=[...document.querySelectorAll('button')];const button=buttons.find(b=>/generate|start generation/i.test(b.getAttribute('aria-label')||''))||buttons.find(b=>b.querySelector('mat-icon')?.textContent.trim()==='arrow_forward');
-          if(!button||button.disabled)return false;const r=button.getBoundingClientRect(),v=visualViewport,hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+          const scope=document.querySelector('flow-character-prompt-box')||document;
+          const buttons=[...scope.querySelectorAll('button')];const button=buttons.find(b=>b.matches('button.generate-icon-button,flow-generate-icon-button button')||/generate|start generation/i.test(b.getAttribute('aria-label')||''))||buttons.find(b=>b.querySelector('mat-icon')?.textContent.trim()==='arrow_forward');
+          if(!button||button.disabled||button.classList.contains('mat-mdc-button-disabled'))return false;const r=button.getBoundingClientRect(),v=visualViewport,hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
           if(!(r.width>0&&r.height>0&&(hit===button||button.contains(hit))))return false;
           const cx=r.left+r.width/2-(v?.offsetLeft||0),cy=r.top+r.height/2-(v?.offsetTop||0);
           return {x:Math.round(cx),y:Math.round(cy),fx:cx/(v?.width||innerWidth),fy:cy/(v?.height||innerHeight)};
         }),5000,30).catch(()=>{throw new Error('Character Studio Send is not ready');});
-        if(args.dry_run){parent.stage='dry run: Character Studio prepared without sending';parent.request_sent={validated_ui:true,character_name:args.character_name,sent:false};return;}
-        parent.abort.signal.throwIfAborted();await client.tapOrClick(tabId,prepared);parent.stage='waiting for character candidates';
+        if(args.dry_run){parent.stage='dry run: Character Studio prepared without sending';parent.request_sent={validated_ui:true,character_name:args.character_name,model:args.model?imageModel(args.model):'Nano Banana 3',sent:false};return;}
+        parent.abort.signal.throwIfAborted();
+        await client.tapOrClick(tabId,prepared,null,null,{expectSubmit:false}).catch(()=>{});
+        // Direct DOM fallback in case Android WebView tap missed the Character Studio generate button
+        await sleep(500);
+        await client.evaluate(tabId,()=>{
+          const scope=document.querySelector('flow-character-prompt-box')||document;
+          const button=scope.querySelector('button.generate-icon-button,flow-generate-icon-button button,button[aria-label="Start generation"]');
+          if(button&&!button.disabled&&!button.classList.contains('mat-mdc-button-disabled'))button.click();
+        }).catch(()=>{});
+        parent.stage='waiting for character candidates';
         await client.wait(async()=>client.evaluate(tabId,()=>!!document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item,button[aria-label="Edit name"],input.name-input,input.editable-text-input,input[aria-label="Character name"]')),180000,500,parent.abort.signal);
         await client.evaluate(tabId,()=>{const candidate=document.querySelector('flow-character-candidate,.character-candidate-card,.candidate-item');if(candidate)candidate.click();const edit=document.querySelector("button[aria-label='Edit name'],button[aria-label*='edit name' i]");if(edit)edit.click();});
         const result=await client.wait(async()=>client.evaluate(tabId,(name,before)=>{
@@ -221,14 +342,15 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
     });
   }
   async function call(tool,args={}) {
-    const canonical={deepx_status:'flow_status',deepx_get_options:'flow_get_options',deepx_generate_video:'generate_video',deepx_generate_image:'generate_image',deepx_batch_generate:'flow_batch_generate',deepx_rapid_batch_dispatch:'flow_batch_generate',deepx_analyze_and_breakdown_script:'flow_analyze_script',deepx_rapid_storyboard_autopilot:'flow_storyboard',deepx_auto_character_pipeline:'flow_character_pipeline',deepx_check_status:'flow_video_status',deepx_upload_asset:'flow_upload_media',deepx_list_characters:'flow_list_characters',deepx_download_media:'flow_download_media',deepx_cancel_job:'flow_cancel',deepx_rename_project:'flow_rename_project',deepx_open_new_project:'flow_create_project',deepx_rename_character:'flow_rename_character',deepx_upload_character:'flow_upload_character',deepx_generate_character:'flow_generate_character',deepx_attach_library_reference:'flow_attach_references',deepx_attach_references_batch:'flow_attach_references',deepx_auto_chain_scene:'flow_chain_scene',deepx_eval_script:'flow_eval_script'}[tool]||tool;
+    const canonical={deepx_status:'flow_status',deepx_get_options:'flow_get_options',deepx_generate_video:'generate_video',deepx_generate_image:'generate_image',deepx_batch_generate:'flow_batch_generate',deepx_rapid_batch_dispatch:'flow_batch_generate',deepx_analyze_and_breakdown_script:'flow_analyze_script',deepx_rapid_storyboard_autopilot:'flow_storyboard',deepx_auto_character_pipeline:'flow_character_pipeline',deepx_check_status:'flow_video_status',deepx_upload_asset:'flow_upload_media',deepx_list_characters:'flow_list_characters',deepx_download_media:'flow_download_media',deepx_cancel_job:'flow_cancel',deepx_rename_project:'flow_rename_project',deepx_open_new_project:'flow_create_project',deepx_rename_character:'flow_rename_character',deepx_upload_character:'flow_upload_character',deepx_generate_character:'flow_generate_character',deepx_open_character_studio:'flow_open_character_studio',deepx_attach_library_reference:'flow_attach_references',deepx_attach_references_batch:'flow_attach_references',deepx_auto_chain_scene:'flow_chain_scene',deepx_eval_script:'flow_eval_script'}[tool]||tool;
     if(canonical==='generate_video'||canonical==='generate_image')return execute(canonical==='generate_video'?'flow_generate_video':'flow_generate_image',{...generation(args,canonical==='generate_video'),wait_seconds:args.wait_seconds??(args.wait_for_completion?45:0)});
+    if(canonical==='flow_open_character_studio')return openCharacterStudio(args);
     if(tool==='deepx_check_status')return execute('flow_video_status',{media_ids:[args.media_id],download:args.download!==false});
     if(tool==='deepx_upload_asset'){const uploaded=await execute('flow_upload_media',{file_paths:[args.file_path],project_id:args.project_id});const title=args.asset_name||args.file_name;if(title){await execute('flow_rename_media',{media_id:uploaded[0].media_id,title});client.libraryCache.clear();uploaded[0].title=title;uploaded[0].asset_name=title;}if(args.auto_attach){await call('flow_attach_references',{project_id:args.project_id,references:[uploaded[0].media_id]});uploaded[0].attached=true;}return uploaded;}
     if(tool==='deepx_cancel_job')return execute('flow_cancel',{job_id:args.batch_id||args.job_id});
     if(tool==='deepx_rename_project'){const tab=await client.tab();return execute('flow_rename_project',{project_id:args.project_id||(await client.js(tab,'s.ui()')).projectId,title:args.new_name});}
     if(canonical!==tool&&['flow_status','flow_create_project'].includes(canonical))return execute(canonical,args);
-    if(canonical==='flow_get_options')return {image_models:IMAGE_MODELS,video_models:VIDEO_MODELS,image_aspects:['1:1','16:9','9:16','4:3','3:4'],video_aspects:['16:9','9:16'],omni:{durations:[3,4,5,6,7,8,9,10,11,12,13,14,15],resolutions:['360p','720p','1080p'],can_extend:true,default_model:'Omni Flash 1.2'},omni_1_1:{durations:[4,5,6,8,10],resolutions:['360p','720p'],retiring_on:'2026-12-05'},veo:{durations:[4,6,8],duration:8,resolution:'720p',resolutions:['720p','1080p'],can_extend:false,extend_retired:'2026-11-05'},count:[1,2,3,4],references:'Media IDs, local paths or registered @handles; ingredients and start/end frames are separate modes',batch_limit:500,caching:'Settings fingerprint and 30-second tab readiness cache; warm text-only requests fill and send directly',character_modes:['native_studio','named_reference_asset'],dry_run:'Build and validate generation requests without sending to Google'};
+    if(canonical==='flow_get_options')return {image_models:IMAGE_MODELS,video_models:['Omni 1.2 Flash','Veo 3.1 - Lite'],image_quota_fallback_chain:IMAGE_QUOTA_CHAIN,image_aspects:ALL_IMAGE_ASPECTS,image_resolutions:['1k','2k'],thinking_levels:['Low','Medium','High'],image_upscale_resolutions:['2K','4K','8K'],video_aspects:['16:9','9:16'],video_upscale_resolutions:['1080p','4K'],omni:{durations:[3,4,5,6,7,8,9,10,11,12,13,14,15],resolutions:['360p','720p','1080p'],can_extend:true,default_model:'Omni 1.2 Flash'},veo:{durations:[4,6,8],duration:8,resolution:'720p',resolutions:['720p','1080p'],can_extend:false,extend_retired:'2026-11-05'},count:[1,2,3,4],add_ingredients_tabs:['All','Style','Images','Videos','Voices','Characters','Avatars','Uploads'],character_studio_entry:['Add media menu (+) -> Create character','Characters filter -> New character','Direct route /project/<id>/character'],references:'Media IDs, local paths or registered @handles; ingredients and start/end frames are separate modes',batch_limit:500,caching:'Settings fingerprint and 30-second tab readiness cache; warm text-only requests fill and send directly',character_modes:['native_studio','named_reference_asset'],dry_run:'Build and validate generation requests without sending to Google'};
     if(canonical==='flow_analyze_script')return analyze(args);
     if(canonical==='flow_batch_generate'){const rapid=tool==='deepx_rapid_batch_dispatch';const image=args.mode==='textToImage'||/banana|imagen/i.test(args.model||'');return batch({...args,...(rapid?{auto_breakdown:args.auto_breakdown!==false,mode:image?'textToImage':'textToVideo',rapid_dispatch:true}:{})});}
     if(canonical==='flow_storyboard')return workflow('storyboard',args,async parent=>{
@@ -272,6 +394,14 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
       const data=await registry(),tab=await client.tab(),project=args.project_id||(await client.js(tab,'s.ui()')).projectId;const entry=data[project+':'+old];
       if(entry&&entry.type!=='native_character'){if(entry.media_id)await execute('flow_rename_media',{media_id:entry.media_id,title:name});delete data[project+':'+old];return remember({...entry,handle:name,name,mentionSyntax:'@'+name});}
       return client.exclusive(async()=>{await client.begin(tab);try{
+        const switchedToChars=await client.evaluate(tab,oldName=>{
+          const hasTile=()=>[...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].some(t=>(t.getAttribute('data-character-name')||t.innerText.split('\n')[0]).trim().toLowerCase()===oldName.toLowerCase());
+          if(hasTile())return false;
+          const filterBtn=document.querySelector('flow-media-filter-bar button[aria-label="Characters"]');
+          if(filterBtn&&filterBtn.offsetWidth>0){filterBtn.click();return true;}
+          return false;
+        },[args.old_name]).catch(()=>false);
+        if(switchedToChars)await sleep(350);
         await client.evaluate(tab,oldName=>{
           const tile=[...document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile')].find(t=>(t.getAttribute('data-character-name')||t.innerText.split('\n')[0]).trim().toLowerCase()===oldName.toLowerCase());
           if(!tile)throw new Error('Native character was not found in the current view');const more=tile.querySelector("button[aria-label*='more' i],button.more-button");if(more)more.click();else tile.click();

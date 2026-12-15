@@ -20,7 +20,7 @@ importScripts("youtube-seo-advanced.js");
 importScripts("youtube-creator-suite.js");
 
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "3.2.0" });
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "3.2.1" });
 
 const DEEPX_TOOLS = new Set([
   "deepx_generate",
@@ -48,7 +48,7 @@ const DEEPX_TOOLS = new Set([
 ]);
 
 const PLUGIN_ID = "youtube-automation";
-const PLUGIN_VERSION = "3.2.0";
+const PLUGIN_VERSION = "3.2.1";
 const ytJobs = new Map();
 const attachedDebuggerTabs = new Set();
 const debuggerLeases = new Map();

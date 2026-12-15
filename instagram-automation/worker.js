@@ -24,7 +24,7 @@ importScripts("ig-business-suite.js");
 importScripts("ig-web.js");
 
 const PLUGIN_ID = "instagram-automation";
-const PLUGIN_VERSION = "1.1.0";
+const PLUGIN_VERSION = "1.1.1";
 
 const DEEPX = self.DeepXFlow;
 DEEPX.configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
