@@ -28,7 +28,7 @@ VALID_SETS = {
     "plaza", "street", "living_room", "bedroom", "classroom",
     "office", "farm", "clinic", "studio", "city", "court",
     # v2.0 Cinema 3D Worlds (densified zero empty space)
-    "stickman_cliff", "vox_diorama", "box_studio", "sticker_mat",
+    "stickman_cliff", "vox_diorama", "sticker_mat",
     "puppet_stage", "sketchbook_3d", "noir_loft", "arcade_arena",
     "mythology_temple", "cosmic_realm", "survival_arena",
     # v2.1 Live CodeFrames Painterly Anime Worlds

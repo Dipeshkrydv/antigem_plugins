@@ -14,9 +14,11 @@
 // Hardened for Android Termux (single-process, dev-shm-usage, SwiftShader fallback, backpressure pipe).
 
 import { spawn, execSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -75,11 +77,16 @@ export function findChrome() {
     '/data/data/com.termux/files/usr/bin/chromium',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
     '/usr/bin/google-chrome',
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'),
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe'
   );
   const home = os.homedir();
   for (const base of [path.join(home, '.cache/ms-playwright'), path.join(home, '.cache/puppeteer'), path.join(home, 'Library/Caches/ms-playwright')]) {
@@ -137,10 +144,64 @@ function serve() {
   });
 }
 
+// Pure Node.js stdlib RFC-6455 WebSocket fallback (works on Node 16/18/20/22+ with ZERO npm packages!)
+class MiniWS {
+  constructor(url) {
+    this._h = {};
+    const u = new URL(url);
+    const key = crypto.randomBytes(16).toString('base64');
+    this.sock = net.connect({ host: u.hostname, port: Number(u.port) || 80 }, () => {
+      this.sock.write(
+        `GET ${u.pathname}${u.search} HTTP/1.1\r\nHost: ${u.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`
+      );
+    });
+    let upgraded = false, buf = Buffer.alloc(0);
+    this.sock.on('data', chunk => {
+      buf = Buffer.concat([buf, chunk]);
+      if (!upgraded) {
+        const idx = buf.indexOf('\r\n\r\n');
+        if (idx === -1) return;
+        upgraded = true;
+        buf = buf.subarray(idx + 4);
+        this._emit('open', {});
+      }
+      while (buf.length >= 2) {
+        const op = buf[0] & 0x0f;
+        let len = buf[1] & 0x7f, off = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+        else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+        if (buf.length < off + len) return;
+        const payload = buf.subarray(off, off + len);
+        buf = buf.subarray(off + len);
+        if (op === 1) this._emit('message', { data: payload.toString('utf8') });
+        else if (op === 8) this.sock.end();
+        else if (op === 9) this._sendRaw(0x0a, payload);
+      }
+    });
+    this.sock.on('error', err => this._emit('error', err));
+    this.sock.on('close', () => this._emit('close', {}));
+  }
+  addEventListener(ev, fn) { (this._h[ev] ||= []).push(fn); }
+  _emit(ev, data) { for (const fn of this._h[ev] || []) fn(data); }
+  _sendRaw(op, data) {
+    const p = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
+    const mask = crypto.randomBytes(4);
+    let hdr;
+    if (p.length < 126) hdr = Buffer.from([0x80 | op, 0x80 | p.length]);
+    else if (p.length < 65536) { hdr = Buffer.alloc(4); hdr[0] = 0x80 | op; hdr[1] = 0x80 | 126; hdr.writeUInt16BE(p.length, 2); }
+    else { hdr = Buffer.alloc(10); hdr[0] = 0x80 | op; hdr[1] = 0x80 | 127; hdr.writeBigUInt64BE(BigInt(p.length), 2); }
+    const masked = Buffer.alloc(p.length);
+    for (let i = 0; i < p.length; i++) masked[i] = p[i] ^ mask[i & 3];
+    this.sock.write(Buffer.concat([hdr, mask, masked]));
+  }
+  send(str) { this._sendRaw(0x01, str); }
+  close() { try { this.sock.end(); } catch {} }
+}
+
 async function getWS() {
   if (globalThis.WebSocket) return globalThis.WebSocket;
   try { return (await import('ws')).default; }
-  catch { console.error('Need Node 22+ (built-in WebSocket) or `npm i ws`.'); process.exit(1); }
+  catch { return MiniWS; }
 }
 
 async function launch(chrome, gpu) {

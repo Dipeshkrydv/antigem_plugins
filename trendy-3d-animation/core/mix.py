@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""mix.py: 3D Studio Audio Mixer (-14 LUFS loudnorm + sidechain music ducking).
+"""mix.py: Zero-Dependency Universal 3D Studio Audio Mixer (-14 LUFS loudnorm + sidechain music ducking).
 
-Sources SFX in priority order (zero symlinks needed inside plugin):
-  1. <project>/sfx/                      (custom project sounds)
-  2. <plugin>/audio/sfx_blocky/          (33 crisp synthesized 3D storytime WAVs)
-  3. <plugin>/audio/sfx/                 (curated crisp risers/whooshes/clicks/ui)
-
-Supports named music presets via MUSIC_PRESETS dict (no symlinks so ZIP/GitHub installs work everywhere).
+Works everywhere — Android Termux, Windows, macOS, Linux — with ZERO numpy/scipy required!
+Uses numpy fast-path automatically if installed, and pure Python stdlib `array('f')` otherwise.
 """
 import argparse
+from array import array
 import json
 import math
 import os
@@ -36,6 +33,7 @@ MUSIC_PRESETS = {
     "blocky": "viral_beat.mp3",
     "action": "action_drums.mp3",
     "arcade": "action_drums.mp3",
+    "toon": "action_drums.mp3",
 }
 
 SFX_ALIASES = {
@@ -52,24 +50,47 @@ SFX_ALIASES = {
 }
 
 
+def _try_numpy():
+    try:
+        import numpy as np
+        return np
+    except Exception:
+        return None
+
+
 def ffmpeg_decode(path, sr=SR, mono=True):
-    import numpy as np
     cmd = ["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1" if mono else "2", "-ar", str(sr), "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, dtype=np.float32).copy()
-    return a if mono else a.reshape(-1, 2)
+    np = _try_numpy()
+    if np is not None:
+        a = np.frombuffer(raw, dtype=np.float32).copy()
+        return a if mono else a.reshape(-1, 2)
+    arr = array("f")
+    arr.frombytes(raw[: (len(raw) // 4) * 4])
+    return arr
 
 
 def write_wav(path, x, sr=SR):
-    import numpy as np
-    x = np.clip(x, -1, 1)
-    if x.ndim == 1:
-        x = np.stack([x, x], 1)
+    np = _try_numpy()
+    if np is not None and isinstance(x, np.ndarray):
+        x = np.clip(x, -1, 1)
+        if x.ndim == 1:
+            x = np.stack([x, x], 1)
+        data = (x * 32767).astype("<i2").tobytes()
+    else:
+        pcm = array("h")
+        for v in x:
+            s = int(max(-1.0, min(1.0, v)) * 32767.0)
+            pcm.append(s)
+            pcm.append(s)
+        if sys.byteorder != "little":
+            pcm.byteswap()
+        data = pcm.tobytes()
     with wave.open(path, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(sr)
-        w.writeframes((x * 32767).astype("<i2").tobytes())
+        w.writeframes(data)
 
 
 def find_sfx(name, proj):
@@ -110,10 +131,14 @@ def resolve_music(proj, music_arg=None, style=None):
         if os.path.exists(p):
             return p
     style_map = {
+        "toon_short_3d": "action_drums.mp3",
+        "anatomy_3d": "tech_modern.mp3",
+        "psychology_3d": "tech_modern.mp3",
+        "documentary_3d": "history_serious.mp3",
+        "movie_explain_3d": "tension_build.mp3",
+        "mythology_3d": "history_serious.mp3",
         "noir_3d": "tension_build.mp3",
         "survival_3d": "tension_build.mp3",
-        "clinic_explainer": "tech_modern.mp3",
-        "toon_mythology": "history_serious.mp3",
         "arcade_3d": "action_drums.mp3",
         "blocky_story": "viral_beat.mp3",
     }
@@ -125,40 +150,17 @@ def resolve_music(proj, music_arg=None, style=None):
     return default if os.path.exists(default) else None
 
 
-def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=False, no_vo=False, no_music=False, style=None):
-    import numpy as np
-    B = os.path.join(proj, "build")
-    os.makedirs(B, exist_ok=True)
-    ev_path = os.path.join(B, "events.json")
-    rj_path = os.path.join(B, "render.json")
-    inf_path = os.path.join(B, "info.json")
-    if not os.path.exists(ev_path):
-        raise SystemExit("build/events.json missing — run `python3 studio.py check` first")
-
-    events = json.load(open(ev_path, encoding="utf-8"))
-    if os.path.exists(rj_path):
-        dur = float(json.load(open(rj_path, encoding="utf-8"))["duration"])
-    else:
-        dur = float(json.load(open(inf_path, encoding="utf-8"))["duration"])
-
-    n = int(math.ceil(dur * SR)) + SR // 2
-    mix = np.zeros(n, dtype=np.float32)
+def _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx_db, no_music, music, music_db, style):
     db = lambda x: 10.0 ** (float(x) / 20.0)
-
+    mix = array("f", [0.0]) * n
     vo = None
-    vo_dir = os.path.join(proj, "audio")
-    vo_path = None
-    if os.path.isdir(vo_dir):
-        vo_path = next(
-            (os.path.join(vo_dir, f) for f in sorted(os.listdir(vo_dir))
-             if f.lower().startswith("vo") and f.lower().endswith((".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac"))),
-            None,
-        )
     if vo_path and not no_vo:
-        vo = ffmpeg_decode(vo_path) * db(vo_db)
-        vo = vo[:n]
-        mix[:len(vo)] += vo
-        print(f"VO: {os.path.relpath(vo_path, proj)} ({len(vo) / SR:.2f}s)")
+        vo = ffmpeg_decode(vo_path)
+        vg = db(vo_db)
+        lim = min(n, len(vo))
+        for i in range(lim):
+            mix[i] += vo[i] * vg
+        print(f"VO: {os.path.relpath(vo_path, proj)} ({lim / SR:.2f}s)")
 
     cache, rnd, missing, placed = {}, random.Random(7), set(), 0
     if not no_sfx:
@@ -173,50 +175,145 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
                 missing.add(sfx_name)
                 continue
             x = files[rnd.randrange(len(files))]
-            if len(files) == 1 and sfx_name in ("clap", "pop_small", "blip", "tick"):
-                r = rnd.uniform(0.93, 1.07)
-                x = np.interp(np.arange(0, len(x), r), np.arange(len(x)), x).astype(np.float32)
             idx = max(0, min(n - 1, int(float(e["t"]) * SR)))
             g = float(e.get("gain", 1.0)) * db(sfx_db) * (0.55 if vo is not None else 0.8)
-            seg = x[:max(0, n - idx)] * g
-            mix[idx:idx + len(seg)] += seg
+            lim = min(len(x), n - idx)
+            for i in range(lim):
+                mix[idx + i] += x[i] * g
             placed += 1
     print(f"SFX: {placed} placed" + (f" (skipped unknown: {', '.join(sorted(missing))})" if missing else ""))
 
     if not no_music:
-        if not style and os.path.exists(os.path.join(proj, "story.json")):
-            try:
-                style = json.load(open(os.path.join(proj, "story.json"), encoding="utf-8")).get("studio_style")
-            except Exception:
-                pass
         mpath = resolve_music(proj, music, style=style)
         if mpath and os.path.exists(mpath):
             m = ffmpeg_decode(mpath)
-            reps = int(math.ceil(n / max(1, len(m))))
-            m = np.tile(m, reps)[:n] * db(music_db)
-            if vo is not None:
-                v = np.abs(np.pad(vo, (0, max(0, n - len(vo)))))[:n]
+            ml = len(m)
+            if ml > 0:
+                mg = db(music_db)
                 hop = 441
-                e = np.array([v[i:i + hop].mean() for i in range(0, n, hop)])
-                on = (e > 0.02).astype(float)
-                sm, a = np.zeros_like(on), 0.0
-                for i, val in enumerate(on):
-                    a = a + (val - a) * (0.5 if val > a else 0.06)
-                    sm[i] = a
-                env = np.repeat(sm, hop)[:n]
-                m *= (1.0 - 0.55 * env)
-            fade = min(len(m), int(SR * 1.0))
-            if fade > 0:
-                m[-fade:] *= np.linspace(1.0, 0.0, fade)
-            mix += m
-            print(f"music: {os.path.basename(mpath)} ({music_db} dB, sidechain ducked)")
+                env_blocks = []
+                if vo is not None:
+                    vlen = len(vo)
+                    a = 0.0
+                    for b0 in range(0, n, hop):
+                        b1 = min(vlen, b0 + hop)
+                        mean_abs = (sum(abs(vo[k]) for k in range(b0, b1)) / hop) if b1 > b0 else 0.0
+                        val = 1.0 if mean_abs > 0.02 else 0.0
+                        a = a + (val - a) * (0.5 if val > a else 0.06)
+                        env_blocks.append(1.0 - 0.55 * a)
+                fade = min(n, int(SR * 1.0))
+                fade_start = n - fade
+                for i in range(n):
+                    duck = env_blocks[i // hop] if env_blocks else 1.0
+                    fmul = ((n - i) / fade) if (fade > 0 and i >= fade_start) else 1.0
+                    mix[i] += m[i % ml] * mg * duck * fmul
+                print(f"music: {os.path.basename(mpath)} ({music_db} dB, sidechain ducked)")
 
-    peak = np.max(np.abs(mix)) + 1e-9
+    peak = max((abs(v) for v in mix), default=0.0)
     if peak > 0.98:
-        mix = np.tanh(mix * 1.1) / np.tanh(1.1)
+        inv_t = 1.0 / math.tanh(1.1)
+        for i in range(n):
+            mix[i] = math.tanh(mix[i] * 1.1) * inv_t
+    return mix[: int(dur * SR)]
+
+
+def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=False, no_vo=False, no_music=False, style=None):
+    B = os.path.join(proj, "build")
+    os.makedirs(B, exist_ok=True)
+    ev_path = os.path.join(B, "events.json")
+    rj_path = os.path.join(B, "render.json")
+    inf_path = os.path.join(B, "info.json")
+    if not os.path.exists(ev_path):
+        raise SystemExit("build/events.json missing — run `python3 studio.py check` first")
+
+    events = json.load(open(ev_path, encoding="utf-8"))
+    if os.path.exists(rj_path):
+        dur = float(json.load(open(rj_path, encoding="utf-8"))["duration"])
+    else:
+        dur = float(json.load(open(inf_path, encoding="utf-8"))["duration"])
+
+    if not style and os.path.exists(os.path.join(proj, "story.json")):
+        try:
+            style = json.load(open(os.path.join(proj, "story.json"), encoding="utf-8")).get("studio_style")
+        except Exception:
+            pass
+
+    n = int(math.ceil(dur * SR)) + SR // 2
+    vo_dir = os.path.join(proj, "audio")
+    vo_path = None
+    if os.path.isdir(vo_dir):
+        vo_path = next(
+            (os.path.join(vo_dir, f) for f in sorted(os.listdir(vo_dir))
+             if f.lower().startswith("vo") and f.lower().endswith((".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac"))),
+            None,
+        )
+
+    np = _try_numpy()
+    if np is None:
+        final_pcm = _mix_pure_python(proj, B, events, dur, n, vo_path, no_vo, vo_db, no_sfx, sfx_db, no_music, music, music_db, style)
+    else:
+        mix = np.zeros(n, dtype=np.float32)
+        db = lambda x: 10.0 ** (float(x) / 20.0)
+        vo = None
+        if vo_path and not no_vo:
+            vo = ffmpeg_decode(vo_path) * db(vo_db)
+            vo = vo[:n]
+            mix[:len(vo)] += vo
+            print(f"VO: {os.path.relpath(vo_path, proj)} ({len(vo) / SR:.2f}s)")
+
+        cache, rnd, missing, placed = {}, random.Random(7), set(), 0
+        if not no_sfx:
+            for e in events:
+                sfx_name = e["sfx"]
+                files = cache.get(sfx_name)
+                if files is None:
+                    paths = find_sfx(sfx_name, proj)
+                    files = [ffmpeg_decode(p) for p in paths]
+                    cache[sfx_name] = files
+                if not files:
+                    missing.add(sfx_name)
+                    continue
+                x = files[rnd.randrange(len(files))]
+                if len(files) == 1 and sfx_name in ("clap", "pop_small", "blip", "tick"):
+                    r = rnd.uniform(0.93, 1.07)
+                    x = np.interp(np.arange(0, len(x), r), np.arange(len(x)), x).astype(np.float32)
+                idx = max(0, min(n - 1, int(float(e["t"]) * SR)))
+                g = float(e.get("gain", 1.0)) * db(sfx_db) * (0.55 if vo is not None else 0.8)
+                seg = x[:max(0, n - idx)] * g
+                mix[idx:idx + len(seg)] += seg
+                placed += 1
+        print(f"SFX: {placed} placed" + (f" (skipped unknown: {', '.join(sorted(missing))})" if missing else ""))
+
+        if not no_music:
+            mpath = resolve_music(proj, music, style=style)
+            if mpath and os.path.exists(mpath):
+                m = ffmpeg_decode(mpath)
+                reps = int(math.ceil(n / max(1, len(m))))
+                m = np.tile(m, reps)[:n] * db(music_db)
+                if vo is not None:
+                    v = np.abs(np.pad(vo, (0, max(0, n - len(vo)))))[:n]
+                    hop = 441
+                    e_arr = np.array([v[i:i + hop].mean() for i in range(0, n, hop)])
+                    on = (e_arr > 0.02).astype(float)
+                    sm, a = np.zeros_like(on), 0.0
+                    for i, val in enumerate(on):
+                        a = a + (val - a) * (0.5 if val > a else 0.06)
+                        sm[i] = a
+                    env = np.repeat(sm, hop)[:n]
+                    m *= (1.0 - 0.55 * env)
+                fade = min(len(m), int(SR * 1.0))
+                if fade > 0:
+                    m[-fade:] *= np.linspace(1.0, 0.0, fade)
+                mix += m
+                print(f"music: {os.path.basename(mpath)} ({music_db} dB, sidechain ducked)")
+
+        peak = float(np.max(np.abs(mix))) + 1e-9
+        if peak > 0.98:
+            mix = np.tanh(mix * 1.1) / np.tanh(1.1)
+        final_pcm = mix[:int(dur * SR)]
 
     raw = os.path.join(B, "mix_raw.wav")
-    write_wav(raw, mix[:int(dur * SR)])
+    write_wav(raw, final_pcm)
     out = os.path.join(B, "mix.wav")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR), out], check=True)
     print(f"✓ mix: {os.path.relpath(out, proj)} ({dur:.2f}s, -14 LUFS)")
@@ -224,7 +321,7 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
 
 
 def main():
-    ap = argparse.ArgumentParser(description="3D Studio Audio Mixer")
+    ap = argparse.ArgumentParser(description="Trendy 3D Animation Audio Mixer (Zero-Dependency)")
     ap.add_argument("project")
     ap.add_argument("--music", default=None)
     ap.add_argument("--music-db", type=float, default=-20.0)

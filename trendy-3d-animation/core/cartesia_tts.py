@@ -72,8 +72,8 @@ def resolve_emotions(emotion: str):
 
 
 def synth_cartesia_sse(text: str, voice_id: str, lang: str, emotion: str, api_key: str, model: str = "sonic-3.6", sr: int = 44100):
-    """Synthesizes text via Cartesia SSE endpoint, returning (float32_audio, [(word, start, end), ...])."""
-    import numpy as np
+    """Synthesizes text via Cartesia SSE endpoint, returning (array('f') float32 audio, [(word, start, end), ...]). Zero numpy required."""
+    from array import array
 
     vd = {"mode": "id", "id": voice_id}
     em = resolve_emotions(emotion)
@@ -109,4 +109,6 @@ def synth_cartesia_sse(text: str, voice_id: str, lang: str, emotion: str, api_ke
         wt = ev.get("word_timestamps")
         if wt:
             words += list(zip(wt["words"], wt["start"], wt["end"]))
-    return np.frombuffer(bytes(audio_bytes), dtype=np.float32), words
+    arr = array("f")
+    arr.frombytes(bytes(audio_bytes[: (len(audio_bytes) // 4) * 4]))
+    return arr, words

@@ -3,7 +3,8 @@
 """studio.py -- 3D Video Editing Studio: Master CLI for Desktop & Android Termux.
 
 Run from anywhere with `--project <dir>` or directly inside a project folder:
-  python3 studio.py new ~/videos/my_3d_short [--style blocky_story] [--aspect 9:16]
+  python3 studio.py new ~/videos/my_3d_short [--style toon_short_3d] [--aspect 9:16]
+  python3 studio.py doctor
   python3 studio.py trends [--sources reddit,youtube] [--limit 5]
   python3 studio.py plan [--style blocky_story] [--aspect 9:16] [--lines LINES.tsv]
   python3 studio.py lint
@@ -43,10 +44,53 @@ def ensure_node_and_chrome():
     return bool(shutil.which("node")) and bool(__import__("core.mobile_config", fromlist=["find_chrome"]).find_chrome())
 
 
+def cmd_doctor():
+    import platform
+    from core import mobile_config
+    print("=" * 72)
+    print("  TRENDY 3D ANIMATION — UNIVERSAL ZERO-DEPENDENCY DOCTOR")
+    print("=" * 72)
+    print(f"  OS / Arch       : {platform.system()} {platform.release()} ({platform.machine()})")
+    print(f"  Android / Mobile: {mobile_config.is_mobile()} (workers={mobile_config.get_safe_workers()}, ffmpeg_threads={mobile_config.get_ffmpeg_threads()})")
+    print(f"  Python          : {sys.version.split()[0]} (zero numpy/scipy required)")
+    ff = shutil.which("ffmpeg")
+    print(f"  FFmpeg          : {ff or 'MISSING (install via `pkg install ffmpeg` on Termux or brew/winget)'}")
+    try:
+        import PIL
+        pil_ok = f"installed ({getattr(PIL, '__version__', 'ok')})"
+    except Exception:
+        pil_ok = "not installed (install via `pkg install python-pillow` or `pip install pillow`)"
+    print(f"  Pillow (PIL)    : {pil_ok}")
+    chrome = mobile_config.find_chrome()
+    node = shutil.which("node")
+    if chrome and node:
+        print(f"  3D Renderer     : Tier 1 GPU/WebGL2 Three.js + WorldInkPass (Chrome={chrome})")
+    else:
+        print(f"  3D Renderer     : Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (ZERO Chrome/Node needed!)")
+    # Voice tier detection
+    tts_tiers = []
+    if os.environ.get("CARTESIA_API_KEY"):
+        tts_tiers.append("Cartesia Sonic")
+    try:
+        import edge_tts  # noqa: F401
+        tts_tiers.append("Edge-TTS (free neural)")
+    except Exception:
+        if shutil.which("edge-tts"):
+            tts_tiers.append("edge-tts CLI")
+    for b in ("espeak-ng", "espeak", "say"):
+        if shutil.which(b):
+            tts_tiers.append(f"offline:{b}")
+    tts_tiers.append("offline:beat-timed-silent (always available)")
+    print(f"  Voiceover Tiers : {', '.join(tts_tiers)}")
+    print(f"  Font            : {mobile_config.resolve_font_path('InterDisplay') or 'built-in default'}")
+    print("  Box Style 3D    : REMOVED (16 pure volumetric 3D/2.5D styles active)")
+    print("=" * 72)
+
+
 def cmd_new(args):
     ap = argparse.ArgumentParser(prog="studio.py new")
     ap.add_argument("path")
-    ap.add_argument("--style", default="blocky_story")
+    ap.add_argument("--style", default="toon_short_3d")
     ap.add_argument("--aspect", default="9:16")
     a = ap.parse_args(args)
     p = resolve_project(a.path)
@@ -172,6 +216,8 @@ def main():
     cmd, rest = sys.argv[1], sys.argv[2:]
     if cmd == "new":
         cmd_new(rest)
+    elif cmd == "doctor":
+        cmd_doctor()
     elif cmd == "styles":
         cmd_styles(rest)
     elif cmd == "recipes":
@@ -237,26 +283,46 @@ def main():
         use_chrome = (a.renderer == "chrome") or (a.renderer == "auto" and ensure_node_and_chrome() and not a.draft)
         if cmd == "check":
             if use_chrome:
-                subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "check", proj, *rem_flags], check=True)
+                try:
+                    subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "check", proj, *rem_flags], check=True)
+                except subprocess.CalledProcessError:
+                    if a.renderer == "chrome":
+                        raise
+                    print("⚠ Chrome WebGL unavailable on this device — switching automatically to Phone-First Software 3D Cinema Engine...")
+                    subprocess.run([PY, os.path.join(CORE, "software_3d.py"), "check", proj], check=True)
             else:
                 subprocess.run([PY, os.path.join(CORE, "software_3d.py"), "check", proj], check=True)
         elif cmd == "preview":
             if use_chrome:
-                subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "preview", proj, *rem_flags], check=True)
+                try:
+                    subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "preview", proj, *rem_flags], check=True)
+                except subprocess.CalledProcessError:
+                    if a.renderer == "chrome":
+                        raise
+                    print("⚠ Chrome preview unavailable — generating Phone-First Software 3D preview sheet...")
+                    from core import software_3d
+                    software_3d.render_software_preview(proj)
             else:
                 from core import software_3d
-                software_3d.write_check_files(proj)
+                software_3d.render_software_preview(proj)
         elif cmd == "still":
             subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "still", proj, *rem_flags], check=True)
         else:
             preset_flag = "--1080p" if a.hd1080 else ("--turbo" if a.turbo else ("--draft" if a.draft else "--fast"))
+            sw_fallback = not use_chrome
             if use_chrome:
-                if a.mode == "shots":
-                    subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "shots", proj, preset_flag, *rem_flags], check=True)
-                    subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "join", proj], check=True)
-                else:
-                    subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", proj, preset_flag, *rem_flags], check=True)
-            else:
+                try:
+                    if a.mode == "shots":
+                        subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "shots", proj, preset_flag, *rem_flags], check=True)
+                        subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "join", proj], check=True)
+                    else:
+                        subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", proj, preset_flag, *rem_flags], check=True)
+                except subprocess.CalledProcessError:
+                    if a.renderer == "chrome":
+                        raise
+                    print("⚠ Chrome WebGL render unavailable — falling back seamlessly to Phone-First Software 3D Cinema Engine...")
+                    sw_fallback = True
+            if sw_fallback:
                 from core import mobile_config, software_3d
                 import json
                 st = json.load(open(os.path.join(proj, "story.json"), encoding="utf-8"))
@@ -266,7 +332,7 @@ def main():
     elif cmd == "autopilot":
         ap = argparse.ArgumentParser()
         ap.add_argument("--project", "-p", default=None)
-        ap.add_argument("--style", default="stickman_3d")
+        ap.add_argument("--style", default="toon_short_3d")
         ap.add_argument("--engine", default="code_3d", choices=["code_3d", "ai_image", "ai_video_flow", "hybrid_3d"])
         ap.add_argument("--aspect", default="9:16")
         ap.add_argument("--provider", default="auto")

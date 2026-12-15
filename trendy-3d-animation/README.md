@@ -1,6 +1,6 @@
-# Trendy 3D Animation (v1.0.0 — AntiGem Plugin)
+# Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency Android & Desktop AntiGem Plugin)
 
-A complete, universal **Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio** plugin for **AntiGem** (Desktop macOS/Linux/Windows & Android Termux) covering **16 official 3D/2.5D styles**, **8 character rigs**, **34 packed 360° 3D & painterly anime worlds** (Zero Empty Space), **62 animated props** (+ `.glb` loader), **9 in-world 3D cartoon action FX sprites**, **screen-space World Ink Outlines**, **Hollywood film-director `camera.keys`**, **7-frame impact flip-kicks**, **Still-to-Film `depthshot.js`**, **1:1 Reference Video Watcher (`studio.py watch`)**, **4 unified production engines**, and a **13-Gate Automated Critique QA Agent**.
+A complete, universal **2.5D/3D Cinema Director Studio** built for **1,000,000+ creators across Android Phones (Termux / AntiGem Mobile), Windows, macOS, and Linux** — with **ZERO `numpy`, ZERO Chrome, ZERO Node.js, ZERO `npm install`, ZERO API keys required**, and **ZERO flat box style**. Automatically scales from **Tier 1 Desktop GPU WebGL2 + `WorldInkPass`** down to **Tier 2 Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM)** + a **5-Tier Offline-Safe Voiceover Waterfall**.
 
 ## Highlights
 - **Hand-Inked 2.5D/3D Animated Story Short Engine (`toon_short_3d`):**
@@ -16,6 +16,7 @@ A complete, universal **Cinema Director & Hand-Inked 2.5D/3D Animated Short Stud
 
 ## Quick Start
 ```bash
+python3 studio.py doctor
 python3 studio.py selftest
 python3 studio.py styles
 python3 studio.py watch reference.mp4 --out ref_study

@@ -20,7 +20,7 @@ AVOID
 
 NAME = "documentary_3d"
 LABEL = "3D Documentary, Maps & Engineering"
-ALIASES = ["documentary", "doc_3d", "fern_3d", "hoog_3d", "neo_3d", "maps_3d", "engineering_3d", "geopolitics_3d", "box_3d", "kinetic_3d"]
+ALIASES = ["documentary", "doc_3d", "fern_3d", "hoog_3d", "neo_3d", "maps_3d", "engineering_3d", "geopolitics_3d", "kinetic_3d"]
 
 PALETTE = {
     "canvas":  {"hex": "#1B4965", "use": "cerulean documentary ocean and atmospheric daylight horizon"},

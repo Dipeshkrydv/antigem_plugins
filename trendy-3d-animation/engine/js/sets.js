@@ -472,35 +472,7 @@ export const SETS = {
     };
   },
 
-  // 3. Legacy Box/Data Stage (densified with full 360° illuminated architectural panels — zero black void!)
-  box_studio() {
-    const g = new THREE.Group();
-    ground(g, 180, new THREE.MeshStandardMaterial({ map: tex('obsidian_grid', 24), roughness: .28, metalness: .4 }), 0);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(85, 24, 16), new THREE.MeshBasicMaterial({ color: '#131b35', side: THREE.BackSide, fog: false }));
-    g.add(dome);
-    const ribs = [];
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const x = Math.cos(a) * 18, z = Math.sin(a) * 18;
-      box(.8, 22, .8, M('#1e2948', { metalness: .5, roughness: .35 }), x, 11, z, g);
-      const strip = mesh(new THREE.BoxGeometry(.22, 18, .22), emissive(i % 2 ? '#4f46e5' : '#38bdf8', 2.2), false, false);
-      strip.position.set(x * .96, 10, z * .96); g.add(strip); ribs.push(strip);
-    }
-    const ring = mesh(new THREE.TorusGeometry(6.8, .12, 12, 48), emissive('#38bdf8', 2.4), false, false);
-    ring.rotation.x = Math.PI / 2; ring.position.y = .1; g.add(ring);
-    const L1 = new THREE.PointLight('#6366f1', 55, 50, 1.3); L1.position.set(-10, 10, 8); g.add(L1);
-    const L2 = new THREE.PointLight('#facc15', 38, 45, 1.3); L2.position.set(10, 9, 8); g.add(L2);
-    const L3 = new THREE.PointLight('#e0e7ff', 48, 45, 1.4); L3.position.set(0, 10, 12); g.add(L3);
-    return {
-      group: g, interior: false, noSky: true,
-      spots: { center: { pos: [0, 0, 1] }, front: { pos: [0, 0, 5] }, left: { pos: [-4.5, 0, 1.5], yaw: 20 }, right: { pos: [4.5, 0, 1.5], yaw: -20 } },
-      walkZone: { x: [-8, 8], z: [-4, 6] }, crowd: { center: [0, 0, 6], yaw: 0 },
-      update(t) { ring.rotation.z = t * .25; },
-      setMood() {},
-    };
-  },
-
-  // 4. Sticker 3D Cutting Mat Studio — packed pop-art craft tabletop, saturated vinyl hills, floating 3D badges & craft tools (0% empty wall!)
+  // 3. Sticker 3D Cutting Mat Studio — packed pop-art craft tabletop, saturated vinyl hills, floating 3D badges & craft tools (0% empty wall!)
   sticker_mat() {
     const g = new THREE.Group();
     ground(g, 180, M('#ffffff', { map: tex('cutting_mat', 20), roughness: .58 }), 0);

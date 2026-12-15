@@ -252,7 +252,7 @@ def export_ai_video_flow_pack(proj, style="stickman_3d", aspect="9:16", title="U
     return out_json
 
 
-def export_hybrid_glb_manifest(proj, style="box_3d", glb_files=None):
+def export_hybrid_glb_manifest(proj, style="documentary_3d", glb_files=None):
     """Register real Blender / blender-forge / sculta .glb assets for mounting in Three.js story.json."""
     os.makedirs(os.path.join(proj, "assets"), exist_ok=True)
     found = list(glb_files or [])

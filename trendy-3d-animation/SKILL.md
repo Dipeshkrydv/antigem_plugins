@@ -1,10 +1,15 @@
 ---
 name: trendy-3d-animation
-description: Trendy 3D Animation (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio) for Desktop & Android Termux. Directs viral story-driven animated shorts and ALL 16 Official 3D/2.5D Styles — led by Hand-Inked 2.5D/3D Story Shorts (`toon_short_3d`: expressive 2D bean-head actors inside cel-shaded, hand-painted 3D worlds with screen-space WorldInkPass, firing cannons, collapsing bridges, giant storm waves, comic explosions/splashes, 7-frame impact flip-kicks, and Hollywood film-director `camera.keys`), plus Body Anatomy X-Ray, Psychology Mind Chamber, Fern/Hoog Documentary Maps, Movie Explain Cinema Plaza, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival, and Roblox Blocky. Includes Still-to-Film `depthshot.js`, 1:1 Reference Video Watcher (`studio.py watch`), 4 Unified Engines, and 13-Gate Critique QA.
-version: 1.0.0
+description: Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio). Works smoothly on Android Termux, Windows, macOS & Linux with ZERO numpy, ZERO Chrome, ZERO Node.js, and ZERO API keys required (automatic GPU WebGL2 WorldInkPass -> Phone-First Pure-Python 2.5D/3D Cinema Engine <80 MB RAM + 5-Tier Offline Voice Waterfall + `studio.py doctor`). Directs viral story-driven animated shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d`), Body Anatomy X-Ray, Psychology Mind Chamber, Documentary Maps, Movie Explain Cinema Plaza, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival, and Roblox Blocky. Includes Still-to-Film `depthshot.js`, 1:1 Reference Video Watcher (`studio.py watch`), 4 Unified Engines, and 13-Gate Critique QA.
+version: 1.1.0
 ---
 
-# Trendy 3D Animation (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Studio)
+# Trendy 3D Animation (v1.1.0 — Universal Zero-Dependency 2.5D/3D Cinema Studio)
+
+Built for **1,000,000+ creators across Android Phones (Termux / AntiGem Mobile), Windows, macOS, and Linux** — **ZERO heavy dependencies, ZERO API keys, ZERO Chrome required, ZERO flat box style**, and **ZERO boring turntable demos**.
+
+- **Zero-Requirement Universal Runtime:** Works out of the box with pure Python stdlib + Pillow + FFmpeg (`studio.py doctor`). No `numpy`, no `scipy`, no `npm install`, no paid API keys. Automatically runs GPU WebGL2 + `WorldInkPass` when Chrome/Node are available, and seamlessly switches to the **Phone-First Pure-Python 2.5D/3D Cinema Engine (<80 MB RAM)** on Android phones without Chrome!
+- **5-Tier Offline-Safe Voiceover Waterfall:** Cartesia (optional key) → Free `edge-tts` → Offline Native Phone/OS TTS (`espeak-ng` / `espeak` / `say` / Windows SAPI) → Offline Beat-Timed Track (never crashes offline).
 
 Direct **real, crazy, story-driven 2.5D/3D animated short films** — NOT "a solo 3D character standing in the middle waving their hands" — across **16 official styles**, **8 character rigs**, **34 packed 360° 3D & anime worlds**, **62 animated props** (+ `.glb` loader), **9 in-world 3D cartoon action FX sprites**, **screen-space World Ink Outlines (`WorldInkPass`)**, **two-tone hand-painted cel shading**, **film-director `camera.keys` multi-beat glides**, **7-frame alternating impact flip-kicks**, **15 crazy boom cameras**, **Still-to-Film `depthshot.js`**, and **1:1 reference video reverse-engineering (`studio.py watch`)**.
 
@@ -53,6 +58,9 @@ Direct **real, crazy, story-driven 2.5D/3D animated short films** — NOT "a sol
 ```bash
 # Locate studio.py inside the installed Trendy 3D Animation extension directory
 STUDIO="$HOME/extensions/trendy-3d-animation/studio.py"
+
+# 0. Universal Zero-Dependency Doctor (Android Phone / Windows / macOS / Linux)
+python3 "$STUDIO" doctor
 
 # 1. Inspect styles & backends
 python3 "$STUDIO" styles

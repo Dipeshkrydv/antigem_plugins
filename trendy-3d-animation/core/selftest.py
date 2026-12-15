@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""selftest.py: Full 8-Gate System Verification for 3D Video Editing Studio v2.0.0."""
+"""selftest.py: Full 9-Gate Universal Release Verification for Trendy 3D Animation v1.1.0.
+
+Verifies BOTH Desktop GPU WebGL2 (Three.js + WorldInkPass) AND Zero-Dependency Android Phone
+(IS_MOBILE=1, NO numpy, NO Chrome, NO API keys, offline voice -> preview -> mix -> MP4 -> 13-Gate Critique).
+"""
 import argparse
 import os
 import shutil
@@ -14,50 +18,54 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 import styles as s3d
-from core import critique, mix, mobile_config, planner, router, software_3d, trends
+from core import critique, mix, mobile_config, planner, router, software_3d, trends, voice
 
 
 def run_selftest(quick=False):
-    print("=" * 76)
-    print("  3D VIDEO EDITING STUDIO v4.0.0 -- CINEMA DIRECTOR & 2.5D/3D SELFTEST (8 GATES)")
-    print("=" * 76)
+    print("=" * 78)
+    print("  TRENDY 3D ANIMATION v1.1.0 -- UNIVERSAL 9-GATE RELEASE VERIFICATION")
+    print("=" * 78)
 
-    # 1. All 16 Official Universal 3D Style Specs Lint (Zero box_3d!)
+    # 1. All 16 Official 3D/2.5D Style Specs Lint + HARD ZERO box_3d / box_studio Check!
     probs = s3d.lint_official()
     assert not probs, f"Style lint failed: {probs}"
     assert len(s3d.OFFICIAL) == 16, f"Expected 16 official styles, got {len(s3d.OFFICIAL)}"
     assert "toon_short_3d" in s3d.OFFICIAL, "toon_short_3d must be an official 3D style"
-    assert "box_3d" not in s3d.OFFICIAL, "box_3d must NOT be an official 3D style"
-    assert s3d.canonical("box_3d") == "documentary_3d", "legacy box_3d alias should map cleanly to documentary_3d"
-    print(f"[1/8] ✓ {len(s3d.OFFICIAL)} official 3D styles pass contract ({', '.join(s3d.OFFICIAL)})")
+    assert "box_3d" not in s3d.OFFICIAL and "box_3d" not in s3d.STYLES, "box_3d MUST NOT exist anywhere in styles!"
+    assert "box_studio" not in planner.VALID_SETS, "box_studio MUST NOT exist in VALID_SETS!"
+    worker_txt = open(os.path.join(ROOT, "worker.js"), encoding="utf-8").read()
+    assert "box_3d" not in worker_txt and "box_studio" not in worker_txt, "box_3d/box_studio MUST NOT exist in worker.js!"
+    print(f"[1/9] ✓ {len(s3d.OFFICIAL)} official 3D/2.5D styles pass contract (ZERO box_3d / ZERO box_studio verified)")
 
     # 2. Trends Engine
     trends.selfcheck()
-    print("[2/8] ✓ Trend analyzer & 3D concept generator verified")
+    print("[2/9] ✓ Trend analyzer & 3D concept generator verified")
 
-    # 3. Mobile Safe Zones & Chrome Detection
+    # 3. Mobile Safe Zones, Windows/Android Fonts & Chrome Detection
     sz = mobile_config.MobileSafeZone(1080, 1920, "9:16")
     assert sz.top == 160 and sz.bottom == 300 and sz.right == 130
     assert mobile_config.get_safe_workers() >= 1
     chrome = mobile_config.find_chrome()
-    print(f"[3/8] ✓ Mobile safe zones verified | Chrome: {chrome or 'none (software 3D fallback active)'}")
+    print(f"[3/9] ✓ Mobile safe zones verified | Chrome: {chrome or 'none (phone software 3D active)'}")
 
-    # 4. Unified 4-Engine Router Check (code_3d, ai_image, ai_video_flow, hybrid_3d)
+    # 4. Unified 4-Engine Router Check
     backends = router.detect_backends()
     assert backends["code_3d"]["available"]
     upgraded_p = router.convert_2d_prompt_to_3d("flat 2D stickman on cliff", style_id="stickman_3d")
     assert "3D" in upgraded_p and "CAMERA:" in upgraded_p
-    print(f"[4/8] ✓ Unified Router verified | ai_image={backends['ai_image']['available']} ai_video_flow={backends['ai_video_flow']['available']} hybrid_3d={backends['hybrid_3d']['available']}")
+    print(f"[4/9] ✓ Unified Router verified | ai_image={backends['ai_image']['available']} ai_video_flow={backends['ai_video_flow']['available']} hybrid_3d={backends['hybrid_3d']['available']}")
 
-    # 5. Multi-Style Planner + Router Exports + 12-Gate Critique QA
-    tmp = tempfile.mkdtemp(prefix="s3d_v2_selftest_")
+    tmp = tempfile.mkdtemp(prefix="trendy3d_selftest_")
     try:
-        lines_tsv = os.path.join(tmp, "LINES.tsv")
+        # 5. Multi-Style Planner + Router Exports + Critique QA (Spaces in path tested!)
+        space_dir = os.path.join(tmp, "phone test project")
+        os.makedirs(space_dir, exist_ok=True)
+        lines_tsv = os.path.join(space_dir, "LINES.tsv")
         with open(lines_tsv, "w", encoding="utf-8") as f:
-            f.write("id\ttext\n1\tIn this *3D* temple,\n2\tevery *boom* camera moves 100% fast.\n3\tWatch *mythology* meet modern *3D*.\n")
+            f.write("id\ttext\n1\tPirates fired *red-hot* cannonballs,\n2\tand soldiers *snapped* an iron bridge.\n3\tEvery *story* comes alive in 3D.\n")
 
         for test_style in ("toon_short_3d", "anatomy_3d", "psychology_3d", "documentary_3d", "movie_explain_3d", "mythology_3d", "anime_3d", "stickman_3d", "puppet_3d", "noir_3d", "arcade_3d"):
-            sdir = os.path.join(tmp, test_style)
+            sdir = os.path.join(space_dir, test_style)
             planner.plan_from_lines(sdir, style=test_style, aspect="9:16", title=f"Test {test_style}", lines_file=lines_tsv)
             errs, _ = planner.lint_story(sdir)
             assert not errs, f"{test_style} lint failed: {errs}"
@@ -68,39 +76,60 @@ def run_selftest(quick=False):
         p_vid = router.export_ai_video_flow_pack(os.path.join(tmp, "route_flow"), style="mythology_3d", lines_file=lines_tsv)
         p_hyb = router.export_hybrid_glb_manifest(os.path.join(tmp, "route_glb"), style="documentary_3d")
         assert os.path.exists(p_img) and os.path.exists(p_vid) and os.path.exists(p_hyb)
-        print("[5/8] ✓ 11 core competitor & hand-inked 3D styles planned, linted, critiqued (>=88/100) + Router exports verified")
+        print("[5/9] ✓ 11 core styles planned, linted, critiqued (>=88/100) + spaces-in-path + Router verified")
 
-        # 6. Software 3D Mobile Fallback + -14 LUFS Mixer
-        myth_dir = os.path.join(tmp, "toon_short_3d")
-        software_3d.write_check_files(myth_dir)
-        mix.mix_project(myth_dir, no_vo=True, music="tech")
-        out_sw = software_3d.render_software_mp4(myth_dir, width=360, height=640, fps=15, out_path=os.path.join(myth_dir, "sw_test.mp4"))
-        assert os.path.exists(out_sw) and os.path.getsize(out_sw) > 5000
-        print(f"[6/8] ✓ Software 3D fallback & -14 LUFS mixer verified ({os.path.getsize(out_sw)} bytes)")
+        # 6. ANDROID PHONE ZERO-DEPENDENCY SIMULATION (IS_MOBILE=1 + NO NUMPY + NO CHROME + NO API KEY + OFFLINE VOICE!)
+        phone_dir = os.path.join(space_dir, "toon_short_3d")
+        env_phone = dict(os.environ)
+        env_phone["IS_MOBILE"] = "1"
+        env_phone.pop("CARTESIA_API_KEY", None)
+        code = (
+            "import sys; sys.modules['numpy'] = None; "
+            f"sys.path.insert(0, {ROOT!r}); "
+            "from core import voice, software_3d, mix, critique; "
+            f"p = {phone_dir!r}; "
+            "voice.synth_project(p, provider='silent'); "
+            "software_3d.write_check_files(p); "
+            "sheet = software_3d.render_software_preview(p, every=1.0, cols=3); "
+            "mix.mix_project(p, music='action'); "
+            "mp4 = software_3d.render_software_mp4(p, width=360, height=640, fps=15); "
+            "rep = critique.critique_project(p); "
+            "assert rep['passed'] and rep['score'] >= 88, f'Phone critique failed: {rep}'; "
+            "print(f'ANDROID_ZERO_DEP_OK score={rep[\"score\"]}/100 sheet={sheet} mp4={mp4}')"
+        )
+        res_ph = subprocess.run([sys.executable, "-c", code], env=env_phone, capture_output=True, text=True)
+        assert res_ph.returncode == 0 and "ANDROID_ZERO_DEP_OK" in res_ph.stdout, f"Android zero-dep test failed:\n{res_ph.stdout}\n{res_ph.stderr}"
+        print(f"[6/9] ✓ Android Phone Zero-Dependency (IS_MOBILE=1, NO numpy, NO Chrome, NO API key) PASSED 13-Gate Critique!")
 
-        # 7. Real Three.js WebGL Headless Chrome Check + Preview + Pipe Render on New v2.0 World & Rig
+        # 7. Doctor CLI self-check
+        res_doc = subprocess.run([sys.executable, os.path.join(ROOT, "studio.py"), "doctor"], capture_output=True, text=True)
+        assert res_doc.returncode == 0 and "Box Style 3D    : REMOVED" in res_doc.stdout, f"doctor failed: {res_doc.stdout}\n{res_doc.stderr}"
+        print("[7/9] ✓ `studio.py doctor` universal diagnostics verified")
+
+        # 8. Desktop Three.js WebGL2 Chrome + WorldInkPass + Preview + Pipe Render
+        gl_dir = os.path.join(space_dir, "anatomy_3d")
         if not quick and chrome and shutil.which("node"):
-            res = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "check", myth_dir], capture_output=True, text=True)
+            res = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "check", phone_dir], capture_output=True, text=True)
             assert res.returncode == 0, f"check failed: {res.stderr}\n{res.stdout}"
-            res_prev = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "preview", myth_dir, "--every", "1.0", "--cols", "3"], capture_output=True, text=True)
+            res_prev = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "preview", phone_dir, "--every", "1.0", "--cols", "3"], capture_output=True, text=True)
             assert res_prev.returncode == 0, f"preview failed: {res_prev.stderr}\n{res_prev.stdout}"
-            res_p = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", myth_dir, "--draft", "--out", os.path.join(myth_dir, "out", "gl_test.mp4")], capture_output=True, text=True)
-            assert res_p.returncode == 0 and os.path.exists(os.path.join(myth_dir, "out", "gl_test.mp4")), f"pipe failed: {res_p.stderr}\n{res_p.stdout}"
-            print(f"[7/8] ✓ Three.js WebGL PBR Chrome render + preview sheet verified ({os.path.getsize(os.path.join(myth_dir, 'out', 'gl_test.mp4'))} bytes)")
+            res_p = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", phone_dir, "--draft", "--out", os.path.join(phone_dir, "out", "gl_test.mp4")], capture_output=True, text=True)
+            assert res_p.returncode == 0 and os.path.exists(os.path.join(phone_dir, "out", "gl_test.mp4")), f"pipe failed: {res_p.stderr}\n{res_p.stdout}"
+            print(f"[8/9] ✓ Three.js WebGL2 WorldInkPass Chrome render + preview sheet verified ({os.path.getsize(os.path.join(phone_dir, 'out', 'gl_test.mp4'))} bytes)")
 
-            # 8. Post-Render 13-Gate Critique QA on Live Rendered MP4 + Preview Sheet (incl. Gate 13 Zero Empty Space)
-            rep_final = critique.critique_project(myth_dir)
-            assert rep_final["passed"] and rep_final["score"] >= 85, f"Final render critique failed: {rep_final}"
-            print(f"[8/8] ✓ Post-Render 13-Gate Critique QA Agent PASSED ({rep_final['score']}/100)")
+            # 9. Post-Render 13-Gate Critique QA on Live WebGL MP4 + Preview Sheet
+            rep_final = critique.critique_project(phone_dir)
+            assert rep_final["passed"] and rep_final["score"] >= 90, f"Final render critique failed: {rep_final}"
+            print(f"[9/9] ✓ Post-Render 13-Gate Critique QA Agent PASSED ({rep_final['score']}/100)")
         else:
-            print("[7/8] • WebGL Chrome pipe skipped (--quick or no Chrome binary)")
-            print("[8/8] • Post-Render MP4 critique skipped (--quick)")
+            print("[8/9] • WebGL Chrome pipe skipped (--quick or no Chrome binary)")
+            print("[9/9] • Post-Render WebGL MP4 critique skipped (--quick)")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    print("=" * 76)
-    print("  ALL 8 GATES PASSED -- 3D VIDEO EDITING STUDIO v4.0.0 READY")
-    print("=" * 76)
+    print("=" * 78)
+    print("  ALL 9 GATES PASSED -- TRENDY 3D ANIMATION v1.1.0 (1M+ USER READY!)")
+    print("=" * 78)
 
 
 if __name__ == "__main__":

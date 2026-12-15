@@ -4,7 +4,7 @@
 // + Still-to-Film depthshot.js + Reference Video Watcher (`studio.py watch`) + AI Image/Flow Router + 13-Gate Critique QA.
 
 const PLUGIN_ID = 'trendy-3d-animation';
-const PLUGIN_VERSION = '1.0.0';
+const PLUGIN_VERSION = '1.1.0';
 
 const SETS = [
   'pirate_ship', 'bridge_town', 'memory_alley',
@@ -122,7 +122,7 @@ const STYLES = {
   documentary_3d: {
     label: '3D Documentary, Maps & Engineering',
     rig: 'sculpted',
-    aliases: ['documentary', 'doc_3d', 'fern_3d', 'hoog_3d', 'neo_3d', 'maps_3d', 'engineering_3d', 'box_3d', 'kinetic_3d'],
+    aliases: ['documentary', 'doc_3d', 'fern_3d', 'hoog_3d', 'neo_3d', 'maps_3d', 'engineering_3d', 'kinetic_3d'],
     palette: ['#1B4965', '#DFD3BC', '#D96B38', '#FACC15', '#38BDF8'],
     default_sets: ['fern_diorama', 'vox_diorama'],
     moods: ['day'],
@@ -380,9 +380,14 @@ async function execute(tool, args = {}) {
       ],
       mobile_support: {
         termux_android: true,
+        zero_dependency_mode: true,
+        zero_numpy_required: true,
+        zero_chrome_fallback: true,
+        zero_api_key_offline_voice: true,
         anti_lmk_pipe_mode: true,
-        software_3d_fallback: true,
-        render_presets: ['draft (540p software)', 'turbo (540p WebGL fast)', 'fast (720p HD)', '1080p (full HD master)']
+        software_3d_cinema_engine: true,
+        doctor_command: 'python3 studio.py doctor',
+        render_presets: ['draft (540p phone software 3D)', 'turbo (540p fast)', 'fast (720p HD)', '1080p (full HD master)']
       }
     };
   }

@@ -6,7 +6,9 @@ Supports:
   - srt / elevenlabs / cartesia JSON / energy DP fallback -> build/timing.json
   - estimate: syllable/pace timing when no VO file exists yet
 """
+from array import array
 import json
+import math
 import os
 import re
 import shutil
@@ -53,11 +55,11 @@ def syllables(word):
 
 
 def ffmpeg_decode(path, sr=SR, mono=True):
-    import numpy as np
     cmd = ["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1" if mono else "2", "-ar", str(sr), "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, dtype=np.float32).copy()
-    return a if mono else a.reshape(-1, 2)
+    arr = array("f")
+    arr.frombytes(raw[: (len(raw) // 4) * 4])
+    return arr
 
 
 def est_line(text, speed=1.0):
@@ -215,16 +217,32 @@ def transcribe_word_timestamps(audio_path):
 
 
 def align_by_energy(words, x, sr=SR):
-    import numpy as np
+    """Pure Python stdlib RMS energy + dynamic-programming aligner (zero numpy required!)."""
     hop = int(sr * 0.01)
     win = int(sr * 0.03)
-    n = max(1, (len(x) - win) // hop)
-    e = np.array([np.sqrt(np.mean(x[i * hop:i * hop + win] ** 2) + 1e-12) for i in range(n)])
-    db = 20 * np.log10(e + 1e-9)
-    dbs = np.convolve(db, np.ones(5) / 5, mode="same")
-    floor, peak = np.percentile(dbs, 10), np.percentile(dbs, 95)
-    thr = floor + max(6, (peak - floor) * 0.28)
-    act = dbs > thr
+    lx = len(x)
+    n = max(1, (lx - win) // hop)
+    db = []
+    for i in range(n):
+        s0 = i * hop
+        s1 = min(lx, s0 + win)
+        cnt = max(1, s1 - s0)
+        sq = 0.0
+        for k in range(s0, s1):
+            v = x[k]
+            sq += v * v
+        rms = math.sqrt(sq / cnt + 1e-12)
+        db.append(20.0 * math.log10(rms + 1e-9))
+    dbs = []
+    for i in range(n):
+        a = max(0, i - 2)
+        b = min(n, i + 3)
+        dbs.append(sum(db[a:b]) / max(1, b - a))
+    sd = sorted(dbs)
+    floor = sd[min(n - 1, int(0.10 * (n - 1)))]
+    peak = sd[min(n - 1, int(0.95 * (n - 1)))]
+    thr = floor + max(6.0, (peak - floor) * 0.28)
+    act = [v > thr for v in dbs]
     segs, i = [], 0
     while i < n:
         if act[i]:
@@ -243,9 +261,11 @@ def align_by_energy(words, x, sr=SR):
             merged.append(s)
     segs = [s for s in merged if s[1] - s[0] > 0.05]
     if not segs:
-        segs = [[0.05, max(0.2, len(x) / sr - 0.05)]]
+        segs = [[0.05, max(0.2, lx / sr - 0.05)]]
     wts = [syllables(w["w"]) for w in words]
-    cum = np.cumsum([0] + wts)
+    cum = [0.0]
+    for wv in wts:
+        cum.append(cum[-1] + wv)
     total_w = cum[-1] or 1.0
     seg_d = [b - a for a, b in segs]
     Ts = sum(seg_d) or 1.0
@@ -269,30 +289,30 @@ def align_by_energy(words, x, sr=SR):
     BS = [bscore(k) for k in range(K)]
     GS = [min(g["len"], 0.5) / 0.5 for g in gaps]
     J, INF = len(gaps), 1e9
-    dp = np.full((J + 1, K + 1), INF)
-    bt = np.zeros((J + 1, K + 1), dtype=np.int8)
-    dp[0, 0] = 0
+    dp = [[INF] * (K + 1) for _ in range(J + 1)]
+    bt = [[0] * (K + 1) for _ in range(J + 1)]
+    dp[0][0] = 0.0
     for i in range(J + 1):
         for k in range(K + 1):
             if i == 0 and k == 0:
                 continue
             best, how = INF, 0
             if i > 0 and k > 0:
-                c = dp[i - 1, k - 1] + 60.0 * (bpos[k - 1] - gaps[i - 1]["s"]) ** 2 - 1.2 * GS[i - 1] * BS[k - 1]
+                c = dp[i - 1][k - 1] + 60.0 * (bpos[k - 1] - gaps[i - 1]["s"]) ** 2 - 1.2 * GS[i - 1] * BS[k - 1]
                 if c < best:
                     best, how = c, 1
             if k > 0:
-                c = dp[i, k - 1] + 0.9 * BS[k - 1]
+                c = dp[i][k - 1] + 0.9 * BS[k - 1]
                 if c < best:
                     best, how = c, 2
             if i > 0:
-                c = dp[i - 1, k] + 0.25 + 1.0 * GS[i - 1]
+                c = dp[i - 1][k] + 0.25 + 1.0 * GS[i - 1]
                 if c < best:
                     best, how = c, 3
-            dp[i, k], bt[i, k] = best, how
+            dp[i][k], bt[i][k] = best, how
     anchors, i, k = {}, J, K
     while i > 0 or k > 0:
-        h = bt[i, k]
+        h = bt[i][k]
         if h == 1:
             anchors[k - 1] = gaps[i - 1]
             i -= 1

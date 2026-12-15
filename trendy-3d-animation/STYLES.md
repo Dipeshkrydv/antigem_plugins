@@ -7,7 +7,7 @@
 | 1 | **Hand-Inked 2.5D/3D Animated Story Short** | `"studio_style": "toon_short_3d"` | `animated_short`, `cel_3d`, `cinema_toon`, `comic_short_3d`, `hand_inked_3d`, `pirate_short`, `story_short_3d`, `toon_short` |
 | 2 | **3D Body & Medical Anatomy** | `"studio_style": "anatomy_3d"` | `anatomy`, `biology_3d`, `body_3d`, `clinic_explainer`, `health_3d`, `medical_3d`, `xray_3d` |
 | 3 | **3D Psychology & Mind Explainer** | `"studio_style": "psychology_3d"` | `brain_3d`, `dark_psychology_3d`, `habits_3d`, `mind_3d`, `neuroscience_3d`, `psych_3d`, `psychology` |
-| 4 | **3D Documentary, Maps & Engineering** | `"studio_style": "documentary_3d"` | `box_3d`, `doc_3d`, `documentary`, `engineering_3d`, `fern_3d`, `geopolitics_3d`, `hoog_3d`, `kinetic_3d`, `maps_3d`, `neo_3d` |
+| 4 | **3D Documentary, Maps & Engineering** | `"studio_style": "documentary_3d"` | `doc_3d`, `documentary`, `engineering_3d`, `fern_3d`, `geopolitics_3d`, `hoog_3d`, `kinetic_3d`, `maps_3d`, `neo_3d` |
 | 5 | **3D Movie Explain & Story Recap** | `"studio_style": "movie_explain_3d"` | `cinema_3d`, `film_3d`, `film_recap_3d`, `movie_3d`, `movie_explain`, `recap_3d`, `story_3d` |
 | 6 | **3D Epic Mythology & Sacred Realms** | `"studio_style": "mythology_3d"` | `chibi_3d`, `devotional_3d`, `epic_3d`, `krishna_3d`, `mythology`, `toon_mythology` |
 | 7 | **3D Painterly Anime World** | `"studio_style": "anime_3d"` | `anime`, `anime_bg`, `anime_scenes`, `ghibli_3d`, `painterly_3d`, `shinkai_3d` |

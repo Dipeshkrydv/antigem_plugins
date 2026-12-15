@@ -1,10 +1,10 @@
 ---
 name: trendy-3d-animation
-description: Master skill for Trendy 3D Animation (v1.0.0) — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio (16 official 3D/2.5D styles led by toon_short_3d with WorldInkPass, 8 rigs, 34 packed worlds, 62 props, 9 in-world action FX, film-director camera.keys, 7-frame impact flip-kicks, Still-to-Film depthshot.js, Reference Video Watcher studio.py watch, 4 unified engines & 13-Gate Critique QA).
-version: 1.0.0
+description: Master skill for Trendy 3D Animation (v1.1.0) — Universal Zero-Dependency Android Phone & Desktop 2.5D/3D Cinema Studio (ZERO numpy/Chrome/API keys required, ZERO flat box style, 16 official volumetric 3D/2.5D styles led by toon_short_3d with WorldInkPass, Phone-First <80 MB RAM Software 3D Cinema Engine, 5-Tier Offline Voice Waterfall, studio.py doctor, studio.py watch, depthshot.js & 13-Gate Critique QA).
+version: 1.1.0
 ---
 
-# Trendy 3D Animation (v1.0.0)
+# Trendy 3D Animation (v1.1.0)
 
 Read `../SKILL.md`, `../STYLES.md`, and `../references/cinema_director/ANIMATED_SHORT_STYLE_BIBLE.md` before directing a project.
 

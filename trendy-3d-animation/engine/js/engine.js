@@ -49,7 +49,6 @@ const STUDIO_PRESETS = {
   toon_mythology:   { rig: 'chibi',    saturate: 1.12, contrast: 1.05, brightness: 1.02, vignette: 0.22, letterbox: 0.025, cameraSpeed: 0.70, caption: { color: '#FDF3E1', highlight: '#F4B400' } },
   clinic_explainer: { rig: 'sculpted', saturate: 1.12, contrast: 1.06, brightness: 1.02, vignette: 0.18, letterbox: 0.00, cameraSpeed: 0.78, caption: { color: '#FFFFFF', highlight: '#FF4D6D' } },
   kinetic_3d:       { rig: 'sculpted', saturate: 1.12, contrast: 1.10, brightness: 1.02, vignette: 0.24, letterbox: 0.00, cameraSpeed: 0.88, caption: { color: '#FFFFFF', highlight: '#38BDF8' } },
-  box_3d:           { rig: 'sculpted', saturate: 1.06, contrast: 1.06, brightness: 1.02, vignette: 0.20, letterbox: 0.00, cameraSpeed: 0.75, caption: { color: '#FFFFFF', highlight: '#FACC15' } },
 };
 const _sp = STUDIO_PRESETS[story.studio_style] || {};
 const DEFAULT_RIG = story.rig || _sp.rig || 'blocky';

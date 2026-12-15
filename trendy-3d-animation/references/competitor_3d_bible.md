@@ -23,8 +23,8 @@ This bible codifies the exact visual architecture, character geometry, camera la
 1. **ZERO Empty / Blank / Black Space ("Zero Khali Space")**:
    - Every 3D set MUST wrap 360° around the camera with layered background architecture/domes, midground storytelling props, foreground framing elements, and atmospheric depth.
    - Enforced mechanically by **Critique Gate 13 (`13_zero_empty_space`)**: PIL inspects `build/preview/sheet.jpg` across a 12×12 tile grid and FAILS if flat monotone empty tiles > 28% or pitch-black void tiles > 18%.
-2. **NO Dropped Flat 2D Box Style**:
-   - `box_3d` is REMOVED from official 3D styles (any legacy script passing `box_3d` safely redirects to `documentary_3d`). Every official style is genuinely volumetric 3D.
+2. **100% Volumetric 3D Worlds (Zero Flat 2D Box Cards)**:
+   - Every official style renders genuine volumetric 3D architecture, characters, props, and dynamic camera motion — flat 2D box cards are strictly banned.
 3. **Zero Roblox-Only Visual Bias**:
    - Smooth sculpted `LatheGeometry` + sphere-joint human rigs (`rig: "sculpted"`) power `anatomy_3d`, `psychology_3d`, `documentary_3d`, `movie_explain_3d`, `noir_3d`, and `survival_3d`. Smooth curved `chibi` powers `mythology_3d`. Blocky Roblox characters exist ONLY in `blocky_story`.
 4. **Voiceover-Driven Visual Action on Every Beat**:

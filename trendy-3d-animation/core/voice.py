@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""voice.py: Unified 3D Studio Voiceover Engine (Edge-TTS Free / Cartesia / ElevenLabs / Offline).
+"""voice.py: Zero-Requirement 5-Tier Universal Voiceover Engine (Android Termux / Windows / macOS / Linux).
 
-Reads story.json lines -> generates audio/vo.mp3 + build/vo_words.json -> aligns build/timing.json.
-Defaults cleanly:
-  * If CARTESIA_API_KEY is set (or --provider cartesia), uses Cartesia Sonic with exact SSE word timestamps.
-  * Otherwise defaults to free neural `edge-tts` (en-US-ChristopherNeural / hi-IN-MadhurNeural) with SRT/Whisper timing.
+Waterfall in `auto` mode — NEVER crashes even 100% offline with zero pip packages & zero API keys:
+  1. Cartesia Sonic (if CARTESIA_API_KEY is set or --provider cartesia) — pure stdlib, zero numpy
+  2. Edge-TTS Free Neural (tries `import edge_tts`, then `edge-tts` CLI, then `python3 -m edge_tts`)
+  3. Offline Native OS/Phone TTS (`espeak-ng`, `espeak`, macOS `say`, Windows PowerShell SpeechSynthesizer)
+  4. Offline Beat-Timed Silent Track (`silent`) — exact word/shot rhythm so captions + SFX + music render smoothly!
 """
 import argparse
+from array import array
 import asyncio
 import json
 import os
-import re
+import platform
+import shutil
 import subprocess
 import sys
 import wave
@@ -74,45 +77,107 @@ def synth_edge(proj, text: str, lang: str = "en", voice: str = None, speed: floa
     os.makedirs(os.path.join(proj, "build"), exist_ok=True)
     mp3_out = os.path.join(proj, "audio", "vo.mp3")
     srt_out = os.path.join(proj, "build", "vo_edge.srt")
-    asyncio.run(_run_edge_tts(text, v, rate, mp3_out, srt_out))
-    return mp3_out, srt_out if os.path.getsize(srt_out) > 20 else None
+    try:
+        asyncio.run(_run_edge_tts(text, v, rate, mp3_out, srt_out))
+    except ImportError:
+        # Try edge-tts CLI or python -m edge_tts (common on Windows/Termux venvs)
+        cli = [shutil.which("edge-tts")] if shutil.which("edge-tts") else [sys.executable, "-m", "edge_tts"]
+        subprocess.run(
+            [*cli, "--text", text, "--voice", v, f"--rate={rate}", "--write-media", mp3_out, "--write-subtitles", srt_out],
+            check=True,
+        )
+    return mp3_out, srt_out if (os.path.exists(srt_out) and os.path.getsize(srt_out) > 20) else None
 
 
 def synth_cartesia(proj, lang: str = "en", voice: str = "barbershop", emotion: str = "neutral", api_key: str = ""):
-    import numpy as np
     st = align.load_story(proj)
     lines = align.lines_of(st)
     vid = cartesia_tts.resolve_voice_id(voice, api_key)
     sr = 44100
-    all_audio, all_words, cursor = [], [], 0.0
-    for li, l in enumerate(lines):
+    all_pcm = array("f")
+    all_words, cursor = [], 0.0
+    for l in lines:
         txt = align.plain(l.get("text", "")).strip()
         if not txt:
             continue
         aud, wds = cartesia_tts.synth_cartesia_sse(txt, vid, lang, emotion, api_key, sr=sr)
-        all_audio.append(aud)
+        all_pcm.extend(aud)
         for w, a, b in wds:
             all_words.append({"w": w, "start": round(cursor + float(a), 3), "end": round(cursor + float(b), 3)})
         cursor += len(aud) / sr
         pause_s = float(l.get("pause", 0.08))
         if pause_s > 0:
-            all_audio.append(np.zeros(int(pause_s * sr), dtype=np.float32))
+            all_pcm.extend([0.0] * int(pause_s * sr))
             cursor += pause_s
-    merged = np.clip(np.concatenate(all_audio) if all_audio else np.zeros(sr, dtype=np.float32), -1, 1)
+    if not all_pcm:
+        all_pcm.extend([0.0] * sr)
     os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
     os.makedirs(os.path.join(proj, "build"), exist_ok=True)
     wav_tmp = os.path.join(proj, "build", "vo_cartesia.wav")
     mp3_out = os.path.join(proj, "audio", "vo.mp3")
+    pcm16 = array("h", (int(max(-1.0, min(1.0, v)) * 32767.0) for v in all_pcm))
+    if sys.byteorder != "little":
+        pcm16.byteswap()
     with wave.open(wav_tmp, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes((merged * 32767).astype("<i2").tobytes())
+        wf.writeframes(pcm16.tobytes())
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav_tmp, "-b:a", "192k", mp3_out], check=True)
     word_json = os.path.join(proj, "build", "vo_words.json")
     with open(word_json, "w", encoding="utf-8") as f:
         json.dump({"source": "cartesia", "words": all_words}, f, ensure_ascii=False, indent=1)
     return mp3_out, word_json
+
+
+def synth_native_offline(proj, text: str, lang: str = "en"):
+    """100% Free, Zero-Pip, Offline Native OS/Android TTS (espeak-ng / espeak / macOS say / Windows SAPI)."""
+    os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
+    os.makedirs(os.path.join(proj, "build"), exist_ok=True)
+    wav_out = os.path.join(proj, "audio", "vo.wav")
+    txt_file = os.path.join(proj, "build", "vo_transcript.txt")
+    # 1. Android Termux / Linux / Cross-platform espeak-ng or espeak
+    for bin_name in ("espeak-ng", "espeak"):
+        if shutil.which(bin_name):
+            vflag = "hi" if lang.lower().startswith("hi") else "en"
+            subprocess.run([bin_name, "-v", vflag, "-s", "168", "-w", wav_out, "-f", txt_file], check=True)
+            if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
+                return wav_out
+    # 2. macOS built-in `say`
+    if platform.system() == "Darwin" and shutil.which("say"):
+        aiff_tmp = os.path.join(proj, "build", "vo_say.aiff")
+        subprocess.run(["say", "-r", "185", "-o", aiff_tmp, "-f", txt_file], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", aiff_tmp, "-ar", "44100", "-ac", "1", wav_out], check=True)
+        if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
+            return wav_out
+    # 3. Windows built-in PowerShell SpeechSynthesizer
+    if platform.system() == "Windows" and shutil.which("powershell"):
+        ps = (
+            "Add-Type -AssemblyName System.Speech; "
+            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+            f"$s.SetOutputToWaveFile('{wav_out}'); "
+            f"$s.Speak([IO.File]::ReadAllText('{txt_file}')); $s.Dispose()"
+        )
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
+        if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
+            return wav_out
+    return None
+
+
+def synth_silent_timed(proj, speed: float = 1.0):
+    """Zero-dependency guaranteed offline rhythm track when no TTS engine or internet is present."""
+    tpath = align.cmd_estimate(proj, speed=speed)
+    tj = json.load(open(tpath, encoding="utf-8"))
+    dur = max(1.5, float(tj.get("total", 4.0)))
+    os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
+    wav_out = os.path.join(proj, "audio", "vo.wav")
+    sr = 22050
+    with wave.open(wav_out, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(b"\x00\x00" * int(dur * sr))
+    return wav_out
 
 
 def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral", speed=1.0):
@@ -121,28 +186,49 @@ def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral
         raise SystemExit("story.json has no spoken lines")
     key = os.environ.get("CARTESIA_API_KEY", "").strip()
     prov = provider.lower()
-    if prov == "auto":
-        prov = "cartesia" if key else "edge"
 
-    if prov == "cartesia":
+    if prov == "cartesia" or (prov == "auto" and key):
         if not key:
-            raise SystemExit("Set CARTESIA_API_KEY or use --provider edge for $0 free neural TTS")
-        mp3_out, wjson = synth_cartesia(proj, lang=lang, voice=voice or ("anuj" if lang.startswith("hi") else "barbershop"), emotion=emotion, api_key=key)
-        align.align_project(proj, audio=mp3_out, alignment=wjson)
-        return mp3_out
+            raise SystemExit("Set CARTESIA_API_KEY or use --provider auto/edge/offline")
+        try:
+            mp3_out, wjson = synth_cartesia(proj, lang=lang, voice=voice or ("anuj" if lang.startswith("hi") else "barbershop"), emotion=emotion, api_key=key)
+            align.align_project(proj, audio=mp3_out, alignment=wjson)
+            return mp3_out
+        except Exception as e:
+            if prov == "cartesia":
+                raise
+            print(f"⚠ Cartesia unavailable ({e}); falling back automatically...")
 
-    if prov == "edge":
-        mp3_out, srt_out = synth_edge(proj, plain_txt, lang=lang, voice=voice, speed=speed)
-        align.align_project(proj, audio=mp3_out, srt=srt_out, use_whisper=True)
-        return mp3_out
+    if prov in ("auto", "edge"):
+        try:
+            mp3_out, srt_out = synth_edge(proj, plain_txt, lang=lang, voice=voice, speed=speed)
+            align.align_project(proj, audio=mp3_out, srt=srt_out, use_whisper=True)
+            return mp3_out
+        except Exception as e:
+            if prov == "edge":
+                print(f"⚠ edge-tts unavailable ({e}); falling back to built-in offline voice...")
+            else:
+                print(f"ℹ edge-tts not installed/offline ({e}); trying built-in offline OS/Android TTS...")
 
-    raise SystemExit(f"Unsupported --provider {provider!r} (choose auto, edge, or cartesia; or place audio/vo.mp3 and run align)")
+    if prov in ("auto", "edge", "offline", "native"):
+        try:
+            wav_out = synth_native_offline(proj, plain_txt, lang=lang)
+            if wav_out:
+                align.align_project(proj, audio=wav_out, use_whisper=False)
+                print(f"✓ Offline native TTS ready: {wav_out}")
+                return wav_out
+        except Exception as e:
+            print(f"ℹ Native offline TTS skipped ({e}); generating beat-timed track...")
+
+    wav_out = synth_silent_timed(proj, speed=speed)
+    print(f"✓ Offline beat-timed track ready (captions + SFX + music synced): {wav_out}")
+    return wav_out
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Generate & word-align 3D Studio voiceover")
+    ap = argparse.ArgumentParser(description="Generate & word-align Trendy 3D Animation voiceover (Zero-Requirement Waterfall)")
     ap.add_argument("project", help="Project folder path")
-    ap.add_argument("--provider", default="auto", choices=["auto", "edge", "cartesia"])
+    ap.add_argument("--provider", default="auto", choices=["auto", "edge", "cartesia", "offline", "silent"])
     ap.add_argument("--lang", default="en")
     ap.add_argument("--voice", default=None)
     ap.add_argument("--emotion", default="neutral")
