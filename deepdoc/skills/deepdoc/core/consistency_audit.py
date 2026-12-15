@@ -399,33 +399,52 @@ def generate_consistency_contact_sheet(
                 else:
                     base_hist, base_warmth, base_luma, base_sat = med_h, med_warmth, med_luma, med_sat
 
+            _MOTIVATED_DARK_KWS = (
+                "night", "midnight", "rain", "storm", "monsoon",
+                "nocturnal", "flashback", "dark", "silhouette", "dusk",
+            )
+            beat_needs_regen: Dict[int, bool] = {}
             scores_list: List[float] = []
             for b, bpath in sampled_beats:
                 bi = int(b["beat_index"])
                 sig = beat_sigs.get(bi)
                 sc, flags = _score_against_baseline(sig, base_hist, base_warmth, base_luma, base_sat)
+                mood_blob = f"{b.get('lighting_mood', '')} {b.get('visual_action', '')} {b.get('shot_title', '')}".lower()
+                is_motivated_dark = any(k in mood_blob for k in _MOTIVATED_DARK_KWS)
+                min_thresh = 54.0 if is_motivated_dark else 62.0
+                if is_motivated_dark and min_thresh <= sc < 62.0:
+                    flags = [f for f in flags if f not in ("exposure_jump", "color_temperature_drift")]
+                    flags.append("motivated_night_or_rain_shift_ok")
                 beat_scores[bi] = (sc, flags)
                 scores_list.append(sc)
+                needs_regen = bool(
+                    sc < min_thresh
+                    or "split_panel_collage_suspect" in flags
+                    or "near_blank_or_solid_frame" in flags
+                )
+                beat_needs_regen[bi] = needs_regen
                 row = {
                     "beat_index": bi,
                     "file": bpath.name,
                     "scene_refs": b.get("scene_refs") or b.get("character_refs") or [],
                     "coherence_score": sc,
                     "flags": flags,
-                    "needs_regeneration": bool(sc < 62.0 or "split_panel_collage_suspect" in flags or "near_blank_or_solid_frame" in flags),
+                    "needs_regeneration": needs_regen,
                 }
                 beat_report_rows.append(row)
                 if row["needs_regeneration"]:
                     flagged_beats.append(row)
             if scores_list:
                 overall_score = round(sum(scores_list) / len(scores_list), 1)
+        else:
+            beat_needs_regen = {}
 
         beat_tiles: List[Tuple[str, Optional["Image.Image"], Tuple[int, int, int], str]] = []
         for b, bpath in sampled_beats:
             bi = int(b["beat_index"])
             refs = ",".join(b.get("scene_refs") or b.get("character_refs") or ["STYLE_REF_01"])
             sc, flags = beat_scores.get(bi, (100.0, []))
-            is_bad = sc < 62.0 or "split_panel_collage_suspect" in flags
+            is_bad = beat_needs_regen.get(bi, sc < 62.0 or "split_panel_collage_suspect" in flags)
             accent = (248, 113, 113) if is_bad else ((250, 204, 21) if sc < 74.0 else (52, 211, 153))
             tag_sc = f"DRIFT {sc:.0f}%" if is_bad else f"OK {sc:.0f}%"
             badge = f"#{bi:03d} [{tag_sc}] {refs[:24]}"

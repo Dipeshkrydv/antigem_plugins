@@ -1025,7 +1025,21 @@ def sanitize_prompt_anti_dummy_error(
             lip_clause = ". Natural blinking and steady breathing, mouth closed, NO lip movement."
             fixes.append("enforced_vo_mouth_closed")
 
-    budget = max(1050, 2200 - len(suffix) - len(lip_clause))
+    # Extract & preserve (Unified) Palette [PALETTE_...] token without merging neighboring sentences (100% Gate G18 & G06 safe!)
+    had_style_ref = "@STYLE_REF_01" in head
+    style_marker = str(get_visual_style(style_key, custom_style=custom_style).get("qa_marker") or "").strip()
+    had_style_marker = bool(style_marker and style_marker.lower() in head.lower())
+    pal_clause = ""
+    pal_m = re.search(r"(?:^|\.\s*)((?:Unified\s+)?Palette\s*\[[A-Z0-9_]+\][^.]*(?:\.|$))", head)
+    if pal_m:
+        pal_text = pal_m.group(1).strip().rstrip(".") + "."
+        pal_clause = " " + pal_text
+        before = head[: pal_m.start(1)].rstrip()
+        after = head[pal_m.end(1) :].lstrip()
+        head = (before + (" " if before and after else "") + after).strip()
+        head = re.sub(r"\s{2,}", " ", head)
+
+    budget = max(950, 2200 - len(suffix) - len(lip_clause) - len(pal_clause))
     if len(head) > budget:
         for opt_sec in (
             r"\.\s*(?:Depth Layers|Depth):\s*[^.]*",
@@ -1047,6 +1061,12 @@ def sanitize_prompt_anti_dummy_error(
         head = cut[: last_dot + 1] if last_dot > 300 else cut.rsplit(" ", 1)[0]
         fixes.append("trimmed_at_sentence_boundary")
 
+    if pal_clause:
+        head = head.rstrip(" .") + "." + pal_clause
+    if had_style_marker and style_marker.lower() not in head.lower():
+        head = head.rstrip(" .") + f". {style_marker} visual style."
+    if had_style_ref and "@STYLE_REF_01" not in head:
+        head = head.rstrip(" .") + ". Match @STYLE_REF_01."
     if lip_clause:
         head = head.rstrip(" .") + lip_clause
 

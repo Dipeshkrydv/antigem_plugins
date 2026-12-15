@@ -216,6 +216,7 @@ def build_deepx_batch_plan(
     clip_mode: str = "4s",
     environment_library: Optional[List[Dict[str, Any]]] = None,
     style_anchor: Optional[Dict[str, Any]] = None,
+    agent_batch_size: int = 20,
 ) -> Dict[str, Any]:
     """
     Build 100% schema-valid, crazy-fast, consistency-proof DeepX v2.6.0 MCP invocation queues:
@@ -401,6 +402,7 @@ def build_deepx_batch_plan(
     image_jobs: List[Dict[str, Any]] = []
     keyframe_jobs: List[Dict[str, Any]] = []
 
+    part_cap = max(1, min(24, int(agent_batch_size)))
     if mode == "agent":
         # Wave 1 Pilot (3-4 representative shots) -> visual inspection + consistency proof before full wave
         if wave1_items:
@@ -421,12 +423,12 @@ def build_deepx_batch_plan(
                     "aspect_ratio": aspect_ratio,
                     "style_lock": style_lock,
                     "custom_instructions": agent_continuity_instructions,
-                    "character_names": all_ref_handles,
+                    "character_names": [] if part_cap >= 12 else all_ref_handles,
                     "hero_references": w1_refs[:6],
                     "references": w1_refs[:6],
                     "max_per_part": min(12, len(wave1_items)),
                     "autopilot": True,
-                    "download": True,
+                    "download": False if part_cap >= 12 else True,
                     "download_concurrency": 12,
                     "project_id": proj_ref,
                     "prompts": [
@@ -437,34 +439,22 @@ def build_deepx_batch_plan(
                 },
             })
 
-        # Wave 2 Remaining scenes: STRICT SIGNATURE-GROUPED MICRO-BATCHES (<= 5 shots per exact ref signature!)
-        # Prevents character bleed, location bleed, and Flow Agent context fatigue across long mobile/desktop runs.
-        part_cap = 5 if is_image_only else 6
-        sig_groups: Dict[Tuple[str, ...], List[Dict[str, Any]]] = {}
-        sig_order: List[Tuple[str, ...]] = []
-        for it in wave2_items:
-            sig_key = tuple(_resolve_strict_refs(it, include_pilot_anchor=True))
-            if sig_key not in sig_groups:
-                sig_groups[sig_key] = []
-                sig_order.append(sig_key)
-            sig_groups[sig_key].append(it)
-
-        part_num = 2
-        batch_seq = 0
-        for sig_key in sig_order:
-            group_items = sig_groups[sig_key]
-            for sub_idx, part in enumerate(chunk_list(group_items, max_per_part=part_cap), start=1):
-                batch_letter = chr(65 + (batch_seq % 26))
-                batch_label = f"Batch {batch_letter}" if len(group_items) <= part_cap else f"Batch {batch_letter}{sub_idx}"
-                p_refs = list(sig_key)
-                hero_r = [r for r in p_refs if r in ("STYLE_REF_01", "ANCHOR_SCENE_01") or r.startswith("CHAR_")][:6]
+        # Wave 2 Remaining scenes:
+        #   - Fast Mode (default agent_batch_size >= 12, e.g. 20): 1-shot <=24 single-session Wave-2 batch (5x fewer Flow roundtrips!)
+        #   - Strict Micro-Batch opt-in (--strict-micro-batch / agent_batch_size <= 6): <=5 signature-grouped micro-batches
+        if part_cap >= 12:
+            part_num = 2
+            for b_idx, part in enumerate(chunk_list(wave2_items, max_per_part=part_cap), start=1):
+                p_refs = list(dict.fromkeys(
+                    r for it in part for r in _resolve_strict_refs(it, include_pilot_anchor=True)
+                ))
                 image_jobs.append({
                     "wave": 2,
                     "part": part_num,
-                    "batch_label": batch_label,
-                    "stage": "signature_grouped_micro_batch",
-                    "signature_grouped": True,
-                    "reference_signature": p_refs,
+                    "batch_label": f"Fast Batch {b_idx} ({len(part)} shots)",
+                    "stage": "fast_agent_24_batch",
+                    "signature_grouped": False,
+                    "reference_signature": p_refs[:6],
                     "count": len(part),
                     "beat_indices": [it["beat_index"] for it in part],
                     "required_references": p_refs[:6],
@@ -476,23 +466,76 @@ def build_deepx_batch_plan(
                         "aspect_ratio": aspect_ratio,
                         "style_lock": style_lock,
                         "custom_instructions": agent_continuity_instructions,
-                        "character_names": all_ref_handles + ["ANCHOR_SCENE_01"],
-                        "hero_references": hero_r,
+                        "character_names": [],  # Prevents deepx-flow 180s modal hang on account_circle!
+                        "hero_references": p_refs[:6],
                         "references": p_refs[:6],
                         "max_per_part": part_cap,
                         "autopilot": True,
-                        "download": True,
-                        "download_concurrency": 12,
+                        "download": False,      # Harvest full-2K (=s0) URLs in 1 shot!
                         "project_id": proj_ref,
                         "prompts": [
-                            f"{it['prompt_tag']} [REFS: {', '.join('@' + r for r in p_refs)}] {it['prompt']}"
+                            f"{it['prompt_tag']} [{', '.join(_resolve_strict_refs(it, include_pilot_anchor=True))}] {it['prompt']}"
                             for it in part
                         ],
                         "wait_seconds": 45,
                     },
                 })
                 part_num += 1
-            batch_seq += 1
+        else:
+            micro_cap = min(part_cap, 5 if is_image_only else 6)
+            sig_groups: Dict[Tuple[str, ...], List[Dict[str, Any]]] = {}
+            sig_order: List[Tuple[str, ...]] = []
+            for it in wave2_items:
+                sig_key = tuple(_resolve_strict_refs(it, include_pilot_anchor=True))
+                if sig_key not in sig_groups:
+                    sig_groups[sig_key] = []
+                    sig_order.append(sig_key)
+                sig_groups[sig_key].append(it)
+
+            part_num = 2
+            batch_seq = 0
+            for sig_key in sig_order:
+                group_items = sig_groups[sig_key]
+                for sub_idx, part in enumerate(chunk_list(group_items, max_per_part=micro_cap), start=1):
+                    batch_letter = chr(65 + (batch_seq % 26))
+                    batch_label = f"Batch {batch_letter}" if len(group_items) <= micro_cap else f"Batch {batch_letter}{sub_idx}"
+                    p_refs = list(sig_key)
+                    hero_r = [r for r in p_refs if r in ("STYLE_REF_01", "ANCHOR_SCENE_01") or r.startswith("CHAR_")][:6]
+                    image_jobs.append({
+                        "wave": 2,
+                        "part": part_num,
+                        "batch_label": batch_label,
+                        "stage": "signature_grouped_micro_batch",
+                        "signature_grouped": True,
+                        "reference_signature": p_refs,
+                        "count": len(part),
+                        "beat_indices": [it["beat_index"] for it in part],
+                        "required_references": p_refs[:6],
+                        "tool": "deepx_generate",
+                        "args": {
+                            "generation_mode": "agent",
+                            "media_type": "image",
+                            "image_model": DEEPX_VERIFIED_MODELS["image_default"],
+                            "aspect_ratio": aspect_ratio,
+                            "style_lock": style_lock,
+                            "custom_instructions": agent_continuity_instructions,
+                            "character_names": all_ref_handles + ["ANCHOR_SCENE_01"],
+                            "hero_references": hero_r,
+                            "references": p_refs[:6],
+                            "max_per_part": micro_cap,
+                            "autopilot": True,
+                            "download": True,
+                            "download_concurrency": 12,
+                            "project_id": proj_ref,
+                            "prompts": [
+                                f"{it['prompt_tag']} [REFS: {', '.join('@' + r for r in p_refs)}] {it['prompt']}"
+                                for it in part
+                            ],
+                            "wait_seconds": 45,
+                        },
+                    })
+                    part_num += 1
+                batch_seq += 1
         # Mirror keyframe beats summary for QA & tooling visibility
         keyframe_jobs = [it for it in all_scene_images if it["kind"] == "video_keyframe"]
     else:
@@ -658,8 +701,9 @@ def build_deepx_batch_plan(
         "generation_mode": mode,
         "keyframe_first_locked": True,
         "consistency_pilot_wave": True,
-        "signature_grouped_micro_batches": mode == "agent",
-        "agent_wave2_max_per_batch": 5 if is_image_only else 6,
+        "signature_grouped_micro_batches": (mode == "agent" and part_cap < 12),
+        "fast_single_session_wave2": (mode == "agent" and part_cap >= 12),
+        "agent_wave2_max_per_batch": part_cap if mode == "agent" else 24,
         "color_palette_id": palette_bible.get("palette_id"),
         "aspect_ratio": aspect_ratio,
         "clip_mode": clip_mode,

@@ -1,7 +1,7 @@
 ---
 name: image-story-director
 description: Create universal crazy-quality stories, Reels, documentaries, and explainers on Windows, Android Phones (Termux/AntiGem Mobile), macOS, and Linux using ONLY AI still-image models (Tier-1 Flow, Tier-2 deepx-flow Chrome Bridge, or Tier-3 Reference-Locked image-generator auto-fallback — zero manual pasting!) with viral hook script-audit, pure-PIL palette-extract, immutable Character DNA Fingerprints + Single-Frame Master Anchors, Wave-1 Pilot + Signature-Grouped <=5 Micro-Batches, Quantitative Consistency Proof Audit, Beat-Mapped Cinema SFX (28 bundled SFX + 8 genre BGM beds), 14 bundled flat static-bold studio fonts, sub-pixel crop+lanczos motion, and Lock-5 verify-output visual proof.
-version: 3.1.0
+version: 3.1.1
 ---
 
 # Image Story Director (v3.1.0 — Universal Character Consistency, Viral Scripting & Cinema SFX)
@@ -57,9 +57,9 @@ Why do ordinary image-only AI stories look inconsistent (changing faces, shiftin
    - If any Wave-1 shot drifts, fix its prompt/references immediately BEFORE spending time on Wave 2!
 3. Promote the cleanest, sharpest verified Wave-1 hero shot (showing `CHAR_01` in-world) as **`ANCHOR_SCENE_01`** (`flow_rename_media { media_id, title: "ANCHOR_SCENE_01" }`) and record its ID in `plans/flow_references.json`!
 
-### Lock 3 — Wave-2 Zero-Bleed Generation (`<= 5` Signature-Grouped Micro-Batches in Agent Mode / Parallel `items[]` in Standard Mode)
+### Lock 3 — Wave-2 Zero-Bleed Generation (Fast `<= 20` Single-Session Flow Agent / `--strict-micro-batch` `<= 5` / Parallel `items[]` Standard Mode)
 - Generate ALL remaining scenes re-anchoring to `ANCHOR_SCENE_01`:
-  - **Agent Mode**: Use the exact **Signature-Grouped `<= 5`-shot Micro-Batches** (`Batch A`, `Batch B`, `Batch C1/C2`...) produced by `engine.py deepx-plan --generation-mode agent` so every Agent call shares ONE exact `(STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01)` reference signature — eliminating character bleed, location bleed, and Agent context drift!
+  - **Agent Mode (Fast Default)**: Run **`engine.py deepx-plan --generation-mode agent --agent-batch-size 20`** inside the SAME Flow Agent chat session passing `"character_names": []` and `"auto_download": false` (eliminates 180s `account_circle` modal hang!) + 1-shot `=s0` 2K URL harvest. Pass `--strict-micro-batch` when you specifically need `<= 5` per-signature micro-batches.
   - **Standard Mode**: Parallel `flow_generate_image { items: [...] }` up to 24/call with exact per-item `references`.
   - **Mandatory Per-Scene Reference Stack**: Attach **`[STYLE_REF_01, ...visible CHAR_XX, visible LOC_XX, ANCHOR_SCENE_01]`** (plus visible `PROP_XX`, up to 6 refs in Nano Banana 3). Never attach an unrelated character face to an object/landscape-only scene, and NEVER drop `STYLE_REF_01` or `ANCHOR_SCENE_01`!
   - **Frozen Single-Moment Still Prompt Contract**: Every still prompt describes **ONE frozen photographic/illustrated frame** (NOT a 0s->end multi-step video sequence!), front-loading:
@@ -103,24 +103,13 @@ python3 engine.py script --project "<dir>" --script "<dir>/script.txt" \
 
 # 2. Author plans/visual_storyboard.json (with optional per-beat sfx_cue!) -> compile prompts & 2-Wave DeepX plan
 python3 engine.py prompts --project "<dir>" --storyboard "<dir>/plans/visual_storyboard.json"
-python3 engine.py deepx-plan --project "<dir>" --generation-mode "<agent|standard>"
+python3 engine.py deepx-plan --project "<dir>" --generation-mode "<agent|standard>" --agent-batch-size 20
 
-# 3. After Lock 1–3 image generation (Tier 1 Flow / Tier 2 deepx-flow / Tier 3 Ref-Locked Fallback), run Lock 4 Audit:
-python3 engine.py verify-media --project "<dir>"
-
-# 4. Build Master Timeline (sub-pixel crop+lanczos, mixed xfade, Beat-Mapped Cinema SFX, Niche Sidechain BGM, bold gold captions + CTA)
-python3 engine.py timeline --project "<dir>" --preset 1080p \
-  --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema --cta "Subscribe @handle"
-python3 engine.py preview --project "<dir>"
-
-# 5. Run Style-Aware 18-Gate Strict QA (18/18 PASS!)
-python3 engine.py qa --project "<dir>" --strict
-
-# 6. Hardware-Accelerated / Android-Shield / Windows-Safe Parallel 30fps Render
-python3 engine.py render --project "<dir>" --backend ffmpeg
-
-# 7. Lock 5 Post-Render Broadcast & Visual Proof (inspect output/qa_frames_strip.jpg via read_file!)
-python3 engine.py verify-output --project "<dir>" --frames 6
+# 3. After Lock 1–3 image generation (Tier 1 Flow / Tier 2 deepx-flow / Tier 3 Ref-Locked Fallback), run 1-COMMAND FINALIZE:
+#    (Stages downloads -> prompts -> Lock-4 verify-media -> timeline -> preview -> 18-Gate strict QA -> render -> Lock-5 verify-output!)
+python3 engine.py finalize --project "<dir>" --downloads-dir "<downloads_dir>" \
+  --preset 1080p --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema --preserve-palette --cta "Subscribe @handle"
+# -> Visually inspect plans/consistency_contact_sheet.jpg AND output/qa_frames_strip.jpg via read_file!
 ```
 
 Report the exact Consistency Coherence Score (`plans/consistency_report.json`) AND Lock-5 Render Verification summary (`output/render_verification.json`) alongside the rendered video!

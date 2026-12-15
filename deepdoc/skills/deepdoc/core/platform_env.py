@@ -165,10 +165,21 @@ def get_mobile_render_profile(preset_name: str = "1080p", requested_workers: int
     ram_gb = _linux_total_ram_gb()
 
     if mobile:
-        # 1 worker on <=4.5GB phones, 2 workers on 6GB+ phones (never 4-8 parallel libx264!)
-        safe_workers = 1 if (ram_gb is not None and ram_gb <= 4.5) else 2
+        # 4GB phones: 1 worker / 1.22x / 4-clip xfade; 6GB phones: 1 worker / 1.28x / 5; 8GB+: 2 workers / 1.35x / 5
+        if ram_gb is not None and ram_gb <= 4.5:
+            safe_workers = 1
+            base_oversample = 1.22
+            xfade_max = 4
+        elif ram_gb is not None and ram_gb <= 6.5:
+            safe_workers = 1
+            base_oversample = 1.28
+            xfade_max = 5
+        else:
+            safe_workers = 2
+            base_oversample = 1.35
+            xfade_max = 5
         eff_workers = max(1, min(safe_workers, requested_workers)) if requested_workers > 0 else safe_workers
-        oversample = 1.25 if preset_name == "turbo" else (1.35 if preset_name in ("fast", "1080p") else 1.25)
+        oversample = min(base_oversample, 1.25) if preset_name in ("turbo", "4k") else base_oversample
         x264_preset = "ultrafast" if preset_name == "turbo" else "veryfast"
         return {
             "mobile": True,
@@ -176,8 +187,8 @@ def get_mobile_render_profile(preset_name: str = "1080p", requested_workers: int
             "x264_threads": 2,
             "oversample": oversample,
             "x264_preset_override": x264_preset,
-            "xfade_chunk_max": 5,
-            "whisper_models": ("base", "tiny"),
+            "xfade_chunk_max": xfade_max,
+            "whisper_models": ("tiny", "base"),
             "whisper_threads": 2,
             "ram_gb": ram_gb,
         }
@@ -191,7 +202,7 @@ def get_mobile_render_profile(preset_name: str = "1080p", requested_workers: int
         "oversample": oversample_map.get(preset_name, 1.6),
         "x264_preset_override": None,
         "xfade_chunk_max": 8,
-        "whisper_models": ("small", "base", "tiny"),
+        "whisper_models": ("base", "tiny", "small"),
         "whisper_threads": max(2, min(6, cpu_cnt // 2)),
         "ram_gb": ram_gb,
     }

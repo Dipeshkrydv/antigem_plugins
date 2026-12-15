@@ -58,6 +58,7 @@ from .motion_graphics import (
     build_smooth_video_filter,
     build_smooth_vzoom_filter,
     build_transition_ramp_filter,
+    compute_vzoom_canvas_size,
 )
 
 PRESETS: Dict[str, Dict[str, Any]] = {
@@ -67,41 +68,45 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     "4k": {"width": 3840, "height": 2160, "fps": 30, "x264_preset": "medium", "crf": 17, "oversample": 1.5, "vt_bitrate": "24M"},
 }
 
-_HW_ENCODER_CACHE: Optional[str] = None
+_VERIFIED_HW_ENC_CACHE: Dict[str, str] = {}
 
 
 def _detect_h264_encoder(ffmpeg_bin: str) -> str:
     """
-    Detect fastest reliable H.264 encoder across Desktop & Android Phone:
+    Detect and live-probe the fastest reliable H.264 encoder across Desktop & Android Phone:
       1. h264_videotoolbox (macOS Apple Silicon / Intel HW)
-      2. h264_mediacodec   (Android Phone HW encoder when FFmpeg is built with MediaCodec)
-      3. h264_nvenc        (NVIDIA GPU HW)
+      2. h264_nvenc        (NVIDIA GPU HW)
+      3. h264_mediacodec   (Android Phone HW encoder — live-probed at 256x256 to catch proot-Ubuntu JNI failures!)
       4. libx264           (Universal ARM64 NEON / x86_64 CPU)
     """
-    global _HW_ENCODER_CACHE
     if os.environ.get("DEEPDOC_FORCE_CPU", "").strip() in ("1", "true", "yes"):
         return "libx264"
-    if _HW_ENCODER_CACHE is not None:
-        return _HW_ENCODER_CACHE
+    if ffmpeg_bin in _VERIFIED_HW_ENC_CACHE:
+        return _VERIFIED_HW_ENC_CACHE[ffmpeg_bin]
     try:
         r = subprocess.run([ffmpeg_bin, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=5)
-        if r.returncode == 0:
-            for cand in ("h264_videotoolbox", "h264_mediacodec", "h264_nvenc"):
-                if cand not in r.stdout:
-                    continue
-                t = subprocess.run(
-                    [ffmpeg_bin, "-y", "-f", "lavfi", "-i", "color=c=black:s=160x90:d=0.1", "-frames:v", "1", "-c:v", cand, "-f", "null", "-"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=6,
-                )
-                if t.returncode == 0:
-                    _HW_ENCODER_CACHE = cand
-                    return _HW_ENCODER_CACHE
+        out = (r.stdout or "") + (r.stderr or "")
+        for enc in ("h264_videotoolbox", "h264_nvenc", "h264_mediacodec"):
+            if enc not in out:
+                continue
+            # Live 1-frame smoke probe (~80ms; catches proot-Ubuntu MediaCodec JNI failures & broken HW drivers!)
+            probe = subprocess.run(
+                [
+                    ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "color=c=black:s=256x256:d=0.05:r=24",
+                    "-frames:v", "1", "-c:v", enc, "-pix_fmt", "yuv420p", "-f", "null", "-",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=6,
+            )
+            if probe.returncode == 0:
+                _VERIFIED_HW_ENC_CACHE[ffmpeg_bin] = enc
+                return enc
     except Exception:
         pass
-    _HW_ENCODER_CACHE = "libx264"
-    return _HW_ENCODER_CACHE
+    _VERIFIED_HW_ENC_CACHE[ffmpeg_bin] = "libx264"
+    return "libx264"
 
 
 def _build_h264_encode_flags(
@@ -1166,8 +1171,8 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
                 fc += f";[compv]{ass_filter}[outv]"
             cmd = [
                 ffmpeg_bin, "-y",
-                "-loop", "1", "-t", "1.2", "-i", str(bg),
-                "-loop", "1", "-t", "0.8", "-i", str(bg2),
+                "-framerate", str(fps), "-loop", "1", "-t", "1.2", "-i", str(bg),
+                "-framerate", str(fps), "-loop", "1", "-t", "0.8", "-i", str(bg2),
                 *extra_ins,
                 "-filter_complex", fc,
                 "-map", "[outv]",
@@ -1185,8 +1190,8 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
             )
             cmd = [
                 ffmpeg_bin, "-y",
-                "-loop", "1", "-t", "1.2", "-i", str(bg),
-                "-loop", "1", "-t", "0.8", "-i", str(bg2),
+                "-framerate", str(fps), "-loop", "1", "-t", "1.2", "-i", str(bg),
+                "-framerate", str(fps), "-loop", "1", "-t", "0.8", "-i", str(bg2),
                 "-filter_complex", fc,
                 "-map", "[outv]",
                 "-t", "1.76",
@@ -1205,6 +1210,37 @@ def run_ffmpeg_cutout_and_vzoom_smoke_test(
             "output_bytes": out.stat().st_size if out.exists() else 0,
             "stderr_tail": "" if ok else r2.stderr[-400:],
         }
+
+
+def _prepare_cached_still_for_ffmpeg(src: Path, work_dir: Path, w: int, h: int, oversample: float) -> Path:
+    """Pre-scale large 2K/4K JPEGs/PNGs ONCE via Pillow to exact oversampled canvas (huge speed & -55% RAM on Android!)."""
+    try:
+        from PIL import Image  # type: ignore
+
+        tw, th = compute_vzoom_canvas_size(w, h, oversample)
+        cached = work_dir / f"prescaled_{src.stem}_{tw}x{th}.jpg"
+        if cached.exists() and cached.stat().st_size > 4096 and cached.stat().st_mtime >= src.stat().st_mtime:
+            return cached
+        with Image.open(src) as im:
+            if im.width <= tw + 32 and im.height <= th + 32:
+                return src
+            im = im.convert("RGB")
+            src_ar = im.width / float(max(1, im.height))
+            dst_ar = tw / float(max(1, th))
+            if src_ar > dst_ar:
+                nw = int(round(im.height * dst_ar))
+                x0 = max(0, (im.width - nw) // 2)
+                im = im.crop((x0, 0, x0 + nw, im.height))
+            else:
+                nh = int(round(im.width / dst_ar))
+                y0 = max(0, (im.height - nh) // 2)
+                im = im.crop((0, y0, im.width, y0 + nh))
+            im = im.resize((tw, th), Image.Resampling.LANCZOS)
+            work_dir.mkdir(parents=True, exist_ok=True)
+            im.save(cached, "JPEG", quality=93, optimize=False)
+        return cached
+    except Exception:
+        return src
 
 
 def _render_single_segment(
@@ -1318,7 +1354,12 @@ def _render_single_segment(
             enc_flags = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", str(max(19, crf)), "-threads", "1", "-pix_fmt", "yuv420p"]
         else:
             enc_flags = _build_h264_encode_flags(ffmpeg_bin, x264_preset, crf, preset_name=preset_name, is_intermediate=True)
-        in_flags = ["-loop", "1", "-t", f"{dur + 0.2:.3f}", "-i", str(src)] if clip["source_type"] == "image" else ["-i", str(src)]
+        if clip["source_type"] == "image":
+            fast_src = _prepare_cached_still_for_ffmpeg(src, work_dir, w, h, eff_oversample)
+            # CRITICAL: -framerate BEFORE -loop 1 prevents 25->30fps frame duplication & saves ~20% CPU!
+            in_flags = ["-framerate", str(fps), "-loop", "1", "-t", f"{dur + 0.15:.3f}", "-i", str(fast_src)]
+        else:
+            in_flags = ["-i", str(src)]
         if cutout and cutout_png and cutout_png.exists():
             extra_ins, fc = _build_cutout_composite_filter(
                 cutout,

@@ -11,7 +11,7 @@ description: >-
   BGM beds with Beat-Mapped Cinema SFX (`--sfx-intensity cinema`), 14 bundled FLAT static-bold
   fonts, Windows/Android-safe sub-pixel `yuv444p` crop+lanczos rendering, 18-Gate Strict QA,
   Lock-5 `verify-output`, and 8-check `self-test`.
-version: 3.1.0
+version: 3.1.1
 plugin_id: deepdoc
 allowed-tools:
   - deepx_check_login
@@ -61,7 +61,7 @@ Standalone autonomous studio for **ANY story, documentary, reel, anime/mythology
 ### Law 0 — 100% Parity Across Windows, Android Phone (Termux / AntiGem Mobile), macOS & Linux
 - **Zero Windows Path/Encoding Bugs**: `engine.py` normalizes backslashes to forward slashes before escaping `:` for FFmpeg `ass=`/`fontsdir=`/`drawtext`, writes POSIX paths in `concat.txt`, uses UTF-8 subprocess pipes, and automatically runs `python -m edge_tts` whenever `edge-tts.exe` is not on PATH!
 - **Zero Font Fallback or Hindi Tofu**: DeepDoc bundles **14 authentic static Bold/SemiBold `.ttf` fonts FLAT inside `skills/deepdoc/fonts/`** (`NotoSansDevanagari-Bold`, `Baloo2-Bold/ExtraBold`, `Manrope-Bold/SemiBold`, `Montserrat-Bold/ExtraBold`, `Khand-Bold`, `Kalam-Bold`, `PlayfairDisplay-Bold`, `Lora-Bold`, `SpaceMono-Bold`). Captions render pixel-identical (`76px`, `margin_v=325px` Reels/Shorts safe zone, beat-locked zero cross-cut bleed, lookahead soft-visible gold active word, Hindi+English power words, optional `--cta` pill).
-- **Sub-Pixel `yuv444p` Crop+Lanczos Motion + Android Anti-LMK OOM Shield**: Replaces slow/jittery `zoompan` (~3x faster, ~60% less RAM, zero jitter!). Auto-detects Termux/Android/proot/`<= 6GB` RAM (`DEEPDOC_MOBILE=1`), adapts workers (`1`–`2`), caps `oversample=1.35`, `xfade_chunk_max=5`, Whisper `base -> tiny`, and auto-retries on OOM!
+- **Sub-Pixel Crop+Lanczos Motion + Pillow 2K Pre-Scale + Android Anti-LMK OOM Shield**: Replaces slow/jittery `zoompan` (~3x faster, ~60% less RAM, zero jitter!). Pre-scales large 2K/4K stills ONCE via Pillow + passes `-framerate` before `-loop 1` + live-probes HW encoders (`h264_videotoolbox` / `h264_nvenc` / `h264_mediacodec` at 256x256 so broken Android proot MediaCodec falls back cleanly to ARM64 NEON `libx264`). Auto-detects Termux/Android/proot/`<= 6GB` RAM (`DEEPDOC_MOBILE=1`), runs RAM-safe `yuv420p` + `fast_bilinear`/`bicubic` on phones (vs `yuv444p` + `lanczos` on Desktop), adapts workers (`1`–`2`), caps `oversample` (`1.22`–`1.35`), `xfade_chunk_max` (`4`–`5`), Whisper `tiny -> base` (`beam_size=1`), and auto-retries on OOM!
 
 ### Law 1 — Viral Hook, Crazy Story & Retention Scripting (`STORY_ENGINE.md` + `engine.py script-audit`)
 - **NEVER write boring 6-sentence cliché scripts with 5-second static slides!** Read [STORY_ENGINE.md](STORY_ENGINE.md) before drafting ANY script.
@@ -90,15 +90,14 @@ Standalone autonomous studio for **ANY story, documentary, reel, anime/mythology
    - Save every master locally (`media/masters/STYLE_REF_01.jpg`, `media/characters/CHAR_01.jpg`, `media/environments/LOC_01.jpg`) AND inspect every master (`read_file`).
 2. **Lock 2 — Wave-1 Pilot Anchor Gate (3–4 Representative Shots First)**:
    - Generate Beat 1 + primary character/location beats attaching `[STYLE_REF_01, visible CHAR_XX, visible LOC_XX]` -> visually inspect (`read_file`) -> promote the cleanest verified hero beat as **`ANCHOR_SCENE_01`** (renamed in Flow AND saved as `media/masters/ANCHOR_SCENE_01.jpg`)!
-3. **Lock 3 — Wave-2 Zero-Bleed Generation (Flow OR Reference-Locked `image-generator`!)**:
-   - **Flow Agent Mode**: Strictly **Signature-Grouped `<= 5` Micro-Batches** (`engine.py deepx-plan --generation-mode agent`) attaching `[STYLE_REF_01, CHAR_XX, LOC_XX, ANCHOR_SCENE_01]`.
+3. **Lock 3 — Wave-2 Zero-Bleed Generation (Fast `<= 20` Single-Session Flow Agent, Parallel Standard, OR Reference-Locked `image-generator`!)**:
+   - **Flow Agent Mode**: Default **Fast Single-Session `<= 20` Wave-2 Batch** (`engine.py deepx-plan --generation-mode agent --agent-batch-size 20`) inside the SAME Flow Agent chat session passing `"character_names": []` and `"auto_download": false` (prevents 180s `account_circle` modal hang!) + 1-shot `=s0` 2K URL harvest. Use `--strict-micro-batch` (`<= 5` signature-grouped batches) when strict per-signature isolation is desired.
    - **Flow Standard Mode**: Parallel `flow_generate_image { items: [...] }` with exact per-item `references`.
    - **Tier-3 `image-generator` Fallback**: **STRICTLY FORBIDDEN** to dump 6+ scenes into ONE blind text-only subagent call! Pass exact saved local master image paths (`STYLE_REF_01.jpg`, `CHAR_XX.jpg`, `LOC_XX.jpg`, `ANCHOR_SCENE_01.jpg`) as visual reference attachments into small `<= 3–4` scene batches alongside the verbatim `character_dna_fingerprint` in EVERY scene prompt!
    - **Image + Video**: Keyframe-First applies in BOTH Agent & Standard Modes (`Omni Flash 1.2` / `Veo 3.1 - Lite`; NEVER retired `Veo 3.1 - Fast` or `Omni 1.1 Flash`).
-4. **Lock 4 — Quantitative Consistency Proof Audit (`verify-media` + Surgical Fix)**:
-   - Stage all accepted files into `media/clips/001_scene_001.png` (or `media/scenes/`), run `python3 engine.py verify-media --project <dir>`, inspect `plans/consistency_contact_sheet.jpg` (`read_file`), and surgically regenerate ONLY flagged outlier beats (`coherence < 62%`, drifted face/wardrobe, or split-grid leak).
-5. **Lock 5 — Post-Render Broadcast & Visual Proof (`verify-output`)**:
-   - After `engine.py render`, run `python3 engine.py verify-output --project <dir> --frames 6` and visually inspect `output/qa_frames_strip.jpg` (`read_file`) to confirm crisp bold captions, safe zones, palette fidelity, `-14 LUFS`, and A/V sync before delivering!
+4. **Lock 4 & Lock 5 — 1-Shot Post-Generation Autopilot (`engine.py finalize`)**:
+   - Run **`python3 engine.py finalize --project "<project_dir>" --downloads-dir "<dl_dir>" --preset 1080p --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema`** (executes `stage -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output` in ~25s on Desktop / ~90s on Android!).
+   - Inspect BOTH `plans/consistency_contact_sheet.jpg` (motivated night/rain flashbacks use `54%` threshold instead of false-flagging at `62%`!) AND `output/qa_frames_strip.jpg` (`read_file`) to confirm crisp bold captions, safe zones, palette fidelity, `-14 LUFS`, and A/V sync before delivering!
 
 ### Law 4 — Beat-Mapped Cinematic SFX Sound Design & Agency Editing (NO Boring Silent Slideshows!)
 - **Beat-Mapped Cinema SFX (Default `--sfx-intensity cinema`)**:
@@ -146,25 +145,13 @@ python3 engine.py storyboard-template --project "<project_dir>"
 # 3. Compile Prompt Pack + 4-Section Director Blueprint + Character DNA Lock
 python3 engine.py prompts --project "<project_dir>" --storyboard "<project_dir>/plans/visual_storyboard.json"
 
-# 4. Build Schema-Exact 2-Wave DeepX Plan (includes Tier-1 Flow, Tier-2 deepx-flow Bridge & Tier-3 Ref-Locked Fallback!)
-python3 engine.py deepx-plan --project "<project_dir>" --generation-mode agent
+# 4. Build Schema-Exact 2-Wave DeepX Plan (Fast <=20 Single-Session Wave-2 default; --strict-micro-batch opt-in!)
+python3 engine.py deepx-plan --project "<project_dir>" --generation-mode agent --agent-batch-size 20
 
-# 5. Execute Lock 1 (Masters) -> Lock 2 (Wave-1 Pilot + ANCHOR_SCENE_01) -> Lock 3 (Wave-2 Micro-Batches)
-#    Lock 4: Verify local clips/scenes + quantitative Consistency Proof Contact Sheet:
-python3 engine.py verify-media --project "<project_dir>"
-# -> Visually inspect plans/consistency_contact_sheet.jpg via read_file & fix any flagged outlier beat!
+# 5. Execute Lock 1 (Masters) -> Lock 2 (Wave-1 Pilot + ANCHOR_SCENE_01) -> Lock 3 (Wave-2 Batch with character_names=[], auto_download=false + 1-shot =s0 2K harvest)
 
-# 6. Build Master Timeline (Beat-Mapped Cinema SFX + Niche Sidechain BGM + Bold Beat-Locked Gold Captions + Mixed xfade!)
-python3 engine.py timeline --project "<project_dir>" --preset 1080p \
-  --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema
-python3 engine.py preview --project "<project_dir>"
-
-# 7. Run 18-Gate Strict QA Audit (G01–G18 — must pass 18/18!)
-python3 engine.py qa --project "<project_dir>" --strict
-
-# 8. Hardware-Accelerated / Mobile-Shield / Windows-Safe Parallel 30fps Render
-python3 engine.py render --project "<project_dir>" --backend ffmpeg
-
-# 9. Lock 5: Post-Render Broadcast QA + 6-Frame Visual Proof Strip (inspect output/qa_frames_strip.jpg via read_file!)
-python3 engine.py verify-output --project "<project_dir>" --frames 6
+# 6. ONE-COMMAND FINALIZE (Stages Downloads -> Re-compiles Prompts -> Lock-4 verify-media -> Timeline -> Preview -> 18-Gate Strict QA -> Parallel Render -> Lock-5 verify-output!)
+python3 engine.py finalize --project "<project_dir>" --downloads-dir "<downloads_dir>" \
+  --preset 1080p --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema --preserve-palette
+# -> Visually inspect plans/consistency_contact_sheet.jpg AND output/qa_frames_strip.jpg via read_file!
 ```

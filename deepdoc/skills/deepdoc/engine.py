@@ -10,13 +10,14 @@ Subcommands:
   voice            Synthesize neural VO (Cartesia / Gemini AI Studio / ElevenLabs / OpenAI / edge-tts) + word-match sync
   script           Run 14-Genre Universal Story Script, Character DNA Bible & Zero-Loss Slicer (supports cinema_story & vo_beat_sync)
   prompts          Run Detailed Cinema Video/Image Prompt Architect + Anti-Dummy-Error Sanitizer
-  deepx-plan       Build Schema-Exact 2-Wave DeepX Batch Queue (Signature-Grouped <=5 Micro-Batches in Agent Mode, Parallel Standard & Reference-Locked Fallback)
+  deepx-plan       Build Schema-Exact 2-Wave DeepX Batch Queue (Fast <=20 Single-Session Wave-2 default, --strict-micro-batch <=5 opt-in, Parallel Standard & Reference-Locked Fallback)
   verify-media     Verify all downloaded media files + run quantitative Consistency Proof Contact Sheet
   timeline         Generate Captions (bold static TTF + optional CTA pill) + Sub-Pixel Motion + Beat-Mapped Cinema SFX/BGM (or pure VO)
   preview          Export interactive HTML storyboard & pacing preview
   qa               Execute strict 18-Gate Quality Assurance Audit (G01–G18)
   render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/MediaCodec/x264 + Mobile Anti-LMK Shield + Windows Path Fix)
   verify-output    Lock-5 Post-Render QA Proof: ffprobe A/V sync + -14 LUFS ebur128 + blackdetect + 6-frame qa_frames_strip.jpg
+  finalize         1-shot post-generation autopilot: stage downloads -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output
   self-test        Run automated 8-check Phone + Desktop + Windows + SFX + Script-Audit pre-release regression suite
   autopilot        Run setup -> (optional voice) -> script -> prompts -> deepx-plan -> timeline -> preview -> qa -> render
   niches           List all 14 supported universal storytelling/documentary/commercial genres
@@ -279,6 +280,7 @@ def cmd_deepx_plan(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     pkg = load_json(proj / "plans" / "script_package.json")
     pack = load_json(proj / "plans" / "prompt_pack.json")
+    agent_bs = 5 if getattr(args, "strict_micro_batch", False) else int(getattr(args, "agent_batch_size", 20))
     plan = build_deepx_batch_plan(
         prompt_pack=pack,
         character_bible=pkg["character_bible"],
@@ -289,12 +291,14 @@ def cmd_deepx_plan(args: argparse.Namespace) -> int:
         clip_mode=pkg["mode"],
         environment_library=pkg.get("environment_library"),
         style_anchor=pkg.get("style_anchor"),
+        agent_batch_size=agent_bs,
     )
     out = proj / "plans" / "deepx_batch_plan.json"
     save_json(out, plan)
     s = plan["summary"]
     print(
-        f"[deepx-plan] OK: mode={plan['generation_mode']} chars={s['characters_to_lock']} "
+        f"[deepx-plan] OK: mode={plan['generation_mode']} batch_cap={plan.get('agent_wave2_max_per_batch', agent_bs)} "
+        f"chars={s['characters_to_lock']} "
         f"img_beats={s['vzoom_image_beats']} ({s['image_agent_parts']} parts) "
         f"vid_beats={s['hero_video_beats']} ({s['video_agent_parts']} parts) thumbs={s['thumbnail_concepts']}"
     )
@@ -431,6 +435,105 @@ def cmd_verify_output(args: argparse.Namespace) -> int:
     return 0 if res.get("passed") else 1
 
 
+def cmd_finalize(args: argparse.Namespace) -> int:
+    """1-shot post-generation autopilot: stage -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output."""
+    import shutil
+    from PIL import Image  # type: ignore
+
+    proj = Path(args.project)
+    pid = args.project_id or proj.name
+    clips_dir = proj / "media" / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+
+    if getattr(args, "downloads_dir", None):
+        dl_dir = Path(args.downloads_dir).expanduser().resolve()
+        staged = 0
+        vid_exts = {".mp4", ".mov", ".webm", ".mkv"}
+        skip_exts = {".crdownload", ".tmp", ".part"}
+        for f in sorted(dl_dir.glob("*_scene_*")):
+            if not f.is_file() or f.name.startswith("."):
+                continue
+            ext = f.suffix.lower()
+            if ext in skip_exts:
+                continue
+            dst = clips_dir / f.name
+            try:
+                if ext in vid_exts:
+                    if f.stat().st_size < 4096:
+                        raise ValueError("video file smaller than 4KB")
+                else:
+                    with Image.open(f) as im:
+                        im.verify()
+                    if not ext:
+                        dst = clips_dir / f"{f.stem}.jpg"
+                shutil.copy2(f, dst)
+                staged += 1
+            except Exception as exc:
+                print(f"[finalize] WARN skipped corrupt {f.name}: {exc}")
+        print(f"[finalize] staged={staged} from={dl_dir}")
+
+    sb = proj / "plans" / "visual_storyboard.json"
+    if sb.exists() and not getattr(args, "skip_prompts", False):
+        rc_p = cmd_prompts(argparse.Namespace(project=str(proj), project_id=pid, storyboard=str(sb)))
+        if rc_p != 0:
+            return rc_p
+
+    rc = cmd_verify_media(argparse.Namespace(project=str(proj), project_id=pid))
+    if rc != 0:
+        return rc
+
+    rc_tl = cmd_timeline(argparse.Namespace(
+        project=str(proj),
+        project_id=pid,
+        manifest=args.manifest,
+        preset=args.preset,
+        vo_audio=args.vo_audio,
+        vo_words=args.vo_words,
+        caption_style=args.caption_style,
+        text_anim=args.text_anim,
+        cutout_anim=args.cutout_anim,
+        transition_mode=args.transition_mode,
+        no_bgm=args.no_bgm,
+        no_sfx=args.no_sfx,
+        sfx_intensity=args.sfx_intensity,
+        cta=args.cta,
+        cta_start=args.cta_start,
+        power_words=args.power_words,
+        preserve_palette=args.preserve_palette,
+        assets_root=args.assets_root,
+    ))
+    if rc_tl != 0:
+        return rc_tl
+
+    rc_pv = cmd_preview(argparse.Namespace(project=str(proj), project_id=pid, output=None))
+    if rc_pv != 0:
+        return rc_pv
+
+    rc_qa = cmd_qa(argparse.Namespace(project=str(proj), project_id=pid, manifest=args.manifest, strict=True))
+    if rc_qa != 0:
+        return rc_qa
+
+    rc_ren = cmd_render(argparse.Namespace(
+        project=str(proj),
+        project_id=pid,
+        output=args.output,
+        backend="ffmpeg",
+        assets_root=args.assets_root,
+        workers=args.workers,
+        no_resume=args.no_resume,
+        dry_run=False,
+    ))
+    if rc_ren != 0:
+        return rc_ren
+
+    return cmd_verify_output(argparse.Namespace(
+        project=str(proj),
+        project_id=pid,
+        video=args.output,
+        frames=getattr(args, "frames", 6),
+    ))
+
+
 def cmd_self_test(args: argparse.Namespace) -> int:
     from tests.release_gate import run_release_self_test
 
@@ -548,6 +651,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_dx)
     sp_dx.add_argument("--generation-mode", default="standard", choices=["agent", "standard"])
     sp_dx.add_argument("--flow-project-id", default=None)
+    sp_dx.add_argument("--agent-batch-size", type=int, default=20, help="Wave-2 Agent batch size (default: 20 for 1-shot <=24 batch; use 5 for strict micro-batch)")
+    sp_dx.add_argument("--strict-micro-batch", action="store_true", help="Opt-in <=5 signature-grouped micro-batches in Agent Mode")
     sp_dx.set_defaults(func=cmd_deepx_plan)
 
     sp_vm = sub.add_parser("verify-media")
@@ -637,6 +742,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
     sp_auto.add_argument("--generation-mode", default="standard", choices=["agent", "standard"])
     sp_auto.add_argument("--flow-project-id", default=None)
+    sp_auto.add_argument("--agent-batch-size", type=int, default=20)
+    sp_auto.add_argument("--strict-micro-batch", action="store_true")
     sp_auto.add_argument("--manifest", default=None)
     sp_auto.add_argument("--preset", default="1080p", choices=["turbo", "fast", "1080p", "4k"])
     sp_auto.add_argument("--caption-style", default="cinema_clean", choices=CAPTION_STYLE_CHOICES)
@@ -701,6 +808,32 @@ def build_parser() -> argparse.ArgumentParser:
     sp_vo.add_argument("--video", default=None, help="Path to rendered MP4 (default: <project>/output/final_master.mp4)")
     sp_vo.add_argument("--frames", type=int, default=6, help="Number of evenly spaced frames in qa_frames_strip.jpg (3..9)")
     sp_vo.set_defaults(func=cmd_verify_output)
+
+    sp_fin = sub.add_parser("finalize", help="1-shot post-generation autopilot: stage -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output")
+    add_common(sp_fin)
+    sp_fin.add_argument("--downloads-dir", default=None, help="Optional directory containing downloaded *_scene_* media files to verify & stage into media/clips/")
+    sp_fin.add_argument("--skip-prompts", action="store_true", help="Skip re-running prompts even if plans/visual_storyboard.json exists")
+    sp_fin.add_argument("--manifest", default=None)
+    sp_fin.add_argument("--preset", default="1080p", choices=["turbo", "fast", "1080p", "4k"])
+    sp_fin.add_argument("--vo-audio", default=None)
+    sp_fin.add_argument("--vo-words", default=None)
+    sp_fin.add_argument("--caption-style", default="cinema_clean", choices=CAPTION_STYLE_CHOICES)
+    sp_fin.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
+    sp_fin.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
+    sp_fin.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
+    sp_fin.add_argument("--no-bgm", action="store_true", help="Pure VO mode: skip background music track")
+    sp_fin.add_argument("--no-sfx", action="store_true", help="Pure VO mode: skip SFX track")
+    sp_fin.add_argument("--sfx-intensity", default="auto", choices=SFX_INTENSITY_CHOICES)
+    sp_fin.add_argument("--cta", default="")
+    sp_fin.add_argument("--cta-start", type=float, default=None)
+    sp_fin.add_argument("--power-words", default="")
+    sp_fin.add_argument("--preserve-palette", action="store_true")
+    sp_fin.add_argument("--assets-root", default=None)
+    sp_fin.add_argument("--output", default=None)
+    sp_fin.add_argument("--workers", type=int, default=0)
+    sp_fin.add_argument("--no-resume", action="store_true")
+    sp_fin.add_argument("--frames", type=int, default=6, help="Number of frames in qa_frames_strip.jpg (3..9)")
+    sp_fin.set_defaults(func=cmd_finalize)
 
     sp_st = sub.add_parser("self-test")
     sp_st.add_argument("--manifest", default=None)

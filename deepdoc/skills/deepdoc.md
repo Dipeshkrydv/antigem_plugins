@@ -1,7 +1,7 @@
 ---
 name: deepdoc
 description: Universal Cinema Story, Documentary & Commercial Video Studio (v3.1.0) across 14 genres & 10 visual styles (Android Phone, Windows, macOS, Linux). Enforces mandatory `engine.py` backend (NEVER bespoke `build_reel.py` slideshows!), viral hook & retention `script-audit`, immutable Character DNA Fingerprints + 5-Lock Consistency across `extension_deepx-google-flow`, `deepx-flow` Chrome Bridge, AND Reference-Locked `image-generator` automatic fallback (zero manual pasting!), 28 bundled studio SFX + 8 genre BGM beds with Beat-Mapped Cinema SFX (`--sfx-intensity cinema`), 14 bundled flat static-bold studio fonts, sub-pixel `yuv444p` crop+lanczos motion, 18-Gate Strict QA, Lock-5 `verify-output`, and 8-check `self-test`.
-version: 3.1.0
+version: 3.1.1
 ---
 
 # DeepDoc — Universal Cinema, Character Consistency, Viral Scripting & SFX Video Studio (v3.1.0)
@@ -12,7 +12,7 @@ version: 3.1.0
 - **NEVER write disposable `build_reel.py`, `make_video.py`, or raw `ffmpeg -f concat` slideshow scripts!**
 - **NEVER ask the user to manually paste prompts, click Enter, or download files from Chrome!**
 - **NEVER generate unreferenced scenes or dump 6+ scenes into one blind `image-generator` call!**
-- On Turn 1 (or `/plu:deepdoc install`), ALWAYS run `python3 skills/deepdoc/engine.py doctor` (`python` on Windows) and use the full `engine.py` pipeline (`doctor -> palette-extract -> script-audit -> voice -> script -> storyboard-template -> prompts -> deepx-plan -> 5-Lock Generation -> verify-media -> timeline -> qa --strict -> render -> verify-output`).
+- On Turn 1 (or `/plu:deepdoc install`), ALWAYS run `python3 skills/deepdoc/engine.py doctor` (`python` on Windows) and use the full `engine.py` pipeline (`doctor -> palette-extract -> script-audit -> voice -> script -> storyboard-template -> prompts -> deepx-plan --agent-batch-size 20 -> 5-Lock Generation -> finalize`).
 
 ## Core v3.1.0 Upgrades (Universal Crazy Quality)
 1. **14 Universal Genres + 10 Visual Styles**: `drama_emotional`, `moral_story`, `thriller_horror`, `mythology_epic`, `sci_fi_fantasy`, `psychology_mind`, `crime`, `finance`, `biography`, `history`, `geopolitics`, `tech_science`, `business`, `commercial` across `sunlit_2d_illustrated`, `anime_cinema`, `cinematic_2d`, `painterly_2d`, `vox_collage`, `noir_dossier`, `minimal_editorial`, `pixel_8bit`, `photoreal_cinematic`, `photoreal_commercial` + custom reference palettes via pure-PIL `engine.py palette-extract`.
