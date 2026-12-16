@@ -12,6 +12,7 @@ import traceback
 
 OFFICIAL = (
     "toon_short_3d",
+    "cutaway_3d",
     "anatomy_3d",
     "psychology_3d",
     "documentary_3d",

@@ -64,6 +64,7 @@ VALID_FACES = {
 
 STYLE_DEFAULTS = {
     "toon_short_3d":    {"sets": ["pirate_ship", "bridge_town", "memory_alley"], "preset": "toon_captain", "alt": "toon_pirate", "mood": "toon_day", "cams": ["boom-low-hero", "boom-slam-in", "boom-crane-swoop", "boom-dutch-impact", "boom-dolly-vertigo", "boom-rocket-pullback"], "trans": "cut"},
+    "cutaway_3d":       {"sets": ["fern_diorama", "vox_diorama"], "preset": "fern_figure", "alt": "narrator_3d", "mood": "day", "cams": ["boom-parallax-sweep", "boom-crane-swoop", "boom-orbit-360", "boom-low-hero", "boom-rocket-pullback"], "trans": "zoomthrough"},
     "anatomy_3d":       {"sets": ["anatomy_tunnel", "clinic"], "preset": "anatomical", "alt": "doctor", "mood": "studio_dark", "cams": ["boom-portal-push", "boom-orbit-360", "boom-slam-in", "boom-crane-swoop", "boom-dolly-vertigo", "boom-rocket-pullback"], "trans": "zoomthrough"},
     "psychology_3d":    {"sets": ["mind_chamber"], "preset": "psych_human", "alt": "narrator_3d", "mood": "studio_dark", "cams": ["boom-dolly-vertigo", "boom-orbit-360", "boom-portal-push", "boom-crane-swoop", "boom-low-hero", "boom-rocket-pullback"], "trans": "zoomthrough"},
     "documentary_3d":   {"sets": ["fern_diorama", "vox_diorama"], "preset": "fern_figure", "alt": "narrator_3d", "mood": "day", "cams": ["boom-crane-swoop", "boom-parallax-sweep", "boom-orbit-360", "boom-low-hero", "boom-slam-in", "boom-rocket-pullback"], "trans": "zoomthrough"},

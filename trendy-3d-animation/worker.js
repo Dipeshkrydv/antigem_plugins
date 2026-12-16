@@ -1,10 +1,10 @@
 // Trendy 3D Animation — AntiGem Worker (v1.0.0 — Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio)
 // Pure-Code Three.js WebGL2 PBR + Screen-Space WorldInkPass + Two-Tone Cel Shading + Hand-Painted HD Textures
-// (16 Styles, 8 Rigs incl. toon2d Hand-Inked Cast, 34 Packed Worlds, 62 Props, 9 In-World Action FX, 15 Boom Cameras + Film-Director Keyframes)
+// (17 Styles incl. cutaway_3d, 8 Rigs incl. toon2d Hand-Inked Cast, 33 Packed Worlds, 62 Props, 9 In-World Action FX, 15 Boom Cameras + Film-Director Keyframes + Zero-NumPy Broadcast QC)
 // + Still-to-Film depthshot.js + Reference Video Watcher (`studio.py watch`) + AI Image/Flow Router + 13-Gate Critique QA.
 
 const PLUGIN_ID = 'trendy-3d-animation';
-const PLUGIN_VERSION = '1.3.0';
+const PLUGIN_VERSION = '1.4.0';
 
 const SETS = [
   'pirate_ship', 'bridge_town', 'memory_alley',
@@ -79,7 +79,7 @@ const CAMERA_RECIPES = [
 ];
 
 const ENGINES = {
-  code_3d: 'Pure-Code Three.js WebGL2 PBR + WorldInkPass Cel Shader (16 Official Styles, 8 Rigs incl. Hand-Inked toon2d + Smooth Sculpted/X-Ray, 34 Packed Worlds, 62 Props, 9 In-World Action FX, 15 Boom Cameras + Direct Film-Director Keyframes) ($0 AI cost)',
+  code_3d: 'Pure-Code Three.js WebGL2 PBR + WorldInkPass Cel Shader & Cutaway 3D Dual Engine (17 Official Styles incl. cutaway_3d, 8 Rigs incl. Hand-Inked toon2d + Smooth Sculpted/X-Ray, 33 Packed Worlds, 62 Props, 9 In-World Action FX, 15 Boom Cameras + Direct Film-Director Keyframes) ($0 AI cost)',
   ai_image: 'AI Image-Only Animation via deepdoc / image-story-director + Still-to-Film depthshot.js 2.5D Depth-Parallax Renderer',
   ai_video_flow: 'AI Video Animation via extension_deepx-google-flow (4s-6s clips + <=24 Flow Agent batches + 3D boom prompts)',
   hybrid_3d: 'Real Blender (blender-forge / Blender.app) or Sculta .glb 3D assets mounted inside Three.js Boom Camera Stage'
@@ -96,6 +96,17 @@ const STYLES = {
     camera_moves: ['boom-low-hero', 'boom-slam-in', 'boom-crane-swoop', 'boom-dutch-impact', 'boom-dolly-vertigo', 'boom-rocket-pullback'],
     sfx_signature: ['impact', 'whoosh_long', 'boing', 'pop', 'riser'],
     beat_s: 1.15
+  },
+  cutaway_3d: {
+    label: '3D One-Take Cross-Section Cutaway (Calm Engineering & If-You Shorts)',
+    rig: 'sculpted',
+    aliases: ['cutaway', 'if_you_3d', '3d_if_you', 'cross_section_3d', 'bunker_3d', 'one_take_3d', 'build_up_3d'],
+    palette: ['#83442B', '#6F802C', '#123F23', '#FCC99C', '#77ABD2'],
+    default_sets: ['fern_diorama', 'vox_diorama'],
+    moods: ['day'],
+    camera_moves: ['boom-parallax-sweep', 'boom-crane-swoop', 'boom-orbit-360', 'boom-low-hero', 'boom-rocket-pullback'],
+    sfx_signature: ['thud', 'pop', 'slide', 'reveal', 'whoosh'],
+    beat_s: 1.8
   },
   anatomy_3d: {
     label: '3D Body & Medical Anatomy (X-Ray)',
@@ -533,6 +544,53 @@ async function execute(tool, args = {}) {
         '3. Write a 100% original `story.json` matching the shot cadence with `camera.keys`, `WorldInkPass`, and `worldFx`.',
         '4. Run `studio.py preview` -> inspect `build/preview/sheet.jpg` -> `studio.py critique --fix --strict` -> final render.'
       ]
+    };
+  }
+
+  if (tool === 'trendy3d_cutaway_command') {
+    const bp = String(args.blueprint_path || 'core/cutaway/presets/ocean_submarine.json').trim();
+    const out = String(args.out_dir || 'out_cutaway').trim();
+    const eng = args.engine || 'auto';
+    const mob = args.mobile ? ' --mobile' : '';
+    return {
+      blueprint_path: bp,
+      out_dir: out,
+      presets: ['core/cutaway/presets/underground_bunker.json', 'core/cutaway/presets/ocean_submarine.json'],
+      commands: {
+        doctor: 'python3 studio.py cutaway doctor',
+        validate: `python3 studio.py cutaway validate "${bp}"`,
+        preview_android_and_blender: `python3 studio.py cutaway preview "${bp}" --out "${out}" --engine ${eng}${mob}`,
+        render_full: `python3 studio.py cutaway render "${bp}" --out "${out}" --engine ${eng}${mob} --qc --fix-loudness --publish-kit`,
+        android_mobile_render: `CUTAWAY3D_MOBILE=1 python3 studio.py cutaway render "${bp}" --out "${out}" --engine web3d --mobile`
+      }
+    };
+  }
+
+  if (tool === 'trendy3d_qc_sync') {
+    const vid = String(args.video_path || 'out/video.mp4').trim();
+    const cmds = {
+      qc_report: `python3 studio.py qc "${vid}"`,
+      qc_fix_2pass_lufs: `python3 studio.py qc "${vid}" --fix`,
+      contact_sheet: `python3 studio.py sheet "${vid}" -o "${vid.replace(/\.mp4$/i, '')}_sheet.png" --count 10 --cols 5`,
+      copy_lint: 'python3 studio.py copy-lint film.json'
+    };
+    if (args.sfx_path && args.sfx_at_s != null) {
+      cmds.sync_check = `python3 studio.py sync-check --video "${vid}" --sfx "${args.sfx_path}" --at ${Number(args.sfx_at_s)} --kind impact`;
+    }
+    if (args.audio_path) {
+      cmds.pace_clamp = `python3 studio.py pace "${args.audio_path}" --text-file script.txt --clamp --max-wpm 155`;
+    }
+    return { video_path: vid, commands: cmds };
+  }
+
+  if (tool === 'trendy3d_repurpose') {
+    const bp = String(args.blueprint_path || 'film.json').trim();
+    const out = String(args.out_dir || 'out/publish').trim();
+    const vid = args.video_path ? ` --video "${args.video_path}"` : '';
+    const asp = String(args.aspects || '16:9,1:1');
+    return {
+      command: `python3 studio.py repurpose "${bp}"${vid} --out "${out}" --aspects "${asp}"`,
+      outputs: ['<slug>.srt', '<slug>.vtt', 'DESCRIPTION.md', 'publish_kit.json', '<slug>_thumbs.png', '<slug>_16x9.mp4', '<slug>_1x1.mp4']
     };
   }
 

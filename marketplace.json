@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: Cutaway 3D Studio (v1.1.0), Trendy 3D Animation (v1.3.0), 2D Video Editing Studio (v3.6.0), Facebook Automation & SEO Studio (v1.9.0), Meta Suite Page Management (v3.0.0), DeepX Google Flow Studio (v1.3.0), DeepDoc (v3.1.1), YouTube Automation (v3.2.0), and Instagram Automation, Cover & SEO Studio (v1.1.1).",
+  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.4.0), Cutaway 3D Studio (v1.1.0), 2D Video Editing Studio (v3.6.0), Facebook Automation & SEO Studio (v1.9.0), Meta Suite Page Management (v3.0.0), DeepX Google Flow Studio (v1.3.0), DeepDoc (v3.1.1), YouTube Automation (v3.2.1), and Instagram Automation, Cover & SEO Studio (v1.1.1).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -207,8 +207,8 @@
       "name": "trendy-3d-animation",
       "source": "./trendy-3d-animation",
       "displayName": "Trendy 3D Animation",
-      "description": "Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly & Zero-Dependency Android Phone + Desktop 2.5D/3D Cinema Studio): ~50% smaller download, <55 MB RAM on-demand Phone-First 3D engine, Battery/Thermal `--eco` mode (`h264_mediacodec` live HW probe + `os.nice(10)` + thermal pacing + auto scratch cleanup + `studio.py clean`), ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required + 5-Tier Offline Voice Waterfall + `studio.py doctor`. Directs viral story-driven shorts across ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
-      "version": "1.3.0",
+      "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Zero-NumPy Broadcast QC/Sync/Publish Suite & Mobile Eco-Friendly Android Phone + Desktop 2.5D/3D Cinema Studio): Adds Official 17th Style `cutaway_3d` (calm, silky, zero-hardcoding `film.json` 3D cutaway engine with pure-math zero-Boolean 2D carver, 40+ PBR materials, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, 180° shutter motion blur, live-drawing 3D cream outlines & block arrows, Frame-0 seamless loop-back) + Zero-NumPy Broadcast QC (`studio.py qc --fix` 4x3 tile motion/black/Frame-0/hook + 2-pass -14 LUFS), Contact Sheet (`studio.py sheet`), SFX Sync-Check (`studio.py sync-check`), Calm WPM Voice Pace Clamp (`studio.py pace`), Audio-Anchored `cue:` Binding, AI-Slop Copy-Lint (`studio.py copy-lint`), and SRT/VTT + 16:9/1:1 Publish Kit (`studio.py repurpose`). Retains <55 MB RAM `--eco` mode, ZERO numpy/Chrome/Node/API keys required, ALL 17 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!), 8 Rigs, 33 Packed Worlds, 62 Props (+ .glb), 9 Action FX, depthshot.js, `studio.py watch`, 13-Gate Critique QA & 10-Gate Release Verification.",
+      "version": "1.4.0",
       "logo": "icon.png",
       "icon": "icon.svg",
       "author": {
@@ -232,10 +232,14 @@
         "mythology-3d",
         "stickman-3d",
         "blender-glb",
+        "cutaway-3d",
+        "3d-if-you",
+        "video-qc",
+        "sync-check",
         "google-flow-router",
         "critique-qa-agent"
       ],
-      "toolCount": 7
+      "toolCount": 10
     },
     {
       "name": "cutaway-3d-studio",

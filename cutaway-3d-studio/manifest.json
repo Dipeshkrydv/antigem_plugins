@@ -130,5 +130,7 @@
   ],
   "name": "Cutaway 3D Studio",
   "permissions": [],
-  "version": "1.1.0"
+  "skills": "skills",
+  "version": "1.1.0",
+  "worker": "worker.js"
 }

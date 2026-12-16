@@ -1,0 +1,284 @@
+{
+  "meta": {
+    "title": "Underground Shelter Cutaway",
+    "slug": "underground_bunker_calm",
+    "variant": "A",
+    "pacing_profile": "calm_cinematic",
+    "fps": 30,
+    "total_frames": 540,
+    "width": 1080,
+    "height": 1920,
+    "motion_blur": true,
+    "shutter": 0.5,
+    "exposure": -0.05,
+    "caption_style": "A_bold"
+  },
+  "world": {
+    "seed": 42,
+    "sky_top": "#355485",
+    "sky_mid": "#5e85bc",
+    "sky_horizon": "#a4bad2",
+    "sky_strength": 1.05,
+    "cloud_amount": 0.42,
+    "sun_azimuth_deg": 32.0,
+    "sun_elevation_deg": 33.0,
+    "sun_energy": 3.8,
+    "far_ground": true,
+    "far_ground_material": "far_grass",
+    "far_hills": true,
+    "far_hill_material": "far_hill",
+    "section": {
+      "x": [-18.0, 18.0],
+      "z": [-9.2, 0.0],
+      "cavity_depth": 3.2,
+      "back_depth": 9.8,
+      "material": "red_clay",
+      "surface_material": "grass",
+      "topsoil_material": "topsoil"
+    },
+    "scenery": [
+      {
+        "type": "spruce_forest",
+        "positions": [
+          [-5.8, 2.6, 1.15], [-4.1, 4.2, 1.02], [-2.9, 5.5, 0.90],
+          [-7.5, 5.2, 1.30], [-1.2, 6.8, 0.94], [1.8, 6.2, 1.06],
+          [3.9, 3.8, 1.12], [5.4, 2.2, 1.22], [6.8, 4.8, 1.18],
+          [8.2, 3.2, 1.05], [-8.8, 3.1, 1.10], [0.3, 8.5, 1.25]
+        ]
+      },
+      {
+        "type": "bushes",
+        "positions": [[-3.4, 0.9, 0.34], [-4.7, 1.4, 0.42], [3.5, 1.1, 0.38], [4.6, 0.85, 0.30]]
+      },
+      {
+        "type": "pebbles",
+        "material": "pebble",
+        "positions": [
+          [-4.2, -0.85], [-3.1, -1.75], [-5.0, -2.65], [-2.85, -3.55],
+          [-4.4, -4.3], [3.1, -1.1], [4.5, -2.0], [2.95, -2.9],
+          [4.2, -3.9], [3.4, -4.95], [-0.8, -5.3], [1.2, -5.6]
+        ]
+      },
+      {
+        "type": "roots",
+        "xs": [-4.6, -3.6, -2.7, 2.75, 3.8, 4.9]
+      }
+    ]
+  },
+  "cavities": [
+    { "id": "entry_shaft", "x": [-0.75, 0.75], "z": [-0.75, 0.0], "open_frame": 1 },
+    { "id": "roof_left_opening", "x": [-2.3, -0.75], "z": [-0.75, 0.0], "open_frame": 1, "close_frame": 252 },
+    { "id": "roof_right_opening", "x": [0.75, 2.3], "z": [-0.75, 0.0], "open_frame": 1, "close_frame": 258 },
+    { "id": "main_chamber", "x": [-2.3, 2.3], "z": [-3.15, -0.75], "open_frame": 1 },
+    { "id": "drain_neck", "x": [-0.22, 0.22], "z": [-3.45, -3.15], "open_frame": 298 },
+    { "id": "drainage_sump", "x": [-1.5, 1.5], "z": [-4.75, -3.45], "open_frame": 298 }
+  ],
+  "weather_events": [
+    { "kind": "storm", "start": 94, "end": 196, "ramp": 20, "rain": true }
+  ],
+  "camera": {
+    "fov_vertical_deg": 50.0,
+    "use_dof": false,
+    "loop_to_frame0": true,
+    "stations": [
+      { "frame": 1,   "loc": [-0.55, -13.2,  0.55], "target": [0.00, 0.5, -1.10], "ease": "linear" },
+      { "frame": 88,  "loc": [ 0.15, -12.6,  0.45], "target": [0.00, 0.5, -1.16], "ease": "linear" },
+      { "frame": 138, "loc": [ 2.85, -14.4,  0.80], "target": [0.10, 0.8, -1.30], "ease": "smootherstep" },
+      { "frame": 192, "loc": [ 2.25, -14.0,  0.72], "target": [0.10, 0.8, -1.34], "ease": "linear" },
+      { "frame": 244, "loc": [-1.35, -10.0, -0.72], "target": [0.05, 1.2, -1.66], "ease": "smootherstep" },
+      { "frame": 292, "loc": [-0.70,  -9.6, -0.78], "target": [0.05, 1.2, -1.72], "ease": "linear" },
+      { "frame": 340, "loc": [ 0.80,  -9.0, -2.55], "target": [0.15, 1.0, -3.60], "ease": "smootherstep" },
+      { "frame": 392, "loc": [ 0.25,  -8.7, -2.60], "target": [0.12, 1.0, -3.65], "ease": "linear" },
+      { "frame": 444, "loc": [-1.30, -14.8, -0.30], "target": [0.12, 1.0, -1.80], "ease": "smootherstep" },
+      { "frame": 484, "loc": [-0.85, -15.0, -0.22], "target": [0.10, 1.0, -1.78], "ease": "linear" }
+    ]
+  },
+  "objects": [
+    { "id": "DirtMound1", "type": "sphere", "pos": [-3.1, 0.75, 0.10], "radius": 0.72, "scale": [1.45, 0.95, 0.62], "material": "red_clay",
+      "anim": { "kind": "hide_toggle", "show_frame": 1, "hide_frame": 212 } },
+    { "id": "PitDryLedge", "type": "box", "pos": [1.65, 1.60, -3.15], "size": [1.30, 3.15, 1.94], "pivot": "bottom", "material": "red_clay",
+      "anim": { "kind": "shrink_down", "start": 196, "duration": 16 } },
+    { "id": "RawLadder", "type": "ladder", "pos": [-1.80, 1.15, -3.12], "rot_deg": [0, -10, 0], "height": 3.55, "width": 0.48, "rungs": 9, "material": "timber",
+      "anim": { "kind": "hide_toggle", "show_frame": 1, "hide_frame": 208 } },
+    { "id": "DigCrumbs", "type": "particle_burst", "pos": [-0.82, 1.25, -3.05], "material": "red_clay", "count": 9, "frames": [24, 58] },
+    { "id": "FloodWater", "type": "water_volume", "pos": [-0.65, 1.58, -3.14], "size": [3.30, 3.14, 1.84], "material": "water",
+      "water_anim": { "rise_start": 106, "rise_duration": 44, "drain_start": 194, "drain_duration": 18 } },
+
+    { "id": "BrickBack", "type": "box", "pos": [0.0, 3.06, -3.16], "size": [4.60, 0.24, 2.42], "pivot": "bottom", "material": "brick",
+      "anim": { "kind": "extrude_z", "start": 204, "duration": 24 } },
+    { "id": "BrickLeft", "type": "box", "pos": [-2.18, 1.60, -3.16], "size": [0.24, 3.05, 2.42], "pivot": "bottom", "material": "brick",
+      "anim": { "kind": "extrude_z", "start": 208, "duration": 24 } },
+    { "id": "BrickRight", "type": "box", "pos": [2.18, 1.60, -3.16], "size": [0.24, 3.05, 2.42], "pivot": "bottom", "material": "brick",
+      "anim": { "kind": "extrude_z", "start": 212, "duration": 24 } },
+    { "id": "FloorPlanks", "type": "plank_row", "pos": [0, 1.56, -3.11], "x_start": -2.0, "dx": 0.40, "count": 11, "size": [0.37, 2.95, 0.08], "material": "plank", "stagger": 3,
+      "anim": { "kind": "drop", "start": 218, "duration": 14, "drop_height": 2.2 } },
+    { "id": "CeilingBeams", "type": "beam_row", "pos": [0, 1.55, -0.82], "xs": [-1.55, -0.85, 0.85, 1.55], "size": [0.28, 3.02, 0.22], "material": "timber", "stagger": 5,
+      "anim": { "kind": "drop", "start": 238, "duration": 14, "drop_height": 2.6 } },
+    { "id": "ConcreteCeilL", "type": "box", "pos": [-1.525, 1.58, -0.66], "size": [1.55, 3.04, 0.14], "material": "concrete",
+      "anim": { "kind": "drop", "start": 252, "duration": 14, "drop_height": 2.4 } },
+    { "id": "ConcreteCeilR", "type": "box", "pos": [1.525, 1.58, -0.66], "size": [1.55, 3.04, 0.14], "material": "concrete",
+      "anim": { "kind": "drop", "start": 258, "duration": 14, "drop_height": 2.4 } },
+
+    { "id": "HangingLamp", "type": "composite", "pos": [0.0, 1.65, -0.78], "anim": { "kind": "pop", "start": 264 },
+      "children": [
+        { "id": "LCord", "type": "cylinder", "pos": [0, 0, -0.20], "radius": 0.014, "depth": 0.42, "material": "charcoal" },
+        { "id": "LShade", "type": "cylinder", "pos": [0, 0, -0.38], "radius": 0.20, "radius2": 0.06, "depth": 0.11, "material": "charcoal" },
+        { "id": "LBulb", "type": "sphere", "pos": [0, 0, -0.46], "radius": 0.065, "material": "bulb_emit" }
+      ]
+    },
+    { "id": "ChamberLight", "type": "point_light", "pos": [0.0, 1.65, -1.34], "color": "#ffd3a6", "energy": 115.0, "on_frame": 266 },
+    { "id": "FinalLadder", "type": "ladder", "pos": [0.0, 2.38, -3.08], "height": 3.15, "width": 0.64, "rungs": 9, "material": "steel",
+      "anim": { "kind": "drop", "start": 272, "duration": 14, "drop_height": 2.4 } },
+
+    { "id": "SumpBox", "type": "composite", "pos": [0, 0, 0], "anim": { "kind": "drop", "start": 298, "duration": 14, "drop_height": 1.1 },
+      "children": [
+        { "id": "SBack", "type": "box", "pos": [0.0, 3.04, -4.10], "size": [3.00, 0.22, 1.32], "material": "concrete" },
+        { "id": "SLeft", "type": "box", "pos": [-1.40, 1.60, -4.10], "size": [0.20, 3.00, 1.32], "material": "concrete" },
+        { "id": "SRight", "type": "box", "pos": [1.40, 1.60, -4.10], "size": [0.20, 3.00, 1.32], "material": "concrete" },
+        { "id": "SFloor", "type": "box", "pos": [0.0, 1.60, -4.68], "size": [3.00, 3.00, 0.16], "material": "concrete" },
+        { "id": "SGravel", "type": "box", "pos": [0.0, 1.60, -4.52], "size": [2.60, 2.75, 0.18], "material": "gravel" },
+        { "id": "SPump", "type": "box", "pos": [-0.88, 2.25, -4.18], "size": [0.54, 0.44, 0.42], "bevel": 0.02, "material": "hat_ochre" }
+      ]
+    },
+    { "id": "SumpWater", "type": "box", "pos": [0.0, 1.56, -4.45], "size": [2.58, 2.72, 0.34], "pivot": "bottom", "material": "water",
+      "anim": { "kind": "extrude_z", "start": 310, "duration": 20 } },
+    { "id": "DrainPipe", "type": "cylinder", "pos": [0.0, 1.65, -3.09], "radius": 0.14, "depth": 0.82, "pivot": "top", "material": "steel",
+      "anim": { "kind": "extrude_z", "start": 308, "duration": 16 } },
+
+    { "id": "NamingOutlineSump", "type": "tube_outline", "x": [-1.52, 1.52], "z": [-4.76, -3.44], "y": -0.02, "radius": 0.056, "material": "naming_cream",
+      "anim": { "kind": "draw_outline", "start": 330, "duration": 26, "wipe_start": 384, "wipe_duration": 14 } },
+    { "id": "WaterArrow1", "type": "arrow_3d", "pos": [-0.52, 0.85, -2.42], "material": "arrow_water",
+      "anim": { "kind": "bob_wave", "start": 334, "end": 394, "amp": 0.14, "period": 28, "phase": 0.0 } },
+    { "id": "WaterArrow2", "type": "arrow_3d", "pos": [0.00, 0.85, -3.02], "material": "arrow_water",
+      "anim": { "kind": "bob_wave", "start": 334, "end": 394, "amp": 0.14, "period": 28, "phase": 2.1 } },
+    { "id": "WaterArrow3", "type": "arrow_3d", "pos": [0.52, 0.85, -2.42], "material": "arrow_water",
+      "anim": { "kind": "bob_wave", "start": 334, "end": 394, "amp": 0.14, "period": 28, "phase": 4.2 } },
+
+    { "id": "BunkBed", "type": "composite", "pos": [-1.42, 2.15, -3.07], "anim": { "kind": "pop", "start": 400 },
+      "children": [
+        { "id": "BFrame", "type": "box", "pos": [0, 0, 0.42], "size": [1.28, 0.92, 0.12], "bevel": 0.01, "material": "timber" },
+        { "id": "BLeg1", "type": "box", "pos": [-0.58, -0.41, 0.21], "size": [0.08, 0.08, 0.44], "material": "timber" },
+        { "id": "BLeg2", "type": "box", "pos": [0.58, -0.41, 0.21], "size": [0.08, 0.08, 0.44], "material": "timber" },
+        { "id": "BLeg3", "type": "box", "pos": [-0.58, 0.41, 0.21], "size": [0.08, 0.08, 0.44], "material": "timber" },
+        { "id": "BLeg4", "type": "box", "pos": [0.58, 0.41, 0.21], "size": [0.08, 0.08, 0.44], "material": "timber" },
+        { "id": "BMatt", "type": "box", "pos": [0, 0, 0.57], "size": [1.20, 0.84, 0.18], "bevel": 0.03, "material": "olive" },
+        { "id": "BPill", "type": "box", "pos": [-0.40, 0, 0.70], "size": [0.34, 0.62, 0.12], "bevel": 0.04, "material": "shirt_cream" }
+      ]
+    },
+    { "id": "SupplyShelf", "type": "composite", "pos": [1.28, 2.74, -2.08], "anim": { "kind": "pop", "start": 412 },
+      "children": [
+        { "id": "STop", "type": "box", "pos": [0, 0, 0.23], "size": [1.18, 0.36, 0.05], "material": "timber" },
+        { "id": "SLow", "type": "box", "pos": [0, 0, -0.22], "size": [1.18, 0.36, 0.05], "material": "timber" },
+        { "id": "SS1", "type": "box", "pos": [-0.54, 0, 0], "size": [0.05, 0.36, 0.95], "material": "timber" },
+        { "id": "SS2", "type": "box", "pos": [0.54, 0, 0], "size": [0.05, 0.36, 0.95], "material": "timber" },
+        { "id": "Can1", "type": "cylinder", "pos": [-0.40, -0.04, 0.36], "radius": 0.075, "depth": 0.20, "material": "red_accent" },
+        { "id": "Can2", "type": "cylinder", "pos": [-0.18, -0.04, 0.36], "radius": 0.075, "depth": 0.20, "material": "yellow_accent" },
+        { "id": "Can3", "type": "cylinder", "pos": [0.04, -0.04, 0.36], "radius": 0.075, "depth": 0.20, "material": "blue_accent" },
+        { "id": "Jug", "type": "box", "pos": [-0.26, -0.06, -0.02], "size": [0.28, 0.22, 0.34], "bevel": 0.025, "material": "blue_accent" },
+        { "id": "Aid", "type": "box", "pos": [0.22, -0.06, -0.06], "size": [0.34, 0.22, 0.24], "bevel": 0.015, "material": "shirt_cream" }
+      ]
+    },
+    { "id": "HearthStove", "type": "composite", "pos": [1.42, 1.72, -3.07], "anim": { "kind": "pop", "start": 416 },
+      "children": [
+        { "id": "SBody", "type": "box", "pos": [0, 0, 0.33], "size": [0.58, 0.56, 0.62], "bevel": 0.02, "material": "charcoal" },
+        { "id": "SPipe", "type": "cylinder", "pos": [0, 0.08, 1.29], "radius": 0.075, "depth": 1.35, "material": "charcoal" },
+        { "id": "FHalo", "type": "cylinder", "pos": [0, -0.26, 0.35], "radius": 0.14, "radius2": 0.02, "depth": 0.26, "material": "fire_halo" },
+        { "id": "FCore", "type": "cylinder", "pos": [0, -0.28, 0.33], "radius": 0.08, "radius2": 0.01, "depth": 0.18, "material": "fire_core" }
+      ]
+    },
+    { "id": "StoveLight", "type": "point_light", "pos": [1.42, 1.28, -2.72], "color": "#ffba72", "energy": 68.0, "on_frame": 418, "flicker": true },
+    { "id": "EntryHatch", "type": "composite", "pos": [-0.75, 1.58, 0.08],
+      "anim": { "kind": "hinge_rotate", "show_frame": 268, "start": 420, "duration": 22, "from_deg": [0, 0, 0], "to_deg": [0, -64, 0] },
+      "children": [
+        { "id": "HSteel", "type": "box", "pos": [0.76, 0, 0], "size": [1.54, 1.75, 0.08], "material": "steel" },
+        { "id": "HGrass", "type": "box", "pos": [0.76, 0, 0.06], "size": [1.54, 1.75, 0.06], "material": "grass" }
+      ]
+    },
+    { "id": "VentStump", "type": "composite", "pos": [2.52, 1.65, 0.05], "anim": { "kind": "pop", "start": 424 },
+      "children": [
+        { "id": "VTrunk", "type": "cylinder", "pos": [0, 0, 0.37], "radius": 0.30, "radius2": 0.24, "depth": 0.85, "material": "trunk" },
+        { "id": "VCap", "type": "cylinder", "pos": [0, 0, 0.83], "radius": 0.34, "depth": 0.08, "material": "spruce" }
+      ]
+    },
+    { "id": "GagFox", "type": "composite", "pos": [1.35, 1.05, 0.09], "rot_deg": [0, 0, -38], "anim": { "kind": "pop", "start": 430, "peak": 1.18 },
+      "children": [
+        { "id": "FBody", "type": "box", "pos": [0, 0, 0.24], "size": [0.30, 0.56, 0.26], "bevel": 0.05, "material": "fox_orange" },
+        { "id": "FChest", "type": "box", "pos": [0, -0.24, 0.22], "size": [0.24, 0.12, 0.22], "bevel": 0.04, "material": "shirt_cream" },
+        { "id": "FHead", "type": "box", "pos": [0, -0.34, 0.42], "size": [0.25, 0.26, 0.22], "bevel": 0.05, "material": "fox_orange" },
+        { "id": "FSnout", "type": "cylinder", "pos": [0, -0.50, 0.37], "radius": 0.08, "radius2": 0.025, "depth": 0.16, "rot_deg": [90, 0, 0], "material": "shirt_cream" },
+        { "id": "FNose", "type": "sphere", "pos": [0, -0.58, 0.37], "radius": 0.026, "material": "charcoal" },
+        { "id": "FEarL", "type": "cylinder", "pos": [-0.085, -0.30, 0.58], "radius": 0.055, "radius2": 0.01, "depth": 0.15, "material": "fox_orange" },
+        { "id": "FEarR", "type": "cylinder", "pos": [0.085, -0.30, 0.58], "radius": 0.055, "radius2": 0.01, "depth": 0.15, "material": "fox_orange" },
+        { "id": "FLeg1", "type": "box", "pos": [-0.10, -0.18, 0.10], "size": [0.075, 0.075, 0.22], "material": "charcoal" },
+        { "id": "FLeg2", "type": "box", "pos": [0.10, -0.18, 0.10], "size": [0.075, 0.075, 0.22], "material": "charcoal" },
+        { "id": "FLeg3", "type": "box", "pos": [-0.10, 0.18, 0.10], "size": [0.075, 0.075, 0.22], "material": "charcoal" },
+        { "id": "FLeg4", "type": "box", "pos": [0.10, 0.18, 0.10], "size": [0.075, 0.075, 0.22], "material": "charcoal" },
+        { "id": "FTailPivot", "type": "composite", "pos": [0, 0.25, 0.28], "anim": { "kind": "wag_z", "start": 430, "amp_deg": 20, "period": 20 },
+          "children": [
+            { "id": "FTail", "type": "box", "pos": [0, 0.19, 0.04], "size": [0.14, 0.46, 0.14], "bevel": 0.05, "rot_deg": [24, 0, 0], "material": "fox_orange" },
+            { "id": "FTip", "type": "sphere", "pos": [0, 0.39, 0.13], "radius": 0.075, "material": "shirt_cream" }
+          ]
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "builder",
+      "skin_mat": "skin",
+      "shirt_mat": "shirt_cream",
+      "pants_mat": "trousers_slate",
+      "boots_mat": "boots",
+      "headgear": "hat",
+      "headgear_mat": "hat_ochre",
+      "actions": [
+        { "start": 1,   "end": 94,  "pose": "dig",     "tool": "shovel", "loc": [-0.35, 1.45, -3.14], "rot_z": -18, "cycle_frames": 34, "step": 6 },
+        { "start": 106, "end": 194, "pose": "shield",  "tool": "none",   "loc": [ 1.52, 1.45, -1.21], "rot_z":  24, "cycle_frames": 24, "step": 8 },
+        { "start": 208, "end": 292, "pose": "hammer",  "tool": "mallet", "loc": [-1.22, 1.55, -3.07], "rot_z": -26, "cycle_frames": 26, "step": 6 },
+        { "start": 304, "end": 394, "pose": "inspect", "tool": "none",   "loc": [-1.05, 1.50, -3.07], "rot_z": -15, "cycle_frames": 36, "step": 8 },
+        { "start": 406, "end": 428, "pose": "idle",    "tool": "none",   "loc": [-1.05, 1.50, -3.07], "loc_end": [-0.15, 1.48, -3.07], "rot_z": 0, "cycle_frames": 32, "step": 6 },
+        { "start": 436, "end": 540, "pose": "triumph", "tool": "none",   "loc": [-0.15, 1.48, -3.07], "rot_z":   0, "cycle_frames": 36, "step": 8 }
+      ]
+    }
+  ],
+  "stat_labels": [
+    { "start": 336, "end": 394, "text": "400 L / HOUR", "y": 0.195, "color": "#ffd031" }
+  ],
+  "captions": [
+    { "start": 1,   "end": 30,  "text": "If you",     "y": 0.785 },
+    { "start": 31,  "end": 60,  "text": "Dig",        "y": 0.785 },
+    { "start": 61,  "end": 94,  "text": "A Pit",      "y": 0.785 },
+    { "start": 95,  "end": 128, "text": "But Rain",   "y": 0.785 },
+    { "start": 129, "end": 162, "text": "Floods",     "y": 0.785 },
+    { "start": 163, "end": 196, "text": "Your Pit",   "y": 0.785 },
+    { "start": 197, "end": 228, "text": "So You",     "y": 0.800 },
+    { "start": 229, "end": 262, "text": "Line It",    "y": 0.800 },
+    { "start": 263, "end": 298, "text": "With Brick", "y": 0.800 },
+    { "start": 299, "end": 330, "text": "This Is",    "y": 0.835 },
+    { "start": 331, "end": 364, "text": "A Drainage", "y": 0.835 },
+    { "start": 365, "end": 398, "text": "Sump",       "y": 0.835 },
+    { "start": 399, "end": 414, "text": "Add A Bed",  "y": 0.840 },
+    { "start": 415, "end": 429, "text": "A Stove",    "y": 0.840 },
+    { "start": 430, "end": 448, "text": "And A Fox",  "y": 0.840 },
+    { "start": 449, "end": 506, "text": "Bunker!",    "y": 0.845 },
+    { "start": 507, "end": 540, "text": "If you",     "y": 0.785 }
+  ],
+  "sfx": [
+    { "frame": 24,  "sound": "thud", "volume": 0.65 },
+    { "frame": 58,  "sound": "thud", "volume": 0.65 },
+    { "frame": 96,  "sound": "whoosh_soft", "volume": 0.55 },
+    { "frame": 196, "sound": "whoosh_cinematic", "volume": 0.55 },
+    { "frame": 230, "sound": "pop1", "volume": 0.50 },
+    { "frame": 238, "sound": "pop2", "volume": 0.50 },
+    { "frame": 246, "sound": "pop3", "volume": 0.52 },
+    { "frame": 252, "sound": "thud", "volume": 0.65 },
+    { "frame": 264, "sound": "click", "volume": 0.55 },
+    { "frame": 298, "sound": "slide", "volume": 0.62 },
+    { "frame": 330, "sound": "reveal", "volume": 0.68 },
+    { "frame": 400, "sound": "pop4", "volume": 0.62 },
+    { "frame": 412, "sound": "pop5", "volume": 0.62 },
+    { "frame": 430, "sound": "bubble", "volume": 0.72 },
+    { "frame": 444, "sound": "win", "volume": 0.78 },
+    { "frame": 490, "sound": "whoosh_soft", "volume": 0.45 }
+  ]
+}

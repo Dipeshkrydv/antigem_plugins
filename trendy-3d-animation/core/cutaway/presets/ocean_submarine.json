@@ -1,0 +1,189 @@
+{
+  "meta": {
+    "title": "Deep-Sea Submarine Cutaway",
+    "slug": "ocean_submarine_cutaway",
+    "variant": "A",
+    "pacing_profile": "calm_cinematic",
+    "fps": 30,
+    "total_frames": 540,
+    "width": 1080,
+    "height": 1920,
+    "motion_blur": true,
+    "shutter": 0.5,
+    "exposure": 0.0,
+    "caption_style": "A_bold"
+  },
+  "world": {
+    "seed": 19,
+    "sky_top": "#24578a",
+    "sky_mid": "#4a8cc2",
+    "sky_horizon": "#a2cde0",
+    "sky_strength": 1.10,
+    "cloud_amount": 0.30,
+    "sun_azimuth_deg": 28.0,
+    "sun_elevation_deg": 38.0,
+    "sun_energy": 3.6,
+    "far_ground": false,
+    "far_hills": false,
+    "section": {
+      "x": [-18.0, 18.0],
+      "z": [-7.5, 0.0],
+      "cavity_depth": 0.2,
+      "back_depth": 1.0,
+      "has_back_wall": false,
+      "material": "seafloor_sand"
+    },
+    "scenery": [
+      { "type": "ocean_surface", "z": 0.2 },
+      {
+        "type": "coral_reef",
+        "items": [
+          { "pos": [-4.2, 2.2, -7.5], "radius": 0.52, "material": "coral_orange" },
+          { "pos": [-2.8, 3.0, -7.5], "radius": 0.42, "material": "coral_teal" },
+          { "pos": [ 2.9, 2.6, -7.5], "radius": 0.50, "material": "coral_orange" },
+          { "pos": [ 4.5, 2.1, -7.5], "radius": 0.45, "material": "coral_teal" }
+        ]
+      },
+      {
+        "type": "kelp",
+        "positions": [
+          [-5.2, 3.4, -7.5, 3.2], [-4.8, 3.8, -7.5, 2.6],
+          [ 4.9, 3.5, -7.5, 3.4], [ 5.4, 3.1, -7.5, 2.4]
+        ]
+      }
+    ]
+  },
+  "cavities": [
+    { "id": "open_ocean_space", "x": [-18.0, 18.0], "z": [-7.5, 0.0], "open_frame": 1 }
+  ],
+  "weather_events": [],
+  "camera": {
+    "fov_vertical_deg": 50.0,
+    "use_dof": false,
+    "loop_to_frame0": true,
+    "stations": [
+      { "frame": 1,   "loc": [-0.60, -13.6, -1.60], "target": [0.0, 1.5, -3.00], "ease": "linear" },
+      { "frame": 90,  "loc": [ 0.35, -13.0, -1.75], "target": [0.0, 1.5, -3.10], "ease": "linear" },
+      { "frame": 144, "loc": [ 2.40, -10.8, -2.10], "target": [0.2, 1.5, -3.20], "ease": "smootherstep" },
+      { "frame": 204, "loc": [ 1.75, -10.4, -2.20], "target": [0.1, 1.5, -3.25], "ease": "linear" },
+      { "frame": 260, "loc": [-1.25,  -9.6, -2.75], "target": [0.0, 1.5, -3.70], "ease": "smootherstep" },
+      { "frame": 324, "loc": [-0.55,  -9.3, -2.85], "target": [0.0, 1.5, -3.85], "ease": "linear" },
+      { "frame": 382, "loc": [ 0.85,  -9.8, -3.55], "target": [0.0, 1.5, -4.45], "ease": "smootherstep" },
+      { "frame": 432, "loc": [ 0.25,  -9.5, -3.60], "target": [0.0, 1.5, -4.45], "ease": "linear" },
+      { "frame": 484, "loc": [-1.20, -14.8, -1.50], "target": [0.0, 1.5, -3.10], "ease": "smootherstep" }
+    ]
+  },
+  "objects": [
+    {
+      "id": "SubHullBack", "type": "composite", "pos": [0, 1.8, -3.3],
+      "children": [
+        { "id": "BackShell", "type": "box", "pos": [0, 1.25, 0], "size": [6.4, 0.28, 2.55], "bevel": 0.08, "material": "hull_yellow" },
+        { "id": "InnerWall", "type": "box", "pos": [0, 1.12, 0], "size": [6.1, 0.14, 2.30], "material": "hull_interior" },
+        { "id": "HullFloor", "type": "box", "pos": [0, 0.0, -1.20], "size": [6.4, 2.55, 0.22], "bevel": 0.05, "material": "hull_navy" },
+        { "id": "HullCeiling", "type": "box", "pos": [0, 0.0, 1.20], "size": [6.4, 2.55, 0.22], "bevel": 0.05, "material": "hull_yellow" },
+        { "id": "BowDome", "type": "sphere", "pos": [-3.15, 0.0, 0.0], "radius": 1.24, "scale": [0.85, 1.0, 1.0], "material": "glass" },
+        { "id": "SternCone", "type": "cylinder", "pos": [3.85, 0.0, 0.0], "radius": 1.18, "radius2": 0.28, "depth": 1.45, "rot_deg": [0, 90, 0], "material": "hull_yellow" },
+        { "id": "ConningTower", "type": "cylinder", "pos": [-0.45, 0.1, 1.95], "radius": 0.72, "radius2": 0.62, "depth": 1.35, "material": "hull_yellow" }
+      ]
+    },
+    { "id": "RibFrames", "type": "beam_row", "pos": [0, 1.8, -2.24], "xs": [-2.2, -0.7, 0.8, 2.3], "size": [0.18, 2.35, 0.18], "material": "steel", "stagger": 6,
+      "anim": { "kind": "drop", "start": 110, "duration": 16, "drop_height": 2.4 } },
+    { "id": "Bulkhead", "type": "box", "pos": [0.85, 1.8, -4.40], "size": [0.18, 2.30, 2.20], "pivot": "bottom", "material": "steel",
+      "anim": { "kind": "extrude_z", "start": 152, "duration": 22 } },
+    { "id": "Periscope", "type": "cylinder", "pos": [-0.45, 1.9, -0.65], "radius": 0.10, "depth": 1.65, "pivot": "bottom", "material": "steel",
+      "anim": { "kind": "extrude_z", "start": 182, "duration": 20 } },
+
+    { "id": "SonarConsole", "type": "composite", "pos": [-1.85, 2.1, -4.38], "anim": { "kind": "pop", "start": 218 },
+      "children": [
+        { "id": "Desk", "type": "box", "pos": [0, 0, 0.48], "size": [1.15, 0.65, 0.92], "bevel": 0.03, "material": "hull_navy" },
+        { "id": "Screen1", "type": "box", "pos": [-0.24, -0.34, 0.72], "size": [0.42, 0.04, 0.30], "material": "console_cyan" },
+        { "id": "Screen2", "type": "box", "pos": [0.24, -0.34, 0.72], "size": [0.34, 0.04, 0.30], "material": "console_amber" }
+      ]
+    },
+    { "id": "BatteryCore", "type": "composite", "pos": [2.05, 2.1, -4.38], "anim": { "kind": "pop", "start": 236 },
+      "children": [
+        { "id": "CoreBox", "type": "box", "pos": [0, 0, 0.56], "size": [1.25, 0.85, 1.05], "bevel": 0.04, "material": "charcoal" },
+        { "id": "Coil1", "type": "cylinder", "pos": [-0.30, -0.44, 0.62], "radius": 0.14, "depth": 0.65, "material": "copper" },
+        { "id": "Coil2", "type": "cylinder", "pos": [0.30, -0.44, 0.62], "radius": 0.14, "depth": 0.65, "material": "copper" }
+      ]
+    },
+    { "id": "CabinLight", "type": "point_light", "pos": [-0.5, 1.5, -2.75], "color": "#dff6ff", "energy": 110.0, "on_frame": 220 },
+
+    { "id": "PropellerPivot", "type": "composite", "pos": [4.68, 1.8, -3.3], "anim": { "kind": "spin", "start": 1, "axis": 0, "deg_per_sec": 160 },
+      "children": [
+        { "id": "Hub", "type": "sphere", "pos": [0, 0, 0], "radius": 0.18, "material": "brass" },
+        { "id": "Blade1", "type": "box", "pos": [0.06, 0, 0], "size": [0.08, 0.22, 1.35], "bevel": 0.02, "material": "brass" },
+        { "id": "Blade2", "type": "box", "pos": [0.06, 0, 0], "size": [0.08, 1.35, 0.22], "bevel": 0.02, "material": "brass" }
+      ]
+    },
+
+    { "id": "BallastTankShell", "type": "composite", "pos": [0, 1.8, -5.05], "anim": { "kind": "drop", "start": 328, "duration": 16, "drop_height": 1.0 },
+      "children": [
+        { "id": "BTBack", "type": "box", "pos": [0, 0.95, 0], "size": [3.8, 0.16, 0.92], "material": "hull_navy" },
+        { "id": "BTBot", "type": "box", "pos": [0, 0.0, -0.46], "size": [3.8, 1.95, 0.14], "material": "hull_navy" },
+        { "id": "BTL", "type": "box", "pos": [-1.84, 0.0, 0], "size": [0.14, 1.95, 0.92], "material": "hull_navy" },
+        { "id": "BTR", "type": "box", "pos": [1.84, 0.0, 0], "size": [0.14, 1.95, 0.92], "material": "hull_navy" }
+      ]
+    },
+    { "id": "BallastWater", "type": "water_volume", "pos": [0.0, 1.78, -5.44], "size": [3.52, 1.75, 0.72], "material": "water",
+      "water_anim": { "rise_start": 346, "rise_duration": 36 } },
+
+    { "id": "NamingBallast", "type": "tube_outline", "x": [-1.96, 1.96], "z": [-5.56, -4.54], "y": 0.75, "radius": 0.055, "material": "naming_cream",
+      "anim": { "kind": "draw_outline", "start": 366, "duration": 26, "wipe_start": 424, "wipe_duration": 14 } },
+    { "id": "BuoyArrow1", "type": "arrow_3d", "pos": [-0.85, 0.85, -3.95], "material": "arrow_water",
+      "anim": { "kind": "bob_wave", "start": 370, "end": 430, "amp": 0.14, "period": 28, "phase": 0.0 } },
+    { "id": "BuoyArrow2", "type": "arrow_3d", "pos": [ 0.85, 0.85, -3.95], "material": "arrow_water",
+      "anim": { "kind": "bob_wave", "start": 370, "end": 430, "amp": 0.14, "period": 28, "phase": 2.4 } },
+
+    { "id": "GagCrab", "type": "composite", "pos": [-1.6, 1.4, -7.45], "anim": { "kind": "pop", "start": 442, "peak": 1.18 },
+      "children": [
+        { "id": "CBody", "type": "sphere", "pos": [0, 0, 0.22], "radius": 0.28, "scale": [1.3, 0.9, 0.65], "material": "red_accent" },
+        { "id": "CClawL", "type": "sphere", "pos": [-0.42, -0.18, 0.34], "radius": 0.12, "material": "red_accent" },
+        { "id": "CClawR", "type": "sphere", "pos": [0.42, -0.18, 0.34], "radius": 0.12, "material": "red_accent" },
+        { "id": "CEyeL", "type": "sphere", "pos": [-0.11, -0.22, 0.42], "radius": 0.045, "material": "charcoal" },
+        { "id": "CEyeR", "type": "sphere", "pos": [0.11, -0.22, 0.42], "radius": 0.045, "material": "charcoal" }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "captain",
+      "skin_mat": "skin",
+      "shirt_mat": "shirt_orange",
+      "pants_mat": "hull_navy",
+      "boots_mat": "charcoal",
+      "headgear": "dome_helmet",
+      "actions": [
+        { "start": 1,   "end": 180, "pose": "idle",    "tool": "none",   "loc": [-0.45, 1.75, -4.38], "rot_z":  10, "cycle_frames": 36, "step": 8 },
+        { "start": 190, "end": 320, "pose": "work",    "tool": "wrench", "loc": [-0.90, 1.75, -4.38], "rot_z": -22, "cycle_frames": 28, "step": 8 },
+        { "start": 330, "end": 430, "pose": "inspect", "tool": "none",   "loc": [-0.30, 1.75, -4.38], "rot_z":   0, "cycle_frames": 36, "step": 8 },
+        { "start": 442, "end": 540, "pose": "triumph", "tool": "none",   "loc": [-0.30, 1.75, -4.38], "rot_z":   0, "cycle_frames": 36, "step": 8 }
+      ]
+    }
+  ],
+  "stat_labels": [
+    { "start": 372, "end": 430, "text": "300 M DEPTH", "y": 0.19, "color": "#ffd031" }
+  ],
+  "captions": [
+    { "start": 1,   "end": 50,  "text": "If you",       "y": 0.82 },
+    { "start": 51,  "end": 100, "text": "Seal A Hull",  "y": 0.82 },
+    { "start": 101, "end": 160, "text": "Reinforce",    "y": 0.82 },
+    { "start": 161, "end": 215, "text": "With Steel",   "y": 0.82 },
+    { "start": 216, "end": 270, "text": "Add Sonar",    "y": 0.82 },
+    { "start": 271, "end": 325, "text": "And Power",    "y": 0.82 },
+    { "start": 326, "end": 375, "text": "This Is A",    "y": 0.84 },
+    { "start": 376, "end": 432, "text": "Ballast Tank", "y": 0.84 },
+    { "start": 433, "end": 504, "text": "Submarine!",   "y": 0.84 },
+    { "start": 505, "end": 540, "text": "If you",       "y": 0.82 }
+  ],
+  "sfx": [
+    { "frame": 115, "sound": "thud", "volume": 0.60 },
+    { "frame": 152, "sound": "slide", "volume": 0.60 },
+    { "frame": 218, "sound": "pop2", "volume": 0.62 },
+    { "frame": 236, "sound": "pop3", "volume": 0.62 },
+    { "frame": 328, "sound": "slide", "volume": 0.65 },
+    { "frame": 366, "sound": "reveal", "volume": 0.72 },
+    { "frame": 442, "sound": "bubble", "volume": 0.72 },
+    { "frame": 460, "sound": "win", "volume": 0.78 }
+  ]
+}

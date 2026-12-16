@@ -4,7 +4,7 @@
     "service_worker": "worker.js",
     "type": "module"
   },
-  "description": "Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly & Zero-Dependency Android Phone + Desktop 2.5D/3D Cinema Studio): ~50% smaller download, <55 MB RAM on-demand Phone-First 3D engine, Battery/Thermal `--eco` mode (`h264_mediacodec` live HW probe + `os.nice(10)` + thermal pacing + auto scratch cleanup + `studio.py clean`), ZERO numpy, ZERO Chrome, ZERO Node, ZERO API keys required + 5-Tier Offline Voice Waterfall + `studio.py doctor`. ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d` w/ WorldInkPass, firing cannons, collapsing bridges, storm waves, comic explosions, film-director camera.keys & 7-frame kicks), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet/Clay, Vinyl Sticker, Vox Pop-Up, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ Blender/Sculta .glb), 9 In-World Action FX, Still-to-Film depthshot.js, Reference Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Zero-NumPy Broadcast QC/Sync/Publish Suite & Mobile Eco-Friendly Android + Desktop 2.5D/3D Cinema Studio): Adds Official 17th Style `cutaway_3d` (calm silky one-take 3D cross-section build-up engine with zero-Boolean 2D cutaway carver, 40+ PBR materials, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, 180° motion blur, 3D cream tube outlines & block arrows, Frame-0 seamless loop-back) + Zero-NumPy Broadcast QC (`studio.py qc --fix` 4x3 tile motion/black/Frame-0/hook + 2-pass -14 LUFS), Contact Sheet (`studio.py sheet`), SFX Sync-Check (`studio.py sync-check`), Calm WPM Voice Pace Clamp (`studio.py pace`), Audio-Anchored `cue:` Binding, AI-Slop Copy-Lint (`studio.py copy-lint`), and SRT/VTT + 16:9/1:1 Publish Kit (`studio.py repurpose`). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Packed Worlds, 62 Props, 9 Action FX, depthshot.js, `studio.py watch` & 10-Gate Release Verification.",
   "entrypoint": "studio.py",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
@@ -32,13 +32,17 @@
     "mythology-3d",
     "stickman-3d",
     "blender-glb",
+    "cutaway-3d",
+    "3d-if-you",
+    "video-qc",
+    "sync-check",
     "google-flow-router",
     "critique-qa-agent"
   ],
   "manifest_version": 3,
   "mcp_tools": [
     {
-      "description": "Trendy 3D Animation v1.3.0 status: lists Mobile Eco-Friendly metrics (<55 MB RAM, battery/thermal eco mode, MediaCodec HW probe), all 16 official 3D/2.5D animation styles (led by Hand-Inked Story Short with WorldInkPass), 8 rigs, 34 packed worlds, 55 cast presets, 62 animated props (+ Blender/Sculta .glb), 9 in-world action FX, film-director camera.keys + 15 boom cameras, Still-to-Film depthshot.js, and 1:1 Reference Video Watcher.",
+      "description": "Trendy 3D Animation v1.4.0 status: lists Mobile Eco-Friendly metrics (<55 MB RAM, battery/thermal eco mode, MediaCodec HW probe), all 17 official 3D/2.5D animation styles (led by Hand-Inked Story Short with WorldInkPass + Universal Cutaway 3D One-Take Engine `cutaway_3d`), 8 rigs, 33 packed worlds, 55 cast presets, 62 animated props (+ Blender/Sculta .glb), 9 in-world action FX, film-director camera.keys + 15 boom cameras, Still-to-Film depthshot.js, 1:1 Reference Video Watcher, and Zero-NumPy Broadcast QC/Sync/Pace/Lint/Repurpose suite.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -47,12 +51,12 @@
       "name": "trendy3d_status"
     },
     {
-      "description": "List all 16 official Trendy 3D Animation styles (Hand-Inked Story Short, Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Mythology, Live Painterly Anime, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival, Roblox), rigs, palettes, moods, boom cameras, sets, props, and worldFx.",
+      "description": "List all 17 official Trendy 3D Animation styles (Hand-Inked Story Short, 3D One-Take Cross-Section Cutaway `cutaway_3d`, Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Mythology, Live Painterly Anime, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival, Roblox), rigs, palettes, moods, boom cameras, sets, props, and worldFx.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "style": {
-            "description": "Optional style id (toon_short_3d, anatomy_3d, psychology_3d, documentary_3d, movie_explain_3d, mythology_3d, anime_3d, stickman_3d, puppet_3d, sticker_3d, vox_3d, doodle_3d, noir_3d, arcade_3d, survival_3d, blocky_story).",
+            "description": "Optional style id (toon_short_3d, cutaway_3d, anatomy_3d, psychology_3d, documentary_3d, movie_explain_3d, mythology_3d, anime_3d, stickman_3d, puppet_3d, sticker_3d, vox_3d, doodle_3d, noir_3d, arcade_3d, survival_3d, blocky_story).",
             "type": "string"
           }
         },
@@ -61,7 +65,7 @@
       "name": "trendy3d_list_styles"
     },
     {
-      "description": "Plan a high-energy, word-by-word 2.5D/3D cinema storyboard with film-director camera moves, style-locked rigs, packed worlds, props, worldFx, and SFX across any of the 16 styles and 4 engines.",
+      "description": "Plan a high-energy, word-by-word 2.5D/3D cinema storyboard with film-director camera moves, style-locked rigs, packed worlds, props, worldFx, and SFX across any of the 17 styles (including `cutaway_3d`) and unified engines.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -223,6 +227,51 @@
         "type": "object"
       },
       "name": "trendy3d_watch_reference"
+    },
+    {
+      "description": "Return exact CLI commands to validate, preview (Android Web3D Three.js player + Blender QA stills), or render ANY zero-hardcoding `film.json` 3D cutaway one-take animation (`studio.py cutaway`) on Desktop (Blender 4.x EEVEE Next/Cycles) or Android Phone (Web3D/Mobile).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "blueprint_path": { "description": "Path to film.json (e.g. core/cutaway/presets/ocean_submarine.json).", "type": "string" },
+          "engine": { "enum": ["auto", "blender", "web3d"], "type": "string" },
+          "mobile": { "description": "Force Android/Mobile low-RAM safe mode.", "type": "boolean" },
+          "out_dir": { "description": "Output folder.", "type": "string" }
+        },
+        "required": ["blueprint_path", "out_dir"],
+        "type": "object"
+      },
+      "name": "trendy3d_cutaway_command"
+    },
+    {
+      "description": "Return exact zero-numpy Broadcast QC, Contact-Sheet Director, SFX-to-Movement sync-check, Calm WPM voice pace clamping, and AI-slop copy-lint commands (`studio.py qc|sheet|sync-check|pace|copy-lint`).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_path": { "description": "Optional VO audio file for WPM pace clamping.", "type": "string" },
+          "sfx_at_s": { "description": "Optional SFX placement timestamp in seconds.", "type": "number" },
+          "sfx_path": { "description": "Optional SFX WAV/MP3 path for +/-120ms movement sync verification.", "type": "string" },
+          "video_path": { "description": "Path to rendered MP4 video.", "type": "string" }
+        },
+        "required": ["video_path"],
+        "type": "object"
+      },
+      "name": "trendy3d_qc_sync"
+    },
+    {
+      "description": "Return exact CLI command (`studio.py repurpose`) to export .srt/.vtt subtitles, 16:9 & 1:1 multi-aspect cutdowns, copy-linted DESCRIPTION.md, thumbnail strip, and publish_kit.json.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspects": { "description": "Comma-separated aspects (default '16:9,1:1').", "type": "string" },
+          "blueprint_path": { "description": "Path to film.json.", "type": "string" },
+          "out_dir": { "description": "Output directory for publish kit.", "type": "string" },
+          "video_path": { "description": "Path to master 9:16 MP4.", "type": "string" }
+        },
+        "required": ["blueprint_path", "out_dir"],
+        "type": "object"
+      },
+      "name": "trendy3d_repurpose"
     }
   ],
   "name": "Trendy 3D Animation",
@@ -230,6 +279,6 @@
     "antigemFiles"
   ],
   "skills": "skills",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "worker": "worker.js"
 }

@@ -18,6 +18,13 @@ Run from anywhere with `--project <dir>` or directly inside a project folder:
   python3 studio.py critique [--project <dir>] [--fix] [--strict]
   python3 studio.py route <backends|export|convert-prompt> [...]
   python3 studio.py watch <video_or_url> [--out ref_study] [--threshold 0.28] [--max-dur 60]
+  python3 studio.py cutaway <validate|preview|render|doctor|self-test> [args...]
+  python3 studio.py qc <video.mp4> [--fix] [--max-still 3.2]
+  python3 studio.py sheet <video.mp4> -o <sheet.png> [--count 10 --cols 5]
+  python3 studio.py sync-check --video <mp4> --sfx <wav> --at <sec> [--kind peak|impact|onset]
+  python3 studio.py pace <audio> --text-file <script.txt> [--clamp --max-wpm 155]
+  python3 studio.py copy-lint <file_or_json> [--brand <brand.json>]
+  python3 studio.py repurpose <film.json> --video <mp4> --out <dir> [--aspects 16:9,1:1]
   python3 studio.py autopilot [--style S] [--engine code_3d|ai_image|ai_video_flow|hybrid_3d] [--aspect 9:16] [--provider edge|cartesia] [--eco|--draft|--turbo|--fast|--1080p] [--clean]
   python3 studio.py styles [--doc|--lint]
   python3 studio.py recipes <style> [recipe]
@@ -54,7 +61,7 @@ def cmd_doctor():
     hw_enc = mobile_config.probe_hw_encoder()
     plugin_mb = mobile_config.dir_size_mb(ROOT)
     print("=" * 74)
-    print("  TRENDY 3D ANIMATION v1.3.0 — MOBILE ECO-FRIENDLY & ZERO-DEP DOCTOR")
+    print("  TRENDY 3D ANIMATION v1.4.0 — MOBILE ECO, CUTAWAY 3D & ZERO-NUMPY QC DOCTOR")
     print("=" * 74)
     print(f"  OS / Arch       : {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"  Android / Mobile: {mobile_config.is_mobile()} (workers={mobile_config.get_safe_workers()}, ffmpeg_threads={mobile_config.get_ffmpeg_threads()})")
@@ -94,7 +101,7 @@ def cmd_doctor():
     tts_tiers.append("offline:beat-timed-silent (always available)")
     print(f"  Voiceover Tiers : {', '.join(tts_tiers)}")
     print(f"  Font            : {mobile_config.resolve_font_path('InterDisplay') or 'built-in default'}")
-    print("  Box Style 3D    : REMOVED (16 pure volumetric 3D/2.5D styles active)")
+    print("  Box Style 3D    : REMOVED (17 pure volumetric 3D/2.5D styles active, incl. cutaway_3d)")
     print("=" * 74)
 
 
@@ -438,6 +445,21 @@ def main():
         subprocess.run([PY, os.path.join(CORE, "critique.py"), proj], check=True)
         if a.clean or is_eco:
             cmd_clean(["--project", proj])
+    elif cmd == "cutaway":
+        cut_cli = os.path.join(CORE, "cutaway", "cli.py")
+        if not rest:
+            subprocess.run([PY, cut_cli, "--help"], check=False)
+            return
+        subprocess.run([PY, cut_cli, *rest], check=True)
+    elif cmd in ("qc", "sync-check", "pace", "repurpose"):
+        cut_cli = os.path.join(CORE, "cutaway", "cli.py")
+        subprocess.run([PY, cut_cli, cmd, *rest], check=True)
+    elif cmd == "sheet":
+        cut_cli = os.path.join(CORE, "cutaway", "cli.py")
+        subprocess.run([PY, cut_cli, "contact-sheet", *rest], check=True)
+    elif cmd == "copy-lint":
+        cut_cli = os.path.join(CORE, "cutaway", "cli.py")
+        subprocess.run([PY, cut_cli, "lint", *rest], check=True)
     else:
         sys.exit(f"Unknown command {cmd!r}. Run `python3 studio.py` for help.")
 

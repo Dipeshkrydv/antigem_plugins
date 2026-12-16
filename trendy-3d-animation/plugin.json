@@ -1,8 +1,8 @@
 {
   "name": "trendy-3d-animation",
   "displayName": "Trendy 3D Animation",
-  "version": "1.3.0",
-  "description": "Trendy 3D Animation (v1.3.0 — Mobile Eco-Friendly & Zero-Dependency Android Phone + Desktop 2.5D/3D Cinema Studio): ~50% smaller download, <55 MB RAM on-demand Phone-First 3D engine, Battery/Thermal `--eco` mode (`h264_mediacodec` HW probe + `os.nice(10)` + thermal pacing + auto scratch cleanup + `studio.py clean`), ZERO numpy/Chrome/Node/API keys required + 5-Tier Offline Voice Waterfall + `studio.py doctor`. ALL 16 Pure Volumetric 3D/2.5D Styles (ZERO flat box style!): Hand-Inked Story Shorts (`toon_short_3d`), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 33 Packed Worlds, 62 Props (+ .glb), 9 In-World Action FX, Still-to-Film depthshot.js, `studio.py watch`, 4-Engine Router & 13-Gate Critique QA.",
+  "version": "1.4.0",
+  "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Zero-NumPy Broadcast QC/Sync/Publish Suite & Mobile Eco-Friendly Android + Desktop 2.5D/3D Cinema Studio): Adds Official 17th Style `cutaway_3d` (zero-hardcoding `film.json` + zero-Boolean 2D carver + Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player + calm smootherstep Frame-0 loop-back + 180° motion blur) + Zero-NumPy `studio.py qc --fix`, `sheet`, `sync-check`, `pace --clamp`, `copy-lint` & `repurpose` (SRT/VTT + 16:9/1:1 Publish Kit). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Worlds, 62 Props, 9 Action FX, depthshot.js, `studio.py watch` & 10-Gate Verification.",
   "logo": "icon.png",
   "icon": "icon.png",
   "author": {
@@ -28,6 +28,10 @@
     "mythology-3d",
     "stickman-3d",
     "blender-glb",
+    "cutaway-3d",
+    "3d-if-you",
+    "video-qc",
+    "sync-check",
     "google-flow-router",
     "critique-qa-agent"
   ]
