@@ -4572,6 +4572,91 @@ def _build_noir_scene_spec(
     return "cinematic_full", [], meta
 
 
+def _build_arcade_scene_spec(
+    sc: Dict[str, Any],
+    idx: int,
+    total_scenes: int,
+    dom_curr: str,
+    topic: str,
+    arcade_state: Dict[str, Any],
+) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
+    """Dedicated Hybrid Retro (16-Bit Arcade + 80s/90s VHS/CRT) Director (V4.6).
+    Activates 100% of retro-hybrid features automatically when `style == 'arcade'`:
+      - Beat 0 Cold Open: live `vhs_cam` viewfinder + `vhs_hud` (`PLAY · SP 1989`) + `chrome_80s` title + `tilt_3d` sprite (`captions: False`)
+      - Stat / Number / Tension Beats: live animated 16-bit `hp_bar` + `glitch_rgb` headline + `combo_pop` badge (max 2x)
+      - VS / Compare Showdowns: `chrome_80s` VS banner + opposing sprites/assets
+      - Story / RPG Beats: `rpg` double-border RPG dialogue box + pixel sprite / `vhs_cam` flashback
+      - Final Beat: `GAME OVER / CONTINUE?` `chrome_80s` + `vhs_hud` + `crt_power` (`captions: False`)
+    """
+    text = str(sc.get("text") or "").strip()
+    ent = sc.get("entities") or {}
+    props = [f"prop_{p}" for p in (sc.get("props") or [])]
+    primary_prop = sc.get("prop_asset") or (props[0] if props else "prop_gold_coin")
+    combo_used = int(arcade_state.get("combo_used", 0))
+    retro_trans = ["crt_power", "vhs_glitch", "pixel_dissolve", "smooth_glide", "iris_reveal", "flash"]
+    retro_cams = ["pan_right", "dolly_drift", "pan_left", "push_in", "pull_out", "drift"]
+    tr = "cut" if idx == 0 else retro_trans[idx % len(retro_trans)]
+    cam = retro_cams[idx % len(retro_cams)]
+
+    # 1. Beat 0: 80s VHS Camcorder + Chrome Synthwave Cold Open (ZERO captions on title intro!)
+    if idx == 0:
+        title_txt = _short_headline(topic or text, max_words=4, emphasize=False).upper() or "INSERT COIN"
+        items = [
+            {"type": "keyword", "text": "PLAY · SP 1989", "box": "vhs_hud", "slot": "tag", "enter": "glitch_snap"},
+            {"type": "keyword", "text": title_txt[:26], "box": "chrome_80s", "slot": "title", "enter": "ae_glow_reveal", "light_sweep": True},
+            {"type": "asset", "name": primary_prop, "slot": "right", "enter": "slide", "tilt_3d": {"yaw": -8.0, "pitch": 2.0, "sheen": True}},
+        ]
+        return "hero", items, {"camera": "pan_right", "transition": "cut", "fx": "vhs_cam", "captions": False}
+
+    # 2. Final Beat: CRT Power-Off / Continue Outro (ZERO captions!)
+    if idx == total_scenes - 1 and total_scenes >= 4:
+        end_txt = _short_headline(text, max_words=4, emphasize=False).upper() or "CONTINUE? 9..."
+        items = [
+            {"type": "keyword", "text": "REC · TAPE END", "box": "vhs_hud", "slot": "tag", "enter": "glitch_snap"},
+            {"type": "keyword", "text": end_txt[:28], "box": "chrome_80s", "slot": "title", "enter": "ae_glow_reveal", "light_sweep": True},
+        ]
+        return "hero", items, {"camera": "pull_out", "transition": "crt_power", "fx": "vhs_cam", "captions": False}
+
+    # 3. Comparison / VS Showdown
+    if sc.get("metaphor") == "comparison_choice" or ent.get("comparisons"):
+        left_lbl = (ent["comparisons"][0]["left"] if ent.get("comparisons") else "PLAYER 1").upper()[:12]
+        right_lbl = (ent["comparisons"][0]["right"] if ent.get("comparisons") else "BOSS").upper()[:12]
+        sec_prop = props[1] if len(props) > 1 else primary_prop
+        items = [
+            {"type": "keyword", "text": f"{left_lbl} VS {right_lbl}", "box": "chrome_80s", "slot": "title", "enter": "ae_scale_blur"},
+            {"type": "asset", "name": primary_prop, "slot": "left", "enter": "slide_l"},
+            {"type": "asset", "name": sec_prop, "slot": "right", "enter": "slide"},
+        ]
+        return "duo", items, {"camera": cam, "transition": "flash" if idx % 2 else "pixel_dissolve", "captions": True}
+
+    # 4. Stat / Number / Drop / Boss HP Bar Beat
+    has_quant = bool((ent.get("currencies") or []) or (ent.get("percentages") or []) or (ent.get("multipliers") or []))
+    if has_quant or idx % 3 == 2:
+        hl_txt = _short_headline(text, max_words=3, emphasize=False).upper() or "CRITICAL HIT"
+        pct = 24 if re.search(r"\b(?:drop|crash|loss|drain|vanish|fell|down|zero)\b", text, re.I) else 82
+        items = [
+            {"type": "keyword", "text": hl_txt[:26], "box": "glitch_rgb", "slot": "title", "enter": "glitch_snap"},
+            {"type": "hp_bar", "slot": "left", "label": "POWER LVL", "pct": pct},
+            {"type": "asset", "name": primary_prop, "slot": "right", "enter": "pop", "tilt_3d": {"yaw": 8.0, "pitch": 2.0, "sheen": True}},
+        ]
+        if combo_used < 2:
+            arcade_state["combo_used"] = combo_used + 1
+            items.append({"type": "keyword", "text": "COMBO x10", "box": "combo_pop", "slot": "label", "enter": "pop"})
+        return "duo", items, {"camera": cam, "transition": "vhs_glitch", "captions": True}
+
+    # 5. Default 16-Bit RPG Story / VHS Flashback Beat
+    rpg_line = _truncate_words(_strip_ui_widget_terms(text), 46).upper()
+    items = [
+        {"type": "keyword", "text": rpg_line, "box": "rpg", "slot": "title", "enter": "rise"},
+        {"type": "asset", "name": primary_prop, "slot": "right", "enter": "slide"},
+    ]
+    meta: Dict[str, Any] = {"camera": cam, "transition": tr, "captions": True}
+    if idx % 2 == 1:
+        meta["fx"] = "vhs_cam"
+    _ = dom_curr
+    return "hero", items, meta
+
+
 def _build_doodle_scene_items(
     sc: Dict[str, Any],
     dom_curr: str,
@@ -5272,7 +5357,8 @@ def compile_edit(
     stamp_count = 0
     last_stamp_idx = -10
     prev_layout: Optional[str] = None
-    noir_state: Dict[str, Any] = {"last_kind": "", "since_highlight": 0, "highlight_n": 0, "chapter_n": 1}
+    noir_state: Dict[str, Any] = {"last_kind": "", "since_typo": 0, "highlight_n": 0, "chapter_n": 1}
+    arcade_state: Dict[str, Any] = {"combo_used": 0}
     has_char_anchor = any(
         str(sh.get("name") or "") == "CHAR_01"
         for sh in (shots_doc.get("shots") or [] if isinstance(shots_doc, dict) else [])
@@ -5290,6 +5376,10 @@ def compile_edit(
         elif style_key == "noir":
             layout, raw_items, scene_meta = _build_noir_scene_spec(
                 sc, idx, total_scenes, dom_curr, str(analysis.get("topic") or ""), has_char_anchor, noir_state
+            )
+        elif style_key == "arcade":
+            layout, raw_items, scene_meta = _build_arcade_scene_spec(
+                sc, idx, total_scenes, dom_curr, str(analysis.get("topic") or ""), arcade_state
             )
         else:
             layout, raw_items = _build_stickman_or_noir_items(sc, profile, hero_enabled, style_key, dom_curr)
@@ -5448,7 +5538,8 @@ def compile_edit(
         "captions": (
             "off" if style_key == "stickman"
             else ("movie_sub" if style_key == "noir"
-                  else ("vox_pill" if _is_vox_family(style_key) else "auto"))
+                  else ("arcade_hud" if style_key == "arcade"
+                        else ("vox_pill" if _is_vox_family(style_key) else "auto")))
         ),
         "generator": "story_director_v4_4",
         "audio_plan": {
