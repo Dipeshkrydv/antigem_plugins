@@ -1,6 +1,6 @@
 ---
 name: trendy-3d-animation
-description: Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Zero-NumPy Broadcast QC/Sync/Publish Suite & Mobile Eco-Friendly Android Phone + Desktop 2.5D/3D Cinema Studio). Adds Official 17th Style `cutaway_3d` (calm, silky, zero-hardcoding `film.json` 3D cutaway engine with pure-math zero-Boolean 2D carver, 40+ PBR materials, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, 180° shutter motion blur, live-drawing 3D cream outlines & block arrows, Frame-0 seamless loop-back) + Zero-NumPy Broadcast QC (`studio.py qc --fix` 4x3 tile motion/black/Frame-0/hook + 2-pass -14 LUFS), Contact Sheet (`studio.py sheet`), SFX Sync-Check (`studio.py sync-check`), Calm WPM Voice Pace Clamp (`studio.py pace`), Audio-Anchored `cue:` Binding, AI-Slop Copy-Lint (`studio.py copy-lint`), and SRT/VTT + 16:9/1:1 Publish Kit (`studio.py repurpose`). Retains <55 MB peak RAM `--eco` mode, ZERO numpy/Chrome/Node/API keys required, ALL 17 Pure Volumetric 3D/2.5D Styles, Still-to-Film `depthshot.js`, `studio.py watch`, `studio.py doctor` & 10-Gate Release Verification.
+description: Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Precision Voice-to-Asset Sync & Zero-NumPy Broadcast QC/Publish Suite for Android + Desktop). Adds Official 17th Style `cutaway_3d` (calm, silky, zero-hardcoding `film.json` 3D cutaway engine, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D) + Sample-Locked Per-Shot TTS & Monotonic DP Voice-to-Asset Sync (`studio.py sync --fix --lock-cues` with word-level `cue:`/`highlight` triggers, hyphen/Hindi Devanagari caption lock, stale-timing auto-refresh, 0ms SW==WebGL shot parity & multilingual semantic prop matching) + Zero-NumPy Broadcast QC (`studio.py qc --fix`), Contact Sheet (`studio.py sheet`), SFX Sync-Check (`studio.py sync-check`), Calm WPM Pace Clamp (`studio.py pace`), Copy-Lint (`studio.py copy-lint`), and SRT/VTT + 16:9/1:1 Publish Kit (`studio.py repurpose`). Retains <55 MB peak RAM `--eco` mode, ZERO numpy/Chrome/Node/API keys required, ALL 17 Pure Volumetric 3D/2.5D Styles, 15-Gate Critique QA & 11-Gate Release Verification.
 version: 1.4.0
 ---
 
@@ -46,7 +46,8 @@ CUTAWAY3D_MOBILE=1 python3 "$STUDIO" cutaway render film.json --out out_cutaway 
 python3 "$STUDIO" autopilot --project projects/my_short --style toon_short_3d --aspect 9:16 --fast
 python3 "$STUDIO" autopilot --project projects/my_short --style toon_short_3d --aspect 9:16 --eco --clean
 
-# 4. Broadcast QC, Contact Sheet, SFX Sync-Check, Calm WPM Pace Guard, Copy-Lint & Repurpose
+# 4. Precision Voice-to-Asset Sync, Broadcast QC, Contact Sheet, SFX Sync-Check, WPM Pace, Copy-Lint & Repurpose
+python3 "$STUDIO" sync --project projects/my_short --fix --lock-cues --strict
 python3 "$STUDIO" qc out/video.mp4 --fix
 python3 "$STUDIO" sheet out/video.mp4 -o out/contact_sheet.png --count 10 --cols 5
 python3 "$STUDIO" sync-check --video out/video.mp4 --sfx thud.wav --at 4.20 --kind impact
@@ -54,7 +55,7 @@ python3 "$STUDIO" pace audio/vo.mp3 --text-file script.txt --clamp --max-wpm 155
 python3 "$STUDIO" copy-lint film.json
 python3 "$STUDIO" repurpose film.json --video out/video.mp4 --out out/publish --aspects 16:9,1:1
 
-# 5. Reference Video Watcher, Critique QA, Clean & 10-Gate Release Self-Test
+# 5. Reference Video Watcher, 15-Gate Critique QA, Clean & 11-Gate Release Self-Test
 python3 "$STUDIO" watch https://youtube.com/shorts/... --out ref_study --max-dur 60
 python3 "$STUDIO" critique --project projects/my_short --fix --strict
 python3 "$STUDIO" clean --project projects/my_short
@@ -85,6 +86,7 @@ python3 "$STUDIO" selftest
 - **Engines:** `code_3d` (`$0`), `cutaway` (`Blender 4.x` on Desktop + `Three.js Web3D` on Android Phone), `ai_image` (`deepdoc` + `depthshot.js`), `ai_video_flow` (`deepx-google-flow`), `hybrid_3d` (Blender/Sculta `.glb`).
 
 ## 4. Non-Negotiable Director Laws
+- **Precision Voice-to-Asset Lock:** Always synthesize per-shot (`studio.py voice`) or run `studio.py sync --fix --lock-cues --strict` before rendering; bind action triggers (`fireAt`, `collapseAt`, `fx.at`, `worldFx.start`) to `"cue:<word>"` or `"highlight"` so 3D assets hit the exact millisecond the word is spoken (0ms drift across Desktop WebGL & Android Software 3D).
 - **Calm, Silky Cutaway Pacing (`cutaway_3d`):** Default `calm_cinematic` (`≥45f` `smootherstep` glides, `≥12f` smoothstep drops, zero frantic shake, exact Frame-0 loop-back, zero hardcoded scenes).
-- **Stage Real Physical Story Action & Zero Empty Space:** Visually inspect `build/preview/sheet.jpg` / `studio.py sheet` AND pass **13-Gate Critique QA** + **`studio.py qc --fix`** before delivering.
+- **Stage Real Physical Story Action & Zero Empty Space:** Visually inspect `build/preview/sheet.jpg` / `studio.py sheet` AND pass **15-Gate Critique QA** + **`studio.py qc --fix`** before delivering.
 - **Zero Flat Box Style & Zero API Key Leaks:** Never use flat box style (`box_3d` is permanently removed) and never hardcode or log API keys.

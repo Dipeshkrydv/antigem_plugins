@@ -1,7 +1,7 @@
 ---
 name: 3D One-Take Cross-Section Cutaway (Calm Engineering & 'If You' Shorts)
 description: 3D style card for 3D One-Take Cross-Section Cutaway (Calm Engineering & 'If You' Shorts) (cutaway_3d).
-version: 1.3.0
+version: 1.4.0
 ---
 
 # 3D One-Take Cross-Section Cutaway (Calm Engineering & 'If You' Shorts) (`cutaway_3d`)

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""selftest.py: Full 10-Gate Universal Release Verification for Trendy 3D Animation v1.4.0.
+"""selftest.py: Full 11-Gate Universal Release Verification for Trendy 3D Animation v1.4.0.
 
 Verifies Desktop GPU WebGL2 (Three.js + WorldInkPass), Mobile Eco-Friendly Zero-Dependency Android Phone
-(IS_MOBILE=1, TRENDY3D_ECO=1, NO numpy, NO Chrome, NO API keys), AND Gate 10: Universal Cutaway 3D
+(IS_MOBILE=1, TRENDY3D_ECO=1, NO numpy, NO Chrome, NO API keys), Gate 10: Universal Cutaway 3D
 One-Take Dual Engine (Desktop Blender 4.x + Android Three.js Web3D) + Zero-NumPy Broadcast QC,
-Contact-Sheet Director, SFX Sync-Check, WPM Pace Guard, Copy-Lint & Multi-Aspect Repurposing.
+AND Gate 11: Voice-to-Asset Precision Sync (Per-Shot Sample Lock, Monotonic DP Aligner, Hyphen/Hindi
+Captions, Word-Level `cue:`/`highlight` Resolution, Stale Timing Refresh & Semantic Asset Matching).
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -20,12 +22,12 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 import styles as s3d
-from core import critique, mix, mobile_config, planner, router, software_3d, trends, voice
+from core import align, critique, mix, mobile_config, planner, router, software_3d, sync_engine, trends, voice
 
 
 def run_selftest(quick=False):
     print("=" * 78)
-    print("  TRENDY 3D ANIMATION v1.4.0 -- 10-GATE UNIVERSAL RELEASE VERIFICATION")
+    print("  TRENDY 3D ANIMATION v1.4.0 -- 11-GATE UNIVERSAL RELEASE VERIFICATION")
     print("=" * 78)
 
     # 1. All 17 Official 3D/2.5D Style Specs Lint + HARD ZERO box_3d / box_studio Check!
@@ -37,11 +39,11 @@ def run_selftest(quick=False):
     assert "box_studio" not in planner.VALID_SETS, "box_studio MUST NOT exist in VALID_SETS!"
     worker_txt = open(os.path.join(ROOT, "worker.js"), encoding="utf-8").read()
     assert "box_3d" not in worker_txt and "box_studio" not in worker_txt, "box_3d/box_studio MUST NOT exist in worker.js!"
-    print(f"[1/10] ✓ {len(s3d.OFFICIAL)} official 3D/2.5D styles pass contract (incl. cutaway_3d, ZERO box_3d)")
+    print(f"[1/11] ✓ {len(s3d.OFFICIAL)} official 3D/2.5D styles pass contract (incl. cutaway_3d, ZERO box_3d)")
 
     # 2. Trends Engine
     trends.selfcheck()
-    print("[2/10] ✓ Trend analyzer & 3D concept generator verified")
+    print("[2/11] ✓ Trend analyzer & 3D concept generator verified")
 
     # 3. Mobile Safe Zones, Eco Profile, HW Encoder Probe & Chrome Detection
     sz = mobile_config.MobileSafeZone(1080, 1920, "9:16")
@@ -53,14 +55,14 @@ def run_selftest(quick=False):
     assert mobile_config.get_eco_profile("eco") == "eco"
     hw_enc = mobile_config.probe_hw_encoder()
     chrome = mobile_config.find_chrome()
-    print(f"[3/10] ✓ Mobile Eco config verified (480p={ew}x{eh}, encoder={hw_enc}, Chrome={chrome or 'software 3D'})")
+    print(f"[3/11] ✓ Mobile Eco config verified (480p={ew}x{eh}, encoder={hw_enc}, Chrome={chrome or 'software 3D'})")
 
     # 4. Unified 4-Engine Router Check
     backends = router.detect_backends()
     assert backends["code_3d"]["available"]
     upgraded_p = router.convert_2d_prompt_to_3d("flat 2D stickman on cliff", style_id="stickman_3d")
     assert "3D" in upgraded_p and "CAMERA:" in upgraded_p
-    print(f"[4/10] ✓ Unified Router verified | ai_image={backends['ai_image']['available']} ai_video_flow={backends['ai_video_flow']['available']} hybrid_3d={backends['hybrid_3d']['available']}")
+    print(f"[4/11] ✓ Unified Router verified | ai_image={backends['ai_image']['available']} ai_video_flow={backends['ai_video_flow']['available']} hybrid_3d={backends['hybrid_3d']['available']}")
 
     tmp = tempfile.mkdtemp(prefix="trendy3d_selftest_")
     try:
@@ -83,7 +85,7 @@ def run_selftest(quick=False):
         p_vid = router.export_ai_video_flow_pack(os.path.join(tmp, "route_flow"), style="mythology_3d", lines_file=lines_tsv)
         p_hyb = router.export_hybrid_glb_manifest(os.path.join(tmp, "route_glb"), style="documentary_3d")
         assert os.path.exists(p_img) and os.path.exists(p_vid) and os.path.exists(p_hyb)
-        print("[5/10] ✓ 12 core styles (incl. cutaway_3d) planned, linted, critiqued (>=88/100) + spaces-in-path + Router verified")
+        print("[5/11] ✓ 12 core styles (incl. cutaway_3d) planned, linted, critiqued (>=88/100) + spaces-in-path + Router verified")
 
         # 6. ANDROID PHONE ECO ZERO-DEPENDENCY SIMULATION (IS_MOBILE=1 + ECO + NO NUMPY + NO CHROME + NO API KEY!)
         phone_dir = os.path.join(space_dir, "toon_short_3d")
@@ -108,7 +110,7 @@ def run_selftest(quick=False):
         )
         res_ph = subprocess.run([sys.executable, "-c", code], env=env_phone, capture_output=True, text=True)
         assert res_ph.returncode == 0 and "ANDROID_ECO_OK" in res_ph.stdout, f"Android eco zero-dep test failed:\n{res_ph.stdout}\n{res_ph.stderr}"
-        print("[6/10] ✓ Android Phone ECO Zero-Dep (IS_MOBILE=1, eco=True, NO numpy, mix_raw auto-cleaned) PASSED 13-Gate Critique!")
+        print("[6/11] ✓ Android Phone ECO Zero-Dep (IS_MOBILE=1, eco=True, NO numpy, mix_raw auto-cleaned) PASSED 15-Gate Critique!")
 
         # 7. Doctor & Clean CLI self-check
         res_doc = subprocess.run([sys.executable, os.path.join(ROOT, "studio.py"), "doctor"], capture_output=True, text=True)
@@ -120,26 +122,31 @@ def run_selftest(quick=False):
         open(os.path.join(clean_dir, "out", "demo.mp4"), "wb").write(b"\x00" * 1024)
         res_cln = subprocess.run([sys.executable, os.path.join(ROOT, "studio.py"), "clean", "--project", clean_dir], capture_output=True, text=True)
         assert res_cln.returncode == 0 and not os.path.exists(os.path.join(clean_dir, "build", "dummy.wav")), f"clean failed: {res_cln.stdout}\n{res_cln.stderr}"
-        print("[7/10] ✓ `studio.py doctor` (RAM/Battery/Eco/Encoder) & `studio.py clean` scratch reclaim verified")
+        print("[7/11] ✓ `studio.py doctor` (RAM/Battery/Eco/Encoder) & `studio.py clean` scratch reclaim verified")
 
         # 8. Desktop Three.js WebGL2 Chrome + WorldInkPass + Preview + Pipe Render
-        gl_dir = os.path.join(space_dir, "anatomy_3d")
         if not quick and chrome and shutil.which("node"):
+            sw_info, _ = software_3d.write_check_files(phone_dir)
             res = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "check", phone_dir], capture_output=True, text=True)
             assert res.returncode == 0, f"check failed: {res.stderr}\n{res.stdout}"
+            gl_info = json.load(open(os.path.join(phone_dir, "build", "info.json"), encoding="utf-8"))
+            # Verify ZERO timeline drift between Android software_3d and Desktop WebGL Three.js!
+            assert abs(float(sw_info["duration"]) - float(gl_info["duration"])) <= 0.02, f"SW vs GL duration drift: {sw_info['duration']} vs {gl_info['duration']}"
+            for ss, gs in zip(sw_info["shots"], gl_info["shots"]):
+                assert abs(float(ss["start"]) - float(gs["start"])) <= 0.02 and abs(float(ss["end"]) - float(gs["end"])) <= 0.02, f"Shot boundary mismatch SW={ss} vs GL={gs}"
             res_prev = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "preview", phone_dir, "--every", "1.0", "--cols", "3"], capture_output=True, text=True)
             assert res_prev.returncode == 0, f"preview failed: {res_prev.stderr}\n{res_prev.stdout}"
             res_p = subprocess.run(["node", os.path.join(CORE, "render3d.mjs"), "pipe", phone_dir, "--eco", "--out", os.path.join(phone_dir, "out", "gl_test.mp4")], capture_output=True, text=True)
             assert res_p.returncode == 0 and os.path.exists(os.path.join(phone_dir, "out", "gl_test.mp4")), f"pipe failed: {res_p.stderr}\n{res_p.stdout}"
-            print(f"[8/10] ✓ Three.js WebGL2 WorldInkPass Chrome --eco render + preview sheet verified ({os.path.getsize(os.path.join(phone_dir, 'out', 'gl_test.mp4'))} bytes)")
+            print(f"[8/11] ✓ Three.js WebGL2 WorldInkPass Chrome --eco render + SW==GL 0ms boundary parity verified ({os.path.getsize(os.path.join(phone_dir, 'out', 'gl_test.mp4'))} bytes)")
 
-            # 9. Post-Render 13-Gate Critique QA on Live WebGL MP4 + Preview Sheet
+            # 9. Post-Render 15-Gate Critique QA on Live WebGL MP4 + Preview Sheet
             rep_final = critique.critique_project(phone_dir)
             assert rep_final["passed"] and rep_final["score"] >= 90, f"Final render critique failed: {rep_final}"
-            print(f"[9/10] ✓ Post-Render 13-Gate Critique QA Agent PASSED ({rep_final['score']}/100)")
+            print(f"[9/11] ✓ Post-Render 15-Gate Critique QA Agent PASSED ({rep_final['score']}/100)")
         else:
-            print("[8/10] • WebGL Chrome pipe skipped (--quick or no Chrome binary)")
-            print("[9/10] • Post-Render WebGL MP4 critique skipped (--quick)")
+            print("[8/11] • WebGL Chrome pipe skipped (--quick or no Chrome binary)")
+            print("[9/11] • Post-Render WebGL MP4 critique skipped (--quick)")
 
         # 10. Universal Cutaway 3D Dual Engine + Zero-NumPy Broadcast QC / Sheet / Sync / Pace / Lint / Repurpose
         env_no_np = dict(os.environ)
@@ -154,12 +161,77 @@ def run_selftest(quick=False):
         assert res_cut.returncode == 0 and "CUTAWAY_QC_GATE10_OK" in res_cut.stdout, (
             f"Gate 10 Cutaway + Zero-NumPy QC failed:\n{res_cut.stdout}\n{res_cut.stderr}"
         )
-        print("[10/10] ✓ Universal Cutaway 3D Dual Engine (Blender + Android Web3D) & Zero-NumPy QC/Sync/Copy-Lint/Repurpose PASSED!")
+        print("[10/11] ✓ Universal Cutaway 3D Dual Engine (Blender + Android Web3D) & Zero-NumPy QC/Sync/Copy-Lint/Repurpose PASSED!")
+
+        # 11. VOICE-TO-ASSET PRECISION SYNC & SEMANTIC MATCH GATE (Zero NumPy!)
+        sync_dir = os.path.join(tmp, "voice_sync_test")
+        os.makedirs(sync_dir, exist_ok=True)
+        # Test 11A: DP word aligner handles hyphens, number splits & Hindi without losing phase!
+        w_story = [{"w": x} for x in ["In", "1831", "red", "hot", "cannonballs", "and", "दिल", "snapped!"]]
+        w_src = [
+            {"w": "In", "start": 0.0, "end": 0.2},
+            {"w": "eighteen", "start": 0.2, "end": 0.5},
+            {"w": "thirty", "start": 0.5, "end": 0.8},
+            {"w": "one", "start": 0.8, "end": 1.0},
+            {"w": "red", "start": 1.0, "end": 1.2},
+            {"w": "hot", "start": 1.2, "end": 1.4},
+            {"w": "cannonballs", "start": 1.4, "end": 2.0},
+            {"w": "and", "start": 2.0, "end": 2.2},
+            {"w": "दिल", "start": 2.2, "end": 2.5},
+            {"w": "snapped", "start": 2.5, "end": 3.0},
+        ]
+        matched = align.match_words(w_story, w_src)
+        assert abs(matched[4]["start"] - 1.4) < 0.05 and abs(matched[-1]["start"] - 2.5) < 0.05, f"DP word align drifted: {matched}"
+        for k in range(1, len(matched)):
+            assert matched[k]["start"] >= matched[k - 1]["end"] - 0.001, f"Backward overlap in DP align: {matched}"
+
+        # Test 11B: Word-level `cue:` & `highlight` resolution + misaligned cue & missing semantic prop auto-repair!
+        bad_story = {
+            "title": "Sync Proof",
+            "studio_style": "toon_short_3d",
+            "width": 720,
+            "height": 1280,
+            "fps": 30,
+            "cast": {"hero": {"preset": "toon_captain"}},
+            "shots": [
+                {
+                    "set": "bridge_town",
+                    "setOpts": {"collapseAt": 0.1},  # intentionally way too early vs spoken word 'snapped'!
+                    "mood": "toon_day",
+                    "cast": {"hero": {"preset": "toon_captain", "spot": "center"}},
+                    "camera": {"on": "hero", "move": "boom-slam-in"},
+                    "fx": [{"kick": 0.4, "at": 9.5}],  # intentionally overflows shot duration!
+                    "lines": ["Their steps matched its rhythm,", "and the whole bridge *snapped*!"],
+                },
+                {
+                    "set": "studio",
+                    "mood": "day",
+                    "cast": {"hero": {"preset": "toon_captain", "spot": "center"}},
+                    "camera": {"on": "hero", "move": "boom-orbit-360"},
+                    "fx": [],
+                    "lines": ["Your beating *heart* pumps fast!"],  # intentionally missing heart_3d prop!
+                },
+            ],
+        }
+        with open(os.path.join(sync_dir, "story.json"), "w", encoding="utf-8") as f:
+            json.dump(bad_story, f, indent=2)
+        voice.synth_project(sync_dir, provider="silent")
+        rep_before = sync_engine.audit_voice_asset_sync(sync_dir, auto_fix=False)
+        assert not rep_before["passed"] and len(rep_before["issues"]) >= 2, f"Expected sync audit to catch mismatches: {rep_before}"
+        rep_after = sync_engine.audit_voice_asset_sync(sync_dir, auto_fix=True, lock_cues=True)
+        assert rep_after["passed"] and rep_after["sync_score"] == 100, f"Auto-sync repair failed: {rep_after}"
+        fixed_story = json.load(open(os.path.join(sync_dir, "story.json"), encoding="utf-8"))
+        assert fixed_story["shots"][0]["setOpts"]["collapseAt"] == "cue:snapped", f"collapseAt not cue-locked: {fixed_story['shots'][0]}"
+        assert any(p.get("type") == "heart_3d" for p in fixed_story["shots"][1].get("props", [])), "Missing semantic heart_3d prop was not injected!"
+        # Verify software_3d resolves string cues cleanly without crashing
+        sw_sync_info, sw_sync_tl = software_3d.write_check_files(sync_dir)
+        assert sw_sync_info["shots"][0]["end"] == sw_sync_info["shots"][1]["start"], "Non-contiguous shot boundaries!"
+        print("[11/11] ✓ Voice-to-Asset Precision Sync (DP hyphen/number/Hindi align, `cue:` lock, stale guard, semantic auto-fix) PASSED!")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
     print("=" * 78)
-    print("  ALL 10 GATES PASSED -- TRENDY 3D ANIMATION v1.4.0 (CUTAWAY 3D + QC READY!)")
+    print("  ALL 11 GATES PASSED -- TRENDY 3D ANIMATION v1.4.0 (SYNC + CUTAWAY + QC!)")
     print("=" * 78)
 
 

@@ -1,7 +1,7 @@
 ---
 name: Vox 3D Pop-Up Paper Diorama
 description: 3D style card for Vox 3D Pop-Up Paper Diorama (vox_3d).
-version: 1.3.0
+version: 1.4.0
 ---
 
 # Vox 3D Pop-Up Paper Diorama (`vox_3d`)

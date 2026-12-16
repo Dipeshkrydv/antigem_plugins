@@ -192,52 +192,72 @@ def _pick_semantic(text, style_id, idx, total):
 
     stat = _extract_stat(text)
     props = []
-    # Voiceover-driven 3D prop orchestration (ensures EVERY spoken line has relevant 3D foreground/midground storytelling — ZERO empty space!)
+    set_opts = {}
+    world_fx = []
+    # Voiceover-driven 3D prop orchestration (EN + Hindi + Hinglish across ALL 17 styles — ZERO mismatched props!)
     if style_id == "toon_short_3d":
-        if re.search(r"\b(cannon|fire|shot|blast|boom|explod|gun)\b", low):
-            props.append({"type": "cannon_3d", "at": [1.8, 0.35, 0.9], "rotY": -0.35, "fireAt": 0.6})
-        elif re.search(r"\b(furnace|red-hot|hot|heat|melt|lava|flame)\b", low):
+        if re.search(r"\b(cannon|fire|shot|blast|boom|explod|gun|tope|dhamaka)\b", low):
+            props.append({"type": "cannon_3d", "at": [1.8, 0.35, 0.9], "rotY": -0.35, "fireAt": "highlight"})
+            world_fx.append({"type": "explosion", "at": [2.2, 1.9, 1.3], "scale": 4.5, "start": "highlight", "dur": 1.1})
+        elif re.search(r"\b(furnace|red-hot|hot|heat|melt|lava|flame|aag|bhatti)\b", low):
             props.append({"type": "furnace_3d", "at": [2.0, 0.35, 0.8], "rotY": -0.25})
-        elif re.search(r"\b(oil|cauldron|pour|cook|chef|boil)\b", low):
+            world_fx.append({"type": "fire", "at": [2.0, 1.8, 1.0], "scale": 2.2, "start": 0.0, "dur": 3.5, "loop": 2})
+        elif re.search(r"\b(oil|cauldron|pour|cook|chef|boil|tel)\b", low):
             props.append({"type": "cauldron_3d", "at": [1.8, 0.35, 1.1], "pour": True})
-        elif re.search(r"\b(wave|storm|tsunami|ocean|sea|water)\b", low):
+        elif re.search(r"\b(wave|storm|tsunami|ocean|sea|water|toofan|samudra)\b", low):
             props.append({"type": "giant_wave_3d", "at": [0, -0.4, -7.2], "scale": 1.1})
+            world_fx.append({"type": "splash", "at": [0.2, 2.2, -4.5], "scale": 6.5, "start": "highlight", "dur": 1.8})
+        elif chosen_set == "bridge_town" and re.search(r"\b(snap|snapped|collaps|broke|break|toot|gira)\b", low):
+            set_opts["collapseAt"] = "highlight"
+            set_opts["bounce"] = 0.55
+            world_fx.append({"type": "burst", "at": [0.0, 2.8, 0.5], "scale": 4.2, "start": "highlight", "dur": 0.7})
         elif chosen_set == "pirate_ship":
-            props.append({"type": "cannon_3d", "at": [2.0, 0.35, 0.9], "rotY": -0.3})
+            props.append({"type": "cannon_3d", "at": [2.0, 0.35, 0.9], "rotY": -0.3, "fireAt": "highlight"})
+    elif style_id == "cutaway_3d":
+        if stat or re.search(r"\b(data|chart|grow|rise|percent|money|billion|million|economy|paisa)\b", low):
+            props.append({"type": "bar_chart_3d", "at": [2.2, 0, 1.2], "values": [0.25, 0.52, 0.78, 1.0], "labels": ["L1", "L2", "L3", "MAX"], "color": "#1b4965", "highlight": "#d96b38"})
+        elif re.search(r"\b(wave|ocean|water|flood|submarine|sea|storm|paani|samudra)\b", low):
+            props.append({"type": "giant_wave_3d", "at": [0, -0.4, -7.2], "scale": 1.0})
+        elif re.search(r"\b(fire|heat|furnace|lava|bunker|energy|aag)\b", low):
+            props.append({"type": "furnace_3d", "at": [2.0, 0.2, 0.9], "rotY": -0.25})
+        elif re.search(r"\b(time|clock|second|minute|hour|day|samay)\b", low):
+            props.append({"type": "clock_3d", "at": [2.2, 0.2, 1.3]})
+        else:
+            props.append({"type": "globe_3d", "at": [2.2, 0.2, 1.2]})
     elif style_id == "anatomy_3d":
-        if re.search(r"\b(lung|breath|oxygen|air|chest)\b", low):
+        if re.search(r"\b(lung|breath|oxygen|air|chest|saans)\b", low):
             props.append({"type": "lungs_3d", "at": [2.2, 0.2, 1.4]})
         elif re.search(r"\b(dna|gene|cell|virus|bacteria|mutate)\b", low):
             props.append({"type": "dna_helix", "at": [2.2, 0, 1.4]})
-        elif re.search(r"\b(pill|drug|medicine|dose|caffeine|chemical)\b", low):
+        elif re.search(r"\b(pill|drug|medicine|dose|caffeine|chemical|dawai)\b", low):
             props.append({"type": "pill_capsule_3d", "at": [2.2, 0.2, 1.5]})
-        elif re.search(r"\b(brain|nerve|neuron|signal|pain)\b", low):
+        elif re.search(r"\b(brain|nerve|neuron|signal|pain|dimag)\b", low):
             props.append({"type": "brain_3d", "at": [2.2, 0.2, 1.4]})
         else:
             props.append({"type": "heart_3d", "at": [2.2, 0.2, 1.6]})
     elif style_id == "psychology_3d":
-        if re.search(r"\b(chess|strategy|manipulat|power|control|game|play)\b", low):
+        if re.search(r"\b(chess|strategy|manipulat|power|control|game|play|shatranj)\b", low):
             props.append({"type": "chess_king_3d", "at": [2.4, 0, 1.4]})
-        elif re.search(r"\b(time|second|minute|hour|habit|loop|wait)\b", low):
+        elif re.search(r"\b(time|second|minute|hour|habit|loop|wait|samay)\b", low):
             props.append({"type": "clock_3d", "at": [2.4, 0.2, 1.4]})
         elif re.search(r"\b(dopamine|neuron|synapse|trigger|addict|spark)\b", low) or idx % 2 == 0:
             props.append({"type": "synapse_3d", "at": [0, 1.8, -2.5]})
         else:
             props.append({"type": "brain_3d", "at": [2.3, 0.2, 1.4]})
     elif style_id == "documentary_3d":
-        if stat or re.search(r"\b(data|chart|grow|rise|percent|money|billion|million|economy)\b", low):
+        if stat or re.search(r"\b(data|chart|grow|rise|percent|money|billion|million|economy|paisa)\b", low):
             props.append({"type": "bar_chart_3d", "at": [2.3, 0, 1.2], "values": [0.28, 0.54, 0.80, 1.0], "labels": ["T1", "T2", "T3", "NOW"], "color": "#1b4965", "highlight": "#d96b38"})
         else:
             props.append({"type": "globe_3d", "at": [2.4, 0.2, 1.2]})
     elif style_id == "movie_explain_3d":
-        if re.search(r"\b(time|countdown|tick|hour|late|past|future)\b", low):
+        if re.search(r"\b(time|countdown|tick|hour|late|past|future|samay)\b", low):
             props.append({"type": "clock_3d", "at": [2.4, 0.2, 1.4]})
-        elif re.search(r"\b(plan|mastermind|villain|trap|king|chess|secret)\b", low):
+        elif re.search(r"\b(plan|mastermind|villain|trap|king|chess|secret|raaz)\b", low):
             props.append({"type": "chess_king_3d", "at": [2.4, 0, 1.4]})
         else:
             props.append({"type": "clapperboard_3d", "at": [2.4, 0.2, 1.5], "label": f"SCENE {idx + 1:02d}"})
     elif style_id == "mythology_3d":
-        if idx == 0 or re.search(r"\b(chakra|power|divine|cosmos|light)\b", low):
+        if idx == 0 or re.search(r"\b(chakra|power|divine|cosmos|light|krishna|vishnu|shiva)\b", low):
             props.append({"type": "sacred_chakra", "at": [0, 1.3, -3.4], "radius": 2.3})
         elif idx % 2 == 0:
             props.append({"type": "divine_lotus", "at": [-2.8, .7, 1.8]})
@@ -261,14 +281,64 @@ def _pick_semantic(text, style_id, idx, total):
             props.append({"type": "giant_numeral", "at": [2.4, 0, -2.2], "text": stat, "color": "#f0af0f", "bg": "#181614"})
         elif idx == 0:
             props.append({"type": "signpost_3d", "at": [3.5, 0, -1.8], "left": "MYTH", "right": "TRUTH"})
-    elif re.search(r"\b(phone|scroll|doomscroll|app)\b", low):
-        props.append({"type": "bigphone", "at": [1.8, 0.0, 2.2], "speed": 0.9})
+
+    # Cross-style universal voice-to-asset fallback: ensure concrete spoken nouns ALWAYS spawn their matching 3D prop!
+    existing_types = {p.get("type") for p in props}
+    universal_prop_checks = [
+        (r"\b(heart|beat\w*|pulse|blood|dil|dhadkan)\b", {"type": "heart_3d", "at": [2.1, 0.2, 1.4]}),
+        (r"\b(brain|mind|psycholog\w*|neuron|dopamine|dimag|soch)\b", {"type": "brain_3d", "at": [2.1, 0.2, 1.4]}),
+        (r"\b(lung\w*|breath\w*|oxygen|saans)\b", {"type": "lungs_3d", "at": [2.1, 0.2, 1.4]}),
+        (r"\b(dna|gene\w*|virus|cell\w*)\b", {"type": "dna_helix", "at": [2.1, 0.0, 1.4]}),
+        (r"\b(cannon\w*|blast|explod\w*|tope|dhamaka)\b", {"type": "cannon_3d", "at": [1.9, 0.25, 1.0], "rotY": -0.3, "fireAt": "highlight"}),
+        (r"\b(phone|smartphone|mobile|scroll\w*|doomscroll\w*|app)\b", {"type": "bigphone", "at": [1.9, 0.0, 2.0], "speed": 0.9}),
+        (r"\b(clock|time|countdown|deadline|samay|waqt)\b", {"type": "clock_3d", "at": [2.2, 0.2, 1.3]}),
+        (r"\b(globe|world|earth|map\w*|duniya|dharti)\b", {"type": "globe_3d", "at": [2.2, 0.2, 1.3]}),
+        (r"\b(money|dollar\w*|billion|million|profit|paisa|paise|rupee)\b", {"type": "bar_chart_3d", "at": [2.2, 0.0, 1.2], "values": [0.28, 0.54, 0.80, 1.0], "labels": ["T1", "T2", "T3", "NOW"], "color": "#1d4ed8", "highlight": "#ec6624"}),
+        (r"\b(trophy|winner|champion|victory|jeet|inaam)\b", {"type": "trophy", "at": [2.1, 0.0, 1.3]}),
+        (r"\b(book\w*|history|lesson|story|kitaab|kahani)\b", {"type": "book", "at": [2.1, 0.2, 1.3]}),
+    ]
+    if not props:
+        for pat, pspec in universal_prop_checks:
+            if re.search(pat, low) and pspec["type"] not in existing_types:
+                props.append(dict(pspec))
+                break
 
     return {
         "set": chosen_set, "preset": preset, "alt": sd["alt"], "mood": mood,
         "face": face, "action": action, "is_compare": is_compare,
-        "props": props, "stat": stat, "cams": sd["cams"], "trans": sd["trans"],
+        "props": props, "set_opts": set_opts, "world_fx": world_fx,
+        "stat": stat, "cams": sd["cams"], "trans": sd["trans"],
     }
+
+
+def _split_phrase_cleanly(ph, max_words=8):
+    """Split long narration phrases at natural punctuation/clause boundaries (NEVER chopping mid-noun phrase!)."""
+    words = ph.split()
+    if len(words) <= max_words:
+        return [ph]
+    # Try splitting on natural clause punctuation (, ; — – :) near middle
+    parts = [p.strip() for p in re.split(r"(?<=[,;—–:])\s+", ph) if p.strip()]
+    if len(parts) > 1 and all(len(p.split()) <= max_words for p in parts):
+        merged = []
+        for p in parts:
+            if merged and len(merged[-1].split()) + len(p.split()) <= max_words:
+                merged[-1] = merged[-1] + " " + p
+            else:
+                merged.append(p)
+        return merged
+    # Balanced split avoiding dangling articles/prepositions at chunk ends
+    stop_ends = {"a", "an", "the", "of", "to", "in", "on", "at", "for", "with", "and", "or", "but", "by"}
+    out = []
+    cur = words[:]
+    while len(cur) > max_words:
+        cut = min(max_words, max(4, len(cur) // 2 + (len(cur) % 2)))
+        while cut > 3 and re.sub(r"[^a-z]", "", cur[cut - 1].lower()) in stop_ends:
+            cut -= 1
+        out.append(" ".join(cur[:cut]))
+        cur = cur[cut:]
+    if cur:
+        out.append(" ".join(cur))
+    return out
 
 
 def plan_from_lines(proj, style="stickman_3d", aspect="9:16", title="My 3D Video", lines_file="LINES.tsv"):
@@ -307,12 +377,7 @@ def plan_from_lines(proj, style="stickman_3d", aspect="9:16", title="My 3D Video
 
     beats = []
     for ph in phrases:
-        words = ph.split()
-        if len(words) <= 7:
-            beats.append(ph)
-        else:
-            for k in range(0, len(words), 5):
-                beats.append(" ".join(words[k:k + 5]))
+        beats.extend(_split_phrase_cleanly(ph, max_words=8))
 
     shot_sizes = ["wide", "full", "medium", "close", "full", "cowboy"]
     angles = ["low", "eye", "low", "eye", "high"]
@@ -378,11 +443,11 @@ def plan_from_lines(proj, style="stickman_3d", aspect="9:16", title="My 3D Video
             elif idx == len(beats) - 1:
                 fx.append({"sparkle": cid, "at": 0.1})
             elif sem["face"] in ("strain", "scared") and stamps_used < 2 and (idx - last_stamp_idx) >= 4:
-                fx.append({"stamp": {"text": "WARNING", "color": accent1}, "at": 0.14})
+                fx.append({"stamp": {"text": "WARNING", "color": accent1}, "at": "highlight"})
                 stamps_used += 1
                 last_stamp_idx = idx
             elif sem["face"] == "shock":
-                fx.append({"shockwave": True, "on": cid, "at": 0.1})
+                fx.append({"shockwave": True, "on": cid, "at": "highlight"})
 
         sh = {
             "set": sem["set"],
@@ -394,8 +459,12 @@ def plan_from_lines(proj, style="stickman_3d", aspect="9:16", title="My 3D Video
         }
         if style_id == "toon_short_3d":
             sh["ink"] = True
+        if sem.get("set_opts"):
+            sh["setOpts"] = sem["set_opts"]
         if sem["props"]:
             sh["props"] = sem["props"]
+        if sem.get("world_fx"):
+            sh["worldFx"] = sem["world_fx"]
         if idx > 0 and (idx % 2 == 0):
             sh["in"] = sem["trans"]
         shots.append(sh)

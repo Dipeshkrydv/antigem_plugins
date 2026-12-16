@@ -134,22 +134,48 @@ def _load_lines(proj, lines_file="LINES.tsv"):
     ]
 
 
+def _load_measured_line_timings(proj):
+    """Read real voice timings from build/timing.json if present (eliminates word-count duration guesswork!)."""
+    tpath = os.path.join(proj, "build", "timing.json")
+    if os.path.exists(tpath):
+        try:
+            tf = json.load(open(tpath, encoding="utf-8"))
+            if isinstance(tf.get("lines"), list) and tf["lines"]:
+                return tf["lines"], tf.get("source", "timing.json")
+        except Exception:
+            pass
+    return None, None
+
+
 def export_ai_image_pack(proj, style="stickman_3d", aspect="9:16", title="Untitled 3D Story", lines_file="LINES.tsv"):
-    """Export a 3D-style prompt brief & shot list ready for `deepdoc` / `image-story-director`."""
+    """Export a voice-synced 3D-style prompt brief & shot list ready for `deepdoc` / `image-story-director`."""
     canon = s3d.canonical(style)
     st = s3d.get(canon)
     spec = s3d.SPECS[canon]
     pr = st["prompt"]
-    lines = _load_lines(proj, lines_file)
+    measured, tsrc = _load_measured_line_timings(proj)
+    lines = [l.get("text", "") for l in measured] if measured else _load_lines(proj, lines_file)
     os.makedirs(proj, exist_ok=True)
 
     beats = []
+    cur_t = 0.0
     for i, line in enumerate(lines):
         clean_line = re.sub(r"\*", "", line).strip()
+        if measured and i < len(measured):
+            t0 = round(float(measured[i]["start"]), 3)
+            t1 = round(float(measured[i]["end"]), 3)
+            dur_s = round(max(0.35, t1 - t0), 3)
+        else:
+            dur_s = round(max(2.0, min(2.8, len(clean_line.split()) / 2.6)), 2)
+            t0, t1 = round(cur_t, 3), round(cur_t + dur_s, 3)
+            cur_t = t1
         beats.append({
             "beat_id": f"BEAT_{i + 1:03d}",
             "spoken_line": clean_line,
-            "duration_s": round(max(2.0, min(2.8, len(clean_line.split()) / 2.6)), 2),
+            "start_s": t0,
+            "end_s": t1,
+            "duration_s": dur_s,
+            "voice_synced": bool(measured),
             "camera_motion": (spec["MOTION"].get("camera") or ["boom-crane-swoop"])[i % max(1, len(spec["MOTION"].get("camera") or ["boom-crane-swoop"]))],
             "image_prompt_3d": convert_2d_prompt_to_3d(f"Visualizing: {clean_line}", canon, aspect, i),
             "negative_prompt": pr.get("negative", ""),
@@ -163,6 +189,8 @@ def export_ai_image_pack(proj, style="stickman_3d", aspect="9:16", title="Untitl
         "style_3d": canon,
         "style_label": spec["LABEL"],
         "aspect": aspect,
+        "voice_synced": bool(measured),
+        "timing_source": tsrc or "estimated",
         "palette": {k: v["hex"] for k, v in spec["PALETTE"].items() if isinstance(v, dict)},
         "master_style_lock_3d": pr["lock"],
         "beats": beats,
@@ -178,40 +206,57 @@ def export_ai_image_pack(proj, style="stickman_3d", aspect="9:16", title="Untitl
     out_path = os.path.join(proj, "image_story_brief_3d.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(brief, f, indent=2, ensure_ascii=False)
-    print(f"✓ Exported AI Image-Only 3D Brief ({len(beats)} beats, style={canon}) -> {out_path}")
+    print(f"✓ Exported AI Image-Only 3D Brief ({len(beats)} beats, style={canon}, voice_synced={bool(measured)}) -> {out_path}")
     return out_path
 
 
 def export_ai_video_flow_pack(proj, style="stickman_3d", aspect="9:16", title="Untitled 3D Film", lines_file="LINES.tsv"):
-    """Export 4s-6s scene-split Google Flow 3D Video shots + <=24 Agent batch packs."""
+    """Export voice-synced 4s-6s scene-split Google Flow 3D Video shots + <=24 Agent batch packs."""
     canon = s3d.canonical(style)
     st = s3d.get(canon)
     spec = s3d.SPECS[canon]
     pr = st["prompt"]
-    lines = _load_lines(proj, lines_file)
+    measured, tsrc = _load_measured_line_timings(proj)
+    lines = [l.get("text", "") for l in measured] if measured else _load_lines(proj, lines_file)
     os.makedirs(proj, exist_ok=True)
 
-    # Group spoken lines into tight 4s-6s video clips (NEVER 15s monoliths)
+    # Group spoken lines into tight 4s-6s video clips locked to actual measured voice windows (NEVER 15s monoliths)
     scenes = []
-    buf, wc = [], 0
-    for line in lines:
+    buf, wc, s_t0, s_t1 = [], 0, None, None
+    for idx, line in enumerate(lines):
         clean = re.sub(r"\*", "", line).strip()
         w = len(clean.split())
-        if buf and wc + w > 14:
-            scenes.append(" ".join(buf))
-            buf, wc = [clean], w
+        lt0 = float(measured[idx]["start"]) if (measured and idx < len(measured)) else None
+        lt1 = float(measured[idx]["end"]) if (measured and idx < len(measured)) else None
+        span_dur = (lt1 - s_t0) if (s_t0 is not None and lt1 is not None) else 0.0
+        if buf and ((measured and span_dur > 5.8) or (not measured and wc + w > 14)):
+            scenes.append((" ".join(buf), s_t0, s_t1))
+            buf, wc, s_t0, s_t1 = [clean], w, lt0, lt1
         else:
+            if s_t0 is None:
+                s_t0 = lt0
+            s_t1 = lt1
             buf.append(clean)
             wc += w
     if buf:
-        scenes.append(" ".join(buf))
+        scenes.append((" ".join(buf), s_t0, s_t1))
 
     shots = []
-    for i, sc_text in enumerate(scenes):
-        dur = max(4.0, min(6.0, round(len(sc_text.split()) / 2.6, 1)))
+    cur_t = 0.0
+    for i, (sc_text, t0, t1) in enumerate(scenes):
+        if t0 is not None and t1 is not None:
+            dur = round(max(1.0, t1 - t0), 2)
+            st0, st1 = round(t0, 3), round(t1, 3)
+        else:
+            dur = max(4.0, min(6.0, round(len(sc_text.split()) / 2.6, 1)))
+            st0, st1 = round(cur_t, 3), round(cur_t + dur, 3)
+            cur_t = st1
         shots.append({
             "scene_id": f"SC_{i + 1:02d}",
+            "start_s": st0,
+            "end_s": st1,
             "duration_s": dur,
+            "voice_synced": bool(measured),
             "narration": sc_text,
             "video_model": "Omni Flash 1.2 (or Veo 3.1 - Lite)",
             "image_anchor_model": "Nano Banana 3 (fallback: 2.1 -> Pro -> 2 Lite)",
@@ -227,6 +272,8 @@ def export_ai_video_flow_pack(proj, style="stickman_3d", aspect="9:16", title="U
         "style_3d": canon,
         "style_label": spec["LABEL"],
         "aspect": aspect,
+        "voice_synced": bool(measured),
+        "timing_source": tsrc or "estimated",
         "scene_split_law": "Strict 4s-6s clips per generation (<=24 prompts per Flow Agent batch)",
         "style_lock_3d": pr["lock"],
         "shots": shots,

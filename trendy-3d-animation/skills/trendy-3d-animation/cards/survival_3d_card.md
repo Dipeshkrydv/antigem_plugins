@@ -1,7 +1,7 @@
 ---
 name: 3D Tactical & Challenge Shorts
 description: 3D style card for 3D Tactical & Challenge Shorts (survival_3d).
-version: 1.3.0
+version: 1.4.0
 ---
 
 # 3D Tactical & Challenge Shorts (`survival_3d`)

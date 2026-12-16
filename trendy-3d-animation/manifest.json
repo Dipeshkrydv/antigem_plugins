@@ -4,7 +4,7 @@
     "service_worker": "worker.js",
     "type": "module"
   },
-  "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Zero-NumPy Broadcast QC/Sync/Publish Suite & Mobile Eco-Friendly Android + Desktop 2.5D/3D Cinema Studio): Adds Official 17th Style `cutaway_3d` (calm silky one-take 3D cross-section build-up engine with zero-Boolean 2D cutaway carver, 40+ PBR materials, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, 180° motion blur, 3D cream tube outlines & block arrows, Frame-0 seamless loop-back) + Zero-NumPy Broadcast QC (`studio.py qc --fix` 4x3 tile motion/black/Frame-0/hook + 2-pass -14 LUFS), Contact Sheet (`studio.py sheet`), SFX Sync-Check (`studio.py sync-check`), Calm WPM Voice Pace Clamp (`studio.py pace`), Audio-Anchored `cue:` Binding, AI-Slop Copy-Lint (`studio.py copy-lint`), and SRT/VTT + 16:9/1:1 Publish Kit (`studio.py repurpose`). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Packed Worlds, 62 Props, 9 Action FX, depthshot.js, `studio.py watch` & 10-Gate Release Verification.",
+  "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Precision Voice-to-Asset Sync & Zero-NumPy Broadcast QC/Publish Suite for Android + Desktop): Adds Official 17th Style `cutaway_3d` (calm silky one-take 3D cross-section build-up engine, Desktop Blender 4.x + Android Phone Three.js Web3D) + Sample-Locked Per-Shot TTS & Monotonic DP Voice-to-Asset Sync Engine (`studio.py sync --fix --lock-cues` with word-level `cue:`/`highlight` triggers, hyphen/Hindi Devanagari caption lock, stale-timing auto-refresh, 0ms SW==WebGL shot parity & multilingual semantic prop matching) + Zero-NumPy Broadcast QC (`studio.py qc --fix`), Contact Sheet (`studio.py sheet`), SFX Sync-Check (`studio.py sync-check`), Calm WPM Pace Clamp (`studio.py pace`), Copy-Lint (`studio.py copy-lint`) & Multi-Aspect Publish Kit (`studio.py repurpose`). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Packed Worlds, 62 Props, 9 Action FX, 15-Gate Critique QA & 11-Gate Release Verification.",
   "entrypoint": "studio.py",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
@@ -168,7 +168,7 @@
       "name": "trendy3d_validate_story"
     },
     {
-      "description": "Return exact CLI commands to voice/align, check, preview contact sheet, run 13-Gate Critique QA (--fix --strict), mix (-14 LUFS), and render a Trendy 3D Animation MP4 on desktop GPU or Android Termux.",
+      "description": "Return exact CLI commands to sample-lock voice/align, audit/auto-fix voice-to-asset sync (`studio.py sync --fix --lock-cues`), check, preview contact sheet, run 15-Gate Critique QA (--fix --strict), mix (-14 LUFS), and render a Trendy 3D Animation MP4 on desktop GPU or Android Termux.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -244,11 +244,12 @@
       "name": "trendy3d_cutaway_command"
     },
     {
-      "description": "Return exact zero-numpy Broadcast QC, Contact-Sheet Director, SFX-to-Movement sync-check, Calm WPM voice pace clamping, and AI-slop copy-lint commands (`studio.py qc|sheet|sync-check|pace|copy-lint`).",
+      "description": "Return exact zero-numpy Voice-to-Asset Sync (`studio.py sync --fix --lock-cues`), Broadcast QC, Contact-Sheet Director, SFX-to-Movement sync-check, Calm WPM voice pace clamping, and AI-slop copy-lint commands (`studio.py sync|qc|sheet|sync-check|pace|copy-lint`).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "audio_path": { "description": "Optional VO audio file for WPM pace clamping.", "type": "string" },
+          "project_dir": { "description": "Optional project folder containing story.json for `studio.py sync --fix --lock-cues`.", "type": "string" },
           "sfx_at_s": { "description": "Optional SFX placement timestamp in seconds.", "type": "number" },
           "sfx_path": { "description": "Optional SFX WAV/MP3 path for +/-120ms movement sync verification.", "type": "string" },
           "video_path": { "description": "Path to rendered MP4 video.", "type": "string" }

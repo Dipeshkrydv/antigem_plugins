@@ -33,6 +33,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 import styles as s3d
+from core import sync_engine
 
 DYNAMIC_MOVES = {
     "boom-slam-in", "boom-crane-swoop", "boom-orbit-360", "boom-whip-reveal",
@@ -170,6 +171,9 @@ def critique_project(proj, auto_fix=False):
         n = auto_upgrade_boom(proj)
         if n:
             print(f"⚡ Auto-fix upgraded {n} shot(s) with CRAZY BOOM 3D camera recipes")
+        srep_fix = sync_engine.audit_voice_asset_sync(proj, auto_fix=True)
+        for fx in srep_fix.get("fixes_applied", []):
+            print(f"⚡ Auto-sync fix: {fx}")
 
     sp = os.path.join(proj, "story.json")
     if not os.path.exists(sp):
@@ -284,10 +288,25 @@ def critique_project(proj, auto_fix=False):
         add("12_visual_contrast", True, "preview sheet not rendered yet (run studio.py preview)", 4)
         add("13_zero_empty_space", True, "preview sheet not rendered yet (run studio.py preview)", 4)
 
+    # 14 & 15. Voice-to-Asset Precision Timing Sync & Semantic Asset Match Gates
+    srep = sync_engine.audit_voice_asset_sync(proj, auto_fix=False)
+    add(
+        "14_voice_timing_sync",
+        srep["timing_ok"],
+        f"fresh={srep['timing_fresh']} ({srep['timing_source']}), overlaps={srep['backward_overlaps']}, drift={srep['av_drift_ms']}ms",
+        10,
+    )
+    add(
+        "15_voice_asset_match",
+        srep["asset_ok"],
+        f"cues={srep['cues_in_window']}, semantic_match={srep['semantic_match_pct']}%",
+        10,
+    )
+
     tot_w = sum(g["weight"] for g in gates)
     got_w = sum(g["weight"] for g in gates if g["pass"])
     score = round((got_w / max(1, tot_w)) * 100)
-    passed = score >= 82 and all(g["pass"] for g in gates if g["gate"] in ("1_style_spec", "2_shot_count", "8_engine_warnings"))
+    passed = score >= 82 and all(g["pass"] for g in gates if g["gate"] in ("1_style_spec", "2_shot_count", "8_engine_warnings", "14_voice_timing_sync"))
 
     report = {
         "project": proj,

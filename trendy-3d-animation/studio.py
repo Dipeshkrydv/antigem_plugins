@@ -10,6 +10,7 @@ Run from anywhere with `--project <dir>` or directly inside a project folder:
   python3 studio.py lint
   python3 studio.py voice [--provider auto|edge|cartesia] [--lang en] [--voice max]
   python3 studio.py align [--audio audio/vo.mp3] [--srt subs.srt]
+  python3 studio.py sync [--project <dir>] [--fix] [--lock-cues] [--strict]
   python3 studio.py check [--renderer auto|chrome|software]
   python3 studio.py preview [--every 0.6] [--cols 6]
   python3 studio.py mix [--music viral|tech|suspense|documentary|action] [--eco]
@@ -102,6 +103,7 @@ def cmd_doctor():
     print(f"  Voiceover Tiers : {', '.join(tts_tiers)}")
     print(f"  Font            : {mobile_config.resolve_font_path('InterDisplay') or 'built-in default'}")
     print("  Box Style 3D    : REMOVED (17 pure volumetric 3D/2.5D styles active, incl. cutaway_3d)")
+    print("  Voice-Asset Sync: Sample-Locked Per-Shot TTS + Monotonic DP + `cue:` Word Lock + 15-Gate QA")
     print("=" * 74)
 
 
@@ -229,7 +231,7 @@ def _write_styles_doc():
             "---",
             f"name: {spec['LABEL']}",
             f"description: 3D style card for {spec['LABEL']} ({name}).",
-            "version: 1.3.0",
+            "version: 1.4.0",
             "---",
             "",
             f"# {spec['LABEL']} (`{name}`)",
@@ -318,6 +320,13 @@ def main():
         a, rem = ap.parse_known_args(rest)
         proj = resolve_project(a.project or (rem[0] if rem else None))
         align.align_project(proj, audio=a.audio, alignment=a.alignment, srt=a.srt)
+    elif cmd == "sync":
+        ap = argparse.ArgumentParser(add_help=False)
+        ap.add_argument("--project", "-p", default=None)
+        a, rem = ap.parse_known_args(rest)
+        proj = resolve_project(a.project or (rem[0] if rem and not rem[0].startswith("-") else None))
+        rem_flags = [x for x in rem if x != proj]
+        subprocess.run([PY, os.path.join(CORE, "sync_engine.py"), proj, *rem_flags], check=True)
     elif cmd == "mix":
         ap = argparse.ArgumentParser(add_help=False)
         ap.add_argument("--project", "-p", default=None)
@@ -425,14 +434,19 @@ def main():
         if not os.path.exists(os.path.join(proj, "story.json")):
             from core import planner
             planner.plan_from_lines(proj, style=a.style, aspect=a.aspect)
-        print("▶ [2/6] Voiceover & word alignment...")
-        has_vo = os.path.isdir(os.path.join(proj, "audio")) and any(f.lower().startswith("vo") for f in os.listdir(os.path.join(proj, "audio")))
+        print("▶ [2/6] Sample-locked voiceover, freshness check & voice-to-asset cue sync...")
+        from core import align, sync_engine
+        has_vo = bool(align.find_vo_audio(proj))
         if not has_vo:
             from core import voice
             voice.synth_project(proj, provider=a.provider, lang=a.lang, voice=a.voice)
-        elif not os.path.exists(os.path.join(proj, "build", "timing.json")):
-            from core import align
-            align.align_project(proj)
+        else:
+            fresh, why = align.is_timing_fresh(proj)
+            if not fresh:
+                print(f"ℹ Re-aligning voiceover ({why})...")
+                align.align_project(proj)
+        srep = sync_engine.audit_voice_asset_sync(proj, auto_fix=True, lock_cues=True)
+        print(f"  ✓ Voice-to-Asset Sync: {srep['sync_score']}/100 (cues={srep['cues_in_window']}, semantic={srep['semantic_match_pct']}%)")
         print("▶ [3/6] Validating 3D scene & boom sound events...")
         preset = "--1080p" if a.hd1080 else ("--turbo" if a.turbo else ("--draft" if a.draft else ("--eco" if is_eco else "--fast")))
         subprocess.run([PY, __file__, "check", "--project", proj, "--renderer", a.renderer], check=True)
@@ -441,7 +455,7 @@ def main():
         subprocess.run([PY, __file__, "mix", *margs], check=True)
         print("▶ [5/6] Rendering final 3D MP4...")
         subprocess.run([PY, __file__, "render", "--project", proj, "--renderer", a.renderer, "--mode", a.mode, preset], check=True)
-        print("▶ [6/6] Running 13-Gate 3D Critique QA Agent...")
+        print("▶ [6/6] Running 15-Gate 3D Critique & Voice-Asset Sync QA Agent...")
         subprocess.run([PY, os.path.join(CORE, "critique.py"), proj], check=True)
         if a.clean or is_eco:
             cmd_clean(["--project", proj])

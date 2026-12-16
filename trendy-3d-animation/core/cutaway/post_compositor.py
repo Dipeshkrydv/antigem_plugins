@@ -199,41 +199,60 @@ def _process_frame(f: int) -> int:
 def resolve_sfx_path(name_or_path: str) -> Optional[str]:
     if os.path.exists(name_or_path):
         return name_or_path
+    plugin_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
     roots = [
-        "/Users/toshbritech/extensions/2d-video-editing-studio/audio/sfx",
+        os.path.join(plugin_root, "audio", "sfx_blocky"),
+        os.path.join(plugin_root, "audio", "sfx"),
+        os.path.expanduser("~/extensions/2d-video-editing-studio/audio/sfx"),
         os.path.expanduser("~/.gemini/config/skills/2d-video-editing-studio/audio/sfx"),
     ]
     aliases = {
-        "thud": "pop/mixkit_hard_pop_click_2364.wav",
-        "pop1": "pop/pop_up.wav",
-        "pop2": "pop/pop_up_2.wav",
-        "pop3": "pop/pop_up_3.wav",
-        "pop4": "pop/pop_up_4.wav",
-        "pop5": "pop/pop_up_5.wav",
-        "pop6": "pop/pop_up_6.wav",
-        "bubble": "pop/pop_bubble.mp3",
-        "whoosh_soft": "whoosh/01_simple_whoosh_a.wav",
-        "whoosh_cinematic": "whoosh/cinematic_whoosh.wav",
-        "whoosh_deep": "whoosh/deep_mini_whoosh_15.wav",
-        "whoosh_big": "whoosh/whoosh_big_04.wav",
-        "click": "click/click.wav",
-        "slide": "ui/slide_in_ui_sfx_02.mp3",
-        "reveal": "ui/many_icon_reveal_ui_sfx_07.mp3",
-        "win": "ui/quick_win.mp3",
-        "thunder": "riser/bass_riser.wav",
+        "thud": ["thud.wav", "impact.wav", "pop/mixkit_hard_pop_click_2364.wav"],
+        "pop1": ["pop.wav", "icon_pop.mp3", "pop/pop_up.wav"],
+        "pop2": ["pop_small.wav", "pop_bubble.mp3", "pop/pop_up_2.wav"],
+        "pop3": ["pop.wav", "icon_pop.mp3", "pop/pop_up_3.wav"],
+        "pop4": ["pop_small.wav", "pop_bubble.mp3", "pop/pop_up_4.wav"],
+        "pop5": ["pop.wav", "icon_pop.mp3", "pop/pop_up_5.wav"],
+        "pop6": ["pop_small.wav", "pop_bubble.mp3", "pop/pop_up_6.wav"],
+        "bubble": ["pop_bubble.mp3", "pop_small.wav", "pop/pop_bubble.mp3"],
+        "whoosh_soft": ["short_whoosh.mp3", "whoosh.wav", "whoosh/01_simple_whoosh_a.wav"],
+        "whoosh_cinematic": ["whoosh_long.wav", "fast_whoosh.mp3", "whoosh/cinematic_whoosh.wav"],
+        "whoosh_deep": ["whoosh_long.wav", "whip_whoosh.mp3", "whoosh/deep_mini_whoosh_15.wav"],
+        "whoosh_big": ["whoosh_long.wav", "fast_whoosh.mp3", "whoosh/whoosh_big_04.wav"],
+        "click": ["mac_click.mp3", "tick.wav", "click/click.wav"],
+        "slide": ["slide_in.mp3", "swish.wav", "ui/slide_in_ui_sfx_02.mp3"],
+        "reveal": ["icon_reveal.mp3", "sparkle.wav", "ui/many_icon_reveal_ui_sfx_07.mp3"],
+        "win": ["day_chime.wav", "ding.wav", "ui/quick_win.mp3"],
+        "thunder": ["cinematic_riser.mp3", "riser.wav", "riser/bass_riser.wav"],
     }
-    rel = aliases.get(name_or_path, name_or_path)
-    for r in roots:
-        p = os.path.join(r, rel)
-        if os.path.exists(p):
-            return p
+    rels = aliases.get(name_or_path, [name_or_path])
+    for rel in rels:
+        for r in roots:
+            p = os.path.join(r, rel)
+            if os.path.exists(p):
+                return p
     return None
 
 
-def mix_audio(bp: Dict[str, Any], out_wav: str, vo_path: Optional[str] = None):
+def _probe_audio_dur(path: Optional[str]) -> float:
+    if not path or not os.path.exists(path):
+        return 0.0
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            capture_output=True, text=True, timeout=20, check=True,
+        ).stdout.strip()
+        return float(out)
+    except Exception:
+        return 0.0
+
+
+def mix_audio(bp: Dict[str, Any], out_wav: str, vo_path: Optional[str] = None) -> float:
     total_frames = int(bp["meta"]["total_frames"])
     fps = int(bp["meta"].get("fps", 30))
-    dur = total_frames / fps
+    video_dur = total_frames / fps
+    vo_dur = _probe_audio_dur(vo_path) if vo_path else 0.0
+    dur = max(video_dur, vo_dur + 0.12 if vo_dur > video_dur else video_dur)
 
     events = []
     for s in bp.get("sfx", []):
@@ -275,6 +294,7 @@ def mix_audio(bp: Dict[str, Any], out_wav: str, vo_path: Optional[str] = None):
     )
     cmd += ["-filter_complex", ";".join(filters), "-map", "[aout]", "-ar", "48000", "-ac", "2", out_wav]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return dur
 
 
 def composite_and_encode(bp_path: str, raw_dir: str, out_mp4: str, vo_path: Optional[str] = None, mobile: bool = False):
@@ -283,6 +303,7 @@ def composite_and_encode(bp_path: str, raw_dir: str, out_mp4: str, vo_path: Opti
 
     total_frames = int(bp["meta"]["total_frames"])
     fps = int(bp["meta"].get("fps", 30))
+    video_dur = total_frames / fps
     work_dir = os.path.dirname(os.path.abspath(raw_dir))
     comp_dir = os.path.join(work_dir, "frames_comp")
     os.makedirs(comp_dir, exist_ok=True)
@@ -306,7 +327,8 @@ def composite_and_encode(bp_path: str, raw_dir: str, out_mp4: str, vo_path: Opti
 
     wav_path = os.path.join(work_dir, "audio_mix.wav")
     print("[post_compositor] Mixing frame-synced studio SFX (-14 LUFS)...")
-    mix_audio(bp, wav_path, vo_path=vo_path)
+    target_dur = mix_audio(bp, wav_path, vo_path=vo_path)
+    extra_pad = max(0.0, target_dur - video_dur)
 
     os.makedirs(os.path.dirname(os.path.abspath(out_mp4)), exist_ok=True)
     enc_cmd = [
@@ -314,6 +336,11 @@ def composite_and_encode(bp_path: str, raw_dir: str, out_mp4: str, vo_path: Opti
         "-framerate", str(fps),
         "-i", os.path.join(comp_dir, "frame_%04d.png"),
         "-i", wav_path,
+    ]
+    if extra_pad > 0.04:
+        print(f"[post_compositor] Holding final frame +{extra_pad:.2f}s so voiceover is never cut off")
+        enc_cmd += ["-vf", f"tpad=stop_mode=clone:stop_duration={extra_pad:.3f}"]
+    enc_cmd += [
         "-c:v", "libx264",
         "-preset", "veryfast" if mobile else "slow",
         "-crf", "20" if mobile else "17",

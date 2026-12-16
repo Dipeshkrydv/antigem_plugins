@@ -1,7 +1,7 @@
 ---
 name: 3D Hand-Drawn Sketchbook & Crayon
 description: 3D style card for 3D Hand-Drawn Sketchbook & Crayon (doodle_3d).
-version: 1.3.0
+version: 1.4.0
 ---
 
 # 3D Hand-Drawn Sketchbook & Crayon (`doodle_3d`)

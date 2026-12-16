@@ -29,6 +29,7 @@ const timingFile = await getJSON(PROJECT + 'build/timing.json', true);
 const STUDIO_PRESETS = {
   // v4.0 Cinema Director Hand-Inked 2D-in-3D Animated Short (claude-animated-shorts + shot-director engine!)
   toon_short_3d:    { rig: 'toon2d', ink: true, saturate: 1.14, contrast: 1.07, brightness: 1.02, vignette: 0.16, letterbox: 0.00, cameraSpeed: 0.85, caption: { color: '#FFFFFF', highlight: '#FFE01B' } },
+  cutaway_3d:       { rig: 'sculpted', saturate: 1.08, contrast: 1.06, brightness: 1.03, vignette: 0.14, letterbox: 0.00, cameraSpeed: 0.65, caption: { color: '#FFFFFF', highlight: '#FFD031' } },
   // v3.0 Universal Competitor-Grade 3D Styles (Smooth Sculpted / X-Ray / Fern Clay / Cinema / Anime / Mythology — ZERO Roblox bias!)
   anatomy_3d:       { rig: 'sculpted', saturate: 1.14, contrast: 1.08, brightness: 1.02, vignette: 0.22, letterbox: 0.00, cameraSpeed: 0.82, caption: { color: '#FFFFFF', highlight: '#FF4D6D' } },
   psychology_3d:    { rig: 'sculpted', saturate: 1.16, contrast: 1.10, brightness: 1.02, vignette: 0.26, letterbox: 0.00, cameraSpeed: 0.80, caption: { color: '#FFFFFF', highlight: '#38BDF8' } },
@@ -63,7 +64,7 @@ const POST_REQ = Q.get('post') !== '0', BLUR_REQ = Q.get('blur') !== '0', GRADE 
 const FMT = Q.get('fmt') === 'png' ? 'image/png' : 'image/jpeg';
 
 // ============================================================== timeline (lines + shots)
-const normalize = s => String(s).toLowerCase().replace(/\*/g, '').replace(/[^a-z0-9À-￿]+/g, ' ').trim();
+const normalize = s => String(s).toLowerCase().replace(/\*/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const LINES = []; // {text, shot, i, start, end}
 story.shots.forEach((sh, si) => { (sh.lines || []).forEach(l => { const o = typeof l === 'string' ? { text: l } : { ...l }; o.shot = si; o.i = LINES.length; LINES.push(o); }); });
 export function estimateLine(text, speed = 1) {
@@ -74,7 +75,7 @@ export function estimateLine(text, speed = 1) {
 }
 {
   const tl = timingFile && Array.isArray(timingFile.lines) && timingFile.lines.length === LINES.length ? timingFile.lines : null;
-  if (timingFile && !tl) warn(`build/timing.json has ${timingFile.lines?.length} lines but story has ${LINES.length}; using estimated timing. Re-run timing.py.`);
+  if (timingFile && !tl) warn(`build/timing.json has ${timingFile.lines?.length} lines but story has ${LINES.length}; using estimated timing. Re-run studio.py align.`);
   let t = story.lead || 0;
   story.shots.forEach((sh, si) => {
     const ls = LINES.filter(l => l.shot === si);
@@ -84,13 +85,21 @@ export function estimateLine(text, speed = 1) {
 }
 const SHOTS = story.shots.map((sh, si) => ({ ...sh, si }));
 SHOTS.forEach((s, si) => { s.lines_ = LINES.filter(l => l.shot === si); });
+const _explicitShots = timingFile && Array.isArray(timingFile.shots) && timingFile.shots.length === SHOTS.length ? timingFile.shots : null;
 SHOTS.forEach((s, si) => {
+  if (_explicitShots) {
+    s.start = Number(_explicitShots[si].start);
+    s.end = Math.max(s.start + .1, Number(_explicitShots[si].end));
+    return;
+  }
   s.start = si ? SHOTS[si - 1].end : 0;
   const nxt = SHOTS[si + 1], L = s.lines_;
   if (L.length) {
     if (!nxt) s.end = L[L.length - 1].end + (story.tail ?? .6);
-    else if (nxt.lines_.length) s.end = nxt.lines_[0].start;
-    else s.end = L[L.length - 1].end + (s.hold || 0);
+    else if (nxt.lines_.length) {
+      const gapStart = L[L.length - 1].end, nxtStart = nxt.lines_[0].start;
+      s.end = nxtStart >= gapStart ? Math.max(gapStart, nxtStart - Math.min(.03, (nxtStart - gapStart) * .25)) : Math.max(s.start + .1, (gapStart + nxtStart) * .5);
+    } else s.end = L[L.length - 1].end + (s.hold || 0);
   } else {
     const later = SHOTS.slice(si + 1).find(x => x.lines_.length);
     s.end = s.start + (s.dur || 1);
@@ -104,32 +113,77 @@ const DURATION = SHOTS[SHOTS.length - 1].end;
 const FRAMES = Math.round(DURATION * FPS);
 // caption windows: from line start (or shot start for a shot's first line) to the next line / shot end
 SHOTS.forEach(s => s.lines_.forEach((l, k) => { l.capStart = k === 0 ? s.start : l.start; l.capEnd = k < s.lines_.length - 1 ? s.lines_[k + 1].start : s.end; }));
-// ---- one-word captions (default, like the reference): each word appears when it is spoken and clears right after.
-// style.caption.mode: "word" (default) | "line" (old: the whole phrase). style.caption.hold = seconds a word lingers (default .08).
+// ---- one-word captions: Unicode/Devanagari + hyphen-safe exact word timestamps!
 const CAP_MODE = (style.caption || {}).mode || 'word';
 const CAPWORDS = (() => {
   const out = []; const tw = timingFile && Array.isArray(timingFile.words) ? timingFile.words : null; const hold = (style.caption || {}).hold ?? .08;
+  const cleanWord = raw => {
+    const w = String(raw || '').replace(/\*/g, '').replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, '');
+    if (!w) return '';
+    return (style.caption || {}).lowercase === false || /^I('|$)/.test(w) || /[\u0900-\u097F]/.test(w) ? w : w.toLowerCase();
+  };
   LINES.forEach((l, li) => {
-    if (!l.text || l.nocap) return; let hl = false; const toks = [];
-    for (const raw of l.text.split(/\s+/).filter(Boolean)) { const open = raw.startsWith('*'), close = raw.replace(/[^*\w']+$/, '').endsWith('*') || /\*[^\w]*$/.test(raw); if (open) hl = true; const word = raw.replace(/\*/g, '').replace(/^[^\w']+|[^\w']+$/g, ''); if (word) toks.push({ word: (style.caption || {}).lowercase === false || /^I('|$)/.test(word) ? word : word.toLowerCase(), hl }); if (close) hl = false; }
+    if (!l.text || l.nocap) return;
+    let hl = false; const toks = [];
+    for (const raw of l.text.split(/\s+/).filter(Boolean)) {
+      const open = raw.startsWith('*'), close = /\*[^\p{L}\p{N}]*$/u.test(raw);
+      if (open) hl = true;
+      const curHl = hl || raw.includes('*');
+      for (const piece of raw.replace(/\*/g, '').split(/[—–-]+/).filter(Boolean)) {
+        const word = cleanWord(piece);
+        if (word) toks.push({ word, hl: curHl });
+      }
+      if (close) hl = false;
+    }
     const tws = tw ? tw.filter(w => w.line === li) : [];
-    toks.forEach((tk, k) => { let a, b; if (tws.length === toks.length) { a = tws[k].start; b = tws[k].end; } else { const d = (l.end - l.start) / toks.length; a = l.start + k * d; b = a + d; } out.push({ ...tk, start: a, end: b }); });
+    if (tws.length) {
+      tws.forEach((w, k) => {
+        const word = cleanWord(w.w);
+        if (!word) return;
+        const isHl = typeof w.hl === 'boolean' ? w.hl : Boolean(toks[Math.min(k, toks.length - 1)]?.hl);
+        out.push({ word, hl: isHl, start: Number(w.start), end: Number(w.end), line: li, shot: l.shot });
+      });
+    } else if (toks.length) {
+      const d = (l.end - l.start) / toks.length;
+      toks.forEach((tk, k) => { const a = l.start + k * d; out.push({ ...tk, start: a, end: a + d, line: li, shot: l.shot }); });
+    }
   });
   out.forEach((w, k) => { const next = out[k + 1]; w.show = Math.max(w.end + hold, w.start + .12); if (next) w.show = Math.min(w.show, next.start); });
   return out;
 })();
 
-// time reference resolver (relative to a shot)
+// time reference resolver (relative to a shot; supports `cue:<phrase>`, `word:<w>`, `highlight`, `#1`, `#last`, `mid`, `end-0.2`)
 function T(ref, shot, def) {
   if (ref == null) return def ?? shot.start;
   if (typeof ref === 'number') return shot.start + ref;
   if (typeof ref === 'object' && ref.line != null) { const l = shot.lines_[ref.line] || LINES[ref.line]; return l ? l.start : shot.start; }
-  const m = String(ref).match(/^(.*?)\s*([+-]\s*\d*\.?\d+)?$/); const key = m[1].trim(); const off = m[2] ? parseFloat(m[2].replace(/\s/g, '')) : 0;
-  if (key === 'start' || key === '') return shot.start + off;
-  if (key === 'end') return shot.end + off;
-  if (key === 'mid') return (shot.start + shot.end) / 2 + off;
-  if (/^#\d+$/.test(key)) { const l = shot.lines_[+key.slice(1)]; if (l) return l.start + off; }
-  if (/^\d*\.?\d+$/.test(key)) return shot.start + parseFloat(key) + off;
+  const m = String(ref).trim().match(/^(.*?)\s*([+-]\s*\d*\.?\d+)?$/); const key = (m?.[1] || '').trim(); const off = m?.[2] ? parseFloat(m[2].replace(/\s/g, '')) : 0;
+  const low = key.toLowerCase();
+  if (low === 'start' || low === '') return shot.start + off;
+  if (low === 'end') return shot.end + off;
+  if (low === 'mid') return (shot.start + shot.end) / 2 + off;
+  if (low === '#last') { const l = shot.lines_[shot.lines_.length - 1]; return (l ? l.start : shot.start) + off; }
+  if (/^#\d+$/.test(low)) { const l = shot.lines_[+low.slice(1)]; if (l) return l.start + off; }
+  if (/^\d*\.?\d+$/.test(low)) return shot.start + parseFloat(low) + off;
+  const shotWords = CAPWORDS.filter(w => w.shot === shot.si || (w.start >= shot.start - .06 && w.start <= shot.end + .06));
+  if (low === 'highlight' || low === 'hl' || low === '*hl*') {
+    const hw = shotWords.find(w => w.hl);
+    if (hw) return clamp(hw.start + off, shot.start, shot.end - .05);
+    return shot.start + Math.min(.25, (shot.end - shot.start) * .25) + off;
+  }
+  if (low.startsWith('cue:') || low.startsWith('word:') || low.startsWith('@')) {
+    const phrase = key.includes(':') ? key.slice(key.indexOf(':') + 1).trim() : key.slice(1).trim();
+    const needle = normalize(phrase).split(/\s+/).filter(Boolean);
+    if (needle.length) {
+      const wn = shotWords.map(w => normalize(w.word));
+      for (let i = 0; i <= wn.length - needle.length; i++) {
+        if (needle.every((t, k) => wn[i + k] === t)) return clamp(shotWords[i].start + off, shot.start, shot.end - .05);
+      }
+      const fuzzy = shotWords.find((w, i) => wn[i] === needle[0] || (needle[0].length >= 3 && (wn[i].startsWith(needle[0].slice(0, 4)) || needle[0].startsWith(wn[i].slice(0, 4)))));
+      if (fuzzy) return clamp(fuzzy.start + off, shot.start, shot.end - .05);
+    }
+    return shot.start + off;
+  }
   const n = normalize(key);
   let l = shot.lines_.find(x => normalize(x.text || '') === n) || shot.lines_.find(x => normalize(x.text || '').includes(n));
   if (!l) { l = LINES.find(x => normalize(x.text || '') === n); if (l) warn(`time ref "${key}" used in shot ${shot.si + 1} belongs to shot ${l.shot + 1}`); }
@@ -288,7 +342,12 @@ function resolvePos(spec, set, fallback) {
 }
 function makePlans() {
   for (const sh of SHOTS) {
-    sh.set = getSet(sh.set || 'studio', sh.setOpts || {});
+    const rawOpts = { ...(sh.setOpts || {}) };
+    if (rawOpts.collapseAt != null && typeof rawOpts.collapseAt !== 'number') {
+      rawOpts.collapseAt = +(Math.max(0, T(rawOpts.collapseAt, sh) - sh.start)).toFixed(3);
+    }
+    sh.setOptsResolved = rawOpts;
+    sh.set = getSet(sh.set || 'studio', rawOpts);
     sh.actors = {};
     const castEntries = Object.entries(sh.cast || {});
     // pass 1: positions
@@ -339,7 +398,19 @@ function makePlans() {
     if (ex.walkers) sh.walkers = ex.walkers;
     if (ex.crowd) sh.crowd = planCrowd(ex.crowd, sh);
     // props (collect async ready promises for .glb assets)
-    sh.props = (sh.props || []).map(p => { const pr = makeProp(p.type, p); if (!pr) { warn(`unknown prop "${p.type}"`); return null; } if (pr.ready) PENDING_ASSETS.push(pr.ready); pr.obj.visible = false; scene.add(pr.obj); const pos = resolvePos(p.at ?? p.spot, sh.set, V(0, 0, 4)); const yaw = p.yaw != null ? p.yaw : (p.rotY != null ? p.rotY * 180 / Math.PI : 0); return { pr, spec: p, pos, yaw, mv: p.move ? { to: resolveTarget(p.move.to, sh, pos), t0: T(p.move.at ?? 0, sh), dur: p.move.dur ?? 1 } : null }; }).filter(Boolean);
+    sh.props = (sh.props || []).map(p0 => {
+      const p = { ...p0 };
+      if (p.fireAt != null && typeof p.fireAt !== 'number') {
+        p.fireAt = +(Math.max(0, T(p.fireAt, sh) - sh.start)).toFixed(3);
+      }
+      const pr = makeProp(p.type, p);
+      if (!pr) { warn(`unknown prop "${p.type}"`); return null; }
+      if (pr.ready) PENDING_ASSETS.push(pr.ready);
+      pr.obj.visible = false; scene.add(pr.obj);
+      const pos = resolvePos(p.at ?? p.spot, sh.set, V(0, 0, 4));
+      const yaw = p.yaw != null ? p.yaw : (p.rotY != null ? p.rotY * 180 / Math.PI : 0);
+      return { pr, spec: p, pos, yaw, mv: p.move ? { to: resolveTarget(p.move.to, sh, pos), t0: T(p.move.at ?? 0, sh), dur: p.move.dur ?? 1 } : null };
+    }).filter(Boolean);
     const extraWfx = (sh.worldFx || []).map(w => ({ worldFx: w.type || w.worldFx, pos: w.pos || w.at, at: w.start ?? w.atTime ?? 0, dur: w.dur, scale: w.scale, loop: w.loop, color: w.color, on: w.on, y: w.y }));
     sh.fx = [...(sh.fx || []), ...extraWfx].map(f => ({ ...f, _t: T(f.at, sh) }));
     sh.cam = beatCamera(sh, SHOTS[sh.si - 1]);

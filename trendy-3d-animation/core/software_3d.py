@@ -31,7 +31,7 @@ ROOT = os.path.dirname(CORE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from core import align
+from core import align, sync_engine
 from core.mobile_config import apply_eco_nice, get_video_encoder_args, is_mobile, resolve_font_path
 
 INK = (26, 18, 34)
@@ -52,6 +52,7 @@ MOOD_BG = {
 
 STYLE_THEMES = {
     "toon_short_3d":    {"rig": "toon2d",   "hl": (244, 188, 66),  "cap": (255, 255, 255), "letterbox": 0.0,   "bg_override": None},
+    "cutaway_3d":       {"rig": "sculpted", "hl": (255, 208, 49),  "cap": (255, 255, 255), "letterbox": 0.0,   "bg_override": ((119, 171, 210), (195, 224, 245), (131, 68, 43))},
     "anatomy_3d":       {"rig": "sculpted", "hl": (255, 77, 109),  "cap": (255, 255, 255), "letterbox": 0.0,   "bg_override": ((96, 14, 36), (148, 24, 54), (78, 10, 28))},
     "psychology_3d":    {"rig": "sculpted", "hl": (56, 189, 248),  "cap": (255, 255, 255), "letterbox": 0.0,   "bg_override": ((16, 24, 48), (34, 30, 82), (44, 42, 118))},
     "documentary_3d":   {"rig": "sculpted", "hl": (250, 204, 21),  "cap": (255, 255, 255), "letterbox": 0.025, "bg_override": ((86, 158, 206), (198, 228, 252), (34, 82, 114))},
@@ -163,6 +164,15 @@ def _smoothstep5(x):
     return c * c * c * (c * (6.0 * c - 15.0) + 10.0)
 
 
+def _resolve_local_t(ref, sh, all_lines, all_words, default=0.0):
+    if ref is None:
+        return float(default)
+    if isinstance(ref, (int, float)):
+        return float(ref)
+    abs_t = sync_engine.resolve_time_ref(ref, sh, all_lines=all_lines, all_words=all_words, default=sh["start"] + float(default))
+    return max(0.0, abs_t - sh["start"])
+
+
 def compute_timeline(proj, story):
     bdir = os.path.join(proj, "build")
     tpath = os.path.join(bdir, "timing.json")
@@ -191,62 +201,69 @@ def compute_timeline(proj, story):
                 t += d + float(l.get("pause", 0.0))
             t += float(sh.get("hold", 0.0) if ls else sh.get("dur", 1.2))
 
+    # Canonical shot boundaries (100% identical to align.py and engine.js — 0ms drift!)
+    explicit_shots = tfile.get("shots") if tfile and isinstance(tfile.get("shots"), list) and len(tfile.get("shots")) == len(story.get("shots", [])) else None
+    shot_bounds = align.compute_shot_bounds(
+        story,
+        out_lines,
+        total=(tfile.get("total") if tfile else None),
+        explicit_shots=explicit_shots,
+    )
     shots = []
-    tail = float(story.get("tail", 0.6))
-    for si, sh in enumerate(story.get("shots", [])):
+    for si, (sh, sb) in enumerate(zip(story.get("shots", []), shot_bounds)):
         ls = [l for l in out_lines if l["shot"] == si]
-        st = 0.0 if si == 0 else shots[-1]["end"]
-        if ls:
-            en = ls[-1]["end"] + float(sh.get("hold", 0.0))
-        else:
-            en = st + float(sh.get("dur", 1.2))
         s = dict(sh)
         s["si"] = si
-        s["start"] = st
-        s["end"] = en
+        s["start"] = float(sb["start"])
+        s["end"] = float(sb["end"])
         s["lines_"] = ls
         shots.append(s)
 
-    if shots:
-        if tfile and tfile.get("total"):
-            shots[-1]["end"] = max(shots[-1]["end"], float(tfile["total"]) + tail)
-        else:
-            shots[-1]["end"] += tail
     dur = shots[-1]["end"] if shots else 1.0
 
-    # Word caption windows
+    # Word caption windows (preserves *highlight* markup & Unicode/Hindi cleanly!)
     cap_words = []
     twords = tfile.get("words") if tfile else None
     if twords:
+        # Build fallback highlight lookup per line in case timing.json came from an older run without `hl`
+        line_hl_map = {li: [tk["hl"] for tk in align.word_tokens_with_hl(l.get("text", ""))] for li, l in enumerate(out_lines)}
+        per_line_idx = {}
         for i, w in enumerate(twords):
-            nxt = twords[i + 1]["start"] if i + 1 < len(twords) else w["end"] + 0.3
+            nxt = twords[i + 1]["start"] if i + 1 < len(twords) else float(w["end"]) + 0.3
             raw = str(w.get("w", ""))
             clean = raw.replace("*", "")
+            li = int(w.get("line", 0))
+            k_in_line = per_line_idx.get(li, 0)
+            per_line_idx[li] = k_in_line + 1
+            hl_list = line_hl_map.get(li) or []
+            is_hl = bool(w["hl"]) if "hl" in w else (("*" in raw) or (k_in_line < len(hl_list) and hl_list[k_in_line]))
             if clean:
                 cap_words.append({
                     "w": clean,
-                    "hl": "*" in raw,
+                    "hl": is_hl,
+                    "line": li,
                     "start": float(w["start"]),
                     "end": float(w["end"]),
                     "show": max(float(w["end"]), min(float(nxt), float(w["end"]) + 0.32)),
                 })
     else:
-        for l in out_lines:
-            toks = re.findall(r"\*?[\w'’\u0900-\u097F]+[.,!?…]*\*?", l.get("text", ""))
+        for li, l in enumerate(out_lines):
+            toks = align.word_tokens_with_hl(l.get("text", ""))
             if not toks:
                 continue
             dt = max(0.05, (l["end"] - l["start"]) / len(toks))
-            for k, tok in enumerate(toks):
+            for k, tk in enumerate(toks):
                 s0 = l["start"] + k * dt
                 cap_words.append({
-                    "w": tok.replace("*", ""),
-                    "hl": "*" in tok,
+                    "w": tk["w"],
+                    "hl": tk["hl"],
+                    "line": li,
                     "start": s0,
                     "end": s0 + dt,
                     "show": s0 + dt,
                 })
 
-    # Extract SFX events for mix.py
+    # Extract SFX events for mix.py using voice-anchored cue resolution!
     events = []
     for sh in shots:
         if sh["si"] > 0:
@@ -256,8 +273,7 @@ def compute_timeline(proj, story):
         for f in sh.get("fx", []):
             if not isinstance(f, dict):
                 continue
-            at = f.get("at", 0)
-            ft = sh["start"] + (float(at) if isinstance(at, (int, float)) else 0.15)
+            ft = sh["start"] + _resolve_local_t(f.get("at", 0), sh, out_lines, cap_words, default=0.15)
             if f.get("sfx"):
                 events.append({"t": round(ft, 3), "sfx": f["sfx"], "gain": float(f.get("gain", 1.0))})
             elif f.get("kick") is not None:
@@ -272,7 +288,7 @@ def compute_timeline(proj, story):
                 events.append({"t": round(ft, 3), "sfx": "flash", "gain": 0.7})
         for w in sh.get("worldFx", []) or []:
             if isinstance(w, dict):
-                wt = sh["start"] + float(w.get("start", 0))
+                wt = sh["start"] + _resolve_local_t(w.get("start", 0), sh, out_lines, cap_words, default=0.0)
                 k = w.get("type", "")
                 if k in ("explosion", "burst"):
                     events.append({"t": round(wt, 3), "sfx": "impact", "gain": 0.95})
@@ -377,10 +393,12 @@ def _make_grad_bg(W, H, c_top, c_hor, c_gnd):
     return im
 
 
-def _eval_camera(sh, t, u, fps):
-    """Supports both film-director `camera.keys` + `boom-*` moves + 7-frame alternating impact `kick`."""
+def _eval_camera(sh, t, u, fps, tl=None):
+    """Supports film-director `camera.keys` (incl. `cue:` refs) + `boom-*` moves + 7-frame impact `kick`."""
     cam_spec = sh.get("camera") or {}
     lt = max(0.0, t - sh["start"])
+    all_lines = (tl or {}).get("lines")
+    all_words = (tl or {}).get("cap_words")
     roll = 0.0
     if isinstance(cam_spec.get("keys"), list) and cam_spec["keys"]:
         keys = cam_spec["keys"]
@@ -388,7 +406,7 @@ def _eval_camera(sh, t, u, fps):
         px, py, pz = map(float, k0.get("pos", [0, 3.2, 11]))
         roll = float(k0.get("roll", 0))
         for k in keys[1:]:
-            kt = float(k.get("at", 0))
+            kt = _resolve_local_t(k.get("at", 0), sh, all_lines, all_words, default=0.0)
             if lt < kt:
                 break
             nx, ny, nz = map(float, k.get("pos", [px, py, pz]))
@@ -418,7 +436,7 @@ def _eval_camera(sh, t, u, fps):
     # 7-frame alternating impact flip-kick
     for f in sh.get("fx", []) or []:
         if isinstance(f, dict) and f.get("kick") is not None:
-            ft = float(f.get("at", 0))
+            ft = _resolve_local_t(f.get("at", 0), sh, all_lines, all_words, default=0.0)
             df = int(round((lt - ft) * fps))
             if 0 <= df < 7:
                 amp = (0.38 if f["kick"] is True else float(f["kick"])) * ((1.0 - df / 7.0) ** 1.4)
@@ -430,7 +448,7 @@ def _eval_camera(sh, t, u, fps):
     return (cam_x, cam_y, cam_z), math.radians(roll)
 
 
-def _draw_world_backdrop(draw, set_name, sh, t, lt, mood, cam, W, H, f, f_sign):
+def _draw_world_backdrop(draw, set_name, sh, t, lt, mood, cam, W, H, f, f_sign, tl=None):
     """Draws rich 360° style-authentic cinema worlds — ZERO empty/blank space on Android phones!"""
     hy = int(H * 0.55)
     opts = sh.get("setOpts") or {}
@@ -491,12 +509,13 @@ def _draw_world_backdrop(draw, set_name, sh, t, lt, mood, cam, W, H, f, f_sign):
         for k in range(12):
             wx = ((k * 82 + t * 32) % (W + 80)) - 40
             draw.line([(wx, hy + 28 + (k % 4) * 32), (wx + 38, hy + 28 + (k % 4) * 32)], fill=(182, 232, 255), width=3)
-        # Twin stone suspension bridge towers + live bouncing / collapsing deck!
-        collapse_at = opts.get("collapseAt")
+        # Twin stone suspension bridge towers + live bouncing / collapsing deck (voice-cue aware!)
+        collapse_raw = opts.get("collapseAt")
+        collapse_at = _resolve_local_t(collapse_raw, sh, (tl or {}).get("lines"), (tl or {}).get("cap_words"), default=0.72) if collapse_raw is not None else None
         bounce = float(opts.get("bounce", 0.35))
         drop = 0.0
-        if collapse_at is not None and lt >= float(collapse_at):
-            d = min(1.0, (lt - float(collapse_at)) * 1.9)
+        if collapse_at is not None and lt >= collapse_at:
+            d = min(1.0, (lt - collapse_at) * 1.9)
             drop = -d * d * 3.8
         else:
             drop = math.sin(t * 6.28) * bounce * 0.5
@@ -607,7 +626,7 @@ def _draw_world_backdrop(draw, set_name, sh, t, lt, mood, cam, W, H, f, f_sign):
         draw.line([(p1[0], p1[1]), (p2[0], p2[1])], fill=(255, 255, 255, 64), width=1)
 
 
-def _draw_prop(draw, pr, t, lt, cam, W, H, f, f_sign):
+def _draw_prop(draw, pr, t, lt, cam, W, H, f, f_sign, sh=None, tl=None):
     pt = pr.get("type", "box")
     at = pr.get("at") or [1.6, 0.0, 1.2]
     px, py, pz = float(at[0]), float(at[1]), float(at[2])
@@ -622,7 +641,7 @@ def _draw_prop(draw, pr, t, lt, cam, W, H, f, f_sign):
         ptxt = _proj_pt(px, py + 1.85 * sc, pz + 0.95 * sc, *cam, W, H, f)
         draw.text((ptxt[0], ptxt[1]), "HOT SHOT", font=f_sign, fill=(255, 240, 180), anchor="mm")
     elif pt == "cannon_3d":
-        fire_at = float(pr.get("fireAt", 0.9))
+        fire_at = _resolve_local_t(pr.get("fireAt", 0.9), sh, (tl or {}).get("lines"), (tl or {}).get("cap_words"), default=0.9) if sh else float(pr.get("fireAt", 0.9))
         dt = lt - fire_at
         recoil = -0.5 * math.exp(-dt * 8.0) * math.sin(min(dt * 16.0, math.pi)) if dt >= 0 else 0.0
         _draw_prism(draw, px + recoil, py, pz, 1.2 * sc, 0.65 * sc, 1.6 * sc, (158, 98, 52), cam, W, H, f)
@@ -645,7 +664,7 @@ def _draw_prop(draw, pr, t, lt, cam, W, H, f, f_sign):
         bob = int(math.sin(t * 2.5) * 10)
         draw.pieslice([wp[0] - rad, wp[1] - rad * 0.7 + bob, wp[0] + rad, wp[1] + rad * 0.9 + bob], 180, 360, fill=(28, 114, 198), outline=INK, width=4)
         draw.arc([wp[0] - rad, wp[1] - rad * 0.7 + bob, wp[0] + rad, wp[1] + rad * 0.9 + bob], 195, 345, fill=(232, 248, 255), width=10)
-    elif pt == "heart_3d":
+    elif pt in ("heart_3d", "voxel_heart"):
         ph = (t * 1.2) % 1.0
         beat = 1.0 + 0.16 * math.exp(-((ph - 0.15) / 0.06) ** 2)
         hp = _proj_pt(px, py + 1.4, pz, *cam, W, H, f)
@@ -653,11 +672,127 @@ def _draw_prop(draw, pr, t, lt, cam, W, H, f, f_sign):
         draw.ellipse([hp[0] - r, hp[1] - r, hp[0] + r * 0.15, hp[1] + r * 0.25], fill=(225, 29, 72), outline=(255, 165, 185), width=3)
         draw.ellipse([hp[0] - r * 0.15, hp[1] - r, hp[0] + r, hp[1] + r * 0.25], fill=(225, 29, 72), outline=(255, 165, 185), width=3)
         draw.polygon([(hp[0] - r, hp[1] - r * 0.15), (hp[0] + r, hp[1] - r * 0.15), (hp[0], hp[1] + r * 1.15)], fill=(225, 29, 72))
-    elif pt == "bigphone":
-        _draw_prism(draw, px, py, pz, 1.3, 2.4, 0.25, (28, 32, 44), cam, W, H, f)
-        _draw_prism(draw, px, py + 0.2, pz + 0.08, 1.1, 2.0, 0.14, (74, 152, 255), cam, W, H, f)
+    elif pt == "brain_3d":
+        bp = _proj_pt(px, py + 1.5, pz, *cam, W, H, f)
+        r = max(18, int(38 * sc * (1.0 + 0.05 * math.sin(t * 4.0)) * (9.0 / max(3.5, bp[2]))))
+        draw.ellipse([bp[0] - r, bp[1] - r * 0.72, bp[0] + r * 0.1, bp[1] + r * 0.72], fill=(244, 143, 177), outline=INK, width=3)
+        draw.ellipse([bp[0] - r * 0.1, bp[1] - r * 0.72, bp[0] + r, bp[1] + r * 0.72], fill=(236, 118, 162), outline=INK, width=3)
+        draw.arc([bp[0] - r * 0.75, bp[1] - r * 0.45, bp[0] - r * 0.05, bp[1] + r * 0.35], 30, 210, fill=(142, 42, 82), width=3)
+        draw.arc([bp[0] + r * 0.05, bp[1] - r * 0.45, bp[0] + r * 0.75, bp[1] + r * 0.35], 330, 150, fill=(142, 42, 82), width=3)
+    elif pt == "lungs_3d":
+        lp = _proj_pt(px, py + 1.4, pz, *cam, W, H, f)
+        breathe = 1.0 + 0.08 * math.sin(t * 2.4)
+        r = max(16, int(32 * sc * breathe * (9.0 / max(3.5, lp[2]))))
+        draw.line([(lp[0], lp[1] - r * 1.1), (lp[0], lp[1] - r * 0.1)], fill=(226, 232, 240), width=5)
+        draw.ellipse([lp[0] - r * 1.15, lp[1] - r * 0.7, lp[0] - r * 0.08, lp[1] + r * 0.9], fill=(244, 114, 152), outline=INK, width=3)
+        draw.ellipse([lp[0] + r * 0.08, lp[1] - r * 0.7, lp[0] + r * 1.15, lp[1] + r * 0.9], fill=(244, 114, 152), outline=INK, width=3)
+    elif pt == "dna_helix":
+        dp = _proj_pt(px, py + 1.6, pz, *cam, W, H, f)
+        h_px = max(48, int(96 * sc * (9.0 / max(3.5, dp[2]))))
+        w_px = max(14, int(24 * sc * (9.0 / max(3.5, dp[2]))))
+        for k in range(9):
+            u = k / 8.0
+            yy = dp[1] - h_px * 0.5 + u * h_px
+            dx = math.sin(u * math.pi * 2.5 + t * 2.8) * w_px
+            draw.line([(dp[0] - dx, yy), (dp[0] + dx, yy)], fill=(250, 204, 21), width=3)
+            draw.ellipse([dp[0] - dx - 5, yy - 5, dp[0] - dx + 5, yy + 5], fill=(56, 189, 248), outline=INK, width=2)
+            draw.ellipse([dp[0] + dx - 5, yy - 5, dp[0] + dx + 5, yy + 5], fill=(244, 63, 94), outline=INK, width=2)
+    elif pt == "pill_capsule_3d":
+        pp = _proj_pt(px, py + 1.4, pz, *cam, W, H, f)
+        r = max(14, int(28 * sc * (9.0 / max(3.5, pp[2]))))
+        draw.rounded_rectangle([pp[0] - r * 1.3, pp[1] - r * 0.55, pp[0], pp[1] + r * 0.55], radius=int(r * 0.5), fill=(239, 68, 68), outline=INK, width=3)
+        draw.rounded_rectangle([pp[0] - 2, pp[1] - r * 0.55, pp[0] + r * 1.3, pp[1] + r * 0.55], radius=int(r * 0.5), fill=(248, 250, 252), outline=INK, width=3)
+    elif pt == "synapse_3d":
+        sp = _proj_pt(px, py + 1.6, pz, *cam, W, H, f)
+        r = max(14, int(34 * sc * (9.0 / max(3.5, sp[2]))))
+        for i in range(6):
+            a = i * (math.pi / 3.0) + t * 0.4
+            ex, ey = sp[0] + math.cos(a) * r * 1.5, sp[1] + math.sin(a) * r * 1.1
+            draw.line([(sp[0], sp[1]), (ex, ey)], fill=(56, 189, 248), width=3)
+            draw.ellipse([ex - 6, ey - 6, ex + 6, ey + 6], fill=(192, 132, 252))
+        draw.ellipse([sp[0] - 12, sp[1] - 12, sp[0] + 12, sp[1] + 12], fill=(250, 204, 21), outline=INK, width=2)
+    elif pt in ("globe_3d", "color_orb"):
+        gp = _proj_pt(px, py + 1.5, pz, *cam, W, H, f)
+        r = max(18, int(40 * sc * (9.0 / max(3.5, gp[2]))))
+        col = _hex_to_rgb(pr.get("color"), (34, 132, 198)) if pt == "color_orb" else (34, 132, 198)
+        draw.ellipse([gp[0] - r, gp[1] - r, gp[0] + r, gp[1] + r], fill=col, outline=INK, width=3)
+        if pt == "globe_3d":
+            draw.ellipse([gp[0] - r * 0.45, gp[1] - r, gp[0] + r * 0.45, gp[1] + r], outline=(186, 230, 253), width=2)
+            draw.line([(gp[0] - r, gp[1]), (gp[0] + r, gp[1])], fill=(186, 230, 253), width=2)
+            draw.ellipse([gp[0] - r * 0.55, gp[1] - r * 0.45, gp[0] + r * 0.15, gp[1] + r * 0.18], fill=(74, 184, 112))
+    elif pt == "bar_chart_3d":
+        vals = pr.get("values") or [0.3, 0.55, 0.8, 1.0]
+        base_c = _hex_to_rgb(pr.get("color"), (29, 78, 216))
+        hi_c = _hex_to_rgb(pr.get("highlight"), (236, 102, 36))
+        grow = min(1.0, lt / 0.55)
+        for bi, bv in enumerate(vals[:4]):
+            bx = px - 0.9 + bi * 0.62
+            bh = max(0.2, float(bv) * 2.2 * grow * sc)
+            _draw_prism(draw, bx, py, pz, 0.42, bh, 0.42, hi_c if bi == len(vals[:4]) - 1 else base_c, cam, W, H, f)
+    elif pt in ("giant_numeral", "comic_word_3d"):
+        np_pt = _proj_pt(px, py + 1.7, pz, *cam, W, H, f)
+        txt = str(pr.get("text") or "100%")[:12]
+        bg = _hex_to_rgb(pr.get("bg"), (255, 183, 3) if pt == "comic_word_3d" else (24, 22, 20))
+        fg = _hex_to_rgb(pr.get("color"), (24, 22, 20) if pt == "comic_word_3d" else (247, 196, 36))
+        bw, bh = max(56, len(txt) * 14 + 24), 46
+        draw.rounded_rectangle([np_pt[0] - bw * 0.5, np_pt[1] - bh * 0.5, np_pt[0] + bw * 0.5, np_pt[1] + bh * 0.5], radius=12, fill=bg, outline=INK, width=3)
+        draw.text((np_pt[0], np_pt[1]), txt, font=f_sign, fill=fg, anchor="mm")
+    elif pt == "clock_3d" or pt == "alarm":
+        cp = _proj_pt(px, py + 1.5, pz, *cam, W, H, f)
+        r = max(16, int(34 * sc * (9.0 / max(3.5, cp[2]))))
+        draw.ellipse([cp[0] - r, cp[1] - r, cp[0] + r, cp[1] + r], fill=(250, 248, 242), outline=INK, width=4)
+        a_min = t * 2.5
+        a_hr = t * 0.35
+        draw.line([(cp[0], cp[1]), (cp[0] + math.sin(a_min) * r * 0.72, cp[1] - math.cos(a_min) * r * 0.72)], fill=(220, 38, 38), width=3)
+        draw.line([(cp[0], cp[1]), (cp[0] + math.sin(a_hr) * r * 0.48, cp[1] - math.cos(a_hr) * r * 0.48)], fill=INK, width=4)
+    elif pt == "clapperboard_3d":
+        _draw_prism(draw, px, py + 0.5, pz, 1.8 * sc, 1.3 * sc, 0.25 * sc, (30, 34, 46), cam, W, H, f)
+        _draw_prism(draw, px, py + 1.8 * sc, pz, 1.8 * sc, 0.35 * sc, 0.28 * sc, (245, 245, 248), cam, W, H, f)
+        ptxt = _proj_pt(px, py + 1.15 * sc, pz + 0.2, *cam, W, H, f)
+        draw.text((ptxt[0], ptxt[1]), str(pr.get("label") or "SCENE 01")[:10], font=f_sign, fill=(250, 204, 21), anchor="mm")
+    elif pt == "chess_king_3d":
+        _draw_prism(draw, px, py, pz, 0.9 * sc, 0.35 * sc, 0.9 * sc, (238, 198, 72), cam, W, H, f)
+        _draw_prism(draw, px, py + 0.35 * sc, pz, 0.52 * sc, 1.5 * sc, 0.52 * sc, (246, 214, 96), cam, W, H, f)
+        _draw_prism(draw, px, py + 1.85 * sc, pz, 0.72 * sc, 0.32 * sc, 0.72 * sc, (238, 198, 72), cam, W, H, f)
+    elif pt == "sacred_chakra":
+        cp = _proj_pt(px, py + 1.4, pz, *cam, W, H, f)
+        r = max(22, int(46 * sc * (9.0 / max(3.5, cp[2]))))
+        draw.ellipse([cp[0] - r, cp[1] - r, cp[0] + r, cp[1] + r], outline=(255, 215, 0), width=5)
+        for i in range(12):
+            a = t * 0.9 + i * (math.pi / 6.0)
+            draw.line([(cp[0], cp[1]), (cp[0] + math.cos(a) * r, cp[1] + math.sin(a) * r)], fill=(255, 215, 0), width=3)
+    elif pt == "divine_lotus":
+        lp = _proj_pt(px, py + 0.6, pz, *cam, W, H, f)
+        r = max(14, int(30 * sc * (9.0 / max(3.5, lp[2]))))
+        for dx in (-0.8, 0.0, 0.8):
+            draw.ellipse([lp[0] + dx * r - r * 0.5, lp[1] - r * 0.7, lp[0] + dx * r + r * 0.5, lp[1] + r * 0.5], fill=(244, 114, 182), outline=INK, width=2)
+    elif pt == "diya_lamp":
+        dp = _proj_pt(px, py + 0.6, pz, *cam, W, H, f)
+        r = max(12, int(24 * sc * (9.0 / max(3.5, dp[2]))))
+        draw.pieslice([dp[0] - r, dp[1] - r * 0.3, dp[0] + r, dp[1] + r * 0.8], 0, 180, fill=(196, 98, 42), outline=INK, width=2)
+        draw.ellipse([dp[0] - r * 0.25, dp[1] - r * 0.9, dp[0] + r * 0.25, dp[1] - r * 0.15], fill=(253, 224, 71))
+    elif pt == "evidence_board_3d":
+        _draw_prism(draw, px, py + 0.8, pz, 3.2 * sc, 2.2 * sc, 0.2 * sc, (166, 124, 82), cam, W, H, f)
+        p1 = _proj_pt(px - 0.9, py + 2.2, pz + 0.15, *cam, W, H, f)
+        p2 = _proj_pt(px + 0.9, py + 1.5, pz + 0.15, *cam, W, H, f)
+        draw.line([(p1[0], p1[1]), (p2[0], p2[1])], fill=(220, 38, 38), width=3)
+    elif pt == "signpost_3d":
+        _draw_prism(draw, px, py, pz, 0.22 * sc, 2.5 * sc, 0.22 * sc, (124, 82, 46), cam, W, H, f)
+        _draw_prism(draw, px, py + 1.9 * sc, pz + 0.05, 1.9 * sc, 0.52 * sc, 0.18 * sc, (245, 228, 178), cam, W, H, f)
+    elif pt == "voxel_coin":
+        cp = _proj_pt(px, py + 1.5 + math.sin(t * 3.0) * 0.15, pz, *cam, W, H, f)
+        r = max(14, int(28 * sc * (9.0 / max(3.5, cp[2]))))
+        draw.ellipse([cp[0] - r, cp[1] - r, cp[0] + r, cp[1] + r], fill=(250, 204, 21), outline=INK, width=3)
+        draw.text((cp[0], cp[1]), "$", font=f_sign, fill=(146, 64, 14), anchor="mm")
+    elif pt in ("bigphone", "phone", "laptop"):
+        _draw_prism(draw, px, py, pz, 1.3 * sc, 2.4 * sc if pt != "laptop" else 1.2 * sc, 0.25 * sc, (28, 32, 44), cam, W, H, f)
+        _draw_prism(draw, px, py + 0.2 * sc, pz + 0.08, 1.1 * sc, 2.0 * sc if pt != "laptop" else 0.9 * sc, 0.14 * sc, (74, 152, 255), cam, W, H, f)
+    elif pt == "money":
+        _draw_prism(draw, px, py + 0.3, pz, 1.2 * sc, 0.5 * sc, 0.7 * sc, (34, 197, 94), cam, W, H, f)
+    elif pt == "book":
+        _draw_prism(draw, px, py + 0.4, pz, 1.1 * sc, 1.4 * sc, 0.35 * sc, (37, 99, 235), cam, W, H, f)
     elif pt == "trophy":
-        _draw_prism(draw, px, py, pz, 0.65, 0.95, 0.65, (244, 192, 32), cam, W, H, f)
+        _draw_prism(draw, px, py, pz, 0.65 * sc, 0.95 * sc, 0.65 * sc, (244, 192, 32), cam, W, H, f)
     else:
         _draw_prism(draw, px, py, pz, 0.95 * sc, 0.95 * sc, 0.95 * sc, (166, 118, 72), cam, W, H, f)
 
@@ -785,16 +920,18 @@ def _draw_toon_actor(draw, x, y, z, preset, face, act, prop, t, cam, W, H, f, ri
         draw.arc([cx - hr * 0.36, my - er * 1.2, cx + hr * 0.36, my + er * 1.4], 15, 165, fill=eye_col, width=max(2, int(2.8 * scale)))
 
 
-def _draw_world_fx(draw, sh, t, lt, cam, W, H, f):
-    """Renders ALL 9 in-world 3D cartoon action FX sprites (explosion, splash, fire, smoke, burst, creak, stars, notes, ring)."""
+def _draw_world_fx(draw, sh, t, lt, cam, W, H, f, tl=None):
+    """Renders ALL 9 in-world 3D cartoon action FX sprites (voice-cue aware!)."""
     items = list(sh.get("worldFx") or [])
     for fx in sh.get("fx") or []:
         if isinstance(fx, dict) and fx.get("worldFx"):
             items.append({"type": fx["worldFx"], "at": fx.get("pos", [0, 2.5, 0]), "start": fx.get("at", 0), "dur": fx.get("dur", 1.1), "scale": fx.get("scale", 4.0), "loop": fx.get("loop")})
+    all_lines = (tl or {}).get("lines")
+    all_words = (tl or {}).get("cap_words")
     for w in items:
         if not isinstance(w, dict):
             continue
-        start = float(w.get("start", 0))
+        start = _resolve_local_t(w.get("start", 0), sh, all_lines, all_words, default=0.0)
         dur = float(w.get("dur", 1.2))
         u = (lt - start) / max(0.05, dur)
         if u < 0 or u > 1:
@@ -859,14 +996,14 @@ def _render_frame_pil(story, tl, t, width, height, fps, bg_cache, f_cap, f_sign,
     draw = ImageDraw.Draw(img, "RGBA")
 
     focal = height * (0.82 if height > width else 0.96)
-    cam, _ = _eval_camera(sh, t, u, fps)
+    cam, _ = _eval_camera(sh, t, u, fps, tl=tl)
     set_name = sh.get("set", "pirate_ship")
 
-    _draw_world_backdrop(draw, set_name, sh, t, lt, mood, cam, width, height, focal, f_sign)
+    _draw_world_backdrop(draw, set_name, sh, t, lt, mood, cam, width, height, focal, f_sign, tl=tl)
 
     for pr in sh.get("props", []) or []:
         if isinstance(pr, dict):
-            _draw_prop(draw, pr, t, lt, cam, width, height, focal, f_sign)
+            _draw_prop(draw, pr, t, lt, cam, width, height, focal, f_sign, sh=sh, tl=tl)
 
     # Style-matched characters (Hand-inked toon2d / X-ray sculpted / chibi / stickman / puppet / sticker / blocky)
     top_cast = story.get("cast", {})
@@ -886,11 +1023,11 @@ def _render_frame_pil(story, tl, t, width, height, fps, bg_cache, f_cap, f_sign,
         acts = [a.get("do") for a in (spec.get("do") or []) if isinstance(a, dict)]
         act = acts[0] if acts else "idle"
         for a in (spec.get("do") or []):
-            if isinstance(a, dict) and lt >= float(a.get("at", 0)):
+            if isinstance(a, dict) and lt >= _resolve_local_t(a.get("at", 0), sh, tl["lines"], tl["cap_words"], default=0.0):
                 act = a.get("do", act)
         _draw_toon_actor(draw, ax, ay, az, preset, spec.get("face", "smile"), act, spec.get("prop"), t, cam, width, height, focal, rig)
 
-    _draw_world_fx(draw, sh, t, lt, cam, width, height, focal)
+    _draw_world_fx(draw, sh, t, lt, cam, width, height, focal, tl=tl)
 
     # Overlay FX (sign / stamp / title)
     is_vert = height > width

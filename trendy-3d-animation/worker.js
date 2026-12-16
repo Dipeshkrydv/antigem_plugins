@@ -386,8 +386,12 @@ async function execute(tool, args = {}) {
         'Two-tone hand-painted cel shading',
         'Film-director camera.keys multi-beat glides',
         '7-frame alternating impact flip-kick',
+        'Universal Cutaway 3D One-Take Engine (Blender 4.x + Android Web3D)',
+        'Sample-Locked Per-Shot TTS & Monotonic DP Voice-to-Asset Sync (`studio.py sync --fix --lock-cues`)',
+        'Word-level `cue:<phrase>` & `highlight` trigger resolution in WebGL & Android Software 3D',
         'Still-to-Film depthshot.js',
-        'studio.py watch reference reverse-engineering'
+        'studio.py watch reference reverse-engineering',
+        'Zero-NumPy Broadcast QC, SFX Sync-Check, WPM Pace Clamp & Multi-Aspect Publish Kit'
       ],
       mobile_support: {
         termux_android: true,
@@ -506,6 +510,7 @@ async function execute(tool, args = {}) {
         voice_free_edge: `python3 studio.py voice --project "${projectDir}" --provider edge`,
         voice_cartesia: `CARTESIA_API_KEY=... python3 studio.py voice --project "${projectDir}" --provider cartesia`,
         align_existing_mp3: `python3 studio.py align --project "${projectDir}" --audio audio/vo.mp3`,
+        voice_asset_sync: `python3 studio.py sync --project "${projectDir}" --fix --lock-cues --strict`,
         check_and_events: `python3 studio.py check --project "${projectDir}"`,
         preview_sheet: `python3 studio.py preview --project "${projectDir}" --every 1.0 --cols 5`,
         critique_qa: `python3 studio.py critique --project "${projectDir}" --fix --strict`,
@@ -569,6 +574,7 @@ async function execute(tool, args = {}) {
   if (tool === 'trendy3d_qc_sync') {
     const vid = String(args.video_path || 'out/video.mp4').trim();
     const cmds = {
+      voice_asset_sync: `python3 studio.py sync --project "${String(args.project_dir || '.').trim()}" --fix --lock-cues --strict`,
       qc_report: `python3 studio.py qc "${vid}"`,
       qc_fix_2pass_lufs: `python3 studio.py qc "${vid}" --fix`,
       contact_sheet: `python3 studio.py sheet "${vid}" -o "${vid.replace(/\.mp4$/i, '')}_sheet.png" --count 10 --cols 5`,

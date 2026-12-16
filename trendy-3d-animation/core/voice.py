@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""voice.py: Zero-Requirement 5-Tier Universal Voiceover Engine (Android Termux / Windows / macOS / Linux).
+"""voice.py: Zero-Requirement 5-Tier Sample-Locked Universal Voiceover Engine (v1.4.0).
+
+Eliminates voice-to-asset drift forever by synthesizing PER-SHOT (or per-line), trimming
+excessive leading/trailing dead air, concatenating sample-accurately, and emitting exact
+millisecond ground-truth `shots[]`, `lines[]`, and `words[]` bounds into `build/vo_words.json`!
 
 Waterfall in `auto` mode — NEVER crashes even 100% offline with zero pip packages & zero API keys:
   1. Cartesia Sonic (if CARTESIA_API_KEY is set or --provider cartesia) — pure stdlib, zero numpy
-  2. Edge-TTS Free Neural (tries `import edge_tts`, then `edge-tts` CLI, then `python3 -m edge_tts`)
-  3. Offline Native OS/Phone TTS (`espeak-ng`, `espeak`, macOS `say`, Windows PowerShell SpeechSynthesizer)
-  4. Offline Beat-Timed Silent Track (`silent`) — exact word/shot rhythm so captions + SFX + music render smoothly!
+  2. Edge-TTS Free Neural (per-shot WordBoundary capture + exact PCM concat!)
+  3. Offline Native OS/Phone TTS (`espeak-ng`, `espeak`, macOS `say`, Windows SAPI — per-shot locked!)
+  4. Offline Beat-Timed Silent Track (`silent`) — exact word/shot rhythm so captions + SFX + music sync!
 """
 import argparse
 from array import array
 import asyncio
+import inspect
 import json
+import math
 import os
 import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 import wave
 
 CORE = os.path.dirname(os.path.realpath(__file__))
@@ -55,127 +62,397 @@ def extract_script(proj):
     return plain_txt, lines
 
 
-async def _run_edge_tts(text: str, voice: str, rate: str, mp3_out: str, srt_out: str):
+def _trim_pcm_silence(pcm, sr, pad_lead_s=0.035, pad_tail_s=0.055):
+    """Pure-Python RMS trim of excessive leading/trailing dead air; returns (trimmed_pcm, lead_trimmed_s)."""
+    n = len(pcm)
+    if n < int(sr * 0.12):
+        return pcm, 0.0
+    hop = max(1, int(sr * 0.01))
+    rms = []
+    for p in range(0, n - hop + 1, hop):
+        sq = 0.0
+        for k in range(p, p + hop):
+            v = pcm[k]
+            sq += v * v
+        rms.append(math.sqrt(sq / hop + 1e-12))
+    if not rms:
+        return pcm, 0.0
+    peak = max(rms)
+    if peak < 1e-4:
+        return pcm, 0.0
+    thr = max(peak * 0.04, 0.003)
+    first = next((i for i, v in enumerate(rms) if v >= thr), 0)
+    last = next((i for i in range(len(rms) - 1, -1, -1) if rms[i] >= thr), len(rms) - 1)
+    s0 = max(0, first * hop - int(pad_lead_s * sr))
+    s1 = min(n, (last + 1) * hop + int(pad_tail_s * sr))
+    if s1 - s0 < int(sr * 0.08):
+        return pcm, 0.0
+    return pcm[s0:s1], s0 / float(sr)
+
+
+def _write_pcm_mp3_or_wav(pcm, sr, mp3_out=None, wav_out=None):
+    pcm16 = array("h", (int(max(-1.0, min(1.0, v)) * 32767.0) for v in pcm))
+    if sys.byteorder != "little":
+        pcm16.byteswap()
+    target_wav = wav_out or (mp3_out + ".tmp.wav")
+    with wave.open(target_wav, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm16.tobytes())
+    if mp3_out:
+        try:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", target_wav, "-b:a", "192k", mp3_out], check=True)
+        finally:
+            if not wav_out and os.path.exists(target_wav):
+                try:
+                    os.remove(target_wav)
+                except OSError:
+                    pass
+        return mp3_out
+    return target_wav
+
+
+def _align_clip_words(shot_lines_meta, clip_pcm, sr, raw_word_bounds=None, lead_trim_s=0.0):
+    """Align words strictly inside one shot's own PCM clip (0ms cross-shot bleed!)."""
+    words = []
+    for li, l in shot_lines_meta:
+        toks = align.word_tokens_with_hl(l.get("text", ""))
+        for k, tk in enumerate(toks):
+            words.append({"w": tk["w"], "hl": tk["hl"], "line": li, "lineEnd": k == len(toks) - 1})
+    if not words:
+        return [], []
+    clip_dur = max(0.08, len(clip_pcm) / float(sr))
+
+    if raw_word_bounds:
+        src = []
+        for wb in raw_word_bounds:
+            a = max(0.0, float(wb["start"]) - lead_trim_s)
+            b = min(clip_dur, max(a + 0.04, float(wb["end"]) - lead_trim_s))
+            if a < clip_dur:
+                src.append({"w": wb["w"], "start": a, "end": b})
+        al = align.match_words(words, src) if src else align.align_by_energy(words, clip_pcm, sr=sr)
+    else:
+        al = align.align_by_energy(words, clip_pcm, sr=sr)
+
+    # Clamp strictly within [0, clip_dur]
+    out_words = []
+    for w, a in zip(words, al):
+        st = min(clip_dur - 0.04, max(0.0, float(a["start"])))
+        en = min(clip_dur, max(st + 0.04, float(a["end"])))
+        out_words.append({"w": w["w"], "hl": w["hl"], "line": w["line"], "start": st, "end": en})
+
+    out_lines = []
+    for li, l in shot_lines_meta:
+        ws = [w for w in out_words if w["line"] == li]
+        if ws:
+            out_lines.append((li, {"text": l.get("text", ""), "start": ws[0]["start"], "end": ws[-1]["end"]}))
+        else:
+            out_lines.append((li, {"text": l.get("text", ""), "start": 0.0, "end": clip_dur}))
+    return out_words, out_lines
+
+
+async def _run_edge_clip(text: str, voice: str, rate: str, mp3_out: str):
     import edge_tts
-    comm = edge_tts.Communicate(text, voice, rate=rate)
-    submaker = edge_tts.SubMaker()
+    sig = inspect.signature(edge_tts.Communicate.__init__)
+    kwargs = {"rate": rate}
+    if "boundary" in sig.parameters:
+        kwargs["boundary"] = "WordBoundary"
+    comm = edge_tts.Communicate(text, voice, **kwargs)
+    word_bounds = []
     with open(mp3_out, "wb") as af:
         async for chunk in comm.stream():
-            if chunk["type"] == "audio":
+            ctype = chunk.get("type")
+            if ctype == "audio":
                 af.write(chunk["data"])
-            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
-                submaker.feed(chunk)
-    with open(srt_out, "w", encoding="utf-8") as sf:
-        sf.write(submaker.get_srt())
+            elif ctype == "WordBoundary":
+                t0 = float(chunk.get("offset", 0)) / 10_000_000.0
+                dur = float(chunk.get("duration", 0)) / 10_000_000.0
+                wtxt = str(chunk.get("text", "")).strip()
+                if wtxt:
+                    word_bounds.append({"w": wtxt, "start": t0, "end": t0 + max(0.04, dur)})
+    return word_bounds
 
 
-def synth_edge(proj, text: str, lang: str = "en", voice: str = None, speed: float = 1.0):
+def _synth_edge_single_clip(text: str, voice: str, rate: str, mp3_out: str):
+    try:
+        return asyncio.run(_run_edge_clip(text, voice, rate, mp3_out))
+    except ImportError:
+        cli = [shutil.which("edge-tts")] if shutil.which("edge-tts") else [sys.executable, "-m", "edge_tts"]
+        subprocess.run([*cli, "--text", text, "--voice", voice, f"--rate={rate}", "--write-media", mp3_out], check=True)
+        return []
+
+
+def synth_edge(proj, text: str = "", lang: str = "en", voice: str = None, speed: float = 1.0):
+    """Per-shot sample-locked Edge-TTS synthesis (0.000s cross-shot drift + WordBoundary capture!)."""
+    st = align.load_story(proj)
+    L = align.lines_of(st)
     v = voice if (voice and "Neural" in voice) else EDGE_VOICES.get((voice or lang or "en").lower(), EDGE_VOICES.get(lang[:2].lower(), "en-US-ChristopherNeural"))
     pct = round((speed - 1.0) * 100)
     rate = f"{pct:+d}%"
     os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
     os.makedirs(os.path.join(proj, "build"), exist_ok=True)
-    mp3_out = os.path.join(proj, "audio", "vo.mp3")
-    srt_out = os.path.join(proj, "build", "vo_edge.srt")
+
+    sr = 44100
+    all_pcm = array("f")
+    all_words = []
+    all_lines = [None] * len(L)
+    shot_bounds = []
+    cursor = 0.0
+    tmp_dir = tempfile.mkdtemp(prefix="trendy3d_edge_")
     try:
-        asyncio.run(_run_edge_tts(text, v, rate, mp3_out, srt_out))
-    except ImportError:
-        # Try edge-tts CLI or python -m edge_tts (common on Windows/Termux venvs)
-        cli = [shutil.which("edge-tts")] if shutil.which("edge-tts") else [sys.executable, "-m", "edge_tts"]
-        subprocess.run(
-            [*cli, "--text", text, "--voice", v, f"--rate={rate}", "--write-media", mp3_out, "--write-subtitles", srt_out],
-            check=True,
+        story_shots = st.get("shots", [])
+        for si, sh in enumerate(story_shots):
+            s_lines = [(li, l) for li, l in enumerate(L) if l["shot"] == si]
+            shot_txt = " ".join(align.plain(l.get("text", "")).strip() for _, l in s_lines if align.plain(l.get("text", "")).strip())
+            shot_start = cursor
+            if shot_txt:
+                clip_mp3 = os.path.join(tmp_dir, f"shot_{si:03d}.mp3")
+                wbounds = _synth_edge_single_clip(shot_txt, v, rate, clip_mp3)
+                raw_pcm = align.ffmpeg_decode(clip_mp3, sr=sr, mono=True)
+                pcm, trim_s = _trim_pcm_silence(raw_pcm, sr)
+                all_pcm.extend(pcm)
+                clip_words, clip_lines = _align_clip_words(s_lines, pcm, sr, raw_word_bounds=wbounds, lead_trim_s=trim_s)
+                for w in clip_words:
+                    all_words.append({
+                        "w": w["w"],
+                        "hl": w["hl"],
+                        "line": w["line"],
+                        "start": round(cursor + w["start"], 3),
+                        "end": round(cursor + w["end"], 3),
+                    })
+                for li, ld in clip_lines:
+                    all_lines[li] = {
+                        "text": ld["text"],
+                        "start": round(cursor + ld["start"], 3),
+                        "end": round(cursor + ld["end"], 3),
+                    }
+                cursor += len(pcm) / float(sr)
+                # Natural crisp breath gap between shots (or explicit shot.hold)
+                gap_s = float(sh.get("hold", 0.14 if si < len(story_shots) - 1 else float(st.get("tail", 0.35))))
+                if gap_s > 0:
+                    all_pcm.extend([0.0] * int(gap_s * sr))
+                    cursor += gap_s
+            else:
+                dur_s = float(sh.get("dur", 1.2))
+                all_pcm.extend([0.0] * int(dur_s * sr))
+                cursor += dur_s
+            shot_bounds.append({"i": si, "start": round(shot_start, 3), "end": round(cursor, 3)})
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    if not all_pcm:
+        all_pcm.extend([0.0] * sr)
+    mp3_out = os.path.join(proj, "audio", "vo.mp3")
+    _write_pcm_mp3_or_wav(all_pcm, sr, mp3_out=mp3_out)
+    word_json = os.path.join(proj, "build", "vo_words.json")
+    with open(word_json, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "source": "edge-per-shot",
+                "story_hash": align.story_lines_hash(st),
+                "shots": shot_bounds,
+                "lines": [x or {"text": "", "start": 0.0, "end": 0.05} for x in all_lines],
+                "words": all_words,
+            },
+            f,
+            ensure_ascii=False,
+            indent=1,
         )
-    return mp3_out, srt_out if (os.path.exists(srt_out) and os.path.getsize(srt_out) > 20) else None
+    return mp3_out, word_json
 
 
 def synth_cartesia(proj, lang: str = "en", voice: str = "barbershop", emotion: str = "neutral", api_key: str = ""):
+    """Per-line sample-locked Cartesia Sonic synthesis with exact shot & word bounds."""
     st = align.load_story(proj)
-    lines = align.lines_of(st)
+    L = align.lines_of(st)
     vid = cartesia_tts.resolve_voice_id(voice, api_key)
     sr = 44100
     all_pcm = array("f")
-    all_words, cursor = [], 0.0
-    for l in lines:
-        txt = align.plain(l.get("text", "")).strip()
-        if not txt:
-            continue
-        aud, wds = cartesia_tts.synth_cartesia_sse(txt, vid, lang, emotion, api_key, sr=sr)
-        all_pcm.extend(aud)
-        for w, a, b in wds:
-            all_words.append({"w": w, "start": round(cursor + float(a), 3), "end": round(cursor + float(b), 3)})
-        cursor += len(aud) / sr
-        pause_s = float(l.get("pause", 0.08))
-        if pause_s > 0:
-            all_pcm.extend([0.0] * int(pause_s * sr))
-            cursor += pause_s
+    all_words = []
+    all_lines = [None] * len(L)
+    shot_bounds = []
+    cursor = 0.0
+    story_shots = st.get("shots", [])
+
+    for si, sh in enumerate(story_shots):
+        s_lines = [(li, l) for li, l in enumerate(L) if l["shot"] == si]
+        shot_start = cursor
+        for idx_in_shot, (li, l) in enumerate(s_lines):
+            txt = align.plain(l.get("text", "")).strip()
+            if not txt:
+                all_lines[li] = {"text": l.get("text", ""), "start": round(cursor, 3), "end": round(cursor + 0.05, 3)}
+                continue
+            raw_aud, wds = cartesia_tts.synth_cartesia_sse(txt, vid, lang, emotion, api_key, sr=sr)
+            aud, trim_s = _trim_pcm_silence(raw_aud, sr, pad_lead_s=0.025, pad_tail_s=0.04)
+            all_pcm.extend(aud)
+            wbounds = [{"w": w, "start": float(a), "end": float(b)} for w, a, b in wds]
+            clip_words, clip_lines = _align_clip_words([(li, l)], aud, sr, raw_word_bounds=wbounds, lead_trim_s=trim_s)
+            for w in clip_words:
+                all_words.append({
+                    "w": w["w"],
+                    "hl": w["hl"],
+                    "line": w["line"],
+                    "start": round(cursor + w["start"], 3),
+                    "end": round(cursor + w["end"], 3),
+                })
+            for _, ld in clip_lines:
+                all_lines[li] = {
+                    "text": ld["text"],
+                    "start": round(cursor + ld["start"], 3),
+                    "end": round(cursor + ld["end"], 3),
+                }
+            cursor += len(aud) / float(sr)
+            pause_s = float(l.get("pause", 0.08))
+            if pause_s > 0:
+                all_pcm.extend([0.0] * int(pause_s * sr))
+                cursor += pause_s
+        if not s_lines:
+            dur_s = float(sh.get("dur", 1.2))
+            all_pcm.extend([0.0] * int(dur_s * sr))
+            cursor += dur_s
+        else:
+            hold_s = float(sh.get("hold", 0.06 if si < len(story_shots) - 1 else float(st.get("tail", 0.35))))
+            if hold_s > 0:
+                all_pcm.extend([0.0] * int(hold_s * sr))
+                cursor += hold_s
+        shot_bounds.append({"i": si, "start": round(shot_start, 3), "end": round(cursor, 3)})
+
     if not all_pcm:
         all_pcm.extend([0.0] * sr)
     os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
     os.makedirs(os.path.join(proj, "build"), exist_ok=True)
-    wav_tmp = os.path.join(proj, "build", "vo_cartesia.wav")
     mp3_out = os.path.join(proj, "audio", "vo.mp3")
-    pcm16 = array("h", (int(max(-1.0, min(1.0, v)) * 32767.0) for v in all_pcm))
-    if sys.byteorder != "little":
-        pcm16.byteswap()
-    with wave.open(wav_tmp, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
-        wf.writeframes(pcm16.tobytes())
-    try:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav_tmp, "-b:a", "192k", mp3_out], check=True)
-    finally:
-        try:
-            if os.path.exists(wav_tmp) and os.path.exists(mp3_out):
-                os.remove(wav_tmp)
-        except OSError:
-            pass
+    _write_pcm_mp3_or_wav(all_pcm, sr, mp3_out=mp3_out)
     word_json = os.path.join(proj, "build", "vo_words.json")
     with open(word_json, "w", encoding="utf-8") as f:
-        json.dump({"source": "cartesia", "words": all_words}, f, ensure_ascii=False, indent=1)
+        json.dump(
+            {
+                "source": "cartesia-per-line",
+                "story_hash": align.story_lines_hash(st),
+                "shots": shot_bounds,
+                "lines": [x or {"text": "", "start": 0.0, "end": 0.05} for x in all_lines],
+                "words": all_words,
+            },
+            f,
+            ensure_ascii=False,
+            indent=1,
+        )
     return mp3_out, word_json
 
 
-def synth_native_offline(proj, text: str, lang: str = "en"):
-    """100% Free, Zero-Pip, Offline Native OS/Android TTS (espeak-ng / espeak / macOS say / Windows SAPI)."""
-    os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
-    os.makedirs(os.path.join(proj, "build"), exist_ok=True)
-    wav_out = os.path.join(proj, "audio", "vo.wav")
-    txt_file = os.path.join(proj, "build", "vo_transcript.txt")
-    # 1. Android Termux / Linux / Cross-platform espeak-ng or espeak
+def _synth_native_clip(txt_path: str, wav_out: str, lang: str = "en"):
     for bin_name in ("espeak-ng", "espeak"):
         if shutil.which(bin_name):
             vflag = "hi" if lang.lower().startswith("hi") else "en"
-            subprocess.run([bin_name, "-v", vflag, "-s", "168", "-w", wav_out, "-f", txt_file], check=True)
-            if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
-                return wav_out
-    # 2. macOS built-in `say`
+            subprocess.run([bin_name, "-v", vflag, "-s", "168", "-w", wav_out, "-f", txt_path], check=True)
+            if os.path.exists(wav_out) and os.path.getsize(wav_out) > 200:
+                return True
     if platform.system() == "Darwin" and shutil.which("say"):
-        aiff_tmp = os.path.join(proj, "build", "vo_say.aiff")
+        aiff_tmp = wav_out + ".aiff"
         try:
-            subprocess.run(["say", "-r", "185", "-o", aiff_tmp, "-f", txt_file], check=True)
+            subprocess.run(["say", "-r", "185", "-o", aiff_tmp, "-f", txt_path], check=True)
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", aiff_tmp, "-ar", "44100", "-ac", "1", wav_out], check=True)
         finally:
-            try:
-                if os.path.exists(aiff_tmp):
+            if os.path.exists(aiff_tmp):
+                try:
                     os.remove(aiff_tmp)
-            except OSError:
-                pass
-        if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
-            return wav_out
-    # 3. Windows built-in PowerShell SpeechSynthesizer
+                except OSError:
+                    pass
+        if os.path.exists(wav_out) and os.path.getsize(wav_out) > 200:
+            return True
     if platform.system() == "Windows" and shutil.which("powershell"):
         ps = (
             "Add-Type -AssemblyName System.Speech; "
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
             f"$s.SetOutputToWaveFile('{wav_out}'); "
-            f"$s.Speak([IO.File]::ReadAllText('{txt_file}')); $s.Dispose()"
+            f"$s.Speak([IO.File]::ReadAllText('{txt_path}')); $s.Dispose()"
         )
         subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
-        if os.path.exists(wav_out) and os.path.getsize(wav_out) > 1000:
-            return wav_out
-    return None
+        if os.path.exists(wav_out) and os.path.getsize(wav_out) > 200:
+            return True
+    return False
+
+
+def synth_native_offline(proj, text: str = "", lang: str = "en"):
+    """100% Free, Zero-Pip, Offline Native OS/Android TTS — per-shot sample-locked!"""
+    if not (shutil.which("espeak-ng") or shutil.which("espeak") or (platform.system() == "Darwin" and shutil.which("say")) or (platform.system() == "Windows" and shutil.which("powershell"))):
+        return None, None
+    st = align.load_story(proj)
+    L = align.lines_of(st)
+    os.makedirs(os.path.join(proj, "audio"), exist_ok=True)
+    os.makedirs(os.path.join(proj, "build"), exist_ok=True)
+
+    sr = 44100
+    all_pcm = array("f")
+    all_words = []
+    all_lines = [None] * len(L)
+    shot_bounds = []
+    cursor = 0.0
+    tmp_dir = tempfile.mkdtemp(prefix="trendy3d_native_")
+    try:
+        story_shots = st.get("shots", [])
+        for si, sh in enumerate(story_shots):
+            s_lines = [(li, l) for li, l in enumerate(L) if l["shot"] == si]
+            shot_txt = " ".join(align.plain(l.get("text", "")).strip() for _, l in s_lines if align.plain(l.get("text", "")).strip())
+            shot_start = cursor
+            if shot_txt:
+                tf = os.path.join(tmp_dir, f"shot_{si:03d}.txt")
+                wf = os.path.join(tmp_dir, f"shot_{si:03d}.wav")
+                with open(tf, "w", encoding="utf-8") as f:
+                    f.write(shot_txt + "\n")
+                if not _synth_native_clip(tf, wf, lang=lang):
+                    return None, None
+                raw_pcm = align.ffmpeg_decode(wf, sr=sr, mono=True)
+                pcm, _ = _trim_pcm_silence(raw_pcm, sr)
+                all_pcm.extend(pcm)
+                clip_words, clip_lines = _align_clip_words(s_lines, pcm, sr)
+                for w in clip_words:
+                    all_words.append({
+                        "w": w["w"],
+                        "hl": w["hl"],
+                        "line": w["line"],
+                        "start": round(cursor + w["start"], 3),
+                        "end": round(cursor + w["end"], 3),
+                    })
+                for li, ld in clip_lines:
+                    all_lines[li] = {
+                        "text": ld["text"],
+                        "start": round(cursor + ld["start"], 3),
+                        "end": round(cursor + ld["end"], 3),
+                    }
+                cursor += len(pcm) / float(sr)
+                gap_s = float(sh.get("hold", 0.14 if si < len(story_shots) - 1 else float(st.get("tail", 0.35))))
+                if gap_s > 0:
+                    all_pcm.extend([0.0] * int(gap_s * sr))
+                    cursor += gap_s
+            else:
+                dur_s = float(sh.get("dur", 1.2))
+                all_pcm.extend([0.0] * int(dur_s * sr))
+                cursor += dur_s
+            shot_bounds.append({"i": si, "start": round(shot_start, 3), "end": round(cursor, 3)})
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    if not all_pcm:
+        return None, None
+    wav_out = os.path.join(proj, "audio", "vo.wav")
+    _write_pcm_mp3_or_wav(all_pcm, sr, wav_out=wav_out)
+    word_json = os.path.join(proj, "build", "vo_words.json")
+    with open(word_json, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "source": "native-per-shot",
+                "story_hash": align.story_lines_hash(st),
+                "shots": shot_bounds,
+                "lines": [x or {"text": "", "start": 0.0, "end": 0.05} for x in all_lines],
+                "words": all_words,
+            },
+            f,
+            ensure_ascii=False,
+            indent=1,
+        )
+    return wav_out, word_json
 
 
 def synth_silent_timed(proj, speed: float = 1.0):
@@ -191,6 +468,8 @@ def synth_silent_timed(proj, speed: float = 1.0):
         wf.setsampwidth(2)
         wf.setframerate(sr)
         wf.writeframes(b"\x00\x00" * int(dur * sr))
+    # Re-stamp audio_sig into build/timing.json so freshness checks pass cleanly
+    align.cmd_estimate(proj, speed=speed, audio_path=wav_out)
     return wav_out
 
 
@@ -215,8 +494,8 @@ def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral
 
     if prov in ("auto", "edge"):
         try:
-            mp3_out, srt_out = synth_edge(proj, plain_txt, lang=lang, voice=voice, speed=speed)
-            align.align_project(proj, audio=mp3_out, srt=srt_out, use_whisper=True)
+            mp3_out, wjson = synth_edge(proj, plain_txt, lang=lang, voice=voice, speed=speed)
+            align.align_project(proj, audio=mp3_out, alignment=wjson, use_whisper=False)
             return mp3_out
         except Exception as e:
             if prov == "edge":
@@ -226,10 +505,10 @@ def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral
 
     if prov in ("auto", "edge", "offline", "native"):
         try:
-            wav_out = synth_native_offline(proj, plain_txt, lang=lang)
+            wav_out, wjson = synth_native_offline(proj, plain_txt, lang=lang)
             if wav_out:
-                align.align_project(proj, audio=wav_out, use_whisper=False)
-                print(f"✓ Offline native TTS ready: {wav_out}")
+                align.align_project(proj, audio=wav_out, alignment=wjson, use_whisper=False)
+                print(f"✓ Offline native per-shot TTS ready: {wav_out}")
                 return wav_out
         except Exception as e:
             print(f"ℹ Native offline TTS skipped ({e}); generating beat-timed track...")
@@ -240,7 +519,7 @@ def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Generate & word-align Trendy 3D Animation voiceover (Zero-Requirement Waterfall)")
+    ap = argparse.ArgumentParser(description="Generate & sample-lock Trendy 3D Animation voiceover (v1.4.0)")
     ap.add_argument("project", help="Project folder path")
     ap.add_argument("--provider", default="auto", choices=["auto", "edge", "cartesia", "offline", "silent"])
     ap.add_argument("--lang", default="en")

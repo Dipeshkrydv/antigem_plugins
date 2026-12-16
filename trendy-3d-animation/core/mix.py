@@ -132,6 +132,7 @@ def resolve_music(proj, music_arg=None, style=None):
             return p
     style_map = {
         "toon_short_3d": "action_drums.mp3",
+        "cutaway_3d": "tech_modern.mp3",
         "anatomy_3d": "tech_modern.mp3",
         "psychology_3d": "tech_modern.mp3",
         "documentary_3d": "history_serious.mp3",
@@ -227,10 +228,13 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
         raise SystemExit("build/events.json missing — run `python3 studio.py check` first")
 
     events = json.load(open(ev_path, encoding="utf-8"))
-    if os.path.exists(rj_path):
+    # Always prefer fresh build/info.json (from `studio.py check`) over potentially stale build/render.json!
+    if os.path.exists(inf_path):
+        dur = float(json.load(open(inf_path, encoding="utf-8"))["duration"])
+    elif os.path.exists(rj_path):
         dur = float(json.load(open(rj_path, encoding="utf-8"))["duration"])
     else:
-        dur = float(json.load(open(inf_path, encoding="utf-8"))["duration"])
+        raise SystemExit("build/info.json missing — run `python3 studio.py check` first")
 
     if not style and os.path.exists(os.path.join(proj, "story.json")):
         try:
@@ -239,7 +243,6 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
             pass
 
     work_sr = 24000 if eco else SR
-    n = int(math.ceil(dur * work_sr)) + work_sr // 2
     vo_dir = os.path.join(proj, "audio")
     vo_path = None
     if os.path.isdir(vo_dir):
@@ -248,6 +251,21 @@ def mix_project(proj, music=None, music_db=-20.0, sfx_db=0.0, vo_db=0.0, no_sfx=
              if f.lower().startswith("vo") and f.lower().endswith((".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac"))),
             None,
         )
+    # Never truncate voiceover if audio/vo.* is slightly longer than info.json duration!
+    if vo_path and not no_vo:
+        try:
+            vo_probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", vo_path],
+                capture_output=True, text=True, timeout=15,
+            )
+            if vo_probe.returncode == 0 and vo_probe.stdout.strip():
+                vo_dur = float(vo_probe.stdout.strip())
+                if vo_dur > dur:
+                    print(f"ℹ Extending mix duration {dur:.2f}s -> {vo_dur + 0.15:.2f}s so voiceover is never cut off")
+                    dur = vo_dur + 0.15
+        except Exception:
+            pass
+    n = int(math.ceil(dur * work_sr)) + work_sr // 2
 
     np = _try_numpy()
     if np is None:

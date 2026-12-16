@@ -1,7 +1,7 @@
 ---
 name: 3D Pop-Art Vinyl Sticker
 description: 3D style card for 3D Pop-Art Vinyl Sticker (sticker_3d).
-version: 1.3.0
+version: 1.4.0
 ---
 
 # 3D Pop-Art Vinyl Sticker (`sticker_3d`)

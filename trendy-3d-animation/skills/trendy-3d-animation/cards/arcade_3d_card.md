@@ -1,7 +1,7 @@
 ---
 name: 3D Arcade Challenge & Game World
 description: 3D style card for 3D Arcade Challenge & Game World (arcade_3d).
-version: 1.3.0
+version: 1.4.0
 ---
 
 # 3D Arcade Challenge & Game World (`arcade_3d`)

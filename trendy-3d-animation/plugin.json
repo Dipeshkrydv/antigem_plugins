@@ -2,7 +2,7 @@
   "name": "trendy-3d-animation",
   "displayName": "Trendy 3D Animation",
   "version": "1.4.0",
-  "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Zero-NumPy Broadcast QC/Sync/Publish Suite & Mobile Eco-Friendly Android + Desktop 2.5D/3D Cinema Studio): Adds Official 17th Style `cutaway_3d` (zero-hardcoding `film.json` + zero-Boolean 2D carver + Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player + calm smootherstep Frame-0 loop-back + 180° motion blur) + Zero-NumPy `studio.py qc --fix`, `sheet`, `sync-check`, `pace --clamp`, `copy-lint` & `repurpose` (SRT/VTT + 16:9/1:1 Publish Kit). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Worlds, 62 Props, 9 Action FX, depthshot.js, `studio.py watch` & 10-Gate Verification.",
+  "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Precision Voice-to-Asset Sync & Zero-NumPy Broadcast QC/Publish Suite for Android + Desktop): Adds Official 17th Style `cutaway_3d` (zero-hardcoding `film.json`, zero-Boolean 2D carver, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, calm smootherstep Frame-0 loop-back, 180° motion blur) + Sample-Locked Per-Shot TTS & Monotonic DP Voice-to-Asset Sync (`studio.py sync --fix --lock-cues` with word-level `cue:`/`highlight` triggers, hyphen/Hindi Devanagari caption lock, stale-timing refresh, 0ms SW==WebGL shot parity & multilingual semantic prop matching) + Zero-NumPy `studio.py qc --fix`, `sheet`, `sync-check`, `pace --clamp`, `copy-lint` & `repurpose` (SRT/VTT + 16:9/1:1 Publish Kit). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Worlds, 62 Props, 9 Action FX, 15-Gate Critique QA & 11-Gate Release Verification.",
   "logo": "icon.png",
   "icon": "icon.png",
   "author": {
@@ -33,6 +33,7 @@
     "video-qc",
     "sync-check",
     "google-flow-router",
-    "critique-qa-agent"
+    "critique-qa-agent",
+    "voice-sync"
   ]
 }
