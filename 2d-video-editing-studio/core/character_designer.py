@@ -498,7 +498,7 @@ def design_cast(
     she_hits = len(re.findall(r"\b(?:she|her|hers|woman|girl|mother|mom|sister|daughter|wife|female)\b", low))
     he_hits = len(re.findall(r"\b(?:he|him|his|man|boy|father|dad|brother|son|husband|male)\b", low))
     g_hint = "female" if she_hits > he_hits + 1 else ("male" if he_hits > she_hits + 1 else None)
-    names = _extract_named_people(combined)
+    names = _extract_named_people(script_text)
 
     cast: List[Dict[str, Any]] = []
     used_archetypes = set()
