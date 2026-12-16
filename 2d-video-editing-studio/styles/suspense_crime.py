@@ -1,54 +1,56 @@
 # -*- coding: utf-8 -*-
-"""Suspense Noir / Crime Thriller — true-crime noir engine (V4.0).
+"""Cinematic Documentary & Crime Noir — Film-Level 35mm Cinema Engine (V4.1).
 
 IDENTITY
-  A prestige true-crime documentary. Full-bleed cinematic chiaroscuro photography carries most beats; the case
-  is assembled on top of it with legible evidence tags, frosted glass dossier pills, redaction reveals that slide
-  away on the reveal word, polaroids pinned on a real tactile corkboard (`cork`), architectural crime-scene
-  schematics (`blueprint`), and dark studio interrogation chambers (`studio_glow`). Slow, tense, investigative.
+  A feature-film / Netflix Original documentary & true-crime thriller. 80% pure full-bleed animated 35mm
+  chiaroscuro footage carries the story with relentless dolly push-ins and light theatrical movie subtitles
+  (`movie_sub`, strictly OFF on Intro, Chapter Openers, Quotes, and Verdict). Highlighted proof beats pull
+  the background into creamy shallow-DoF anamorphic bokeh (`bg_blur: 13.0–14.0`), harmonize foreground
+  evidence/portraits to the exact scene lighting (`match_bg: True`), float dark-velvet `cinema_plate` frames
+  in 2.5D parallax (`depth_focus`), and finish rare theatrical titles with sculpted 3D metallic glow +
+  diagonal `light_sweep` + 35mm `light_leak` (`mg_text_fx`). ZERO white Polaroid sticker boxes, ZERO AI
+  underlines, ZERO `//` slashes, ZERO text walls.
 
 WHAT MAKES IT WORK
-  * cinema-wide letterbox (7.5%) so every frame reads as "footage, not image"
-  * tactile genre surfaces: `studio_glow` dark chambers, `cork` detective pinboard, `blueprint` crime-scene plans
-  * cold cyan shadows + warm amber highlights, with WCAG-safe blood-red (#E63946) ONLY on stamps/strings/one title word
-  * crisp, legible forensic boxes (`evidence_tag`, `glass_pill`, `cctv`, `label`, `tape`) — NEVER blank black boxes
-  * redactions (`redact` item type) slide away on the reveal cue to uncover the hidden name
-  * the rubber stamp SLAMS with a subtle settle — STRICTLY MAX 2x per video (the reveal, the verdict);
-    other emphasis beats rotate across tabs, tape, seals, and scrawls (core/engine/variety.py enforces it)
-  * every photo is a polaroid with hand-written caption and a red/amber pushpin on corkboard evidence spreads
-  * CCTV-framed photos get a timestamp overlay like "03:14:22 // CAM 04"
+  * cinema-wide letterbox (7.5%) so every frame reads as "35mm cinema footage, not a slide"
+  * cold cyan shadows + warm amber highlights, with blood-red (#E63946) ONLY on rare reveals/REC dots
+  * Netflix opening & chapter titles (`era_card`): `era_title` (`ae_glow_reveal` + `light_sweep: True`) +
+    `float_name` (`ae_slide_up` + `glow: 0.35`) + `fx: ["iris_spotlight", "light_leak"]` + `captions: False`
+  * 2.5D rack-focus motion graphic highlights (`intel_brief` / `interrogation`): `bg_blur: 13.0–14.0` +
+    `match_bg: True` + dark-velvet `cinema_plate` + `depth_focus` parallax (ZERO white sticker Polaroids!)
+  * light theatrical movie subtitles (`movie_sub`): warm off-white, zero loud karaoke, OFF on Intro/Chapters/Outro
+  * redactions (`redact` item type) slide away on the exact spoken reveal word
+  * rubber stamps strictly capped at MAX 2x per video (>= 3 scenes apart); other emphasis rotates cleanly
 
 ESSENTIAL ELEMENTS
-  kicker        case-file tag: "CASE FILE #4092-A // EVIDENCE 03"
-  title         bold claim with one *word* in blood-red
-  redact        sliding reveal bar that uncovers hidden text on a named cue
-  stamp         CLASSIFIED / COLD CASE / PRIME SUSPECT -- design rubber (max 2) | tab | tape | seal | scrawl
-  photo         polaroid frame with handwritten caption (default)
-  callout       forensic tag "EXHIBIT A -- 9mm shell" pointing to a detail
-  string        red yarn connecting two board items (evidence connections)
+  era_title     massive theatrical serif (`PlayfairDisplay-Bold`) + sculpted sheen + `light_sweep` (ZERO lines)
+  float_name    wide-tracked Netflix whisper subtitle under opening/chapter titles
+  cinema_plate  dark-velvet film frame with inner lens vignette & 1px rim (replaces white Polaroids!)
+  redact        sliding reveal bar that uncovers hidden truth on a named word cue
+  stamp         CLASSIFIED / COLD CASE / EXPOSED -- max 2 rubber stamps per video
   lower_third   witness statement with role under the name
-  timeline      case chronology with timestamps
+  camcorder_hud live ticking surveillance viewfinder inside letterbox safe zone
 
 LAYOUTS unique to this style (100% 16:9 and 9:16 parity)
-  evidence_board     cork-pin photos + central stamp + strings between slots
-  interrogation      centred face, left/right call-outs
-  cctv_grid          four CCTV photo panels with timestamps
-  dossier            open folder spread: documents left, photo stack right, legible stamp zone
-  cold_open          giant redacted title + case kicker + stamp
-  cinematic_full     edge-to-edge photography + discreet CCTV tag
-  redacted_statement full-screen reveal statement
-  era_card           box-free chapter / era opener over cinema plate
-  intel_brief        frosted optical-glass dossier briefing + hero forensic cutout
+  era_card           box-free theatrical Netflix intro / chapter opener (`captions: False`)
+  cinematic_full     pure full-bleed 35mm animated footage (ZERO text clutter!)
+  intel_brief        2.5D rack-focus bokeh (`bg_blur: 13.0`) + sculpted 3D highlight + color-matched prop
+  interrogation      2.5D rack-focus bokeh (`bg_blur: 14.0`) + dark-velvet `cinema_plate` portrait reveal
+  redacted_statement full-screen theatrical verdict / redaction reveal (`captions: False`)
+  evidence_board     dark-velvet cinema_plate evidence wall + red yarn strings
+  cctv_grid          four surveillance frames with clean timestamps
+  dossier            open investigative spread on dark studio chamber
+  cold_open          giant redacted hook + clean eyebrow (`captions: False`)
 
 AVOID
-  * stickers, cartoon illustrations, doodle accents, bright primary colours, speech bubbles, blank redaction boxes
-  * clean/soft pastel caption plates (use `cinema_glow` with amber highlight)
-  * fast whip transitions (dip-to-black, `film_burn`, `iris`, and slow fades sell the genre)
+  * white Polaroid sticker boxes over dark cinema scenes, cartoon illustrations, AI underlines (`~...~`),
+    decorative lines above/below titles, `//` slashes, SaaS pills, chunky karaoke captions on intros
+  * fast bouncy pops or cartoon whips (use `film_burn`, `smooth_zoom`, `iris_wipe`, `dip`, `luma_wipe`)
 
-IMAGE PROMPTS (Nano Banana 3 chiaroscuro lock)
-  Low-key chiaroscuro 35mm anamorphic cinema photography: single hard practical light source (desk lamp,
-  interrogation bulb, headlights, torch), desaturated teal shadows, warm amber highlights, deep crushed blacks,
-  volumetric haze, 35mm grain, zero cartoon or sticker artifacts.
+IMAGE PROMPTS (Nano Banana 3 35mm chiaroscuro lock)
+  35mm anamorphic film still, low-key chiaroscuro from a single hard practical light source (desk lamp,
+  interrogation bulb, headlights, sodium streetlamp), desaturated teal shadows, warm amber highlights,
+  deep crushed blacks, volumetric haze, 35mm grain, zero cartoon or sticker artifacts.
 """
 
 NAME = "noir"
@@ -109,7 +111,7 @@ STYLE = {
         "grain": 4,                      # tactile 35mm cinema grain
         "vignette": True,
         "transition": "film_burn",
-        "transitions": ["dip", "film_burn", "iris", "fade", "smooth_zoom", "luma_wipe"],
+        "transitions": ["film_burn", "smooth_zoom", "iris_wipe", "dip", "luma_wipe"],
         "camera": "push_in",             # relentless investigator dolly push-in
         "kicker_prefix": "CASE FILE",
         "title_font": "cinema_era",
@@ -279,183 +281,159 @@ LAYOUTS_9_16 = {
     },
 }
 
-# Recipes are TEMPLATES: core/auto_edit.py fills every name / text / cue from the voice line it is used for.
+# Recipes are TEMPLATES: core/story_director.py & core/auto_edit.py fill every name / text / cue from the voiceover.
 RECIPES = {
-    # Cold open: giant redacted title + ticking case file + stamp (ZERO captions on cold open!)
-    "cold_open": {
-        "use_for": ["hook", "reveal"], "layout": "cold_open", "bg": "studio_glow", "camera": "push_in",
-        "transition": "film_burn", "captions": False,
-        "items": [
-            {"type": "kicker", "text": "CASE FILE #NEP-1903 // SEALED", "slot": "tag"},
-            {"type": "redact", "text": "WHO ORDERED THE MASSACRE?", "slot": "title", "reveal": "WORD"},
-            {"type": "stamp", "text": "CLASSIFIED", "slot": "stamp", "at": "WORD"},
-        ],
-    },
-    # Evidence board: real tactile corkboard + 4 polaroids + red strings + scrawl emphasis
-    "evidence_board": {
-        "use_for": ["list", "person"], "layout": "evidence_board", "bg": "cork", "camera": "drift",
-        "transition": "dip",
-        "items": [
-            {"type": "kicker", "text": "EVIDENCE // SUSPECTS", "slot": "tag"},
-            {"type": "photo", "src": "SRC_A", "caption": "SUSPECT A", "slot": "a", "frame": "polaroid"},
-            {"type": "photo", "src": "SRC_B", "caption": "SUSPECT B", "slot": "b", "frame": "polaroid"},
-            {"type": "photo", "src": "SRC_C", "caption": "SUSPECT C", "slot": "c", "frame": "polaroid"},
-            {"type": "photo", "src": "SRC_D", "caption": "SUSPECT D", "slot": "d", "frame": "polaroid"},
-            {"type": "string", "from": "a", "to": "d", "at": "WORD_1"},
-            {"type": "string", "from": "b", "to": "d", "at": "WORD_2"},
-            {"type": "string", "from": "c", "to": "d", "at": "WORD_3"},
-            {"type": "stamp", "text": "CONSPIRACY", "slot": "stamp", "at": "WORD_LAST", "design": "scrawl"},
-        ],
-    },
-    # Open case dossier on dark studio chamber (works seamlessly in both 16:9 and 9:16!)
-    "crime_dossier": {
-        "use_for": ["list", "object", "reveal"], "layout": "dossier", "bg": "studio_glow", "camera": "drift",
-        "transition": "iris",
-        "items": [
-            {"type": "kicker", "text": "CASE DOSSIER // EXHIBIT B", "slot": "tag"},
-            {"type": "title", "text": "THE *MISSING* EVIDENCE", "slot": "title", "at": "WORD"},
-            {"type": "photo", "src": "SRC_DOSSIER", "slot": "right", "frame": "polaroid", "caption": "EXHIBIT B", "at": "WORD"},
-            {"type": "list", "slot": "list", "items": [
-                {"text": "01   SEALED ARCHIVE RECORD", "at": "WORD_1"},
-                {"text": "02   UNEXPLAINED ALIBI GAP", "at": "WORD_2"},
-                {"text": "03   KEY WITNESS SILENCED", "at": "WORD_3"},
-            ]},
-            {"type": "stamp", "text": "VERIFIED", "slot": "stamp", "at": "WORD", "design": "tape"},
-        ],
-    },
-    # Crime-scene architectural schematic on blueprint surface
-    "crime_blueprint": {
-        "use_for": ["place", "object"], "layout": "intel_brief", "bg": "blueprint", "camera": "push_in",
-        "transition": "iris",
-        "items": [
-            {"type": "kicker", "text": "CRIME SCENE // SCHEMATIC", "slot": "tag"},
-            {"type": "title", "text": "POINT OF *ENTRY*", "slot": "title", "at": "WORD"},
-            {"type": "keyword", "text": "NORTH CORRIDOR // 02:14 AM", "box": "evidence_tag", "slot": "l1", "at": "WORD"},
-            {"type": "keyword", "text": "LOCK FORCED FROM INSIDE", "box": "glass_pill", "slot": "l2", "at": "WORD"},
-            {"type": "asset", "name": "SRC_EXHIBIT", "slot": "right", "at": "WORD", "enter": "blur_focus"},
-        ],
-    },
-    # Prime suspect face: centred portrait + forensic callouts + tab badge
-    "prime_suspect": {
-        "use_for": ["person", "reveal"], "layout": "interrogation", "bg": "studio_glow", "camera": "push_in",
-        "transition": "dip",
-        "items": [
-            {"type": "kicker", "text": "PRIME SUSPECT", "slot": "tag"},
-            {"type": "photo", "src": "SRC_FACE", "frame": "polaroid", "slot": "center", "caption": "SUSPECT NAME"},
-            {"type": "callout", "text": "AGE 29", "point": [0.45, 0.30], "slot": "l1"},
-            {"type": "callout", "text": "RANK: GENERAL", "point": [0.5, 0.40], "slot": "r1"},
-            {"type": "callout", "text": "MOTIVE: POWER", "point": [0.45, 0.55], "slot": "l2"},
-            {"type": "stamp", "text": "PRIME SUSPECT", "slot": "stamp", "at": "WORD", "design": "tab"},
-        ],
-    },
-    # Witness quote (lower third slab + italic quote — ZERO captions so viewer never reads twice!)
-    "witness_quote": {
-        "use_for": ["quote"], "layout": "quote", "bg": "studio_glow", "camera": "still", "transition": "fade", "captions": False,
-        "items": [
-            {"type": "kicker", "text": "WITNESS STATEMENT // RECORDED", "slot": "tag"},
-            {"type": "title", "text": "\"QUOTE *HERE*\"", "font": "serif", "slot": "title"},
-            {"type": "lower_third", "text": "WITNESS NAME", "sub": "role, date", "slot": "label"},
-        ],
-    },
-    # Full-bleed cinematic scene: the photograph carries the beat, one discreet CCTV tag
-    "cinematic_scene": {
-        "use_for": ["place", "hook", "object"], "layout": "cinematic_full", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "film_burn",
-        "items": [
-            {"type": "keyword", "text": "LOCATION // CAM 04", "box": "cctv", "slot": "tag", "at": "WORD"},
-        ],
-    },
-    # CCTV grid: four time-stamped frames of the same night
-    "cctv_grid": {
-        "use_for": ["list", "place"], "layout": "cctv_grid", "bg": "studio_glow", "camera": "still", "transition": "dip",
-        "items": [
-            {"type": "photo", "src": "SRC_A", "slot": "a", "frame": "card", "at": "WORD"},
-            {"type": "photo", "src": "SRC_B", "slot": "b", "frame": "card", "at": "WORD"},
-            {"type": "photo", "src": "SRC_C", "slot": "c", "frame": "card", "at": "WORD"},
-            {"type": "photo", "src": "SRC_D", "slot": "d", "frame": "card", "at": "WORD"},
-        ],
-    },
-    # Two sides of the case facing each other
-    "two_suspects": {
-        "use_for": ["compare"], "layout": "duo", "bg": "studio_glow", "camera": "drift", "transition": "dip",
-        "items": [
-            {"type": "title", "text": "*WHO* LIED?", "slot": "title", "at": "WORD"},
-            {"type": "photo", "src": "SRC_A", "slot": "left", "frame": "polaroid", "caption": "A", "at": "WORD"},
-            {"type": "photo", "src": "SRC_B", "slot": "right", "frame": "polaroid", "caption": "B", "at": "WORD"},
-        ],
-    },
-    # The number that matters: a single counter over a dark studio scene
-    "case_number": {
-        "use_for": ["number"], "layout": "focus", "bg": "studio_glow", "camera": "push_in", "transition": "dip",
-        "items": [
-            {"type": "counter", "to": 1846, "plain": True, "slot": "stamp", "at": "WORD"},
-            {"type": "photo", "src": "SRC_DETAIL", "slot": "center", "frame": "polaroid", "at": "WORD"},
-        ],
-    },
-    # Verdict / outro: a redacted statement that resolves (ZERO captions on theatrical verdict!)
-    "verdict": {
-        "use_for": ["outro", "reveal", "quote"], "layout": "redacted_statement", "bg": "studio_glow",
-        "camera": "still", "transition": "fade", "captions": False,
-        "items": [
-            {"type": "redact", "text": "THE CASE IS STILL OPEN", "slot": "title", "reveal": "WORD"},
-        ],
-    },
-    # Prestige box-free Netflix chapter / era opener with iris spotlight & 35mm film burn (ZERO captions on intro!)
+    # 1. Theatrical Netflix Intro / Chapter Opener — Sculpted metallic glow + light sweep + 35mm light leak + ZERO captions!
     "era_opener": {
         "use_for": ["hook", "place"], "layout": "era_card", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "film_burn", "fx": "iris_spotlight", "captions": False,
+        "transition": "film_burn", "fx": ["iris_spotlight", "light_leak"], "captions": False,
         "items": [
-            {"type": "keyword", "text": "MUMBAI · NOVEMBER 1992", "box": "era_title", "slot": "title", "at": "WORD", "enter": "cinema_track"},
-            {"type": "keyword", "text": "THE NIGHT EVERYTHING CHANGED", "box": "float_name", "slot": "label", "at": "WORD", "enter": "mask_rise"},
+            {"type": "keyword", "text": "MUMBAI · NOVEMBER 1992", "box": "era_title", "slot": "title",
+             "at": "WORD", "enter": "ae_glow_reveal", "light_sweep": True},
+            {"type": "keyword", "text": "THE NIGHT THE VAULT OPENED", "box": "float_name", "slot": "label",
+             "at": "WORD", "enter": "ae_slide_up", "glow": 0.35},
         ],
     },
-    # 2.5D Rack-Focus Motion Graphic Highlight: background blurs to creamy bokeh, color-matched prop floats in 3D parallax + ONE highlight!
-    "dossier_glass": {
-        "use_for": ["object", "list", "number"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "drift",
-        "transition": "smooth_zoom", "bg_blur": True,
-        "items": [
-            {"type": "title", "text": "*$4.2B* MISSING", "font": "noir_serif", "slot": "title", "at": "WORD"},
-            {"type": "asset", "name": "SRC_EXHIBIT", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
-        ],
+    # 2. Pure Full-Bleed Animated 35mm Cinema Scene — ZERO typography clutter! (Primary storytelling spine)
+    "cinematic_scene": {
+        "use_for": ["place", "hook", "object", "person"], "layout": "cinematic_full", "bg": "SCENE_BG",
+        "camera": "push_in", "transition": "film_burn",
+        "items": [],
     },
-    # Found-footage / archive camcorder surveillance beat with live ticking timecode (pure image cinema!)
+    # 3. Found-Footage / Archive Camcorder Surveillance Beat — Pure full-bleed footage + live ticking viewfinder HUD!
     "camcorder_tape": {
         "use_for": ["place", "person"], "layout": "cinematic_full", "bg": "SCENE_BG", "camera": "push_in",
         "transition": "film_burn", "fx": "camcorder_hud",
         "items": [],
     },
-    # Urgent single highlighted stat beat with 2.5D rack-focus background bokeh
+    # 4. 2.5D Rack-Focus Prop & Stat Highlight — creamy bokeh (bg_blur: 13.0) + color-matched prop + sculpted 3D glow highlight!
+    "dossier_glass": {
+        "use_for": ["object", "list", "number"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "drift",
+        "transition": "smooth_zoom", "bg_blur": 13.0, "fx": "light_leak",
+        "items": [
+            {"type": "title", "text": "*$4.2B* VANISHED", "font": "noir_serif", "slot": "title",
+             "at": "WORD", "material": "silver-3d", "glow": 0.48, "glow_color": "#F2A541"},
+            {"type": "asset", "name": "SRC_EXHIBIT", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
+        ],
+    },
+    # 5. Urgent Highlighted Stat Beat with 2.5D Rack-Focus Background Bokeh + Color-Matched Evidence Cutout
     "breaking_intel": {
         "use_for": ["number", "reveal"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "luma_wipe", "bg_blur": True,
+        "transition": "luma_wipe", "bg_blur": 13.0, "fx": "light_leak",
         "items": [
             {"type": "counter", "to": 4200, "prefix": "$", "suffix": "M", "slot": "title", "at": "WORD"},
             {"type": "asset", "name": "SRC_EVIDENCE", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
-    # High-retention mid-video plot twist: rack-focus background bokeh + dark cinema_plate portrait floating in 2.5D parallax!
+    # 6. Signature Plot Twist / Subject Reveal — blurred dark backdrop (bg_blur: 14.0) + dark-velvet cinema_plate in 2.5D parallax!
     "twist_reveal": {
         "use_for": ["reveal", "hook", "person"], "layout": "interrogation", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "iris_wipe", "fx": "iris_spotlight", "bg_blur": True,
+        "transition": "iris_wipe", "fx": ["iris_spotlight", "light_leak"], "bg_blur": 14.0,
         "items": [
             {"type": "photo", "src": "SRC_FACE", "slot": "center", "frame": "cinema_plate", "caption": "THE ARCHITECT",
              "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
+    # 7. Cold Open Redaction Hook (ZERO captions on cold open!)
+    "cold_open": {
+        "use_for": ["hook", "reveal"], "layout": "cold_open", "bg": "SCENE_BG", "camera": "push_in",
+        "transition": "film_burn", "bg_blur": 12.0, "fx": ["iris_spotlight", "light_leak"], "captions": False,
+        "items": [
+            {"type": "kicker", "text": "CASE FILE · SEALED ARCHIVE", "slot": "tag", "design": "cinema_clean"},
+            {"type": "redact", "text": "WHO ORDERED THE SILENCE?", "slot": "title", "reveal": "WORD"},
+        ],
+    },
+    # 8. Prime Suspect Reveal — blurred backdrop + dark-velvet cinema_plate portrait (ZERO white Polaroid boxes!)
+    "prime_suspect": {
+        "use_for": ["person", "reveal"], "layout": "interrogation", "bg": "SCENE_BG", "camera": "push_in",
+        "transition": "iris_wipe", "bg_blur": 14.0, "fx": "iris_spotlight",
+        "items": [
+            {"type": "kicker", "text": "KEY FIGURE · ARCHIVE", "slot": "tag", "design": "cinema_clean"},
+            {"type": "photo", "src": "SRC_FACE", "frame": "cinema_plate", "slot": "center",
+             "caption": "SUSPECT NAME", "enter": "depth_focus", "match_bg": True},
+        ],
+    },
+    # 9. Witness Quote (italic prestige serif + lower third — ZERO captions so viewer never reads twice!)
+    "witness_quote": {
+        "use_for": ["quote"], "layout": "quote", "bg": "SCENE_BG", "camera": "still",
+        "transition": "fade", "bg_blur": 14.0, "fx": "light_leak", "captions": False,
+        "items": [
+            {"type": "kicker", "text": "RECORDED TESTIMONY", "slot": "tag", "design": "cinema_clean"},
+            {"type": "title", "text": "\"QUOTE *HERE*\"", "font": "noir_serif", "slot": "title",
+             "material": "silver-3d", "glow": 0.40, "glow_color": "#F2A541"},
+            {"type": "lower_third", "text": "WITNESS NAME", "sub": "role, date", "slot": "label"},
+        ],
+    },
+    # 10. Two Sides Confrontation — dark-velvet cinema_plates over blurred background (ZERO white Polaroids!)
+    "two_suspects": {
+        "use_for": ["compare"], "layout": "duo", "bg": "SCENE_BG", "camera": "drift",
+        "transition": "smooth_zoom", "bg_blur": 13.5, "fx": "light_leak",
+        "items": [
+            {"type": "title", "text": "*WHO* LIED?", "font": "noir_serif", "slot": "title",
+             "at": "WORD", "material": "silver-3d", "glow": 0.42},
+            {"type": "photo", "src": "SRC_A", "slot": "left", "frame": "cinema_plate", "caption": "SIDE A",
+             "at": "WORD", "enter": "depth_focus", "match_bg": True},
+            {"type": "photo", "src": "SRC_B", "slot": "right", "frame": "cinema_plate", "caption": "SIDE B",
+             "at": "WORD", "enter": "depth_focus", "match_bg": True},
+        ],
+    },
+    # 11. Evidence Board — dark-velvet cinema_plates + red strings (ZERO white Polaroids!)
+    "evidence_board": {
+        "use_for": ["list"], "layout": "evidence_board", "bg": "SCENE_BG", "camera": "drift",
+        "transition": "dip", "bg_blur": 14.0,
+        "items": [
+            {"type": "kicker", "text": "CONNECTED EVIDENCE", "slot": "tag", "design": "cinema_clean"},
+            {"type": "photo", "src": "SRC_A", "caption": "EXHIBIT A", "slot": "a", "frame": "cinema_plate", "match_bg": True},
+            {"type": "photo", "src": "SRC_B", "caption": "EXHIBIT B", "slot": "b", "frame": "cinema_plate", "match_bg": True},
+            {"type": "photo", "src": "SRC_C", "caption": "EXHIBIT C", "slot": "c", "frame": "cinema_plate", "match_bg": True},
+            {"type": "photo", "src": "SRC_D", "caption": "EXHIBIT D", "slot": "d", "frame": "cinema_plate", "match_bg": True},
+            {"type": "string", "from": "a", "to": "d", "at": "WORD_1"},
+            {"type": "string", "from": "b", "to": "d", "at": "WORD_2"},
+            {"type": "string", "from": "c", "to": "d", "at": "WORD_3"},
+        ],
+    },
+    # 12. CCTV Grid: four surveillance frames of the same night
+    "cctv_grid": {
+        "use_for": ["list", "place"], "layout": "cctv_grid", "bg": "studio_glow", "camera": "still", "transition": "dip",
+        "items": [
+            {"type": "photo", "src": "SRC_A", "slot": "a", "frame": "cinema_plate", "at": "WORD", "match_bg": True},
+            {"type": "photo", "src": "SRC_B", "slot": "b", "frame": "cinema_plate", "at": "WORD", "match_bg": True},
+            {"type": "photo", "src": "SRC_C", "slot": "c", "frame": "cinema_plate", "at": "WORD", "match_bg": True},
+            {"type": "photo", "src": "SRC_D", "slot": "d", "frame": "cinema_plate", "at": "WORD", "match_bg": True},
+        ],
+    },
+    # 13. The Number That Matters: sculpted stat over blurred scene + dark cinema_plate
+    "case_number": {
+        "use_for": ["number"], "layout": "focus", "bg": "SCENE_BG", "camera": "push_in",
+        "transition": "smooth_zoom", "bg_blur": 13.0, "fx": "light_leak",
+        "items": [
+            {"type": "counter", "to": 1992, "plain": True, "slot": "stamp", "at": "WORD"},
+            {"type": "photo", "src": "SRC_DETAIL", "slot": "center", "frame": "cinema_plate",
+             "at": "WORD", "enter": "depth_focus", "match_bg": True},
+        ],
+    },
+    # 14. Verdict / Outro: redacted final statement resolving on the closing word (ZERO captions!)
+    "verdict": {
+        "use_for": ["outro", "reveal", "quote"], "layout": "redacted_statement", "bg": "SCENE_BG",
+        "camera": "still", "transition": "dip", "bg_blur": 13.0, "fx": "iris_spotlight", "captions": False,
+        "items": [
+            {"type": "redact", "text": "THE FILE WAS NEVER CLOSED", "slot": "title", "reveal": "WORD"},
+        ],
+    },
 }
 
 EXAMPLES = [
-    "cold open: RECIPES['cold_open'] — redacted title + CLASSIFIED stamp",
-    "corkboard evidence: RECIPES['evidence_board'] — tactile cork + polaroids + red strings",
-    "case dossier: RECIPES['crime_dossier'] — open folder spread on studio_glow (16:9 & 9:16)",
-    "crime schematic: RECIPES['crime_blueprint'] — blueprint surface + evidence_tag + glass_pill",
-    "prime suspect reveal: RECIPES['prime_suspect']",
-    "witness statement: RECIPES['witness_quote']",
+    "theatrical intro: RECIPES['era_opener'] — sculpted era_title + light_sweep + light_leak + ZERO captions",
+    "pure 35mm cinema: RECIPES['cinematic_scene'] — full-bleed animated 35mm footage + subtle movie_sub",
+    "2.5D rack-focus prop: RECIPES['dossier_glass'] — bg_blur 13.0 + silver-3d glow + color-matched prop",
+    "2.5D twist reveal: RECIPES['twist_reveal'] — bg_blur 14.0 + iris_spotlight + dark cinema_plate",
+    "surveillance beat: RECIPES['camcorder_tape'] — pure full-bleed footage + live camcorder_hud",
+    "theatrical verdict: RECIPES['verdict'] — redacted reveal + ZERO captions",
 ]
 
-# ---- asset plan: true-crime noir is cinema-led: atmospheric edge-to-edge shots with slow push-ins
-BEAT_S = 1.2
-MIX = {"scene": 0.50, "asset": 0.40, "reuse": 0.05, "text": 0.05}
+# ---- asset plan: Film-level 35mm cinema is 80% full-bleed scene-led with 2.5D rack-focus foreground exhibits
+BEAT_S = 1.6
+MIX = {"scene": 0.72, "asset": 0.24, "reuse": 0.02, "text": 0.02}
 MENU = {
     "scene": ["wide establishing shot of the location at night", "medium shot of the key person in shadow",
               "extreme close-up of eyes / hands / a detail", "over-the-shoulder looking at evidence",

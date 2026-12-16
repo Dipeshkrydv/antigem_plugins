@@ -844,7 +844,11 @@ def build(
     vox_cue = VOX_MODE_CUES[vox_mode]
 
     cast_map = world.get("characters", {}) or {}
-    cast = "; ".join(str(cast_map[c]) for c in shot.get("cast", []) if c in cast_map)
+    def _fmt_cast_entry(val: Any) -> str:
+        if isinstance(val, dict):
+            return str(val.get("dna") or val.get("description") or val.get("prompt") or val.get("name") or "").strip()
+        return str(val or "").strip()
+    cast = "; ".join(_fmt_cast_entry(cast_map[c]) for c in shot.get("cast", []) if c in cast_map and _fmt_cast_entry(cast_map[c]))
     era = shot.get("era", world.get("era", ""))
     ref = str(shot.get("ref") or "").strip()
     ref_fix = ANTI_LINEUP_FIX if _is_character_ref(shot, world, ref) else ""

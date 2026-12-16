@@ -1333,7 +1333,7 @@ def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
         kicker = None
         if kicker_prefix:
             kicker = f"{kicker_prefix} {chapter}" if canon_style == "arcade" else (
-                f"{kicker_prefix} // {str(topic).upper()[:28]}" if topic else None
+                f"{kicker_prefix} · {str(topic).upper()[:28]}" if topic else None
             )
 
         # backdrop: scene-led styles show this line's own scene full-frame; paper styles keep paper and show
@@ -1434,10 +1434,12 @@ def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
             **({"recipe": rname} if rname else {}),
             **({"cuts": cuts} if cuts else {}),
         }
-        # Preserve recipe-level VFX and per-scene accent palette overrides
-        for extra_key in ("fx", "accent", "accent2", "accent3"):
-            if recipe.get(extra_key):
+        # Preserve recipe-level Film VFX, 2.5D rack-focus blur, caption gates, and palette overrides
+        for extra_key in ("fx", "bg_blur", "bg_dim", "accent", "accent2", "accent3", "atmosphere", "look_preset"):
+            if recipe.get(extra_key) is not None:
                 scene[extra_key] = recipe[extra_key]
+        if "captions" in recipe:
+            scene["captions"] = recipe["captions"]
         scenes.append(scene)
 
     # Universal Topic-Adaptive Typography: select a distinct, clean font pairing for THIS project's topic!
@@ -1456,7 +1458,7 @@ def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
         "aspect": aspect,
         "fps": 30,
         "font_pack": chosen_font_pack,
-        "captions": "auto",
+        "captions": "movie_sub" if canon_style == "noir" else "auto",
         "generator": AUTO_MARK,
         "scenes": scenes,
     }

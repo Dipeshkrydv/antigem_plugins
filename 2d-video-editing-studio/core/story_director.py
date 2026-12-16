@@ -188,7 +188,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         "medium": "cinematic low-key chiaroscuro investigative film still with matte-painting detail and 35mm grain",
         "lighting": "hard practical chiaroscuro lighting with deep crushed shadows and rim illumination",
         "music_bed": "music/crime_and_suspense/mystery_ambient.mp3",
-        "transitions": ["luma_wipe", "dip", "pan_spread", "smooth_zoom"],
+        "transitions": ["film_burn", "smooth_zoom", "iris_wipe", "dip", "luma_wipe"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -349,6 +349,79 @@ VOX_EDITORIAL_PROPS: Dict[str, Dict[str, str]] = {
 }
 
 # ---------------------------------------------------------------------------
+# Cinematic Documentary & Crime Noir Forensic Props (35mm Photoreal Cutouts)
+# ---------------------------------------------------------------------------
+
+NOIR_FORENSIC_PROPS: Dict[str, Dict[str, str]] = {
+    "exhibit_ledger": {
+        "subject": "Weathered vintage dark-leather financial ledger bound with twine and stamped crimson archival wax seal",
+        "material": "photoreal forensic museum-archive evidence photography, textured cracked leather and aged paper edges, warm directional desk-lamp rim light, zero readable gibberish text",
+        "view": "slight three-quarter elevated hero angle",
+        "archetype": "financial ledger / secret accounts",
+    },
+    "classified_dossier": {
+        "subject": "Thick weathered manila intelligence dossier folder bound with crimson ribbon and brass paperclip holding stacked archival pages",
+        "material": "photoreal forensic evidence photography, worn fibrous paper texture, crisp directional tungsten rim lighting, zero readable gibberish text",
+        "view": "angled three-quarter studio macro view",
+        "archetype": "secret dossier / classified file",
+    },
+    "surveillance_tape": {
+        "subject": "Matte black vintage analog magnetic surveillance reel-to-reel cassette tape with brushed steel hub and faint amber wear marks",
+        "material": "photoreal 35mm forensic evidence photography, authentic worn plastic and brushed metal reflections, cold cyan rim light",
+        "view": "slight three-quarter hero close-up",
+        "archetype": "surveillance tape / audio recording",
+    },
+    "vault_keycard": {
+        "subject": "Brushed dark-steel security vault access key and weathered brass master key on a tarnished steel ring",
+        "material": "photoreal macro forensic evidence photography, realistic scratched steel patina, crisp practical amber edge highlight",
+        "view": "angled hero close-up",
+        "archetype": "vault access / breach key",
+    },
+    "evidence_map": {
+        "subject": "Folded antique dark-toned city intelligence map marked with a single crimson pushpin and fine red yarn loop",
+        "material": "photoreal museum-archive photography, creased cotton map paper, dramatic directional side lighting, zero readable gibberish text",
+        "view": "slight tilted orthographic hero angle",
+        "archetype": "location map / escape route",
+    },
+    "forensic_watch": {
+        "subject": "Stopped vintage stainless-steel mechanical wristwatch with cracked sapphire crystal frozen near midnight",
+        "material": "photoreal forensic evidence photography, fine metallic reflections and shattered glass detail, moody tungsten highlight",
+        "view": "macro three-quarter angle",
+        "archetype": "timestamp / fatal hour",
+    },
+    "newspaper_clipping": {
+        "subject": "Torn archival broadsheet newspaper clipping with dramatic halftone photograph fold and faint aged paper yellowing",
+        "material": "photoreal archival photography, authentic fibrous newsprint grain, soft dramatic rim lighting, zero readable gibberish text",
+        "view": "slight angled flat-lay hero view",
+        "archetype": "public scandal / press archive",
+    },
+    "cash_briefcase": {
+        "subject": "Half-open weathered dark charcoal aluminum briefcase revealing crisp banded currency bundles caught in warm amber side-light",
+        "material": "photoreal 35mm cinema prop photography, brushed scratched aluminum latches and textured paper notes, zero fake serial text",
+        "view": "three-quarter dramatic hero angle",
+        "archetype": "black money / illicit deal",
+    },
+    "forensic_magnifier": {
+        "subject": "Heavy vintage tarnished brass and ebony-handle forensic magnifying lens with subtle optical glass reflection",
+        "material": "photoreal museum evidence photography, patinated brass rim and real glass caustic glint, low-key directional rim light",
+        "view": "angled three-quarter macro hero view",
+        "archetype": "investigation / hidden clue",
+    },
+    "court_gavel": {
+        "subject": "Polished dark walnut courtroom judge gavel resting on a scarred brass-rimmed sounding block",
+        "material": "photoreal documentary still photography, rich dark wood grain and subtle tungsten specular reflection",
+        "view": "low three-quarter hero angle",
+        "archetype": "verdict / trial / law",
+    },
+    "microfilm_drive": {
+        "subject": "Encrypted matte-black titanium data drive and vintage microfilm strip glowing faintly with a single amber status LED",
+        "material": "photoreal high-contrast forensic photography, anodized metal micro-texture, cold cyan and amber practical rim light",
+        "view": "macro three-quarter hero view",
+        "archetype": "digital leak / cyber evidence",
+    },
+}
+
+# ---------------------------------------------------------------------------
 # Stickman Modular Prop Catalog (Used strictly for `stickman` style)
 # ---------------------------------------------------------------------------
 
@@ -457,10 +530,11 @@ METAPHOR_LIBRARY: Dict[str, Dict[str, Any]] = {
     "compounding_growth": {
         "label": "Compounding & Exponential Growth",
         "keywords": [
-            "compound", "compounding", "grow", "grows", "growing", "growth", "invest", "investing",
-            "investment", "sip", "wealth", "return", "returns", "portfolio", "exponential",
-            "snowball", "dividend", "interest", "multiply", "multiplies", "double", "triple",
-            "richer", "billionaire", "millionaire", "crorepati", "equity", "mutual fund", "stock",
+            "compound", "compounds", "compounded", "compounding", "grow", "grows", "growing", "growth",
+            "invest", "invests", "investing", "investment", "sip", "wealth", "return", "returns",
+            "portfolio", "exponential", "snowball", "dividend", "interest", "multiply", "multiplies",
+            "multiplied", "double", "doubled", "triple", "tripled", "net worth", "richer", "billionaire",
+            "millionaire", "crorepati", "equity", "mutual fund", "stock",
             "निवेश", "ब्याज", "चक्रवृद्धि", "बढ़ोतरी", "दौलत", "रिटर्न", "कम्पाउंडिंग", "निवेशक",
             "अमीर", "शेयर", "करोड़पति", "ग्रोथ", "फायदा", "मुनाफा", "nivesh", "byaaj", "daulat",
         ],
@@ -477,7 +551,8 @@ METAPHOR_LIBRARY: Dict[str, Dict[str, Any]] = {
     "cashflow_trap": {
         "label": "Cashflow Drain, Debt & Expense Trap",
         "keywords": [
-            "cashflow", "expense", "expenses", "salary", "paycheck", "tax", "taxes", "emi",
+            "cashflow", "expense", "expenses", "salary", "paycheck", "tax", "taxes", "emi", "rent",
+            "sales", "revenue", "cost", "costs", "vanish", "vanished", "leaving",
             "debt", "loan", "bill", "bills", "credit card", "spend", "spending", "budget",
             "drain", "drains", "trap", "fee", "fees", "leak", "liability", "liabilities",
             "broke", "bankrupt", "interest rate", "penalty", "charge", "mortgage", "burn",
@@ -746,6 +821,16 @@ _LAYOUT_SLOTS: Dict[str, Set[str]] = {
     "quote": {"tag", "title", "label"},
     "clean": {"tag", "stamp"},
     "free": {"tag", "title", "center", "back"},
+    # Film-Level Cinematic Documentary & Crime Noir layouts (16:9 + 9:16 parity)
+    "era_card": {"tag", "title", "label"},
+    "cinematic_full": {"tag", "stamp"},
+    "intel_brief": {"tag", "title", "l1", "l2", "lower", "right"},
+    "interrogation": {"tag", "center", "l1", "l2", "r1", "r2", "stamp"},
+    "redacted_statement": {"tag", "title", "label"},
+    "cold_open": {"tag", "title", "label", "stamp"},
+    "evidence_board": {"tag", "a", "b", "c", "d", "e", "stamp", "label"},
+    "cctv_grid": {"tag", "a", "b", "c", "d"},
+    "dossier": {"tag", "title", "list", "right", "stamp"},
 }
 
 _TINY_SLOTS_FOR_VISUALS = {"tag", "label", "lower", "la", "lb", "lc"}
@@ -769,12 +854,8 @@ def _normalize_style(style: str) -> str:
     key = str(style or "finance").strip().lower()
     if key in ("finance", "finance_editorial", "money", "investing", "fintech", "economics", "pov_finance"):
         return "finance"
-    if key in ("vox", "vox_documentary", "paper", "collage", "box_paper"):
+    if key in ("vox", "vox_documentary", "vox_3d", "documentary", "box", "box_paper", "box_style", "paper", "collage", "diorama"):
         return "vox"
-    if key in ("documentary",):
-        return "documentary"
-    if key in ("box",):
-        return "box"
     if key in ("stickman", "stickman_hybrid", "explainer", "stick_figure"):
         return "stickman"
     if key in ("noir", "crime", "suspense", "truecrime", "thriller"):
@@ -948,25 +1029,42 @@ def _pick_cue_word(text: str, preferred_token: Optional[str] = None, for_edit: b
     return _format_cue_token(chosen, for_edit=for_edit)
 
 
-def _short_headline(text: str, max_words: int = 5, emphasize: bool = True) -> str:
-    """Build a crisp, grammatically clean editorial title preserving thousands commas ($200,000)."""
+def _short_headline(text: str, max_words: int = 4, emphasize: bool = True) -> str:
+    """Build a crisp, Title-Cased, broadcast-clean editorial headline preserving currency/numbers ($1.18M, $200,000)."""
     words = _tokenize_preserve_numbers(text)
     if not words:
-        return "KEY INSIGHT"
+        return "Key Insight"
+    weak_edges = _STOP_WORDS | {
+        "in", "of", "on", "at", "to", "for", "by", "from", "with", "into", "over", "under",
+        "stuck", "leaving", "vanished", "decides", "whether", "actually", "really", "just",
+        "only", "then", "when", "where", "how", "why", "that", "this", "these", "those",
+    }
     if len(words) <= max_words:
         pick = list(words)
     else:
         def _score(w: str) -> Tuple[int, int, int]:
-            return (1 if any(c.isdigit() for c in w) else 0, 1 if w.lower() not in _STOP_WORDS else 0, len(w))
+            return (1 if any(c.isdigit() for c in w) else 0, 1 if w.lower() not in weak_edges else 0, len(w))
         best_i = max(range(len(words)), key=lambda i: _score(words[i]))
         start = max(0, min(best_i - max_words // 2, len(words) - max_words))
         pick = words[start:start + max_words]
-    while len(pick) > 1 and pick[0].lower() in _STOP_WORDS:
+    while len(pick) > 2 and pick[0].lower() in weak_edges:
         pick = pick[1:]
-    while len(pick) > 1 and pick[-1].lower() in _STOP_WORDS:
+    while len(pick) > 2 and pick[-1].lower() in weak_edges:
         pick = pick[:-1]
+
+    def _title_tok(tok: str) -> str:
+        # Preserve currency/numbers/acronyms/Devanagari cleanly; Title-Case ordinary Latin words
+        if any(c.isdigit() for c in tok) or any("\u0900" <= c <= "\u097F" for c in tok):
+            return tok
+        if tok.isupper() and len(tok) <= 4:
+            return tok
+        if tok.lower() in ("vs", "vs."):
+            return "vs"
+        return tok[0].upper() + tok[1:].lower() if tok else tok
+
+    pick = [_title_tok(w) for w in pick]
     if emphasize and len(pick) >= 2:
-        k = max(range(len(pick)), key=lambda i: (any(c.isdigit() for c in pick[i]), len(pick[i])))
+        k = max(range(len(pick)), key=lambda i: (any(c.isdigit() for c in pick[i]), pick[i].lower() not in weak_edges, len(pick[i])))
         pick[k] = f"*{pick[k]}*"
     return " ".join(pick)
 
@@ -1374,6 +1472,30 @@ def _select_scene_props(text: str, m_spec: Dict[str, Any], style_key: str) -> Li
         if re.search(r"\b(?:vault|secret|hidden|crisis|crash|reserve)\b|राज़|सच्चाई", low):
             chosen.append("ledger_vault")
         fallbacks = m_spec.get("vox_props") or ["archival_building", "antique_ledger"]
+    elif style_key == "noir":
+        if re.search(r"\b(?:camera|cctv|footage|video|tape|record|recording|audio|wiretap|call|phone|surveillance)\b|कैमरा|फुटेज|रिकॉर्डिंग|टेप|फोन", low):
+            chosen.append("surveillance_tape")
+        if re.search(r"\b(?:vault|key|keycard|lock|door|breach|security|entry|access|password|safe)\b|तिजोरी|चाबी|ताला|दरवाजा|सुरक्षा", low):
+            chosen.append("vault_keycard")
+        if re.search(r"\b(?:billion|million|crore|lakh|scam|money|bank|account|ledger|audit|transfer|fraud|vanish)\b|करोड़|लाख|बैंक|घोटाला|खाता|पैसा", low):
+            chosen.append("exhibit_ledger")
+        if re.search(r"\b(?:bribe|cash|black\s+money|ransom|offshore|launder|deal|briefcase)\b|रिश्वत|नकद|काला\s+धन|सौदा", low):
+            chosen.append("cash_briefcase")
+        if re.search(r"\b(?:secret|classified|file|dossier|agency|raw|cia|isi|report|document|sealed|spy|intel)\b|गुप्त|फ़ाइल|फाइल|दस्तावेज़|रिपोर्ट|जासूस", low):
+            chosen.append("classified_dossier")
+        if re.search(r"\b(?:map|city|border|country|route|escape|mumbai|delhi|london|location|border|track)\b|नक्शा|शहर|सीमा|रास्ता|देश", low):
+            chosen.append("evidence_map")
+        if re.search(r"\b(?:midnight|night|hour|minute|clock|time|deadline|19\d\d|20\d\d|date|am|pm)\b|रात|बजे|समय|वक्त|घड़ी", low):
+            chosen.append("forensic_watch")
+        if re.search(r"\b(?:news|headline|media|press|scandal|public|expose|exposed|front\s+page)\b|अखबार|खबर|मीडिया|खुलासा", low):
+            chosen.append("newspaper_clipping")
+        if re.search(r"\b(?:court|judge|verdict|trial|arrest|prison|jail|law|sentence|guilty)\b|अदालत|कोर्ट|सजा|गिरफ्तार|जेल|फैसला", low):
+            chosen.append("court_gavel")
+        if re.search(r"\b(?:hack|data|server|code|cyber|leak|digital|drive|computer|encrypted)\b|डेटा|सर्वर|हैक|कंप्यूटर|लीक", low):
+            chosen.append("microfilm_drive")
+        if re.search(r"\b(?:clue|evidence|investigat|police|detective|probe|mystery|truth|suspect|proof)\b|सबूत|जांच|पुलिस|जासूस|रहस्य|सच्चाई", low):
+            chosen.append("forensic_magnifier")
+        fallbacks = ["exhibit_ledger", "classified_dossier", "forensic_magnifier"]
     else:
         if re.search(r"\bhouse\b|\bhome\b|\breal\s+estate\b|\brent\b|\bmortgage\b|घर|मकान|किराया", low):
             chosen.append("house_asset")
@@ -1512,72 +1634,68 @@ def _pick_story_plate_archetype(text: str, idx: int) -> str:
 
 def _build_dynamic_story_plate(sc: Dict[str, Any], topic: str) -> Tuple[str, str, str, str]:
     """Zero-hardcoding high-detail 2D narrative scene generator:
-    Derives subject, character action, setting, and lighting directly from the script line & topic,
-    applying high-detail 2D webtoon/anime visual craft without forcing any preset character or location.
+    Derives unique angle, subject, character action, setting, and lighting directly from the script line & topic,
+    ensuring zero repetitive boilerplate between scenes while keeping feature-grade 2D environmental detail.
     """
     arch = sc.get("story_archetype") or "story_dynamic_narrative"
+    idx = int(sc.get("index") or 0)
     raw_line = _strip_ui_widget_terms(str(sc.get("text") or sc.get("headline") or "").strip())
     ent = sc.get("entities") or {}
     place_hint = (ent.get("places") or [None])[0]
     topic_clean = _strip_ui_widget_terms(topic or "the financial narrative")
 
+    angle_cycle = (
+        "cinematic medium-wide three-quarter shot",
+        "intimate over-the-shoulder angle",
+        "low-angle establishing frame",
+        "tight expressive medium close-up",
+        "wide atmospheric environmental shot",
+        "high-angle contemplative view",
+    )
+    shot_angle = angle_cycle[idx % len(angle_cycle)]
+
     framing_map = {
         "story_emotional_threshold": (
-            f"High-detail feature-grade 2D cel-shaded narrative scene directly illustrating the moment: {raw_line}; "
-            "cinematic doorway or quiet residential threshold framing with warm interior glow contrasting cool evening exterior, "
-            "richly textured architectural surfaces, layered ambient props, natural clothing folds, and expressive grounded acting",
-            place_hint or f"detailed atmospheric home or threshold setting for {topic_clean}",
-            "cool twilight/night exterior contrasting warm golden interior rim-light",
-            "protagonist framed at an emotional threshold with rich 2D layered depth",
+            f"{shot_angle} depicting: {raw_line} — warm interior light glowing against cool night exterior, rich doorway architecture and personal details",
+            place_hint or f"atmospheric residential threshold for {topic_clean}",
+            "cool twilight exterior contrasting warm golden interior rim-light",
+            "protagonist framed at an emotional doorway threshold",
         ),
         "story_crowd_isolation": (
-            f"High-detail feature-grade 2D cel-shaded narrative scene directly illustrating the moment: {raw_line}; "
-            "richly detailed transit or bustling public environment (metallic handrails, interior lights, reflections, textured floor, "
-            "passing city depth) with surrounding background bystanders simplified to muted neutral-grey silhouettes (#64748B) "
-            "so the richly detailed full-color central character commands immediate focus",
-            place_hint or f"detailed crowded public or commute setting for {topic_clean}",
-            "warm overhead ambient light with crisp directional rim contrast isolating the hero",
-            "detailed full-color protagonist centered among muted neutral-grey crowd silhouettes",
+            f"{shot_angle} depicting: {raw_line} — bustling textured public/transit setting with surrounding bystanders as muted neutral-grey silhouettes (#64748B) so the full-color protagonist pops cleanly",
+            place_hint or f"crowded public or transit environment for {topic_clean}",
+            "warm overhead ambient light with crisp rim contrast isolating the hero",
+            "detailed protagonist centered among muted grey crowd silhouettes",
         ),
         "story_workspace_focus": (
-            f"High-detail feature-grade 2D cel-shaded narrative scene directly illustrating the moment: {raw_line}; "
-            "richly detailed workspace or study environment (textured wood/surface grain, glowing laptop or ledger, warm desk lamp pool, "
-            "notebooks, personal everyday objects, and layered panoramic window showing detailed day or night city skyline depth)",
-            place_hint or f"high-detail personal workspace setting for {topic_clean}",
-            "motivated window sky light balanced with warm desk-lamp key light and subtle rim highlights",
-            "expressive character anchored inside a richly lived-in, detailed 2D environment",
+            f"{shot_angle} depicting: {raw_line} — richly detailed wood/metal workstation with practical lamp glow, everyday work props, and panoramic window skyline depth",
+            place_hint or f"detailed workspace setting for {topic_clean}",
+            "window sky light balanced with warm practical lamp glow",
+            "expressive character inside a richly lived-in 2D environment",
         ),
         "story_rack_focus_stakes": (
-            f"High-detail feature-grade 2D cel-shaded narrative POV scene with cinematic shallow-depth rack focus illustrating: {raw_line}; "
-            "finely detailed foreground financial cue (bills, screen, ledger, or receipt resting on textured wood) paired with "
-            "the human emotional stakes visible in the background depth plane, soft natural window light beam, rich surface micro-detail",
-            place_hint or f"detailed intimate indoor setting linking financial stakes to human life ({topic_clean})",
-            "natural directional indoor daylight separating sharp foreground detail from atmospheric background plane",
-            "dual focal plane connecting tangible financial pressure to human stakes",
+            f"shallow-depth rack-focus POV shot depicting: {raw_line} — crisp foreground financial cue (bills, screen, or ledger on textured surface) juxtaposed with human stakes visible in the background depth plane",
+            place_hint or f"intimate indoor setting linking financial pressure to personal stakes ({topic_clean})",
+            "directional indoor window light separating foreground reality from background stakes",
+            "dual focal plane connecting financial obligations to human stakes",
         ),
         "story_threshold_pause": (
-            f"High-detail feature-grade 2D cel-shaded narrative scene directly illustrating the moment: {raw_line}; "
-            "composed doorway or corridor pause framed through detailed architectural glass/wood lines, crisp surface reflections, "
-            "layered background office or interior depth, nuanced body language and grounded emotional realism",
-            place_hint or f"detailed architectural corridor or doorway setting for {topic_clean}",
-            "crisp directional indoor daylight with subtle glass reflections and soft floor shadows",
-            "hesitant or determined character framed cleanly inside architectural lines",
+            f"{shot_angle} depicting: {raw_line} — architectural glass or doorway pause with subtle surface reflections and layered corridor depth",
+            place_hint or f"architectural corridor or doorway for {topic_clean}",
+            "crisp indoor daylight with subtle glass reflections",
+            "character framed inside clean architectural doorway lines",
         ),
         "story_confrontation_ots": (
-            f"High-detail feature-grade 2D cel-shaded over-the-shoulder narrative confrontation scene directly illustrating: {raw_line}; "
-            "richly detailed interior with polished surface reflections, authentic environmental props matching the script's exact roles, "
-            "expansive sunlit or dramatic window depth behind, crisp 2-3px ink linework and expressive non-comedy acting",
-            place_hint or f"high-detail meeting or confrontation interior for {topic_clean}",
-            "bright dramatic window backlight with rich specular reflections and crisp rim-light",
-            "over-the-shoulder framing highlighting tension and decision across the room",
+            f"over-the-shoulder confrontation shot depicting: {raw_line} — polished desk reflections, authentic script-matched meeting props, and bright expansive window skyline behind",
+            place_hint or f"executive or meeting interior for {topic_clean}",
+            "dramatic window backlight with specular surface reflections",
+            "over-the-shoulder framing highlighting decision and tension",
         ),
         "story_dynamic_narrative": (
-            f"High-detail feature-grade 2D cel-shaded narrative cartoon scene directly illustrating the script beat: {raw_line}; "
-            "100% tailored characters, wardrobe, props, and richly layered 2D painted background derived strictly from this exact beat "
-            "(fine architectural textures, natural lighting, expressive grounded acting, atmospheric depth — NEVER sparse flat empty walls)",
-            place_hint or f"high-detail script-authentic 2D environment for {topic_clean}",
-            "motivated cinematic 2D lighting matching the emotional tone and time of day of the beat",
-            "expressive central subject framed in a richly detailed 2D painted world",
+            f"{shot_angle} depicting: {raw_line} — high-detail 2D cel-shaded anime/webtoon environmental storytelling tailored strictly to this moment",
+            place_hint or f"script-authentic 2D location for {topic_clean}",
+            "motivated cinematic 2D lighting matching this moment's mood and time of day",
+            "expressive central subject framed in a richly layered 2D world",
         ),
     }
     return framing_map.get(arch, framing_map["story_dynamic_narrative"])
@@ -1769,51 +1887,67 @@ def _prop_catalog_for(style_key: str) -> Dict[str, Dict[str, str]]:
         return FINANCE_PSYCHOLOGY_PROPS
     if _is_vox_family(style_key):
         return VOX_EDITORIAL_PROPS
+    if style_key == "noir":
+        return NOIR_FORENSIC_PROPS
     return MODULAR_PROPS
+
+
+def _build_noir_cinema_plate(sc: Dict[str, Any], topic: str, idx: int) -> Tuple[str, str, str, str]:
+    """Voiceover-literal 35mm anamorphic cinema scene generator for `noir` (Cinematic Documentary & Crime).
+    Translates EVERY spoken voiceover line directly into a concrete 35mm film still with consistent
+    location taxonomy so 10–15 minute films maintain rock-solid visual continuity across chapters."""
+    raw_line = _strip_ui_widget_terms(str(sc.get("text") or sc.get("headline") or "").strip())
+    low = raw_line.lower()
+    topic_clean = _strip_ui_widget_terms(topic or "the investigation")
+
+    # Classify canonical recurring cinema location so Phase-1 LOC_01..LOC_06 lock cleanly across 10-15 min films
+    if re.search(r"\b(?:vault|bank|safe|treasury|gold|reserve|billion|million|crore)\b|बैंक|तिजोरी", low):
+        loc_name = "high-security subterranean bank vault and marble corridor at night"
+        light = "cold flickering overhead steel-corridor fluorescent contrasting warm amber vault light"
+    elif re.search(r"\b(?:camera|cctv|corridor|hallway|elevator|lobby|security|guard|footage|enter|entered)\b|कैमरा|कॉरिडोर|लिफ्ट|फुटेज", low):
+        loc_name = "dimly lit concrete security corridor and surveillance hallway at 2 AM"
+        light = "harsh overhead security strip light casting long chiaroscuro shadows across wet tile"
+    elif re.search(r"\b(?:interrogat|suspect|architect|mastermind|confess|witness|question|trap|man|woman|officer|agent)\b|संदिग्ध|पूछताछ|मास्टरमाइंड|गवाह", low):
+        loc_name = "shadowy bare-concrete interrogation chamber with single hanging metal lamp"
+        light = "single hard overhead tungsten bulb carving deep chiaroscuro shadows and cold teal rim light"
+    elif re.search(r"\b(?:war\s+room|office|desk|headquarters|agency|cia|raw|police|file|dossier|archive|map|plan)\b|ऑफिस|डेस्क|फ़ाइल|जांच|पुलिस", low):
+        loc_name = "late-night investigative war room with glass evidence wall and glowing desk lamp"
+        light = "warm amber practical desk lamp cutting through deep desaturated teal-black room shadows"
+    elif re.search(r"\b(?:court|judge|trial|parliament|senate|prison|jail|verdict|arrest|handcuff)\b|अदालत|जेल|कोर्ट|गिरफ्तार", low):
+        loc_name = "austere wood-paneled courtroom and shadowed stone hallway at dusk"
+        light = "dramatic diagonal shaft of late-afternoon amber light through tall blinds into dark oak shadows"
+    elif re.search(r"\b(?:server|data|cyber|hack|screen|computer|trading|wall\s+street|stock|market)\b|सर्वर|कंप्यूटर|बाज़ार|ट्रेडिंग", low):
+        loc_name = "dark high-security server vault and late-night financial operations floor"
+        light = "cold cyan monitor glow intersecting warm practical amber desk accents in volumetric haze"
+    else:
+        loc_name = f"rain-slicked midnight city street and moody exterior setting of {topic_clean}"
+        light = "warm sodium streetlamp cutting through rain mist with cold cyan shadows on wet asphalt"
+
+    shot_angles = [
+        "wide 35mm anamorphic establishing shot",
+        "tense 50mm medium close-up with shallow depth of field",
+        "dramatic low-angle 35mm over-the-shoulder cinema frame",
+        "intimate 85mm shallow-focus telephoto detail shot",
+        "moody high-angle surveillance perspective through doorway glass",
+        "silhouetted 35mm anamorphic side-profile framed against practical backlight",
+    ]
+    cam_gram = shot_angles[idx % len(shot_angles)]
+    subj = (
+        f"Photorealistic 35mm anamorphic feature-film documentary still ({cam_gram}) directly depicting the exact "
+        f"narrative moment: {raw_line}; set in {loc_name}, illuminated by {light}, deep crushed obsidian shadows "
+        f"with desaturated teal-blue lowlights and warm amber practical highlights, subtle volumetric haze, authentic "
+        f"35mm Kodak film grain, generous dark uncluttered negative space for theatrical framing, ZERO text, ZERO UI, "
+        f"ZERO cartoon or illustration artifacts"
+    )
+    focal = f"razor-sharp 35mm cinema focus dramatizing '{_truncate_words(raw_line, 48)}' with creamy anamorphic bokeh falloff"
+    return subj, loc_name, light, focal
 
 
 def _build_plate_descriptions(style_key: str, vox_mode: str) -> Dict[str, Tuple[str, str, str, str]]:
     """Physical, strictly non-UI photographic/environmental scene plate descriptions per metaphor."""
     if style_key == "finance":
         return {
-            # High-Detail 2D Narrative Cartoon Story Plates (feature-grade webtoon/anime 2D detail, trained on 9-frame grammar)
-            "story_home_night": (
-                "High-detail feature-grade 2D cel-shaded narrative scene: back view of young Indian office worker standing outside his modest home doorway at night, holding a detailed brushed 3-tier stainless-steel tiffin dabba with latches in left hand and stitched brown leather cross-body satchel on right shoulder; richly textured dark brick house facade, weathered concrete porch paving stones, potted leafy porch plants, wooden house door with frosted glass panes glowing warm amber from inside, dark silhouette tree branches against a starlit midnight-indigo sky, subtle warm doorway rim-light catching his hair and shirt folds",
-                "detailed quiet residential porch entrance at night",
-                "cool deep midnight-indigo night exterior (#0F1E2E) contrasting rich warm amber interior doorway glow (#D97706) with crisp edge rim-light on hero",
-                "solitary richly detailed protagonist centered in warm doorway path",
-            ),
-            "story_commute_metro": (
-                "High-detail feature-grade 2D cel-shaded narrative scene: exhausted office worker standing inside a crowded commuter metro carriage gripping a brushed metal overhead strap handle, carrying stitched brown leather satchel and 3-tier stainless tiffin dabba; finely detailed metro interior with ceiling fluorescent light panels, stainless grab poles, scuffed ribbed floor, overhead route map panel, and blurred night city lights streaking past dark train windows — while surrounding commuters remain clean muted flat neutral-grey silhouettes (#64748B) so the richly detailed full-color hero stands out dramatically",
-                "richly detailed crowded evening commuter metro carriage",
-                "warm amber overhead metro cabin lights reflecting off steel rails with dark floor contrast isolating the detailed protagonist",
-                "weary detailed hero centered among muted grey commuter silhouettes",
-            ),
-            "story_desk_overtime": (
-                "High-detail feature-grade 2D cel-shaded narrative scene: medium shot of stressed young office worker at a warm wood-grain corporate desk working late beside a brushed-aluminum silver laptop, open lined notebook, blue ballpoint pen, ceramic coffee mug, sticky notes, warm angled desk lamp, and tall stacked labeled ring-binders with crisp paper edges; wide panoramic glass office window behind revealing a richly layered night/dusk city skyline with glowing skyscraper windows, soft drifting clouds, and subtle glass reflections",
-                "high-detail corporate office workstation during late-night overtime shift",
-                "cool blue twilight/night city ambient light through panoramic window balanced with warm desk-lamp key light and soft laptop screen glow",
-                "anxious detailed protagonist seated between silver laptop and towering binder stack",
-            ),
-            "story_rack_focus_stakes": (
-                "High-detail feature-grade 2D cel-shaded narrative POV shot with cinematic shallow-depth rack focus: richly detailed foreground brushed-aluminum laptop bezel, crisp keyboard keys, glowing screen displaying a pinned yellow sticky note of household EMIs and medical bills resting on a warm wood-grain desk beside scattered paper receipts and a pen; in the background on a softly textured office wall hangs a detailed molded wooden frame holding a warm smiling family portrait caught in soft window daylight",
-                "detailed office desk facing textured wall with framed family portrait",
-                "clean soft natural indoor daylight with subtle dusty light beam separating sharp foreground laptop obligations from background framed family portrait",
-                "dual focal plane linking detailed foreground EMI laptop and background framed family portrait",
-            ),
-            "story_glass_door": (
-                "High-detail feature-grade 2D cel-shaded narrative scene: anxious office worker standing with clasped hands outside the tall brushed-aluminum glass frame of the manager cabin door, looking down nervously before entering; crisp vertical glass reflections, detailed brushed steel door handle and lock hardware, suspended tiled office ceiling with recessed lights, leather visitor chairs, potted indoor ficus plant, and bright floor-to-ceiling sunlit corporate skyline windows beyond",
-                "high-detail glass-walled corporate office corridor",
-                "crisp natural office daylight with layered glass reflections and soft directional floor shadows",
-                "hesitant detailed protagonist framed squarely inside the tall glass doorway",
-            ),
-            "story_boss_cabin": (
-                "High-detail feature-grade 2D cel-shaded narrative over-the-shoulder shot: facing a stern Sikh boss wearing an intricately folded deep crimson turban and tailored charcoal suit seated behind a richly polished mahogany desk with specular wood-grain reflections, crisp angled BOSS nameplate, stacked leather-bound project folders, and brass pen stand; tall floor-to-ceiling corporate curtain-wall windows behind revealing detailed sunlit city skyscrapers, glass towers, and soft painted clouds",
-                "high-detail executive corner cabin overlooking bright city skyline",
-                "bright crisp daylight streaming through tall skyscraper windows with polished desk reflections and warm directional rim-light",
-                "detailed stern boss framed over the protagonist's shoulder across the glossy mahogany desk",
-            ),
-            # Casual 2D Cartoon Explainer Backdrops (ZERO photorealism)
+            # Casual 2D Cartoon Explainer Backdrops (ZERO photorealism, ZERO hardcoded persona!)
             "compounding_growth": (
                 "Clean 2D cel-shaded vector-ink editorial backdrop on midnight slate (#0F172A) with subtle geometric grid lines and ascending stepped emerald-and-gold cartoon blocks in the right third",
                 "2D cartoon editorial finance studio stage",
@@ -1947,6 +2081,67 @@ def _should_use_diorama(sc: Dict[str, Any], style_key: str) -> bool:
     return False
 
 
+def _extract_script_protagonist(analysis: Dict[str, Any], topic: str) -> Dict[str, str]:
+    """Derive protagonist identity dynamically from the user's actual script (ZERO hardcoded persona!)."""
+    all_text = " ".join(str(s.get("text") or "") for s in (analysis.get("scenes") or [])[:12])
+    low = all_text.lower()
+    # Look for a capitalized human first name near action verbs (excluding common sentence starters / months / places)
+    stop_names = {
+        "the", "every", "when", "then", "after", "before", "inside", "outside", "behind", "because",
+        "money", "time", "wealth", "finance", "bank", "market", "india", "london", "america", "tokyo",
+        "january", "february", "march", "april", "may", "june", "july", "august", "september",
+        "october", "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday",
+        "saturday", "sunday", "year", "years", "month", "months", "day", "days", "one", "two", "three",
+        "four", "five", "ten", "first", "second", "third", "today", "now", "here", "there", "most",
+        "many", "some", "your", "their", "this", "that", "these", "those", "how", "why", "what", "who",
+        "out", "from", "with", "into", "over", "under", "still", "never", "always", "quiet", "same",
+        "project", "boss", "home", "loan", "medical", "bills", "salary", "income", "rich", "poor",
+    }
+    found_name = ""
+    for m in re.finditer(r"\b([A-Z][a-z]{2,14})\b", all_text):
+        cand = m.group(1)
+        if cand.lower() not in stop_names:
+            found_name = cand
+            break
+
+    # Infer gender/role cues strictly from what the script actually says
+    she_hits = len(re.findall(r"\b(?:she|her|hers|woman|girl|mother|mom|sister|daughter|wife|female)\b", low))
+    he_hits = len(re.findall(r"\b(?:he|him|his|man|boy|father|dad|brother|son|husband|male)\b", low))
+    pronoun_desc = "young woman" if she_hits > he_hits else ("young man" if he_hits > she_hits else "relatable modern adult protagonist")
+
+    role_hints = []
+    role_patterns = [
+        (r"\b(?:bakery|baker|chef|cafe|coffee|kitchen|restaurant)\b", "artisan cafe/bakery entrepreneur wearing a clean apron over casual modern attire"),
+        (r"\b(?:student|college|university|exam|campus|dorm)\b", "ambitious college student in neat everyday casual jacket and backpack"),
+        (r"\b(?:founder|startup|coder|developer|engineer|tech|app)\b", "focused modern startup builder in smart-casual hoodie or rolled-sleeve shirt"),
+        (r"\b(?:shop|store|merchant|vendor|business|owner)\b", "grounded small-business owner in clean everyday smart-casual attire"),
+        (r"\b(?:office|desk|commute|metro|salary|boss|employee|job|corporate|work)\b", "grounded modern office worker in crisp rolled-sleeve button-down shirt and neat trousers"),
+        (r"\b(?:investor|trader|analyst|wealth|advisor)\b", "composed sharp financial thinker in structured minimalist jacket and crisp collar"),
+        (r"\b(?:freelance|creator|designer|writer|remote)\b", "modern independent creative worker in relaxed structured knitwear"),
+    ]
+    for pat, desc in role_patterns:
+        if re.search(pat, low):
+            role_hints.append(desc)
+            break
+
+    role_str = role_hints[0] if role_hints else f"{pronoun_desc} in grounded, relatable everyday modern attire matching the story"
+    who_label = f"{found_name} ({role_str})" if found_name else role_str
+    clean_topic = _truncate_words(topic or analysis.get("topic") or "the story", 36)
+    dna = (
+        f"Consistent protagonist design for {who_label} in '{clean_topic}': identical face structure, hairstyle, "
+        "skin tone, expressive eyes, and signature outfit across every single shot; feature-grade 2D cel-shaded "
+        "webtoon/anime narrative cartoon craft with crisp 2.5px dark charcoal ink outlines (#18181B), rich multi-tone "
+        "cel shading, natural clothing folds, grounded serious expression, zero goofy slapstick comedy"
+    )
+    return {
+        "id": "CHAR_01",
+        "name": found_name or "Protagonist",
+        "role": role_str,
+        "dna": dna,
+        "dna_fingerprint": hashlib.sha1(dna.encode("utf-8")).hexdigest()[:12],
+    }
+
+
 def compile_shots(
     analysis: Dict[str, Any],
     style: str = "finance",
@@ -1971,7 +2166,140 @@ def compile_shots(
         seen_names.add(nm)
         shots.append(shot)
 
-    # 1. Hero Character Poses (STRICTLY stickman style ONLY — never finance or vox!)
+    # 0. UNIVERSAL Phase-1 Master Consistency Anchors (`STYLE_REF` + dynamic script-derived `CHAR_01`)
+    # Applies across ALL 6 official styles so 5-20+ minute videos NEVER lose art style or character identity!
+    has_finance_story = (
+        style_key == "finance"
+        and any(sc.get("finance_mode") == "story" for sc in analysis["scenes"])
+    )
+    has_character_story = bool(
+        has_finance_story
+        or style_key in ("stickman", "doodle", "arcade", "noir")
+        or hero_info.get("enabled")
+    )
+    finance_protagonist: Optional[Dict[str, str]] = None
+    first_sc = analysis["scenes"][0] if analysis["scenes"] else {"line": "01", "cue": "opening", "text": ""}
+    clean_t = _truncate_words(topic or analysis.get("topic") or "visual documentary story", 48)
+    _style_ref_shot: Dict[str, Any] = {
+        "name": "STYLE_REF",
+        "kind": "scene",
+        "ref_type": "style",
+        "narrative_mode": "story" if has_character_story else "explain",
+        "story_scene": has_character_story,
+        "subject": (
+            f"Photorealistic 35mm anamorphic feature-film documentary master frame establishing the exact chiaroscuro "
+            f"color grade (deep crushed obsidian shadows, cold desaturated teal lowlights, warm practical amber "
+            f"highlights, 35mm Kodak film grain) for '{clean_t}' (zero text, zero captions, zero cartoon)"
+            if style_key == "noir"
+            else (
+                f"Master visual style reference frame establishing the exact {style_key} aesthetic, "
+                f"lighting palette, ink/material craft ({profile['medium']}), and rich layered environmental "
+                f"depth for '{clean_t}' (zero text, zero captions)"
+            )
+        ),
+        "location": f"establishing visual world for {clean_t}",
+        "lighting": profile["lighting"],
+        "palette": profile["palette"],
+        "mood": "tense, cinematic, feature-film prestige documentary master grade" if style_key == "noir" else "deep, emotionally gripping, cohesive, studio-grade master style lock",
+        "composition": "balanced wide 35mm anamorphic master frame showcasing full lighting and tonal depth" if style_key == "noir" else "balanced wide cinematic master frame showcasing full color palette and visual craft",
+        "focal": "35mm anamorphic lens character, film grain, and locked chiaroscuro palette" if style_key == "noir" else "consistent line weight, texture, lighting, and locked color harmony",
+        "line": first_sc["line"],
+        "cue": first_sc["cue"],
+        "density": "LOW",
+        "nano_banana": {
+            "model": "Nano Banana 3",
+            "thinking_level": "High",
+            "resolution": "2k",
+            "aspect_ratio": aspect,
+        },
+    }
+    if _is_vox_family(style_key):
+        _style_ref_shot["vox_mode"] = vox_mode
+    _add_shot(_style_ref_shot)
+
+    if has_character_story:
+        finance_protagonist = _extract_script_protagonist(analysis, clean_t)
+        if style_key == "noir":
+            who_noir = finance_protagonist["name"] if finance_protagonist["name"] != "Protagonist" else "central enigmatic figure"
+            noir_dna = (
+                f"Photorealistic 35mm film portrait of {who_noir} ({finance_protagonist['role']}) in '{clean_t}': "
+                "identical facial structure, age, hair, sharp gaze, and dark structured coat/attire across every shot; "
+                "low-key chiaroscuro single overhead practical tungsten light, cold cyan rim shadow, authentic 35mm "
+                "film grain, moody feature-film documentary cinematography, zero cartoon or illustration"
+            )
+            finance_protagonist = {
+                **finance_protagonist,
+                "dna": noir_dna,
+                "dna_fingerprint": hashlib.sha1(noir_dna.encode("utf-8")).hexdigest()[:12],
+            }
+            _add_shot({
+                "name": "CHAR_01",
+                "kind": "scene",
+                "ref_type": "character",
+                "char_id": "CHAR_01",
+                "ref": "STYLE_REF",
+                "dna_fingerprint": finance_protagonist["dna_fingerprint"],
+                "subject": (
+                    f"Single dramatic 35mm anamorphic chiaroscuro close-up portrait of {noir_dna}. "
+                    "Front three-quarter view emerging from deep obsidian shadow, single practical rim light, "
+                    "single portrait frame only (never a multi-panel grid or lineup, no text, no border)"
+                ),
+                "location": "shadowy interrogation portrait backdrop",
+                "lighting": "single hard overhead practical tungsten light with cold cyan shadow falloff",
+                "palette": profile["palette"],
+                "mood": "enigmatic, tense, prestige documentary portrait",
+                "composition": "centered head-and-shoulders cinema portrait for dark cinema_plate reveal",
+                "focal": "razor-sharp eyes catching subtle practical light",
+                "reusable": True,
+                "line": first_sc["line"],
+                "cue": first_sc["cue"],
+                "nano_banana": {
+                    "model": "Nano Banana 3",
+                    "thinking_level": "High",
+                    "resolution": "2k",
+                    "aspect_ratio": "3:4",
+                },
+            })
+        else:
+            char_dna_text = (
+                hero_info["dna_prompt"]
+                if (style_key == "stickman" and hero_info.get("dna_prompt"))
+                else finance_protagonist["dna"]
+            )
+            char_fp = (
+                hero_info["dna_fingerprint"]
+                if (style_key == "stickman" and hero_info.get("dna_fingerprint"))
+                else finance_protagonist["dna_fingerprint"]
+            )
+            _add_shot({
+                "name": "CHAR_01",
+                "kind": "asset",
+                "ref_type": "character",
+                "char_id": "CHAR_01",
+                "ref": "STYLE_REF",
+                "dna_fingerprint": char_fp,
+                "subject": (
+                    f"STRICT SINGLE-POSE CHARACTER MASTER PORTRAIT of {char_dna_text}. "
+                    "Front three-quarter view, calm expressive natural face, single isolated pose only "
+                    "(NEVER a multi-pose turnaround sheet or character lineup)"
+                ),
+                "pose": "calm front three-quarter portrait facing slightly right, single pose only",
+                "material": f"authentic {style_key} editorial craft matching STYLE_REF, crisp clean contours, zero magenta in clothing",
+                "view": "clean full-figure or waist-up three-quarter master portrait centered with generous margin",
+                "condition": "razor-sharp contours, consistent cel-shading, zero magenta inside clothing",
+                "archetype": "phase1 character master anchor",
+                "reusable": True,
+                "line": first_sc["line"],
+                "cue": first_sc["cue"],
+                "nano_banana": {
+                    "model": "Nano Banana 3",
+                    "thinking_level": "High",
+                    "resolution": "2k",
+                    "aspect_ratio": "1:1",
+                },
+            })
+
+    # 1. Hero Character Poses (STRICTLY stickman style ONLY — anchored to STYLE_REF + CHAR_01!)
     if hero_info.get("enabled") and style_key == "stickman":
         first_line = analysis["scenes"][0]["line"]
         first_cue = analysis["scenes"][0]["cue"]
@@ -1979,10 +2307,14 @@ def compile_shots(
             asset_name = f"char_hero_{pose_key}"
             match_sc = next((s for s in analysis["scenes"] if s.get("hero_pose") == pose_key), analysis["scenes"][0])
             pose_desc = HERO_POSE_PROMPTS.get(pose_key, HERO_POSE_PROMPTS["explain"])
+            pose_refs = ["STYLE_REF", "CHAR_01"]
+            if pose_key != "idle" and "char_hero_idle" in seen_names:
+                pose_refs.append("char_hero_idle")
             shot_doc: Dict[str, Any] = {
                 "name": asset_name,
                 "kind": "asset",
-                "char_id": "CHAR_HERO",
+                "char_id": "CHAR_01",
+                "ref": ",".join(pose_refs),
                 "dna_fingerprint": hero_info["dna_fingerprint"],
                 "subject": f"Pose: {pose_desc}. {hero_info['dna_prompt']}",
                 "pose": pose_desc,
@@ -2000,11 +2332,9 @@ def compile_shots(
                     "aspect_ratio": "1:1",
                 },
             }
-            if pose_key != "idle":
-                shot_doc["ref"] = "char_hero_idle"
             _add_shot(shot_doc)
 
-    # 2. Deduplicated Reusable Modular Props
+    # 2. Deduplicated Reusable Modular Props (ALL styles locked to STYLE_REF!)
     for pname, pmeta in registry["props"].items():
         spec = prop_catalog.get(pname) or FINANCE_PSYCHOLOGY_PROPS.get(pname) or MODULAR_PROPS.get(pname)
         if not spec:
@@ -2014,10 +2344,15 @@ def compile_shots(
         prop_shot: Dict[str, Any] = {
             "name": pmeta["asset_name"],
             "kind": "asset",
+            "ref": "STYLE_REF",
             "subject": spec["subject"],
             "material": spec["material"],
             "view": spec["view"],
-            "condition": "sharp museum editorial studio finish",
+            "condition": (
+                "crisp high-detail 2D cel-shaded vector-ink finish, zero photorealism"
+                if style_key == "finance"
+                else "sharp museum editorial studio finish matching STYLE_REF"
+            ),
             "archetype": spec["archetype"],
             "reusable": True,
             "used_in_lines": pmeta["used_in_lines"],
@@ -2025,11 +2360,14 @@ def compile_shots(
             "cue": match_sc["cue"],
             "nano_banana": {
                 "model": "Nano Banana 3",
-                "thinking_level": "Medium",
-                "resolution": "1k",
+                "thinking_level": "High" if style_key == "finance" else "Medium",
+                "resolution": "2k" if style_key == "finance" else "1k",
                 "aspect_ratio": "1:1",
             },
         }
+        if style_key == "noir":
+            prop_shot["ref"] = "STYLE_REF"
+            prop_shot["condition"] = "photoreal 35mm forensic museum-archive evidence lighting matching STYLE_REF, zero cartoon"
         if _is_vox_family(style_key):
             prop_shot["vox_mode"] = vox_mode
         _add_shot(prop_shot)
@@ -2113,29 +2451,72 @@ def compile_shots(
             break
     _ = diorama_attached
 
-    # 4. Dedicated Editorial & Story Scene Plates (2D Cartoon Explainers + 9-Frame Deep Story Scenes!)
+    # 4. ZERO-EMPTY-SCENE Visual Coverage (Short AND 5-20+ Minute Long Videos across ALL 6 Styles!)
+    # Short/medium videos (<= 24 scenes): dedicated unique scene plate on EVERY visual-first beat (>= 75%).
+    # Long videos (> 24 scenes): fresh unique scene plate on >= 60% (`idx % 2 == 0` + hooks/story/climax/act openers)
+    # AND bespoke script-matched hero cutout (`ct_sNN_...`, locked to STYLE_REF/CHAR_01) on alternating beats so
+    # ZERO scenes ever look "empty-empty" or visually starved!
     plate_map = _build_plate_descriptions(style_key, vox_mode)
+    n_total_scenes = len(analysis["scenes"])
+    is_long_video = n_total_scenes > 24
+    is_visual_first = style_key in ("stickman", "noir", "doodle", "arcade")
     scene_plate_idx = 0
     for sc in analysis["scenes"]:
         is_story_beat = (style_key == "finance" and sc.get("finance_mode") == "story")
+        is_noir_cinema = (style_key == "noir")
         needs_scene_plate = (
             is_story_beat
+            or (is_noir_cinema and (not is_long_video or sc["index"] % 4 != 3 or sc["signature_hero_beat"]))
             or sc["index"] == 0
             or sc["signature_hero_beat"]
-            or sc["metaphor"] in ("origin_geography", "turning_point_paradox")
+            or sc["metaphor"] in ("origin_geography", "turning_point_paradox", "closing_manifesto")
             or sc["density"] == "LOW"
-            or (sc["index"] % 3 == 0)
+            or (not is_long_video and (is_visual_first or sc["index"] % 2 == 0))
+            or (is_long_video and (sc["index"] % 2 == 0 or sc["index"] % 5 == 0))
         )
+        plate_key = sc.get("story_archetype") or sc["metaphor"]
         if not needs_scene_plate:
+            # Never leave alternating long-video scenes bare: emit a bespoke script-specific hero cutout (`ct_sNN_...`)
+            # when the beat doesn't already carry a dedicated prop, anchored to STYLE_REF (+ CHAR_01 when character-driven)!
+            if not sc.get("prop_asset"):
+                ct_name = f"ct_s{sc['line']}_{plate_key[:8]}"
+                beat_obj = _strip_ui_widget_terms(sc["headline"].replace("*", "") or sc["minimal_anchor"] or sc["text"][:42])
+                ct_refs = ["STYLE_REF"]
+                if has_character_story and style_key in ("stickman", "doodle", "arcade"):
+                    ct_refs.append("CHAR_01")
+                ct_shot: Dict[str, Any] = {
+                    "name": ct_name,
+                    "kind": "asset",
+                    "ref": ",".join(ct_refs),
+                    "subject": f"Single expressive focal visual cutout illustrating '{beat_obj}' ({sc['metaphor_label'].lower()})",
+                    "material": f"consistent {style_key} editorial illustration matching STYLE_REF, zero magenta inside object",
+                    "view": "three-quarter hero angle centered with generous empty margin",
+                    "condition": "crisp broadcast-grade detail",
+                    "archetype": f"beat cutout {plate_key[:12]}",
+                    "line": sc["line"],
+                    "cue": sc["cue"],
+                    "nano_banana": {
+                        "model": "Nano Banana 3",
+                        "thinking_level": "Medium",
+                        "resolution": "1k",
+                        "aspect_ratio": "1:1",
+                    },
+                }
+                if _is_vox_family(style_key):
+                    ct_shot["vox_mode"] = vox_mode
+                _add_shot(ct_shot)
+                sc["prop_asset"] = ct_name
             continue
 
         size, shot_type, lens, angle, movement = _CAMERA_ROTATION[scene_plate_idx % len(_CAMERA_ROTATION)]
         scene_plate_idx += 1
-        plate_key = sc.get("story_archetype") or sc["metaphor"]
         plate_name = f"bg_s{sc['line']}_{plate_key[:10]}"
         sc["scene_plate"] = plate_name
 
-        if is_story_beat:
+        if is_noir_cinema:
+            subj, loc, lighting, focal = _build_noir_cinema_plate(sc, topic or analysis.get("topic", ""), sc["index"])
+            clean_subj = _strip_ui_widget_terms(subj)
+        elif is_story_beat:
             subj, loc, lighting, focal = _build_dynamic_story_plate(sc, topic or analysis.get("topic", ""))
             clean_subj = _strip_ui_widget_terms(subj)
         else:
@@ -2146,25 +2527,46 @@ def compile_shots(
         neg_space = (
             "generous uncluttered negative space in the upper third for clean framing"
             if aspect == "9:16"
-            else ("balanced cinematic story framing with clean focal separation" if is_story_beat
-                  else "clean uncluttered negative space in the left 45 percent for editorial balance")
+            else (
+                "deep dark theatrical negative space framing the focal subject cleanly for film titles and 2.5D depth"
+                if is_noir_cinema
+                else ("balanced cinematic story framing with clean focal separation" if is_story_beat
+                      else "clean uncluttered negative space in the left 45 percent for editorial balance")
+            )
         )
         plate_shot: Dict[str, Any] = {
             "name": plate_name,
             "kind": "scene",
-            "narrative_mode": "story" if is_story_beat else "explain",
-            "story_scene": is_story_beat,
+            "ref": "STYLE_REF",
+            "narrative_mode": "story" if (is_story_beat or is_noir_cinema) else "explain",
+            "story_scene": is_story_beat or is_visual_first,
             "subject": clean_subj,
-            "action": f"expressive 2D cartoon narrative acting for beat #{sc['line']}" if is_story_beat else f"clean 2D editorial explainer composition for beat #{sc['line']}",
+            "action": (
+                f"dramatic 35mm photoreal documentary cinema beat #{sc['line']} directly matching spoken narration"
+                if is_noir_cinema
+                else (f"expressive 2D cartoon narrative acting for beat #{sc['line']}" if (is_story_beat or is_visual_first) else f"clean 2D editorial explainer composition for beat #{sc['line']}")
+            ),
             "location": scene_loc,
-            "time": lighting if is_story_beat else ("2D cel-shaded dark slate lighting" if (style_key in ("noir", "finance") or (_is_vox_family(style_key) and vox_mode == "dark")) else "sunlit 2D editorial daylight"),
-            "camera": {"shot": shot_type, "lens": lens, "angle": angle, "movement": "rack focus" if plate_key == "story_rack_focus_stakes" else movement},
+            "time": (
+                lighting
+                if (is_story_beat or is_noir_cinema)
+                else ("2D cel-shaded dark slate lighting" if (style_key == "finance" or (_is_vox_family(style_key) and vox_mode == "dark")) else "sunlit 2D editorial daylight")
+            ),
+            "camera": {"shot": shot_type, "lens": "35mm anamorphic" if is_noir_cinema else lens, "angle": angle, "movement": "rack focus" if plate_key == "story_rack_focus_stakes" else movement},
             "lighting": lighting,
             "palette": profile["palette"],
-            "mood": "grounded, relatable, emotionally resonant, zero goofy comedy" if style_key == "finance" else "authoritative, tactile, cinematic",
+            "mood": (
+                "tense, suspenseful, photoreal 35mm feature-film documentary, zero cartoon"
+                if is_noir_cinema
+                else ("grounded, relatable, emotionally resonant, zero goofy comedy" if style_key == "finance" else "authoritative, tactile, cinematic")
+            ),
             "composition": f"rule of thirds anchor, {neg_space}",
             "focal": focal,
-            "hook": f"2D cartoon storytelling contrast highlighting {sc['metaphor_label'].lower()}",
+            "hook": (
+                f"35mm chiaroscuro dramatic tension illustrating '{_truncate_words(sc['text'], 44)}'"
+                if is_noir_cinema
+                else f"2D cartoon storytelling contrast highlighting {sc['metaphor_label'].lower()}"
+            ),
             "size": size,
             "archetype": shot_type,
             "line": sc["line"],
@@ -2172,11 +2574,24 @@ def compile_shots(
             "density": sc["density"],
             "nano_banana": {
                 "model": "Nano Banana 3",
-                "thinking_level": "High" if (is_story_beat or sc["index"] == 0 or sc["signature_hero_beat"]) else "Medium",
+                "thinking_level": "High" if (is_story_beat or sc["index"] == 0 or sc["signature_hero_beat"] or (is_noir_cinema and sc["index"] % 3 == 0)) else "Medium",
                 "resolution": "2k" if (is_story_beat or sc["index"] == 0 or sc["signature_hero_beat"]) else "1k",
                 "aspect_ratio": aspect,
             },
         }
+        if is_noir_cinema and finance_protagonist and re.search(
+            r"\b(?:he|she|him|her|man|woman|suspect|architect|mastermind|detective|officer|agent|witness|boss|leader|killer|thief|spy|ceo|founder)\b|आदमी|शख्स|अफसर|मास्टरमाइंड|जासूस|गवाह",
+            str(sc.get("text") or ""), re.I,
+        ):
+            plate_shot["ref"] = "STYLE_REF,CHAR_01"
+            plate_shot["cast"] = ["CHAR_01"]
+            plate_shot["char_id"] = "CHAR_01"
+            plate_shot["dna_fingerprint"] = finance_protagonist["dna_fingerprint"]
+        elif has_character_story and (is_story_beat or style_key in ("stickman", "doodle", "arcade")) and finance_protagonist:
+            plate_shot["ref"] = "STYLE_REF,CHAR_01"
+            plate_shot["cast"] = ["CHAR_01"]
+            plate_shot["char_id"] = "CHAR_01"
+            plate_shot["dna_fingerprint"] = finance_protagonist["dna_fingerprint"]
         if _is_vox_family(style_key):
             plate_shot["vox_mode"] = vox_mode
         _add_shot(plate_shot)
@@ -2185,40 +2600,113 @@ def compile_shots(
     era_str = (
         "Contemporary Prestige Financial Documentary"
         if style_key == "finance"
-        else "Archival Editorial Documentary & 3D Diorama"
+        else ("Feature-Film 35mm Investigative Documentary & Crime Cinema" if style_key == "noir" else "Archival Editorial Documentary & 3D Diorama")
     )
-    # Auto-collect recurring scene locations into Phase-1 Location Master Plates (`LOC_01..`)
+    # Auto-collect recurring scene locations into Phase-1 Location Master Plates (`LOC_01..LOC_06`)
+    # Crucial for 5-20+ min videos across ALL 6 styles so recurring rooms/streets/worlds stay 100% consistent!
     loc_plates: Dict[str, Dict[str, Any]] = {}
-    seen_loc_keys = set()
+    loc_key_to_id: Dict[str, str] = {}
+    loc_counts: Dict[str, int] = {}
     for sh in shots:
-        if sh.get("kind") != "scene":
+        if sh.get("kind") != "scene" or sh.get("ref_type") == "style":
             continue
         raw_loc = str(sh.get("location") or "").split("—")[0].strip()
         if not raw_loc or len(raw_loc) < 6:
             continue
         lk = re.sub(r"[^a-z0-9]+", "", raw_loc.lower())[:40]
-        if lk in seen_loc_keys:
-            continue
-        seen_loc_keys.add(lk)
-        lid = f"LOC_{len(loc_plates) + 1:02d}"
-        loc_plates[lid] = {
-            "name": raw_loc,
-            "prompt": f"{raw_loc}, consistent establishing environment plate in {style_key} visual language",
-            "aspect": aspect,
+        loc_counts[lk] = loc_counts.get(lk, 0) + 1
+        if lk not in loc_key_to_id and len(loc_plates) < 6:
+            lid = f"LOC_{len(loc_plates) + 1:02d}"
+            loc_key_to_id[lk] = lid
+            loc_plates[lid] = {
+                "name": raw_loc,
+                "prompt": f"{raw_loc}, high-detail establishing environment plate in {style_key} visual language",
+                "aspect": aspect,
+            }
+    # For ALL styles with recurring locations (especially 5-20+ min videos), attach LOC_XX anchors to recurring scenes
+    # AND assign locked LOC_XX backgrounds to any alternating visual-first scene that lacks its own fresh plate!
+    recurring_lids: Set[str] = set()
+    for lk, cnt in loc_counts.items():
+        if cnt >= 2 and lk in loc_key_to_id:
+            recurring_lids.add(loc_key_to_id[lk])
+    if recurring_lids:
+        loc_shots: List[Dict[str, Any]] = []
+        for lid in sorted(recurring_lids):
+            lp = loc_plates[lid]
+            ls_doc: Dict[str, Any] = {
+                "name": lid,
+                "kind": "scene",
+                "ref_type": "location",
+                "ref": "STYLE_REF",
+                "narrative_mode": "story",
+                "story_scene": True,
+                "subject": (
+                    f"Empty photorealistic 35mm anamorphic establishing cinema plate of {lp['name']} matching STYLE_REF "
+                    "(low-key chiaroscuro lighting, 35mm film grain, no people, no text, pure world continuity across chapters)"
+                    if style_key == "noir"
+                    else f"Empty high-detail establishing environment plate of {lp['name']} matching STYLE_REF (no people, no text, pure consistent world continuity)"
+                ),
+                "location": lp["name"],
+                "lighting": f"consistent motivated {style_key} lighting matching STYLE_REF",
+                "palette": profile["palette"],
+                "line": first_sc["line"],
+                "cue": first_sc["cue"],
+                "density": "LOW",
+                "nano_banana": {
+                    "model": "Nano Banana 3",
+                    "thinking_level": "High",
+                    "resolution": "2k",
+                    "aspect_ratio": aspect,
+                },
+            }
+            if _is_vox_family(style_key):
+                ls_doc["vox_mode"] = vox_mode
+            loc_shots.append(ls_doc)
+        # Insert Phase-1 location anchors right after STYLE_REF / CHAR_01
+        anchor_end = 0
+        while anchor_end < len(shots) and shots[anchor_end].get("ref_type") in ("style", "character"):
+            anchor_end += 1
+        for ls in reversed(loc_shots):
+            if ls["name"] not in seen_names:
+                seen_names.add(ls["name"])
+                shots.insert(anchor_end, ls)
+        for sh in shots:
+            if sh.get("kind") == "scene" and sh.get("ref_type") not in ("style", "location"):
+                raw_loc = str(sh.get("location") or "").split("—")[0].strip()
+                lk = re.sub(r"[^a-z0-9]+", "", raw_loc.lower())[:40]
+                lid = loc_key_to_id.get(lk)
+                if lid and lid in recurring_lids:
+                    cur_refs = [x.strip() for x in str(sh.get("ref") or "").split(",") if x.strip()]
+                    if lid not in cur_refs:
+                        cur_refs.append(lid)
+                        sh["ref"] = ",".join(cur_refs)
+        # Zero-empty-scene guarantee on alternating visual-first beats: bind a locked LOC_XX backdrop!
+        sorted_rec = sorted(recurring_lids)
+        for sc in analysis["scenes"]:
+            if not sc.get("scene_plate") and is_visual_first and sorted_rec:
+                sc["scene_plate"] = sorted_rec[sc["index"] % len(sorted_rec)]
+
+    chars_map: Dict[str, Any] = {}
+    if finance_protagonist:
+        chars_map["CHAR_01"] = {
+            "name": finance_protagonist["name"],
+            "dna": finance_protagonist["dna"],
+            "dna_fingerprint": finance_protagonist["dna_fingerprint"],
+            "description": finance_protagonist["dna"],
+            "prompt": finance_protagonist["dna"],
         }
-        if len(loc_plates) >= 4:
-            break
+    elif hero_info.get("enabled") and style_key in ("stickman", "doodle", "arcade"):
+        chars_map["CHAR_HERO"] = {
+            "dna_fingerprint": hero_info["dna_fingerprint"],
+            "description": hero_info["dna_prompt"],
+        }
 
     world_doc: Dict[str, Any] = {
         "era": era_str,
         "location": clean_topic or "Editorial Documentary Studio",
         "palette_hex": profile["palette_hex"],
         "style_lock": profile["style_lock"],
-        "characters": (
-            {"CHAR_HERO": {"dna_fingerprint": hero_info["dna_fingerprint"], "description": hero_info["dna_prompt"]}}
-            if (hero_info.get("enabled") and style_key in ("stickman", "finance", "doodle", "arcade"))
-            else {}
-        ),
+        "characters": chars_map,
         "locations": loc_plates,
     }
     if _is_vox_family(style_key):
@@ -2278,22 +2766,25 @@ def _pick_scene_surface(
         return "archival_linen" if idx % 2 == 1 else "vox_sky_white"
 
     if style_key == "doodle":
+        # Full-bleed hand-drawn sketchbook scenes on story/even beats + tactile notebook/chalk/grid/kraft contrast
+        if plate and not plate_used_as_item and (idx % 2 == 0 or sc["metaphor"] in ("origin_geography", "general_narrative", "closing_manifesto")):
+            return plate
         if sc["metaphor"] in ("turning_point_paradox", "cashflow_trap") or sc.get("signature_hero_beat"):
             return "chalk"
         if sc["metaphor"] in ("compounding_growth", "time_habit", "inflation_erosion", "data_dossier"):
             return "grid"
-        # Use rich full-bleed AI-illustrated sketchbook scene plates on story beats (NEVER empty boring slides!)
-        if plate and not plate_used_as_item and (idx % 2 == 0 or sc["metaphor"] in ("origin_geography", "general_narrative")):
-            return plate
         if idx > 0 and idx % 4 == 3:
             return "kraft"
-        return "notebook"
+        return plate if (plate and not plate_used_as_item) else "notebook"
 
     if style_key == "arcade":
-        return "crt_grid"
+        return plate if (plate and not plate_used_as_item) else "crt_grid"
 
-    # stickman
-    return "editorial_cream" if idx % 2 == 0 else "archival_linen"
+    # stickman: FULL-BLEED 2D cartoon worlds + locked LOC_XX continuity plates (ZERO empty cream walls!)
+    # Alternate ~1 in 5 beats onto scene-palette-derived dimensional `stickman_card` for clean visual rhythm.
+    if plate and not plate_used_as_item:
+        return plate
+    return "stickman_card"
 
 
 def _build_finance_scene_items(
@@ -2850,7 +3341,7 @@ def _build_stickman_or_noir_items(
         headline = re.sub(r"\*([^*]+)\*", r"~*\1*~", headline, count=1)
     clean_hl = headline.replace("*", "").replace("~", "")
     props = [f"prop_{p}" for p in sc["props"]]
-    primary_prop = props[0] if props else "prop_gold_coin"
+    primary_prop = sc.get("prop_asset") or (props[0] if props else "prop_gold_coin")
     hero_asset = f"char_hero_{sc['hero_pose']}" if (hero_enabled and sc.get("hero_pose")) else None
     plate = sc.get("scene_plate")
     items: List[Dict[str, Any]] = []
@@ -2932,6 +3423,284 @@ def _build_stickman_or_noir_items(
         items.append({"type": "asset", "slot": "right", "name": hero_asset or primary_prop, "enter": "pop"})
     _ = (profile, dom_curr)
     return layout, items
+
+
+_NOIR_CCTV_RE = re.compile(
+    r"\b(?:camera|cctv|footage|surveillance|tape|recorded|recording|security|hallway|corridor|caught|monitor|cam\s*\d)\b|"
+    r"कैमरा|फुटेज|रिकॉर्डिंग|कॉरिडोर|सुरक्षा|निगरानी",
+    re.I,
+)
+_NOIR_TWIST_RE = re.compile(
+    r"\b(?:architect|mastermind|suspect|betray|betrayed|trap|secretly|behind\s+it|really\s+was|truth\s+is|one\s+man|one\s+woman|killer|culprit|exposed|inside\s+job|conspiracy|twist|real\s+face)\b|"
+    r"मास्टरमाइंड|असली\s+चेहरा|धोखा|जाल|साजिश|संदिग्ध|सच्चाई|खुलासा",
+    re.I,
+)
+_NOIR_PROP_HIGHLIGHT_RE = re.compile(
+    r"\b(?:billion|million|thousand|crore|lakh|percent|%|vanished|missing|stolen|ledger|dossier|file|vault|key|keycard|evidence|proof|document|report|secret|bribe|offshore|transfer|account|clue|map|watch|gavel|hack|leak)\b|"
+    r"करोड़|लाख|गायब|सबूत|फ़ाइल|फाइल|तिजोरी|घोटाला|खाता|दस्तावेज़|नक्शा|राज़",
+    re.I,
+)
+
+
+def _noir_era_title(sc: Dict[str, Any], topic: str, chapter_num: int = 0) -> Tuple[str, str]:
+    """Build clean Netflix-style `era_title` + `float_name` (ZERO `//` slashes, ZERO AI underlines)."""
+    text = str(sc.get("text") or "").strip()
+    ent = sc.get("entities") or {}
+    places = ent.get("places") or []
+    years = ent.get("years") or []
+    months_m = re.search(
+        r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\b",
+        text,
+        re.I,
+    )
+    if chapter_num >= 2:
+        romans = {2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X"}
+        r_lbl = romans.get(chapter_num, str(chapter_num))
+        short_hook = _short_headline(text, max_words=3, emphasize=False).upper()
+        main = f"CHAPTER {r_lbl} · {short_hook}" if short_hook else f"CHAPTER {r_lbl}"
+        sub = _truncate_words(_strip_ui_widget_terms(text), 40).upper()
+        return main[:34], sub[:44]
+
+    parts: List[str] = []
+    if places:
+        parts.append(str(places[0]).upper())
+    if months_m and years:
+        parts.append(f"{months_m.group(1).upper()} {years[0]}")
+    elif years:
+        parts.append(str(years[0]))
+    if len(parts) >= 2:
+        main = " · ".join(parts[:2])
+    elif len(parts) == 1:
+        t_head = _short_headline(topic or text, max_words=3, emphasize=False).upper()
+        main = f"{parts[0]} · {t_head}" if t_head and t_head != parts[0] else parts[0]
+    else:
+        main = _short_headline(topic or text, max_words=4, emphasize=False).upper() or "THE UNTOLD FILE"
+
+    # Prefer the dramatic second clause after a comma/dash so `float_name` never repeats the date/place in `era_title`
+    sub_src = text
+    if "," in text:
+        after_c = text.split(",", 1)[1].strip()
+        if len(after_c.split()) >= 3:
+            sub_src = after_c
+    else:
+        # Strip tokens already shown in `main`
+        main_toks = {w.lower() for w in re.findall(r"[A-Za-z0-9]+", main)}
+        rem_words = [w for w in text.split() if re.sub(r"[^A-Za-z0-9]", "", w).lower() not in main_toks]
+        if len(rem_words) >= 3:
+            sub_src = " ".join(rem_words)
+    # Keep float_name crisp, complete, and theatrical (never trailing on a dangling article/preposition/adverb)
+    sub_words = _strip_ui_widget_terms(sub_src).rstrip(".,;:!?").split()
+    sub = " ".join(sub_words[:6]).upper() if len(sub_words) <= 6 else " ".join(sub_words[:5]).upper()
+    if len(sub) > 42:
+        sub = _truncate_words(sub, 40).upper()
+    dangling = {"IN", "OF", "THE", "A", "AN", "TO", "AT", "BY", "ON", "FOR", "WITH", "AND", "OR", "SILENTLY", "QUIETLY", "JUST"}
+    s_parts = sub.split()
+    while len(s_parts) > 3 and s_parts[-1] in dangling:
+        s_parts.pop()
+    sub = " ".join(s_parts)
+    if not sub or sub == main:
+        sub = _short_headline(text, max_words=5, emphasize=False).upper()
+    return main[:34], sub[:44]
+
+
+def _build_noir_scene_spec(
+    sc: Dict[str, Any],
+    idx: int,
+    total_scenes: int,
+    dom_curr: str,
+    topic: str,
+    has_char_anchor: bool,
+    noir_state: Dict[str, Any],
+) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
+    """Dedicated Film-Level Cinematic Documentary & Crime Noir Director (V4.1).
+
+    Reproduces feature-film / Netflix Original visual craft automatically for both 60s shorts and 10–15 min films:
+      - Intro (Beat 0) & Chapter Openers (every ~14 scenes in long videos):
+          `era_card` + `era_title` (`ae_glow_reveal`, `light_sweep: True`) + `float_name` (`ae_slide_up`, `glow: 0.35`)
+          + `fx: ["iris_spotlight", "light_leak"]` + `captions: False` (STRICTLY ZERO captions on intro/chapters!)
+      - ~55-60% Pure Full-Bleed Animated 35mm Film Storytelling:
+          `cinematic_full` + `items: []` (ZERO text clutter!) + living camera + subtle `movie_sub` (+ `camcorder_hud` on CCTV beats)
+      - ~20-22% 2.5D Rack-Focus Prop & Stat Highlights (never back-to-back):
+          `intel_brief` + `bg_blur: 13.0` + `fx: "light_leak"` + sculpted `silver-3d`/`gold-3d` serif highlight + `depth_focus` `match_bg: True` prop
+      - ~12-15% 2.5D Rack-Focus Character / Twist Reveals (never back-to-back):
+          `interrogation` + `bg_blur: 14.0` + `fx: ["iris_spotlight", "light_leak"]` + `transition: "iris_wipe"` + dark-velvet `cinema_plate` (ZERO white Polaroids!)
+      - Final Beat (Verdict / Outro):
+          `redacted_statement` + sliding `redact` reveal + `bg_blur: 13.0` + `fx: "iris_spotlight"` + `captions: False`
+    """
+    text = str(sc.get("text") or "").strip()
+    ent = sc.get("entities") or {}
+    props = [f"prop_{p}" for p in (sc.get("props") or [])]
+    primary_prop = sc.get("prop_asset") or (props[0] if props else "prop_exhibit_ledger")
+    last_kind = str(noir_state.get("last_kind") or "")
+    since_highlight = int(noir_state.get("since_highlight", 0))
+    highlight_n = int(noir_state.get("highlight_n", 0))
+    chapter_n = int(noir_state.get("chapter_n", 1))
+    noir_cams = ["push_in", "drift", "pan_right", "pull_out", "push_in"]
+    noir_trans = ["film_burn", "smooth_zoom", "dip", "luma_wipe"]
+
+    # 1. Beat 0: Theatrical Netflix Opening Title Card (ZERO captions!)
+    if idx == 0:
+        era_main, era_sub = _noir_era_title(sc, topic, chapter_num=1)
+        noir_state.update({"last_kind": "intro", "since_highlight": 0, "chapter_n": 1})
+        items = [
+            {
+                "type": "keyword",
+                "text": era_main,
+                "box": "era_title",
+                "slot": "title",
+                "enter": "ae_glow_reveal",
+                "light_sweep": True,
+            },
+            {
+                "type": "keyword",
+                "text": era_sub,
+                "box": "float_name",
+                "slot": "label",
+                "enter": "ae_slide_up",
+                "glow": 0.35,
+            },
+        ]
+        meta = {
+            "camera": "push_in",
+            "transition": "cut",
+            "fx": ["iris_spotlight", "light_leak"],
+            "captions": False,
+        }
+        return "era_card", items, meta
+
+    # 2. Final Beat (when >= 5 scenes): Theatrical Redacted Verdict Outro (ZERO captions!)
+    if idx == total_scenes - 1 and total_scenes >= 5:
+        verdict_txt = _short_headline(text, max_words=6, emphasize=False).upper() or "THE FILE WAS NEVER CLOSED"
+        noir_state.update({"last_kind": "verdict", "since_highlight": 0})
+        items = [{"type": "redact", "text": verdict_txt, "slot": "title"}]
+        meta = {
+            "camera": "still",
+            "transition": "dip",
+            "bg_blur": 13.0,
+            "fx": "iris_spotlight",
+            "captions": False,
+        }
+        return "redacted_statement", items, meta
+
+    # 3. Long-Form Chapter Reset Card (every ~14 scenes / ~2.5 min in 5–15+ min videos, ZERO captions!)
+    if total_scenes >= 18 and idx >= 14 and idx % 14 == 0 and idx < total_scenes - 2:
+        chapter_n += 1
+        era_main, era_sub = _noir_era_title(sc, topic, chapter_num=chapter_n)
+        noir_state.update({"last_kind": "chapter", "since_highlight": 0, "chapter_n": chapter_n})
+        items = [
+            {
+                "type": "keyword",
+                "text": era_main,
+                "box": "era_title",
+                "slot": "title",
+                "enter": "ae_glow_reveal",
+                "light_sweep": True,
+            },
+            {
+                "type": "keyword",
+                "text": era_sub,
+                "box": "float_name",
+                "slot": "label",
+                "enter": "ae_slide_up",
+                "glow": 0.35,
+            },
+        ]
+        meta = {
+            "camera": "push_in",
+            "transition": "film_burn",
+            "fx": ["iris_spotlight", "light_leak"],
+            "captions": False,
+        }
+        return "era_card", items, meta
+
+    has_quant = bool(
+        (ent.get("currencies") or [])
+        or (ent.get("percentages") or [])
+        or (ent.get("multipliers") or [])
+    )
+    is_cctv = bool(_NOIR_CCTV_RE.search(text))
+    is_twist = bool(sc.get("signature_hero_beat") or _NOIR_TWIST_RE.search(text))
+    is_prop_hit = bool(has_quant or _NOIR_PROP_HIGHLIGHT_RE.search(text))
+
+    # 4. Surveillance / Archive Camcorder Beat (pure full-bleed footage + live viewfinder HUD, ZERO text clutter!)
+    if is_cctv and last_kind != "camcorder":
+        noir_state.update({"last_kind": "camcorder", "since_highlight": since_highlight + 1})
+        meta = {
+            "camera": "push_in",
+            "transition": "film_burn",
+            "fx": "camcorder_hud",
+            "captions": True,
+        }
+        return "cinematic_full", [], meta
+
+    # 5. 2.5D Rack-Focus Character / Plot Twist Reveal (bg_blur: 14.0 + dark cinema_plate, ZERO white Polaroids!)
+    if is_twist and last_kind != "twist" and (idx >= 3 or sc.get("signature_hero_beat")):
+        reveal_src = "CHAR_01" if has_char_anchor else (sc.get("scene_plate") or "STYLE_REF")
+        cap_lbl = _short_headline(text, max_words=3, emphasize=False).upper() or "THE ARCHITECT"
+        noir_state.update({"last_kind": "twist", "since_highlight": 0, "highlight_n": highlight_n + 1})
+        items = [
+            {
+                "type": "photo",
+                "src": reveal_src,
+                "slot": "center",
+                "frame": "cinema_plate",
+                "caption": cap_lbl[:22],
+                "enter": "depth_focus",
+                "match_bg": True,
+            }
+        ]
+        meta = {
+            "camera": "push_in",
+            "transition": "iris_wipe",
+            "fx": ["iris_spotlight", "light_leak"],
+            "bg_blur": 14.0,
+            "captions": True,
+        }
+        return "interrogation", items, meta
+
+    # 6. 2.5D Rack-Focus Prop & Sculpted 3D Stat Highlight (bg_blur: 13.0 + match_bg: True + silver/gold-3d glow!)
+    if (is_prop_hit or since_highlight >= 3) and last_kind not in ("rack_prop", "twist") and idx >= 2:
+        hl_text = _short_headline(text, max_words=3, emphasize=True).upper()
+        # Ensure ZERO AI underlines (`~...~`) ever appear in noir cinema highlights
+        hl_text = hl_text.replace("~", "")
+        mat = "gold-3d" if (highlight_n % 2 == 1 and has_quant) else "silver-3d"
+        noir_state.update({"last_kind": "rack_prop", "since_highlight": 0, "highlight_n": highlight_n + 1})
+        items = [
+            {
+                "type": "title",
+                "text": hl_text or "THE MISSING TRAIL",
+                "font": "noir_serif",
+                "slot": "title",
+                "material": mat,
+                "glow": 0.48,
+                "glow_color": "#F2A541",
+            },
+            {
+                "type": "asset",
+                "name": primary_prop,
+                "slot": "right",
+                "enter": "depth_focus",
+                "match_bg": True,
+            },
+        ]
+        meta = {
+            "camera": "drift",
+            "transition": "smooth_zoom",
+            "bg_blur": 13.0,
+            "fx": "light_leak",
+            "captions": True,
+        }
+        return "intel_brief", items, meta
+
+    # 7. Default (~55-60% of beats): Pure Full-Bleed Animated 35mm Film Storytelling (ZERO typography clutter!)
+    noir_state.update({"last_kind": "pure_film", "since_highlight": since_highlight + 1})
+    meta = {
+        "camera": noir_cams[idx % len(noir_cams)],
+        "transition": noir_trans[idx % len(noir_trans)],
+        "captions": True,
+    }
+    _ = dom_curr
+    return "cinematic_full", [], meta
 
 
 def _build_doodle_scene_items(
@@ -3138,7 +3907,9 @@ def _resolve_non_repeating_layout(
     prev_layout: Optional[str],
 ) -> Tuple[str, List[Dict[str, Any]]]:
     """Ensure NO two consecutive scenes share the same layout while preserving spacious item placement."""
-    if not items and layout in ("clean", "free"):
+    if not items and layout in ("clean", "free", "cinematic_full"):
+        if layout == "cinematic_full":
+            return ("clean" if prev_layout == "cinematic_full" else "cinematic_full"), []
         return ("free" if prev_layout == "clean" else "clean"), []
     if not prev_layout or layout != prev_layout:
         return _enforce_safe_slots(layout, items)
@@ -3249,10 +4020,23 @@ def _distribute_scene_cues(
             out_items.append(it)
             continue
 
-        beat_slot = len(event_slow_times)  # 1 -> ~0.28, 2 -> ~0.52
+        beat_slot = len(event_slow_times)  # 1 -> semantic cue or ~0.28, 2 -> ~0.52
         frac = 0.28 if beat_slot == 1 else 0.52
         fb_off = min(max_cue_off, est_dur * frac)
-        cue_tok, est_t_slow = _word_cue_at_fraction(frac, fb_off)
+        cue_tok, est_t_slow = "", fb_off
+        if beat_slot == 1 and n_words >= 4 and safe_max_word >= 1:
+            pref_cue = str(sc.get("edit_cue") or "").strip()
+            pref_norm = _PUNCT_ALL_RE.sub("", pref_cue).lower()
+            if pref_norm and len(pref_norm) >= 2:
+                for wi in range(max(1, last_word_idx[0] + 1), safe_max_word + 1):
+                    wn = _PUNCT_ALL_RE.sub("", words[wi]).lower()
+                    if wn == pref_norm and not any(_PUNCT_ALL_RE.sub("", pw).lower() == wn for pw in words[:wi]):
+                        last_word_idx[0] = wi
+                        cue_tok = _format_cue_token(words[wi], for_edit=True)
+                        est_t_slow = (wi / float(max(1, n_words))) * slow_dur
+                        break
+        if not cue_tok:
+            cue_tok, est_t_slow = _word_cue_at_fraction(frac, fb_off)
         it["at"] = cue_tok
         event_slow_times.append(est_t_slow)
         out_items.append(it)
@@ -3341,16 +4125,54 @@ def _collect_referenced_assets(edit_doc: Dict[str, Any]) -> Set[str]:
 
 
 def prune_unused_shots(shots_doc: Dict[str, Any], edit_doc: Dict[str, Any]) -> Dict[str, Any]:
-    """Prune ANY shot in SHOTS.json not actually referenced by EDIT.json (guarantees 0% orphaned assets)."""
+    """Prune unused shots in SHOTS.json while ALWAYS preserving Phase-1 consistency anchors
+    (`STYLE_REF`, `CHAR_01..`, `LOC_01..`) referenced via comma-separated `ref` chains!"""
     referenced = _collect_referenced_assets(edit_doc)
     orig_shots = list(shots_doc.get("shots") or [])
-    kept = [s for s in orig_shots if str(s.get("name") or "").strip() in referenced]
+    by_name = {str(s.get("name") or "").strip(): s for s in orig_shots if str(s.get("name") or "").strip()}
 
-    # Ensure if a kept shot has a parent `ref` that was pruned, drop dangling ref cleanly
+    def _split_refs(val: Any) -> List[str]:
+        if isinstance(val, list):
+            return [str(x).strip() for x in val if str(x).strip()]
+        return [x.strip() for x in re.split(r"[,|;]+", str(val or "")) if x.strip()]
+
+    # Transitive closure: keep every shot directly in EDIT.json AND every Phase-1 anchor it depends on via `ref`!
+    needed: Set[str] = set(referenced)
+    queue = list(referenced)
+    while queue:
+        cur = queue.pop()
+        sh = by_name.get(cur)
+        if not sh:
+            continue
+        for parent_ref in _split_refs(sh.get("ref")):
+            if parent_ref in by_name and parent_ref not in needed:
+                needed.add(parent_ref)
+                queue.append(parent_ref)
+
+    kept = [s for s in orig_shots if str(s.get("name") or "").strip() in needed]
+
+    # Ensure Phase-1 anchors (style -> character -> location) always appear BEFORE Phase-2 dependent shots
+    def _phase_order(s: Dict[str, Any]) -> int:
+        rt = str(s.get("ref_type") or "").lower()
+        if rt == "style":
+            return 0
+        if rt == "character":
+            return 1
+        if rt == "location":
+            return 2
+        return 3
+
+    kept.sort(key=_phase_order)
+
+    # Validate multi-refs token-by-token so valid comma-separated refs like "STYLE_REF,CHAR_01" are NEVER stripped!
     kept_names = {str(s.get("name") or "").strip() for s in kept}
     for s in kept:
-        if s.get("ref") and str(s["ref"]).strip() not in kept_names:
-            s.pop("ref", None)
+        if s.get("ref"):
+            valid_refs = [r for r in _split_refs(s.get("ref")) if r in kept_names and r != str(s.get("name") or "").strip()]
+            if valid_refs:
+                s["ref"] = ",".join(valid_refs)
+            else:
+                s.pop("ref", None)
 
     shots_doc["shots"] = kept
     return shots_doc
@@ -3378,18 +4200,29 @@ def compile_edit(
     stamp_count = 0
     last_stamp_idx = -10
     prev_layout: Optional[str] = None
+    noir_state: Dict[str, Any] = {"last_kind": "", "since_highlight": 0, "highlight_n": 0, "chapter_n": 1}
+    has_char_anchor = any(
+        str(sh.get("name") or "") == "CHAR_01"
+        for sh in (shots_doc.get("shots") or [] if isinstance(shots_doc, dict) else [])
+    )
+    total_scenes = len(analysis["scenes"])
 
     for idx, sc in enumerate(analysis["scenes"]):
+        scene_meta: Dict[str, Any] = {}
         if style_key == "finance":
             layout, raw_items = _build_finance_scene_items(sc, dom_curr)
         elif _is_vox_family(style_key):
             layout, raw_items = _build_vox_scene_items(sc, dom_curr)
         elif style_key == "doodle":
             layout, raw_items = _build_doodle_scene_items(sc, dom_curr)
+        elif style_key == "noir":
+            layout, raw_items, scene_meta = _build_noir_scene_spec(
+                sc, idx, total_scenes, dom_curr, str(analysis.get("topic") or ""), has_char_anchor, noir_state
+            )
         else:
             layout, raw_items = _build_stickman_or_noir_items(sc, profile, hero_enabled, style_key, dom_curr)
 
-        # Creative Variety Law: rubber stamp at most 2x per video, >= 3 scenes apart (NEVER on finance or vox!)
+        # Creative Variety Law: rubber stamp at most 2x per video, >= 3 scenes apart (NEVER on finance, vox, or film-level noir!)
         text_now = sum(1 for it in raw_items if str(it.get("type", "")).lower() in _TEXT_CLUTTER_TYPES)
         if (
             sc["act"] in (0, 4)
@@ -3398,7 +4231,7 @@ def compile_edit(
             and layout in ("hero", "focus", "chart_focus")
             and sc["density"] == "HIGH"
             and text_now < 2
-            and style_key != "finance"
+            and style_key not in ("finance", "noir")
             and not _is_vox_family(style_key)
         ):
             stamp_txt = "TRAP" if sc["metaphor"] == "cashflow_trap" else "VERIFIED"
@@ -3412,7 +4245,7 @@ def compile_edit(
 
         # Guarantee smooth cue pacing (hook <= 1.85s, body <= 3.1s) & >= 0.85s pre-cut holds
         is_hook = float(sc.get("est_start_s", 0.0)) < 30.0
-        is_last = (idx == len(analysis["scenes"]) - 1)
+        is_last = (idx == total_scenes - 1)
         paced_items, extra_cuts = _distribute_scene_cues(sc, safe_items, is_hook=is_hook, is_last_scene=is_last)
 
         plate = sc.get("scene_plate")
@@ -3421,13 +4254,25 @@ def compile_edit(
         ))
         bg = _pick_scene_surface(style_key, vox_mode, sc, idx, plate, plate_used_in_items)
 
-        if style_key == "finance":
+        if scene_meta.get("transition"):
+            tr = "cut" if idx == 0 else str(scene_meta["transition"])
+        elif style_key == "finance":
             tr = "cut" if idx == 0 else transitions[idx % len(transitions)]
         else:
             tr = "cut" if idx == 0 else (sc.get("recommended_transition") or transitions[idx % len(transitions)])
-        if style_key == "doodle":
-            doodle_cams = ["breath", "dolly_drift", "punch_react", "breath"]
-            cam = doodle_cams[idx % len(doodle_cams)]
+
+        if scene_meta.get("camera"):
+            cam = str(scene_meta["camera"])
+        elif style_key in ("doodle", "stickman"):
+            living_cams = ["breath", "dolly_drift", "punch_react", "breath"]
+            cam = living_cams[idx % len(living_cams)]
+        elif style_key == "finance" and sc.get("finance_mode") == "story":
+            # Never leave a story scene frozen/static: living cinematic camera rotation matching film storytelling!
+            fin_story_cams = ["push_in", "drift", "pan_right", "pull_out", "pan_left", "push_in"]
+            cam = fin_story_cams[idx % len(fin_story_cams)]
+        elif style_key == "finance":
+            # Keep 3D cinema data stages subtly alive too (push_in / drift, never dead-static!)
+            cam = "push_in" if idx % 2 == 0 else "drift"
         else:
             cam = cameras[idx % len(cameras)] if (sc["density"] == "HIGH" or bg not in ("editorial_cream", "archival_linen", "cinema_3d_light")) else "still"
 
@@ -3444,6 +4289,11 @@ def compile_edit(
             "sfx": sc["sfx"],
             "items": paced_items,
         }
+        for _mk in ("bg_blur", "bg_dim", "fx"):
+            if scene_meta.get(_mk) is not None:
+                scene_entry[_mk] = scene_meta[_mk]
+        if "captions" in scene_meta:
+            scene_entry["captions"] = scene_meta["captions"]
         if style_key == "doodle":
             lp_map = {
                 "chalk": "doodle_chalkboard",
@@ -3495,7 +4345,8 @@ def compile_edit(
     _font_pack_name = ""
     try:
         from engine import styles as _eng_styles  # type: ignore
-        _font_pack_name = _eng_styles.resolve_topic_fonts(_topic_blob, style_key).get("font_pack", "")
+        _fp_res = _eng_styles.resolve_topic_fonts(_topic_blob, style_key)
+        _font_pack_name = _fp_res[0] if isinstance(_fp_res, tuple) else str(_fp_res.get("font_pack", ""))
     except Exception:
         _font_pack_name = ""
 
@@ -3503,10 +4354,10 @@ def compile_edit(
         "style": style_key,
         "aspect": aspect,
         "currency": dom_curr,
-        "fps": 30 if style_key == "stickman" else 24,
+        "fps": 30,
         "cue_lead": 0.0,
-        "captions": "off" if style_key == "stickman" else "auto",
-        "generator": "story_director_v4_3",
+        "captions": "off" if style_key == "stickman" else ("movie_sub" if style_key == "noir" else "auto"),
+        "generator": "story_director_v4_4",
         "audio_plan": {
             "music": profile["music_bed"],
             "music_bed": profile["music_bed"],

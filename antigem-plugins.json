@@ -5,8 +5,8 @@
       "path": "2d-video-editing-studio",
       "id": "2d-video-editing-studio",
       "name": "2D Video Editing Studio",
-      "version": "4.0.0",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.0.0): 6 Official Trained Styles (Finance Cartoon+3D Widgets, Vox 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1 Broadcast Cinema, Retro Arcade · 106 recipes), real-time trend & deep article reader for 11-15 friendly scripts, Nano Banana 3 dual-path generation (free DeepX Google Flow v1.3.1 MCP + Anti-Gravity Agent Loop + Smart Hybrid + optional Gemini API), multi-ref Character+Scene+Location lock, optional BGM/SFX toggles, 3-tier voice waterfall, 0ms sync, -14 LUFS mastering, Anti-Offline Server Shield, and resumable 10-20+ min single-bed rendering.",
+      "version": "4.1.0",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.1.0): 6 Official Trained Styles (Finance Cartoon+3D Widgets, Vox 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1 Broadcast Cinema, Retro Arcade · 106 recipes), Universal Phase-1 STYLE_REF+CHAR_01+LOC_XX Consistency Lock & Zero-Empty-Scene Long-Video Engine (5-20+ min), silky 30fps captions/visuals/text/number/cutout animations, 10-pack topic-adaptive Latin+Devanagari fonts, 0.0ms Whisper+2ms acoustic sync, Nano Banana 3 dual-path generation (free DeepX Google Flow + Anti-Gravity Loop + Smart Hybrid + Gemini API), optional BGM/SFX toggles, humanized Cartesia/Edge voice waterfall, -14 LUFS mastering, and Anti-Offline Shield.",
       "icon": "icon.png",
       "logo": "assets/logo.png",
       "toolCount": 93

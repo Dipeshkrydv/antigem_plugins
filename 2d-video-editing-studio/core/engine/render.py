@@ -2051,9 +2051,10 @@ class Item:
         # 7b. New Finance Number & Psychology Widgets (odometer, bar_chart/bar_race, psychology_meter, balance_scale)
         if t_ == "odometer" or (t_ == "counter" and str(self.d.get("style", "")).lower() == "odometer"):
             d = self.d
-            dur = max(0.05, float(d.get("dur", 1.4)))
+            dur = max(0.05, float(d.get("dur", 1.35)))
             p_lin = kit.clamp((t - self.t_in) / dur)
-            n_steps = max(1, int(round(dur * 24.0)))
+            # Match engine FPS (30fps silky rolling, zero 24-step stutter)
+            n_steps = max(24, int(round(dur * float(max(24, self.e.fps)))))
             settled = p_lin >= 0.999
             q = n_steps if settled else int(round(p_lin * n_steps))
             p_q = 1.0 if settled else (q / float(n_steps))
@@ -2061,7 +2062,7 @@ class Item:
             if ck not in self.cache:
                 c_from = float(d.get("from", d.get("start", 0)))
                 c_to = float(d.get("to", d.get("end", d.get("value", 100))))
-                cur_val = c_from + (c_to - c_from) * kit.ease_out_expo(p_q)
+                cur_val = c_from + (c_to - c_from) * kit.ease_out_cubic(p_q)
                 dec = int(d.get("decimals", 0) or 0)
                 col = self.col(d["color"]) if d.get("color") else None
                 prefix = str(d.get("prefix", ""))
@@ -2105,7 +2106,9 @@ class Item:
         if t_ in ("bar_chart", "bar_race"):
             d = self.d
             dur = max(0.05, float(d.get("dur", 1.35)))
-            q = int(round(kit.clamp((t - self.t_in) / dur) * 24))
+            _steps_bc = max(24, int(round(dur * float(max(24, self.e.fps)))))
+            q = int(round(kit.clamp((t - self.t_in) / dur) * _steps_bc))
+            _p_bc = kit.ease_out_cubic(q / float(_steps_bc))
             ck = ("bchart", q)
             if ck not in self.cache:
                 raw_rows = d.get("rows") or d.get("bars") or d.get("items") or d.get("data") or []
@@ -2136,7 +2139,7 @@ class Item:
                         "rows": norm_rows, "bars": norm_rows, "items": norm_rows, "data": norm_rows,
                         "labels": [r["label"] for r in norm_rows],
                         "values": [r["value"] for r in norm_rows],
-                        "progress": q / 24.0, "p": q / 24.0,
+                        "progress": _p_bc, "p": _p_bc,
                         "look": self.look, "S": self.e.S,
                         "w": w, "width": w, "max_w": w, "h": h, "height": h,
                         "title": title_bc, "prefix": prefix_bc, "suffix": suffix_bc,
@@ -2147,7 +2150,7 @@ class Item:
                     }
                     sp_bc = _call_kit_widget(kit.bar_chart, aliases)
                 else:
-                    sp_bc = _fallback_bar_chart(norm_rows, q / 24.0, self.look, self.e.S, w, h,
+                    sp_bc = _fallback_bar_chart(norm_rows, _p_bc, self.look, self.e.S, w, h,
                                                 title=title_bc, prefix=prefix_bc, suffix=suffix_bc, vmax=vmax_bc, color=col)
                 self.cache[ck] = kit.fit_into(sp_bc, w, h) if sp_bc.width > w or sp_bc.height > h else sp_bc
             sp = self._postprocess_widget(self.cache[ck], t, b, ck, op)
@@ -2160,7 +2163,9 @@ class Item:
         if t_ == "psychology_meter":
             d = self.d
             dur = max(0.05, float(d.get("dur", 1.15)))
-            q = int(round(kit.clamp((t - self.t_in) / dur) * 24))
+            _steps_pm = max(24, int(round(dur * float(max(24, self.e.fps)))))
+            q = int(round(kit.clamp((t - self.t_in) / dur) * _steps_pm))
+            _p_pm = kit.ease_out_cubic(q / float(_steps_pm))
             ck = ("pmeter", q)
             if ck not in self.cache:
                 val_pm = float(d.get("value", d.get("score", d.get("pct", d.get("level", 72)))))
@@ -2174,7 +2179,7 @@ class Item:
                 if hasattr(kit, "psychology_meter"):
                     aliases = {
                         "value": val_pm, "score": val_pm, "pct": val_pm, "level": val_pm,
-                        "progress": q / 24.0, "p": q / 24.0,
+                        "progress": _p_pm, "p": _p_pm,
                         "look": self.look, "S": self.e.S,
                         "size": sz_pm, "w": w, "width": w, "max_w": w, "h": h, "height": h,
                         "title": title_pm, "label": title_pm,
@@ -2185,7 +2190,7 @@ class Item:
                     }
                     sp_pm = _call_kit_widget(kit.psychology_meter, aliases)
                 else:
-                    sp_pm = _fallback_psychology_meter(val_pm, q / 24.0, self.look, self.e.S, sz_pm,
+                    sp_pm = _fallback_psychology_meter(val_pm, _p_pm, self.look, self.e.S, sz_pm,
                                                        title=title_pm, left_label=left_pm, right_label=right_pm)
                 self.cache[ck] = kit.fit_into(sp_pm, w, h) if sp_pm.width > w or sp_pm.height > h else sp_pm
             sp = self._postprocess_widget(self.cache[ck], t, b, ck, op)
@@ -2198,7 +2203,9 @@ class Item:
         if t_ == "balance_scale":
             d = self.d
             dur = max(0.05, float(d.get("dur", 1.15)))
-            q = int(round(kit.clamp((t - self.t_in) / dur) * 24))
+            _steps_bs = max(24, int(round(dur * float(max(24, self.e.fps)))))
+            q = int(round(kit.clamp((t - self.t_in) / dur) * _steps_bs))
+            _p_bs = kit.ease_out_cubic(q / float(_steps_bs))
             ck = ("bscale", q)
             if ck not in self.cache:
                 l_raw = d.get("left")
@@ -2227,7 +2234,7 @@ class Item:
                         "right_label": r_lbl, "right_text": r_lbl, "right": r_lbl,
                         "left_val": l_val, "left_weight": l_val, "left_score": l_val,
                         "right_val": r_val, "right_weight": r_val, "right_score": r_val,
-                        "tilt": tilt_bs, "progress": q / 24.0, "p": q / 24.0,
+                        "tilt": tilt_bs, "progress": _p_bs, "p": _p_bs,
                         "look": self.look, "S": self.e.S,
                         "w": w, "width": w, "max_w": w, "size": min(w, h), "h": h, "height": h,
                         "title": title_bs, "label": title_bs, "verdict": str(d.get("verdict", "")),
@@ -2235,7 +2242,7 @@ class Item:
                     }
                     sp_bs = _call_kit_widget(kit.balance_scale, aliases)
                 else:
-                    sp_bs = _fallback_balance_scale(l_lbl, r_lbl, l_val, r_val, q / 24.0, self.look, self.e.S, w, h,
+                    sp_bs = _fallback_balance_scale(l_lbl, r_lbl, l_val, r_val, _p_bs, self.look, self.e.S, w, h,
                                                     title=title_bs, left_color=l_col, right_color=r_col)
                 self.cache[ck] = kit.fit_into(sp_bs, w, h) if sp_bs.width > w or sp_bs.height > h else sp_bs
             sp = self._postprocess_widget(self.cache[ck], t, b, ck, op)
@@ -2245,14 +2252,17 @@ class Item:
             self.bbox = (px, py, sp.width, sp.height)
             return
 
-        # 8. Currency-aware WCAG counter (plus authentic ZIP stickman_tag framed counter)
+        # 8. Currency-aware WCAG counter (smooth cubic-out roll + soft spring entrance, plus ZIP stickman_tag)
         if t_ == "counter":
             d = self.d
+            dt_cnt = max(0.0, t - self.t_in)
             is_stick_tag = str(d.get("box") or d.get("style") or "").lower() == "stickman_tag"
-            if is_stick_tag:
-                p = kit.ease_out_cubic(kit.clamp((t - self.t_in) / float(d.get("dur", 0.90))))
-            else:
-                p = kit.ease_out_expo(kit.clamp((t - self.t_in) / float(d.get("dur", 1.4))))
+            cnt_dur = float(d.get("dur", 0.90 if is_stick_tag else 1.25))
+            p_raw = kit.clamp(dt_cnt / max(0.05, cnt_dur))
+            p = kit.ease_out_cubic(p_raw) if is_stick_tag else kit.ease_out_expo(p_raw)
+            # Smooth fade-in & subtle critically-damped entrance glide (never hard-pop!)
+            cnt_alpha = op * kit.ease_out_cubic(kit.clamp(dt_cnt / 0.16))
+            cnt_dy = dy + (1.0 - kit.fast_snap(kit.clamp(dt_cnt / 0.24))) * 14.0 * self.e.S
             c_from = float(d.get("from", d.get("start", 0)))
             c_to = float(d.get("to", d.get("end", 100)))
             val = c_from + (c_to - c_from) * p
@@ -2271,7 +2281,7 @@ class Item:
                 if tag_txt not in self.cache:
                     sp = kit.text_box(tag_txt, "stickman_tag", self.look, 88 * self.e.S, w, self.e.S)
                     self.cache = {tag_txt: kit.fit_into(sp, w, h) if sp.height > h or sp.width > w else sp}
-                sp = self._postprocess_widget(self.cache[tag_txt], t, b, ("cnt_tag", tag_txt), op)
+                sp = self._postprocess_widget(self.cache[tag_txt], t, b, ("cnt_tag", tag_txt), cnt_alpha)
             else:
                 if txt not in self.cache:
                     ink_c = self.e.ink(self.sc, t=self.t_in)
@@ -2279,10 +2289,10 @@ class Item:
                     sp, _ = kit.text_block(txt, "display", 150 * self.e.S, cnt_col, w, max_lines=1,
                                            shadow=int(6 * self.e.S) if self.sc["bg_is_image"] else 0)
                     self.cache = {txt: kit.fit_into(sp, w, h) if sp.height > h or sp.width > w else sp}
-                sp = self._postprocess_widget(self.cache[txt], t, b, ("cnt", txt), op)
+                sp = self._postprocess_widget(self.cache[txt], t, b, ("cnt", txt), cnt_alpha)
             xx = x if b["anchor"] == "left" else x + (w - sp.width) / 2
-            cv.paste(sp, (int(xx), int(y + (h - sp.height) / 2 + dy)), sp)
-            self.bbox = (xx, y + (h - sp.height) / 2 + dy, sp.width, sp.height)
+            cv.paste(sp, (int(xx), int(y + (h - sp.height) / 2 + cnt_dy)), sp)
+            self.bbox = (xx, y + (h - sp.height) / 2 + cnt_dy, sp.width, sp.height)
             return
 
         if t_ == "list":
@@ -3765,23 +3775,28 @@ class Engine:
         if sc is not None and not sc.get("captions", True):
             return
         for pi, ph in enumerate(self.phrases):
-            if ph["start"] - 0.06 <= t < ph["hold"]:
+            # Exact 0ms phrase onset lock + silky cubic fade-in & fade-out (zero abrupt pop or cut!)
+            if ph["start"] <= t < ph["hold"]:
                 active = max([k for k, (_, s, _) in enumerate(ph["words"]) if s <= t] or [0])
                 if t > ph["end"]:
                     active = len(ph["words"])
                 sp = self._caption_sprite(pi, active, sc=sc)
-                dt = t - ph["start"] + 0.06
+                dt = max(0.0, t - ph["start"])
+                rem = max(0.0, ph["hold"] - t)
+                fade_out = kit.ease_out_cubic(kit.clamp(rem / 0.09)) if rem < 0.09 else 1.0
                 if self.cap_style == "movie_sub":
                     # Gentle theatrical subtitle fade, tucked cleanly near bottom above letterbox bar
-                    sp2 = kit.with_alpha(sp, kit.ease_out_cubic(kit.clamp(dt / 0.22)))
+                    alpha_c = kit.ease_out_cubic(kit.clamp(dt / 0.14)) * fade_out
+                    sp2 = kit.with_alpha(sp, alpha_c)
                     x = cx + (cw - sp.width) / 2
                     lb_px = int(self.H * self.look.get("letterbox", 0)) if (sc and sc["bg_is_image"] and self.aspect == "16:9") else 0
                     y = min(cy + chh - sp.height, self.H - lb_px - sp.height - int(18 * self.S))
                 else:
-                    e = kit.ease_out_expo(kit.clamp(dt / 0.22))
-                    sp2 = kit.with_alpha(sp, kit.clamp(dt / 0.12))
+                    e = kit.fast_snap(kit.clamp(dt / 0.16))
+                    alpha_c = kit.ease_out_cubic(kit.clamp(dt / 0.09)) * fade_out
+                    sp2 = kit.with_alpha(sp, alpha_c)
                     x = cx + (cw - sp.width) / 2
-                    y = cy + chh - sp.height + (1 - e) * 14 * self.S
+                    y = cy + chh - sp.height + (1.0 - e) * 10.0 * self.S
                 cv.paste(sp2, (int(x), int(y)), sp2)
                 break
 
@@ -3834,12 +3849,15 @@ class Engine:
 
     def _caption_key(self, t):
         for pi, ph in enumerate(self.phrases):
-            if ph["start"] - 0.06 <= t < ph["hold"]:
+            if ph["start"] <= t < ph["hold"]:
                 active = max([k for k, (_, s, _) in enumerate(ph["words"]) if s <= t] or [0])
                 if t > ph["end"]:
                     active = len(ph["words"])
-                dt = t - ph["start"] + 0.06
-                return (pi, active, int(dt * self.fps) if dt < 0.3 else -1)
+                dt = max(0.0, t - ph["start"])
+                rem = max(0.0, ph["hold"] - t)
+                if dt < 0.22 or rem < 0.11:
+                    return (pi, active, int(round(t * self.fps)))
+                return (pi, active, -1)
         return None
 
     def frame_key(self, t):
@@ -4213,7 +4231,7 @@ class Engine:
                     lb_off = self._letterbox_for(sc)
                     hud = kit.camcorder_hud_overlay(
                         self.W, self.H, t, label=d.get("label", d.get("text", "REC")),
-                        sub=d.get("sub", "SP // ARCHIVE"), S=self.S, vhs=bool(d.get("vhs")),
+                        sub=d.get("sub", "SP · ARCHIVE"), S=self.S, vhs=bool(d.get("vhs")),
                         inset_y=lb_off,
                     )
                     cv.paste(hud, (0, 0), hud)
@@ -4241,7 +4259,7 @@ class Engine:
             lb_off = self._letterbox_for(sc)
             hud = kit.camcorder_hud_overlay(
                 self.W, self.H, t, label="PLAY" if "vhs_cam" in fx_list else "REC",
-                sub="VHS-C // SP" if "vhs_cam" in fx_list else "CAM 01 // ARCHIVE",
+                sub="VHS-C · SP" if "vhs_cam" in fx_list else "CAM 01 · ARCHIVE",
                 S=self.S, vhs=("vhs_cam" in fx_list), inset_y=lb_off,
             )
             cv.paste(hud, (0, 0), hud)

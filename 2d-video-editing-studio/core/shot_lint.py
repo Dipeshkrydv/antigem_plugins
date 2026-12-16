@@ -168,6 +168,25 @@ def lint(shots_path="SHOTS.json", quiet=False):
     if scenes and miss_focal > len(scenes) * 0.3:
         warns.append(f"{miss_focal}/{len(scenes)} scene shots have no `focal` (what the eye must hit first)")
 
+    # ---- Long-video consistency & anti-empty-scene guard (protects 5-20+ minute projects!)
+    all_names = {str(s.get("name") or "").strip() for s in shots}
+    if len(lines) >= 12 or len(scenes) >= 10:
+        has_style_anchor = "STYLE_REF" in all_names or any(str(s.get("ref_type") or "") == "style" for s in shots)
+        if not has_style_anchor:
+            warns.append("long video has no `STYLE_REF` Phase-1 anchor: add STYLE_REF so palette & ink stay consistent")
+        non_anchor_shots = [s for s in shots if str(s.get("ref_type") or "") not in ("style", "character", "location")]
+        unlinked = [s["name"] for s in non_anchor_shots if not str(s.get("ref") or "").strip()]
+        if non_anchor_shots and len(unlinked) > len(non_anchor_shots) * 0.35:
+            warns.append(
+                f"{len(unlinked)}/{len(non_anchor_shots)} shots lack a `ref` anchor (`STYLE_REF,CHAR_01,LOC_XX`): "
+                "characters/style may drift on 5-10+ min videos"
+            )
+    if len(lines) >= 12 and len(units) < int(len(lines) * 0.65):
+        warns.append(
+            f"empty-video risk: only {len(units)} visual assets for {len(lines)} lines "
+            f"({len(units) / max(1, len(lines)):.0%}) — target >= 65% unique/anchored visuals + cutouts"
+        )
+
     # ---- coverage against the plan (warn instead of blocking generation)
     if plan:
         need = plan["images"]

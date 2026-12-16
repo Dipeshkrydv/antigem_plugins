@@ -1,11 +1,11 @@
-// 2D Video Editing Studio — AntiGem worker (v4.0.0).
+// 2D Video Editing Studio — AntiGem worker (v4.1.0).
 // Google Flow asset generation uses the built-in DeepX engine (deepx-core.js): login check,
 // Agent Mode / Standard mode choice, Nano Banana 3 dual-path support, bidirectional Agent <-> Standard switching,
 // ≤24-per-part Agent queue and automatic Agent fallback.
 import { configureDeepX, deepxExecute, deepxGenerate, loginCheck, jobs, snapshot, sleep, mcpListener } from './deepx-core.js';
 
 const PLUGIN_ID = "2d-video-editing-studio";
-const PLUGIN_VERSION = "4.0.0";
+const PLUGIN_VERSION = "4.1.0";
 configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
 
 // 7 Real V4.0 Official Flagship Styles (synced 1:1 with styles/*.py & core/engine/styles.py)

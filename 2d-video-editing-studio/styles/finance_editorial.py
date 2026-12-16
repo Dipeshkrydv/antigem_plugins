@@ -61,7 +61,7 @@ PALETTE = {
     "stamp":   {"hex": "#EF4444", "use": "warning crimson: debt traps, EMIs, inflation erosion, red slashes"},
     "string":  {"hex": "#F5B700", "use": "gold trajectory arcs, flowchart arrows and annotation leaders"},
     "panel":   {"hex": "#131A26", "alpha": 242, "use": "elevated dark-slate data cards & high-contrast box captions"},
-    "rule":    "Mature institutional cinema & high-psychology documentary (ZERO goofy cartoons, ZERO slide kickers/stamps): living cinema_3d_dark (#0B0F17) & cinema_3d_light (#F4F0E8) stages, photorealistic Nano Banana 3 studio objects, brushed gold #D4AF37 & emerald #10B981 glowing 3D dashboards",
+    "rule":    "High-detail 2D cel-shaded cartoon storytelling (zero photorealism, zero goofy slapstick, zero AI kickers) paired with living cinema_3d_dark (#0B0F17) & cinema_3d_light (#F4F0E8) stages, brushed gold #F5B700 & emerald #22C55E glowing 3D widgets, and bold underlined typography",
 }
 
 LOOK_PRESETS = {
@@ -135,10 +135,10 @@ MOTION = {
 }
 
 _NEG = (
-    "no cartoon, no comic ink outline, no stickman, no goofy comedy face, no flat clipart, "
-    "no plastic toy look, no childish vector icon, no gibberish text, no fake currency serial numbers, "
-    "no watermark, no logo, no UI chrome, no borders, no frames, no split screen, "
-    "no multi-pose character sheet, no drop shadow, no cast shadow"
+    "no photorealism, no live-action photograph, no stock photography, no glossy 3D plastic CGI, "
+    "no goofy slapstick comedy, no exaggerated rubber-hose cartoon faces, no flat empty walls, "
+    "no gibberish text, no fake currency serial numbers, no watermark, no logo, no UI chrome, "
+    "no borders, no frames, no split screen, no multi-pose character sheet, no drop shadow, no cast shadow"
 )
 
 STYLE = {
@@ -165,50 +165,60 @@ STYLE = {
     },
     "prompt": {
         "lock": (
-            "Ultra-detailed prestige financial documentary editorial studio photography and architectural cinema "
-            "still-life: moody dramatic golden-amber and cool obsidian rim lighting, rich tactile physical "
-            "materials (brushed bullion gold, veined dark obsidian marble, thick architectural glass, fine "
-            "shimmering gold sand, matte black steel, carved stone), shallow cinema depth of field, mature "
-            "serious human-psychology documentary tone, ZERO cartoon or comic style; palette anchored in "
-            "deep obsidian #0B0F17, warm alabaster #F4F0E8, brushed gold #D4AF37, and institutional emerald #10B981"
+            "High-detail feature-grade 2D cel-shaded webtoon/anime narrative cartoon & editorial illustration: "
+            "crisp variable-weight 2.5-3.5px dark charcoal ink outlines (#18181B), rich multi-tone matte cel "
+            "shading with motivated warm-amber and cool-slate rim lighting, richly layered 2D painted environments "
+            "with fine architectural & prop micro-detail (wood/brick texture, glass reflections, city/sky depth — "
+            "NEVER sparse flat empty walls), grounded serious human-storytelling tone (ZERO photorealism, ZERO "
+            "3D plastic CGI, ZERO goofy slapstick comedy); palette anchored in deep obsidian #0B0F17, midnight "
+            "slate #0F172A, warm cream #F7F3EB, bullion gold #F5B700, emerald #22C55E, and warning crimson #EF4444"
         ),
         "clarity": (
-            "ONE unmistakable high-psychology editorial subject or architectural still-life metaphor with "
-            "dramatic silhouette and generous uncluttered negative space for 3D-tilted glowing telemetry charts "
-            "and Z-sandwiched monumental numbers"
+            "For story scenes: full-bleed high-detail 2D cel-shaded narrative framing with expressive grounded "
+            "character acting, layered environmental storytelling, and clean focal separation (simplify background "
+            "crowds to muted neutral-grey silhouettes #64748B only in crowd scenes). For data/concept cutouts: "
+            "ONE unmistakable high-detail 2D cartoon financial prop with bold silhouette ready to mix beside 3D charts"
         ),
         "medium": (
-            "museum-grade editorial studio photography and architectural documentary cinema matte art with "
-            "physical micro-texture, controlled chiaroscuro specular highlights, and zero cartoon outlines"
+            "high-detail feature-grade 2D cel-shaded anime/webtoon narrative illustration and crisp editorial "
+            "vector-ink art with layered 2D painted environmental depth, zero photorealism, zero 3D plastic CGI"
+        ),
+        "story_scene_medium": (
+            "high-detail feature-grade full-bleed 2D cel-shaded narrative cartoon scene illustration (premium "
+            "cinematic webtoon/anime storytelling craft with rich layered 2D environmental art): crisp variable-weight "
+            "2-3px charcoal ink outlines on foreground hero and props, multi-layer 2-tone cel shading with warm rim "
+            "highlights, finely detailed 2D painted backgrounds (textured brick, wood grain, desk props, glass "
+            "reflections, city skyline bokeh, atmospheric light beams — NEVER sparse flat empty walls), muted "
+            "neutral-grey background crowd silhouettes when crowd scenes occur, grounded relatable acting, "
+            "ZERO goofy comedy, ZERO photorealism, ZERO 3D plastic CGI"
         ),
         "lighting": (
-            "motivated studio rim lighting: warm brushed-gold key light against cool dark obsidian fill with "
-            "subtle volumetric dust rays (or crisp sunlit architectural daylight for light-mode ivory scenes)"
+            "motivated cinematic 2D lighting: warm golden-amber practical key light contrasting cool midnight-slate "
+            "shadows with crisp character rim-highlights (or clean sunlit editorial daylight for warm cream scenes)"
         ),
         "palette": (
-            "deep obsidian #0B0F17, midnight slate #0F172A, warm alabaster #F4F0E8, "
-            "brushed bullion gold #D4AF37, institutional emerald #10B981, warning crimson #EF4444"
+            "deep obsidian #0B0F17, midnight slate #0F172A, warm editorial cream #F7F3EB, "
+            "bullion gold #F5B700, emerald green #22C55E, warning crimson #EF4444, muted crowd grey #64748B"
         ),
         "camera": {
-            "shot": "cinematic medium studio hero shot or architectural wide establishing plate",
-            "lens": "50mm or 85mm full-frame anamorphic prime, crisp subject focus with shallow f/2.0 depth",
-            "angle": "confident low-hero or measured eye-level documentary perspective",
-            "movement": "slow measured dolly push-in or smooth rack focus",
+            "shot": "cinematic medium narrative story frame or wide establishing 2D editorial scene",
+            "lens": "feature-grade 2D editorial cinema perspective with shallow rack-focus depth on POV stakes shots",
+            "angle": "confident eye-level, emotional threshold, or over-the-shoulder story framing",
+            "movement": "slow measured dolly push-in, gentle drift, or smooth rack focus",
         },
-        "mood": "mature, authoritative, psychologically gripping, institutional prestige, zero goofy comedy",
+        "mood": "deep, emotionally gripping, relatable, grounded, sharp, zero goofy comedy",
         "quality": (
-            "razor-sharp photographic micro-detail, realistic brushed metal and stone reflections, "
-            "clean tonal separation, 35mm cinema dynamic range, zero cartoon outlines, zero blurry artifacts"
+            "razor-sharp 2.5px charcoal ink linework, rich layered 2D environmental micro-detail, smooth multi-tone "
+            "cel shading, expressive non-comedy human acting, zero photoreal stock textures, zero blurry artifacts"
         ),
         "negative": _NEG,
         "asset_medium": (
-            "isolated single ultra-detailed studio editorial photograph of a mature financial psychology object "
-            "(brushed-brass hourglass draining fine gold dust beside gold bullion bars, matte-obsidian marble "
-            "chess king beside brushed-gold pawn, luxury gold-and-obsidian justice balance scale, architectural "
-            "bank vault wheel, matte-black titanium credit card, melting ice block over currency, or backlit "
-            "solitary thinker silhouette) with crisp physical rim lighting and clean edges, centred with generous "
+            "isolated single high-detail 2D cel-shaded cartoon financial prop illustration (gold coins, bound emerald "
+            "banknote stack, leather wallet, matte-black credit card, calculator, ceramic piggy bank, modern house, "
+            "steel bank vault door, financial ledger, brass hourglass, laptop, or script-matched everyday prop) with "
+            "crisp 3.5px charcoal ink outline (#18181B) and clean multi-tone matte cel shading, centred with generous "
             "margin on solid flat pure chroma-key magenta #FF00FF filling every background pixel and inner gap, "
-            "zero cartoon outlines, zero drop shadow, zero magenta spill"
+            "zero photorealism, zero 3D plastic CGI, zero drop shadow, zero magenta spill"
         ),
     },
 }
