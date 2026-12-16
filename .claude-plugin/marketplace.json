@@ -11,8 +11,8 @@
       "name": "2d-video-editing-studio",
       "source": "./2d-video-editing-studio",
       "displayName": "2D Video Editing Studio",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.6.0): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
-      "version": "3.6.0",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.6.1): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+      "version": "3.6.1",
       "author": {
         "name": "Dipesh Kr Yadav"
       },
@@ -33,8 +33,8 @@
       "name": "facebook-automation",
       "source": "./facebook-automation",
       "displayName": "Facebook Automation & SEO Studio",
-      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.9.0): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
-      "version": "1.9.0",
+      "description": "Pre-Trained Phone (Desktop-on-Phone www.facebook.com & Mobile Touch m.facebook.com) and Desktop Facebook Automation Engine (v1.9.1): Dedicated Feed Posts (Text/Photo/Carousel/Video), Anti-Comment Firewall (strictly never posts into comments), Reels (/reels/create + automatic mobile fallback + video event dispatch), Stories (/stories/create Photo/Video with overlay story_text & Text Story), Real Video/Reel Thumbnail & Cover Uploader, Multiline Formatted Caption Engine (Title + Description + Bullets + CTA + 3-6 #Hashtags), and Zero-Overthinking 1-Call Dispatch, and built-in DeepX Google Flow engine for AI thumbnails, Reel covers and post designs (login check → Agent/Standard question, reliable Agent <-> Standard switching → autopilot, automatic Agent fallback on unusual-activity blocks).",
+      "version": "1.9.1",
       "author": {
         "name": "Dipesh Kr Yadav"
       },
@@ -82,8 +82,8 @@
       "name": "deepx-google-flow",
       "source": "./deepx-google-flow",
       "displayName": "DeepX Google Flow Studio",
-      "description": "DeepX Google Flow Studio & DeepX MCP (v1.3.0): generates images & videos on Google Flow via AntiGem MCP. Fixes phone/Android WebView Standard Mode submit ('Flow did not issue a generation request') with submit-button hit verification, center-coordinate DOM fallback, dynamic rotated-RPC & tile recovery, and automatic Agent Mode fallback. Full Dec 15, 2026 Google Flow UI sync: 14 aspect ratios, Nano Banana 3 Thinking level (Low/Medium/High) & 1k/2k + 2K/4K/8K upscale, 3-tier quota fallback (Nano Banana 3 -> 2.1 -> 2 Lite), Omni 1.2 Flash & Veo 3.1 - Lite, Character Studio 3 official entry points (deepx_open_character_studio + Add media menu / Characters filter / direct route), Avatars/Style/Voices reference tabs, Agent Mode Memory & session history, and scoped UI diagnostics.",
-      "version": "1.3.0",
+      "description": "DeepX Google Flow Studio & DeepX MCP (v1.3.1): generates images & videos on Google Flow via AntiGem MCP. Fixes phone/Android WebView Standard Mode submit ('Flow did not issue a generation request') with submit-button hit verification, center-coordinate DOM fallback, dynamic rotated-RPC & tile recovery, and automatic Agent Mode fallback. Full Dec 15, 2026 Google Flow UI sync: 14 aspect ratios, Nano Banana 3 Thinking level (Low/Medium/High) & 1k/2k + 2K/4K/8K upscale, 3-tier quota fallback (Nano Banana 3 -> 2.1 -> 2 Lite), Omni 1.2 Flash & Veo 3.1 - Lite, Character Studio 3 official entry points (deepx_open_character_studio + Add media menu / Characters filter / direct route), Avatars/Style/Voices reference tabs, Agent Mode Memory & session history, and scoped UI diagnostics.",
+      "version": "1.3.1",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {
@@ -139,8 +139,8 @@
       "name": "youtube-automation",
       "source": "./youtube-automation",
       "displayName": "YouTube Automation",
-      "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.1): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse -> DeepX v1.3.0.",
-      "version": "3.2.1",
+      "description": "YouTube Social Media Manager & Studio Automation Engine (v3.2.2): Fixed 7-step YouTube Upload Rulebook (youtube-upload-rules), plain-language user_message prompting on every user-required action, complete Channel Creation & Branding/Customization (Name, Handle, Avatar, Banner, Watermark, About, Keywords, Upload Defaults Basic + Advanced Category/Language/Comments) + Playlists, A/B Test & Compare Thumbnails + Cards/End Screens/Related Short link, live Analytics & Comments, Community Post publishing, processing-lifecycle wait (Upload -> SD Processing -> Checks), calm paced entry without over-tagging, fast sibling .srt/script reuse -> DeepX v1.3.1.",
+      "version": "3.2.2",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {
@@ -170,8 +170,8 @@
       "name": "instagram-automation",
       "source": "./instagram-automation",
       "displayName": "Instagram Automation, Cover & SEO Studio",
-      "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.1): Fast, human-like Desktop & Phone Desktop Mode (980px collapsed-rail, natural touch/pointer taps, top-docked HUD, stale modal self-heal) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers (auto-dismissing Reels modals & detached cover upload), and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Pro 2026 Reels Video SEO (7-archetype 5 A/B <=125-char hooks in EN/Hinglish/HI, 5-Surface Search Entity Map, 0-40s Retention Script, 6-Dim Audit + Auto-Fix, Google+YouTube Suggest, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, and built-in DeepX Google Flow v1.3.0.",
-      "version": "1.1.1",
+      "description": "Meta-Safe Instagram Automation, Cover/Thumbnail & Pro Reels SEO Studio (v1.1.2): Fast, human-like Desktop & Phone Desktop Mode (980px collapsed-rail, natural touch/pointer taps, top-docked HUD, stale modal self-heal) publishing for Feed Photos, Carousels (1-10), Reels with Profile-Grid-Safe Custom Covers (auto-dismissing Reels modals & detached cover upload), and Stories via Direct Instagram Web, Meta Business Suite Planner (15m-29d, safe save_draft), or Official Instagram Graph API. Pro 2026 Reels Video SEO (7-archetype 5 A/B <=125-char hooks in EN/Hinglish/HI, 5-Surface Search Entity Map, 0-40s Retention Script, 6-Dim Audit + Auto-Fix, Google+YouTube Suggest, multi-source Trend Radar), native MP4/WebP inspector, Ironclad Safety Governor, and built-in DeepX Google Flow v1.3.1.",
+      "version": "1.1.2",
       "logo": "assets/logo.png",
       "icon": "icon.png",
       "author": {

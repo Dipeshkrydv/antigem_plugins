@@ -31,7 +31,7 @@ const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
-const HELPER_VERSION = 36;
+const HELPER_VERSION = 37;
 
 return { RPC, HELPER_VERSION };
 })();
@@ -625,6 +625,13 @@ class FlowClient {
       if (!retried && Date.now() > deadline - 2200 && (cur?.agent?.on || cur?.ui?.agentOn || cur?.ui?.settingsOpen)) {
         retried = true;
         await this.js(tabId, 's.agentOff()').catch(() => null);
+        const afterRetry = await check();
+        if (afterRetry?.agent?.on || afterRetry?.ui?.agentOn) {
+          const pt = await this.js(tabId, 's.agentToggle()').catch(() => null);
+          if (pt?.found && !pt.disabled) {
+            await this.tapOrClick(tabId, pt).catch(() => null);
+          }
+        }
       }
       await sleep(80);
     }
@@ -1499,7 +1506,7 @@ __m['deepx-agent'] = (function () {
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 const AGENT_MAX_PER_PART = 24;
-const AGENT_PAGE_VERSION = 22;
+const AGENT_PAGE_VERSION = 23;
 const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -1826,10 +1833,31 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     return false;
   }
 
+  async function setAgentVerified(tabId, desired) {
+    let res = await page(tabId, 'setAgent', desired ?? null);
+    const want = desired == null ? null : !!desired;
+    if (res && !res.success && want !== null && res.active !== want && res.switchPoint?.found && !res.switchDisabled && typeof client.tapOrClick === 'function') {
+      try {
+        await client.tapOrClick(tabId, res.switchPoint);
+        const deadline = Date.now() + 2000;
+        let st = null;
+        while (Date.now() < deadline) {
+          await sleep(80);
+          st = await page(tabId, 'status').catch(() => null);
+          if (st && typeof st.active === 'boolean' && st.active === want) break;
+        }
+        if (st && typeof st.active === 'boolean' && st.active === want) {
+          res = { ...res, ...st, success: true, changed: true, via: 'trusted_tap', reason: null };
+        }
+      } catch (_) {}
+    }
+    return res;
+  }
+
   async function prepare(tabId, cfg = {}) {
     const steps = [];
     await client.js(tabId, 's.invalidateSettings()').catch(() => {});
-    const on = await page(tabId, 'setAgent', true);
+    const on = await setAgentVerified(tabId, true);
     steps.push({ step: 'agent_mode_on', ...on });
     if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not switch Google Flow to Agent Mode. Open a project canvas and try again.');
     await client.js(tabId, 's.invalidateSettings()').catch(() => {});
@@ -2036,7 +2064,7 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async toggle(active) {
       return client.exclusive(async () => {
         const tabId = await canvasTab(null, { activate: true });
-        const res = await page(tabId, 'setAgent', active ?? null);
+        const res = await setAgentVerified(tabId, active ?? null);
         await client.js(tabId, 's.invalidateSettings()').catch(() => {});
         if (res && !res.active) {
           let ui = await client.js(tabId, 's.ui()').catch(() => null);
@@ -2053,7 +2081,7 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async configure(cfg) {
       return client.exclusive(async () => {
         const tabId = await canvasTab(null, { activate: true });
-        const on = await page(tabId, 'setAgent', true);
+        const on = await setAgentVerified(tabId, true);
         if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
         await client.js(tabId, 's.invalidateSettings()').catch(() => {});
         return page(tabId, 'configure', cfg);
@@ -2062,7 +2090,7 @@ function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async setInstructions(text, title) {
       return client.exclusive(async () => {
         const tabId = await canvasTab(null, { activate: true });
-        const on = await page(tabId, 'setAgent', true);
+        const on = await setAgentVerified(tabId, true);
         if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
         return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' });
       });
@@ -2191,7 +2219,7 @@ function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normalize,await
     const tabId=await client.tab();const project=args.project_id||(await client.js(tabId,'s.ui()')).projectId;
     const stored=Object.values(await registry()).filter(c=>!project||c.project_id===project);
     const readDom=()=>client.evaluate(tabId,()=>{
-      const BAD_ICON_RE=/^(?:account_circle|person|face|add|add_2|close|edit|delete|more_vert|auto_awesome|spark|spark_off|check|done|save|cancel|characters?|avatars?|new character|create character|upload|upload media)$/i;
+      const BAD_ICON_RE=/^(?:account_circle|accessibility_new|person_add|person_outline|person|face|add|add_2|close|edit|delete|more_vert|auto_awesome|spark|spark_off|check|done|save|cancel|me|my avatar|create my avatar|create avatar|add character|add avatar|ingredient(?:s)?|ingredient image|image ingredient|reference image|add ingredient(?:s)?|character thumbnail|avatar thumbnail|asset thumbnail|untitled|characters?|avatars?|new character|create character|upload|upload media|no assets(?: found)?\.?)$/i;
       const clean=(el)=>{let t=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();el.querySelectorAll('mat-icon,.material-symbols-outlined,.material-symbols-rounded,.google-symbols,i').forEach(ic=>{const s=String(ic.textContent||'').trim();if(s)t=t.replace(s,' ');});return t.replace(/\s+/g,' ').trim();};
       return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile,flow-add-menu-popover-content button.asset-item')).map(el=>{
         const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';

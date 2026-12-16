@@ -1,6 +1,6 @@
-# DeepX Google Flow Studio (AntiGem plugin) — v1.3.0
+# DeepX Google Flow Studio (AntiGem plugin) — v1.3.1
 
-## What's new in v1.3.0 (Dec 15, 2026 Live Google Flow UI Sync & Phone WebView Submit Fix)
+## What's new in v1.3.1 (Dec 15, 2026 Live Google Flow UI Sync & Phone WebView Submit Fix)
 - **Phone / Android WebView Standard Mode Submit Fix (`"Flow did not issue a generation request"`)**:
   - `tapArm()`/`tapSeen()` in `page-helpers.js` (v36) verifies that trusted native Android touches actually land ON `Start generation` (`flow-generate-icon-button button`). If `freezeZoom` or WebView DPI shifts a touch off the 32×32 button, `tapOrClick()` immediately falls back to `cdp_mouse` and center-coordinate Pointer+Mouse+click `s.clickSubmit()` instead of false-passing!
   - Hardened `send()` retry ladder: refreshes `submitInfo()` after `captureVisibleTab`, self-heals accidental Agent toggles / cleared prompts at `1.2s` + fires `s.clickSubmit()`, tries `pressEnter()` at `2.8s`, captures rotated `batchexecute` RPCs dynamically via an upgradeable `window.__agFlowWatchHook`, accepts `BELUGA_THINKING_LOW/MED/HIGH`, and recovers freshly started tiles via `contents()`.
@@ -22,7 +22,7 @@ The DeepX Google Flow Chrome extension, rebuilt as an AntiGem MCP plugin (98 too
 ## Architecture
 
 ```
-worker.js                      thin MCP listener (v1.3.0)
+worker.js                      thin MCP listener (v1.3.1)
 deepx-core.js                  DeepX layer: login check, mode question, standard runner + auto-fallback, 98 tools
 tools/build_classic_bundle.py  builds deepx-bundle.js for classic workers (YouTube/Instagram/Meta/Facebook)
 deepx-agent.js                 Agent Mode engine (prepare, ≤24 part builder, paste+tap, idle wait, approvals, jobs)

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "deepx-google-flow",
   "name": "DeepX Google Flow Studio (DeepX MCP)",
-  "version": "1.3.0",
-  "description": "DeepX Google Flow Studio & DeepX MCP (v1.3.0): generates images & videos on Google Flow via AntiGem MCP. Fixes phone/Android WebView Standard Mode submit ('Flow did not issue a generation request') with submit-button hit verification, center-coordinate DOM fallback, dynamic rotated-RPC & tile recovery, and automatic Agent Mode fallback. Full Dec 15, 2026 Google Flow UI sync: 14 aspect ratios, Nano Banana 3 Thinking level (Low/Medium/High) & 1k/2k + 2K/4K/8K upscale, 3-tier quota fallback (Nano Banana 3 -> 2.1 -> 2 Lite), Omni 1.2 Flash & Veo 3.1 - Lite, Character Studio 3 official entry points (deepx_open_character_studio + Add media menu / Characters filter / direct route), Avatars/Style/Voices reference tabs, Agent Mode Memory & session history, and scoped UI diagnostics.",
+  "version": "1.3.1",
+  "description": "DeepX Google Flow Studio & DeepX MCP (v1.3.1): generates images & videos on Google Flow via AntiGem MCP. Hardened Dec 16 2026 UI sync: excludes flow-agent-mode-switch/.switch/'Flow agent' from submit pickers so Standard Mode never triggers Agent Mode, trusted tap escalation for Agent Mode toggle & Standard Mode exit, 'Me'/'Ingredient image' character noise scrubbing, phone/Android WebView submit-button hit verification, 14 aspect ratios, Nano Banana 3 Thinking level & 1k/2k + 2K/4K/8K upscale, 3-tier quota fallback, Omni 1.2 Flash & Veo 3.1 - Lite, and Character Studio 3 official entry points.",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {

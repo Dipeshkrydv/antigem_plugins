@@ -4,7 +4,7 @@
 // 24-item back-to-back batch queue. Page DOM work lives in deepx-agent-page.js (MAIN world).
 
 export const AGENT_MAX_PER_PART = 24;
-export const AGENT_PAGE_VERSION = 22;
+export const AGENT_PAGE_VERSION = 23;
 export const AGENT_DOWNLOAD_CONCURRENCY = 8;
 
 const SAFETY_REPLACEMENTS = [
@@ -331,10 +331,31 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     return false;
   }
 
+  async function setAgentVerified(tabId, desired) {
+    let res = await page(tabId, 'setAgent', desired ?? null);
+    const want = desired == null ? null : !!desired;
+    if (res && !res.success && want !== null && res.active !== want && res.switchPoint?.found && !res.switchDisabled && typeof client.tapOrClick === 'function') {
+      try {
+        await client.tapOrClick(tabId, res.switchPoint);
+        const deadline = Date.now() + 2000;
+        let st = null;
+        while (Date.now() < deadline) {
+          await sleep(80);
+          st = await page(tabId, 'status').catch(() => null);
+          if (st && typeof st.active === 'boolean' && st.active === want) break;
+        }
+        if (st && typeof st.active === 'boolean' && st.active === want) {
+          res = { ...res, ...st, success: true, changed: true, via: 'trusted_tap', reason: null };
+        }
+      } catch (_) {}
+    }
+    return res;
+  }
+
   async function prepare(tabId, cfg = {}) {
     const steps = [];
     await client.js(tabId, 's.invalidateSettings()').catch(() => {});
-    const on = await page(tabId, 'setAgent', true);
+    const on = await setAgentVerified(tabId, true);
     steps.push({ step: 'agent_mode_on', ...on });
     if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not switch Google Flow to Agent Mode. Open a project canvas and try again.');
     await client.js(tabId, 's.invalidateSettings()').catch(() => {});
@@ -541,7 +562,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async toggle(active) {
       return client.exclusive(async () => {
         const tabId = await canvasTab(null, { activate: true });
-        const res = await page(tabId, 'setAgent', active ?? null);
+        const res = await setAgentVerified(tabId, active ?? null);
         await client.js(tabId, 's.invalidateSettings()').catch(() => {});
         if (res && !res.active) {
           let ui = await client.js(tabId, 's.ui()').catch(() => null);
@@ -558,7 +579,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async configure(cfg) {
       return client.exclusive(async () => {
         const tabId = await canvasTab(null, { activate: true });
-        const on = await page(tabId, 'setAgent', true);
+        const on = await setAgentVerified(tabId, true);
         if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
         await client.js(tabId, 's.invalidateSettings()').catch(() => {});
         return page(tabId, 'configure', cfg);
@@ -567,7 +588,7 @@ export function createDeepXAgent({ chrome, client, jobs, awaitJobs }) {
     async setInstructions(text, title) {
       return client.exclusive(async () => {
         const tabId = await canvasTab(null, { activate: true });
-        const on = await page(tabId, 'setAgent', true);
+        const on = await setAgentVerified(tabId, true);
         if (!on?.active) throw new Error(on?.reason || on?.error || 'Could not enable Google Flow Agent Mode.');
         return page(tabId, 'syncInstructions', { text: text || DEFAULT_MASTER_AGENT_INSTRUCTIONS, title: title || 'DeepX Master Autopilot Director' });
       });

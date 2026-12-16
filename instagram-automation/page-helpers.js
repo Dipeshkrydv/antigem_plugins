@@ -1,6 +1,6 @@
 // Page automation and request guard, migrated from the integrated Flow implementation.
 
-        if (!window.__agFlow || window.__agFlow.v !== 36) {
+        if (!window.__agFlow || window.__agFlow.v !== 37) {
           window.__agFlow = (function () {
             var IMAGE_RPC = 'ogiZ0b';
             var EDIT_RPC = 'jIps6';
@@ -690,7 +690,11 @@
               var buttons = Array.prototype.filter.call(root.querySelectorAll('button'), function (b) {
                 if (!shown(b)) return false;
                 if (b.closest && b.closest('flow-agent-mode-switch, flow-project-nav-list, mat-sidenav, flow-navigation-header, flow-media-filter-bar')) return false;
-                if (b.matches('.add-menu-trigger, .settings-trigger-button, .aspect-ratio-menu-trigger, .agent-mode-chip')) return false;
+                if (b.matches('.add-menu-trigger, .settings-trigger-button, .aspect-ratio-menu-trigger, .agent-mode-chip, .switch, [role="switch"]')) return false;
+                var aria = norm((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('mattooltip') || b.getAttribute('title') || '')).toLowerCase();
+                if (/flow agent|agent mode|turn (?:on|off) (?:flow )?agent/.test(aria)) return false;
+                var ic = iconTxt(b);
+                if (/(?:^|\s)(spark|spark_off|auto_awesome|magic_button|wand_stars)(?:\s|$)/.test(ic)) return false;
                 return true;
               });
               return buttons.find(function (b) {
@@ -2161,7 +2165,7 @@
                 }
                 return { quota_hit: hits.length > 0, messages: hits.slice(0, 5) };
               },
-              v: 36,
+              v: 37,
               ui: ui, aria: aria, text: text, agentToggle: agentToggle, radio: radio, radios: radios,
               modelButton: modelButton, aspectButton: aspectButton, clickAspectButton: clickAspectButton, clickAspectOption: clickAspectOption, setThinkingLevel: setThinkingLevel, setImageResolution: setImageResolution, closeSettings: closeSettings, menuItem: menuItem, menuItems: menuItems, cost: cost, setDuration: setDuration, findPrompt: findPrompt,
               setPrompt: setPrompt, escape: escape, controls: controls, rpcStart: rpcStart, result: result,

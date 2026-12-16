@@ -586,6 +586,13 @@ export class FlowClient {
       if (!retried && Date.now() > deadline - 2200 && (cur?.agent?.on || cur?.ui?.agentOn || cur?.ui?.settingsOpen)) {
         retried = true;
         await this.js(tabId, 's.agentOff()').catch(() => null);
+        const afterRetry = await check();
+        if (afterRetry?.agent?.on || afterRetry?.ui?.agentOn) {
+          const pt = await this.js(tabId, 's.agentToggle()').catch(() => null);
+          if (pt?.found && !pt.disabled) {
+            await this.tapOrClick(tabId, pt).catch(() => null);
+          }
+        }
       }
       await sleep(80);
     }

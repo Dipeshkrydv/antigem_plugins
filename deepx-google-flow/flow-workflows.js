@@ -101,7 +101,7 @@ export function createFlowWorkflows({chrome,client,execute,jobs,enqueue,normaliz
     const tabId=await client.tab();const project=args.project_id||(await client.js(tabId,'s.ui()')).projectId;
     const stored=Object.values(await registry()).filter(c=>!project||c.project_id===project);
     const readDom=()=>client.evaluate(tabId,()=>{
-      const BAD_ICON_RE=/^(?:account_circle|person|face|add|add_2|close|edit|delete|more_vert|auto_awesome|spark|spark_off|check|done|save|cancel|characters?|avatars?|new character|create character|upload|upload media)$/i;
+      const BAD_ICON_RE=/^(?:account_circle|accessibility_new|person_add|person_outline|person|face|add|add_2|close|edit|delete|more_vert|auto_awesome|spark|spark_off|check|done|save|cancel|me|my avatar|create my avatar|create avatar|add character|add avatar|ingredient(?:s)?|ingredient image|image ingredient|reference image|add ingredient(?:s)?|character thumbnail|avatar thumbnail|asset thumbnail|untitled|characters?|avatars?|new character|create character|upload|upload media|no assets(?: found)?\.?)$/i;
       const clean=(el)=>{let t=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();el.querySelectorAll('mat-icon,.material-symbols-outlined,.material-symbols-rounded,.google-symbols,i').forEach(ic=>{const s=String(ic.textContent||'').trim();if(s)t=t.replace(s,' ');});return t.replace(/\s+/g,' ').trim();};
       return Array.from(document.querySelectorAll('flow-character-tile,[data-character-name],.character-tile,flow-add-menu-popover-content button.asset-item')).map(el=>{
         const img=el.querySelector('img'),src=img?.currentSrc||img?.src||'';

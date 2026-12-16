@@ -14,7 +14,7 @@
 //   Character Studio .... top-right "Add media menu" (+) -> "Create character" OR top filter "Characters" -> "New character" (or /project/<id>/character)
 //   References .......... prompt box -> "Add ingredients to the prompt box" (+) -> All/Style/Images/Videos/Voices/Characters/Avatars/Uploads + Upload media
 (function () {
-  var VERSION = 22; // v22: Dec 15 2026 Flow UI (flow-agent-mode-switch, Image/Video defaults + Thinking level + Resolution, Memory, Create new session, Character Studio & sidebar exclusions)
+  var VERSION = 23; // v23: Exclude flow-agent-mode-switch/.switch/"Flow agent" from submit buttons + hardened setAgent with switchPoint/disabled recovery
   if (window.__deepxAgent && window.__deepxAgent.v === VERSION) return;
 
   var BLOCK_RE = /unusual (?:activity|traffic|behaviou?r|request|usage)|suspicious (?:activity|traffic|request)|automated (?:queries|requests|traffic|software|access)|(?:browser )?extensions? (?:is|are|may be|might be)? ?(?:interfering|blocking|not (?:allowed|supported))|unsupported (?:browser|extension)|disable (?:your |any )?(?:browser )?extensions?|verify (?:that )?(?:you(?:'|’)re|you are) (?:a )?human|not a robot|re-?captcha|captcha (?:failed|required|verification)|couldn(?:'|’)t verify|PUBLIC_ERROR_UNUSUAL|UNUSUAL_ACTIVITY|PERMISSION_DENIED|request (?:was )?blocked by google/i;
@@ -417,21 +417,30 @@
       // 1) Close the expanded Agent side panel if open
       if (isAgentPanelOpen()) {
         await closeAgentSidePanel();
+        await until(function () { return !!agentPill() || !agentActive(); }, 1000, 40);
       }
       // 2) If Agent Mode is STILL active on the prompt box (compact Agent mode), toggle the Agent pill/switch OFF
       if (agentActive()) {
         p = agentPill();
         if (p) {
-          mdcClick(p);
-          await until(function () { return !agentActive(); }, 2000, 50);
+          if (isDisabled(p)) {
+            await until(function () { var cur = agentPill(); return !agentActive() || (cur && !isDisabled(cur)); }, 1500, 50);
+            p = agentPill();
+          }
+          if (agentActive() && p && !isDisabled(p)) {
+            // Try direct native .click() first for Angular button switches (avoids pointerdown+click double-toggle edge cases)
+            try { p.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (_) {}
+            try { p.click(); } catch (_) { mdcClick(p); }
+            await until(function () { return !agentActive(); }, 1800, 50);
+          }
           if (agentActive() && isAgentPanelOpen()) {
             await closeAgentSidePanel();
           }
           if (agentActive()) {
             var pRetry = agentPill();
-            if (pRetry) {
+            if (pRetry && !isDisabled(pRetry)) {
               mdcClick(pRetry);
-              await until(function () { return !agentActive(); }, 1200, 50);
+              await until(function () { return !agentActive(); }, 1400, 50);
             }
           }
         } else {
@@ -450,8 +459,22 @@
       // Switching Standard Mode -> Agent Mode:
       p = agentPill();
       if (p) {
-        mdcClick(p);
-        await until(function () { return agentActive(); }, 2000, 50);
+        if (isDisabled(p)) {
+          await until(function () { var cur = agentPill(); return agentActive() || (cur && !isDisabled(cur)); }, 1200, 50);
+          p = agentPill();
+        }
+        if (!agentActive() && p && !isDisabled(p)) {
+          try { p.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch (_) {}
+          try { p.click(); } catch (_) { mdcClick(p); }
+          await until(function () { return agentActive(); }, 1800, 50);
+          if (!agentActive()) {
+            var pOnRetry = agentPill();
+            if (pOnRetry && !isDisabled(pOnRetry)) {
+              mdcClick(pOnRetry);
+              await until(function () { return agentActive(); }, 1400, 50);
+            }
+          }
+        }
       } else {
         var exp = expandButton();
         if (exp) {
@@ -466,7 +489,8 @@
     }
 
     var now = agentActive();
-    var found = !!agentPill() || isAgentPanelOpen() || now;
+    var pFinal = agentPill();
+    var found = !!pFinal || isAgentPanelOpen() || now;
     var reason = null;
     if (now !== want) {
       reason = !found
@@ -481,6 +505,9 @@
       panelOpen: isAgentPanelOpen(),
       prompt_box: !!promptBox(),
       standard_trigger: standardTriggerShown(),
+      switchPoint: pFinal ? Object.assign({ found: true, disabled: isDisabled(pFinal) }, tapPoint(pFinal)) : null,
+      switchDisabled: pFinal ? isDisabled(pFinal) : false,
+      busy: busy().isBusy,
       reason: reason
     };
   }
@@ -1287,16 +1314,16 @@
   }
   function isNonSubmitButton(x) {
     if (!x) return true;
-    if (x.matches && (x.matches("button.generate-icon-button, flow-generate-icon-button button, button[aria-label='Start generation']") || x.closest('flow-generate-icon-button'))) return false;
-    if (x.closest && x.closest('flow-project-nav-list, mat-sidenav, flow-navigation-header, flow-media-filter-bar, flow-add-menu-popover-content')) return true;
-    if (x.matches && x.matches(".add-menu-trigger, .settings-trigger-button, .aspect-ratio-menu-trigger, .agent-mode-chip, .agent-chip, .agent-action-button, .expand-button, .library-add-button, .tools-add-button, [role='switch'], [aria-haspopup], mat-select, [role='combobox']")) return true;
+    if (x.closest && x.closest('flow-agent-mode-switch, flow-project-nav-list, mat-sidenav, flow-navigation-header, flow-media-filter-bar, flow-add-menu-popover-content')) return true;
+    if (x.matches && (x.matches("button.generate-icon-button, flow-generate-icon-button button, button[aria-label='Start generation'], button[aria-label='Submit prompt']") || x.closest('flow-generate-icon-button'))) return false;
+    if (x.matches && x.matches(".add-menu-trigger, .settings-trigger-button, .aspect-ratio-menu-trigger, .agent-mode-chip, .agent-chip, .agent-action-button, .expand-button, .library-add-button, .tools-add-button, .switch, [role='switch'], [aria-haspopup], mat-select, [role='combobox']")) return true;
     var aria = norm((x.getAttribute('aria-label') || '') + ' ' + (x.getAttribute('mattooltip') || x.getAttribute('title') || '')).toLowerCase();
     var ic = iconText(x);
     var cls = String(x.className || '').toLowerCase();
     var txt = norm(x.innerText || x.textContent || '').toLowerCase();
-    if (x.getAttribute('role') === 'switch' || /(agent|spark)[-_]?(switch|toggle)/.test(cls)) return true;
-    if (/^(add|add_2|close|clear|cancel|settings|settings_2|tune|expand|collapse|stop|microphone|mic|attach|help|arrow_drop_down|expand_more|forum|right_panel_open|right_panel_close)$/.test(ic.trim())) return true;
-    if (/add ingredient|add media|add image|add photo|upload|settings|aspect ratio|quality|duration|model|clear|close|dismiss|expand|minimize|collapse|instructions|spark|agent mode|stop|create project|create character|create collection|create tool|new project|session history/i.test(aria)) return true;
+    if (x.getAttribute('role') === 'switch' || /(?:^|\s)switch(?:\s|$)|(agent|spark)[-_]?(switch|toggle)/.test(cls)) return true;
+    if (/(?:^|\s)(add|add_2|close|clear|cancel|settings|settings_2|tune|expand|collapse|stop|microphone|mic|attach|help|arrow_drop_down|expand_more|forum|right_panel_open|right_panel_close|spark|spark_off|auto_awesome|magic_button|wand_stars)(?:\s|$)/.test(ic)) return true;
+    if (/add ingredient|add media|add image|add photo|upload|settings|aspect ratio|quality|duration|model|clear|close|dismiss|expand|minimize|collapse|instructions|spark|flow agent|agent mode|turn (?:on|off) (?:flow )?agent|stop|create project|create character|create collection|create tool|new project|session history/i.test(aria)) return true;
     if (txt === '×' || txt === 'x' || txt === '+') return true;
     return false;
   }
@@ -1326,10 +1353,10 @@
         if (preferMain && (x.closest(SIDE_PANEL_SEL) || x.closest('.agent-panel-prompt-box, flow-agent-prompt-box, flow-creative-agent-prompt-box'))) return false;
         return true;
       });
-      var strictSel = "button.generate-icon-button, flow-generate-icon-button button, button[aria-label='Start generation']";
+      var strictSel = "button.generate-icon-button, flow-generate-icon-button button, button[aria-label='Start generation'], button[aria-label='Submit prompt'], div.submit-controls button[type='submit']";
       var broadSel = isDocScope
         ? strictSel
-        : "button.generate-icon-button, flow-generate-icon-button button, button[aria-label='Start generation'], button[aria-label*='generat' i], button[aria-label*='send' i], button[aria-label*='submit' i], button[aria-label*='create' i], div.submit-controls button[type='submit'], div.submit-controls button, button.submit-button";
+        : "button.generate-icon-button, flow-generate-icon-button button, button[aria-label='Start generation'], button[aria-label='Submit prompt'], button[aria-label*='generat' i], button[aria-label*='send' i], button[aria-label*='submit' i], button[aria-label*='create' i], div.submit-controls button[type='submit'], button.submit-button";
       var pick = btns.find(function (x) {
         return !isNonSubmitButton(x) && !isDisabled(x) && x.matches(strictSel);
       }) || btns.find(function (x) {

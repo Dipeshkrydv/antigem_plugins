@@ -20,7 +20,7 @@ importScripts("youtube-seo-advanced.js");
 importScripts("youtube-creator-suite.js");
 
 const DEEPX = self.DeepXFlow;
-DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "3.2.1" });
+DEEPX.configureDeepX({ pluginId: "youtube-automation", version: "3.2.2" });
 
 const DEEPX_TOOLS = new Set([
   "deepx_generate",
