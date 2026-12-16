@@ -1,6 +1,6 @@
 ---
 name: 2d-video-editing-studio
-description: Simple, autonomous 2D & 2.5D/3D video studio (V4.x) for Android Termux and Desktop. Writes clear, everyday human scripts for an 11-15 audience, searches & reads real-time trending topics, asks minimal questions (Style, Topic, Duration, Language, Ratio, BG Music Yes/No, SFX Yes/No, Voiceover choice, Asset Generator: DeepX Google Flow MCP / Anti-Gravity Agent Loop / Smart Hybrid / Paid Gemini API — plus Agent vs Standard Mode ONLY when DeepX Flow is chosen), locks consistent characters and scenes across short and 10-20+ min long videos, supports 6 official trained styles (finance, vox, stickman, noir, doodle, arcade), 3-tier voice with 0ms sync, and resumable -14 LUFS single-bed rendering.
+description: Simple, autonomous 2D & 2.5D/3D video studio (V4.x) for Android Termux and Desktop. Writes clear, everyday human scripts for an 11-15 audience, searches & reads real-time trending topics, asks minimal questions (Style, Topic, Duration, Language, Ratio, BG Music Yes/No, SFX Yes/No, Voiceover choice, Asset Generator: DeepX Google Flow MCP / Anti-Gravity Agent Loop / Smart Hybrid / Paid Gemini API — plus Agent vs Standard Mode ONLY when DeepX Flow is chosen), fans out parallel sub-agents & workflows for fast motion-graphic development, asset generation and long-form chapters, locks consistent characters and scenes across short and 10-20+ min long videos, supports 6 official trained styles (finance, vox, stickman, noir, doodle, arcade), 3-tier voice with 0ms sync, and resumable -14 LUFS single-bed rendering.
 ---
 
 # 2D Video Editing Studio — Final Master Rule (V4.x)
@@ -48,15 +48,7 @@ description: Simple, autonomous 2D & 2.5D/3D video studio (V4.x) for Android Ter
 ## 4. Six Official Trained Styles (Pick 1 Per Video — No Lip-Flap Puppets)
 Lock ONE style per project (`studio.py styles` / `studio.py recipes <style>` — 6 official trained styles, 106 recipes):
 1. **`finance`** *(V4.4 Hybrid)* — High-detail 2D cel-shaded cartoon storytelling (zero photorealism, zero goofy slapstick) + mixed 3D cinema data widgets (`odometer`, `spline_chart`, `bar_chart`, `calc_card`, `balance_scale`, `kpi_ring`, `clock`, `fly`), **seamless VFX `cinema_blend` optical compositing** (light-wrap + grounded floor shadows + `blur_focus` entrances — NEVER dummy cutout stickers!), bold underlined typography (zero tiny AI kickers), automatic Phase-1 `STYLE_REF`+`CHAR_01`+`LOC_XX` lock, and `--visual-mode auto | cartoon_only | explain_only`. Never hardcode a preset character — follow the user's script.
-2. **`vox`** *(V4.5 3-Mode Full-World 3D Camera Diorama · aliases: `box`, `box_paper`, `documentary`)* — **IRON LAW:** EVERY 3–4s Vox/Box scene MUST be a full-bleed, smoothly animated multi-plane `diorama_3d` world (`vox_white`, `vox_mix`, `vox_dark`) combining drifting sky/clouds + seamless `tile_x: true` misted horizon/skyline (`ground_fade: true`) + grounded architecture/landmark (`ground_shadow: true`) + grounded hero/vehicle (`hero: true`, `wheel_spin`/micro-motion) + swaying foreground bokeh foliage (`z: 1.48`, `blur: 2.6`) + at most ONE Z-sandwiched year/date (`{"type": "bigtext", "z_plane": "behind", "slot": "back"}`) + `"captions": "vox_pill"` + `"cue_lead": 0.0` (voice-locked `stops[].at`).
-   - **STRICTLY FORBIDDEN IN VOX/BOX (auto-flagged by `VOX QUALITY VIOLATION` gate):** ZERO lone floating cutouts in empty white/black voids, ZERO yellow/red `arch_orb` circles (`shape: "ring"`), ZERO `light_cone` dotted triangles (`shape: "cone"`), ZERO cropped `paper_fade` sky boxes, ZERO `torn` chin strips, ZERO white `"captions": "box"` plates on dark backgrounds, and ZERO pink/magenta unkeyed car windows (`core/key.py` V4.5 auto-neutralizes enclosed automotive glass).
-   - **Copy-Ready `diorama_3d` Scene Blueprint (works for ANY topic — history, biography, cities, industry, finance):**
-     ```json
-     {"id":"01","at":"@01","bg":"vox_sky_white","layout":"diorama_stage","look_preset":"vox_white","camera":"diorama_3d","transition":"cut",
-      "diorama_3d":{"enabled":true,"diorama":true,"mode":"white","stops":[{"t":0.0,"x":-0.18,"z":1.00,"yaw":-1.8},{"at":"KEYWORD","x":0.02,"z":1.08,"yaw":0.4,"hold":0.06},{"t":1.0,"x":0.18,"z":1.12,"yaw":1.8}],
-      "layers":[{"src":"procedural_clouds","z":0.22,"drift_vx":0.022,"y":0.22,"h":0.30},{"src":"HORIZON_PLATE","z":0.40,"y":0.74,"h":0.48,"tile_x":true,"ground_fade":true,"grade":"match_mode"},{"src":"LANDMARK_BUILDING","z":0.68,"x":0.04,"y":0.86,"h":0.62,"ground_shadow":true,"grade":"match_mode"},{"src":"HERO_OR_VEHICLE","z":1.00,"x":0.08,"y":0.90,"h":0.48,"hero":true,"ground_shadow":true,"grade":"match_mode"},{"src":"FG_TREES","z":1.48,"x":0.44,"y":0.98,"h":0.56,"blur":2.6,"sway_deg":1.5,"grade":"match_mode"}]},
-      "items":[{"type":"bigtext","text":"1998","z_plane":"behind","slot":"back","color":"ink"}]}
-     ```
+2. **`vox`** *(3-Mode 3D Diorama · aliases: `box`, `box_paper`, `documentary`)* — `vox_white`, `vox_mix`, `vox_dark` (+ `vox_linen`) combining multi-plane photorealistic Nano Banana 3 assets into one 3D camera scene (`diorama_3d`) using **seamless VFX `cinema_blend` optical light-wrap + grounded perspective contact shadows** (NEVER white cutout sticker halos or dummy pasted edges!). Minimal editorial typography only.
 3. **`stickman`** *(V4.3 Hybrid)* — Full-color 2D cartoon scenes, split-sheet stickmen, die-cut stickers, palette-matched `stickman_card`s, living camera (`breath`/`punch_react`), zero burnt-in captions.
 4. **`noir`** — Cinematic mystery/documentary (`80%+` full-bleed film scenes, shallow bokeh, dark `cinema_plate`, case files; PG-13 safe for ages 11–15).
 5. **`doodle`** *(V5.1 Broadcast Sketchbook Cinema)* — Full-bleed hand-drawn ink & marker/watercolor worlds + 4 tactile modes (`doodle_notebook`, `doodle_chalkboard`, `doodle_blueprint`, `doodle_kraft`), **prestige upright studio fonts (`InterDisplay-Black` / `InterDisplay-ExtraBold`)**, **Apple optical `blur_reveal` titles**, **silky 2-phase Ink-First → Color-Wash `sketch_draw`**, weightless 2.5D parallax `float`, **live self-drawing `doodle_circle` & `highlighter`**, mind-maps, `state_swap` flips, and animated charts (20 recipes).
@@ -119,3 +111,19 @@ For any video **5 minutes or longer** (especially 10–20 min):
   ![Storyboard QC Sheet](/abs/path/to/project/_stills/sheet.jpg)
   ![Final Master](/abs/path/to/project/master.mp4)
   ```
+
+---
+
+## 8. Parallel Sub-Agent Acceleration (Mandatory for Faster Motion Graphics & Production)
+Never do large motion-graphic builds, multi-chapter storyboards, or bulk asset/QA work slowly one-by-one when tasks can run in parallel. **Actively fan out multiple specialized sub-agents (`invoke_subagent` / `run_workflow`)** to cut total build time by 3–5×:
+1. **Motion-Graphic Development & Engine Upgrades (Parallel Builders):**
+   - Split independent motion-graphic tasks across parallel sub-agents with **disjoint file/module ownership** (e.g., Sub-Agent A builds new animated widgets/charts, Sub-Agent B builds custom transitions/camera FX, Sub-Agent C builds style recipes & prompt contracts, Sub-Agent D writes & runs visual QC + `selftest` verification).
+2. **Parallel Chapter Writing & Storyboarding (Especially 5–20+ Min Videos):**
+   - Fan out **3–6 chapter sub-agents in parallel** so each sub-agent writes its own 2–3 min chapter (`chapter_01..06`), shot list, and motion-graphic choreography concurrently — then the coordinator merges them cleanly into one master `LINES.tsv`, `SHOTS.json`, and `EDIT.json`.
+3. **Parallel Voice + Asset Generation + Keying:**
+   - Run **voiceover synthesis (`studio.py voice`)** in parallel with **Phase-1 anchor generation (`STYLE_REF`, `CHAR_01..`, `LOC_01..`)**.
+   - Once Phase-1 anchors lock, fan out **Phase-2 asset generation across parallel workers/sub-agents** (`scripts/antigravity-bulk-loop.py` via `run_workflow`, 4–6 workers on Android / 12–16 on Desktop, or Smart Hybrid Flow + Loop running simultaneously).
+4. **Parallel Audit, Pre-Flight QC & Chunk Verification:**
+   - Run independent audits (`script-audit`, `consistency`, `sync-audit`, `pacing`, `qc`) and independent visual-still checks in parallel before final render/join.
+5. **Zero-Conflict Coordination Rule:**
+   - Give every sub-agent a clear, disjoint scope (specific chapter, scene range, or file set) so two sub-agents never overwrite the same file; the coordinator always merges final JSONs and runs the final `qc` + `render` + visual proof check.

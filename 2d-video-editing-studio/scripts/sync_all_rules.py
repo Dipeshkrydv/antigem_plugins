@@ -25,7 +25,7 @@ WORKSPACE_DIR = os.environ.get(
 
 SKILL_FRONTMATTER = """---
 name: 2d-video-editing-studio
-description: Simple, autonomous 2D & 2.5D/3D video studio (V4.x) for Android Termux and Desktop. Writes clear, everyday human scripts for an 11-15 audience, searches & reads real-time trending topics, asks minimal questions (Style, Topic, Duration, Language, Ratio, BG Music Yes/No, SFX Yes/No, Voiceover choice, Asset Generator: DeepX Google Flow MCP / Anti-Gravity Agent Loop / Smart Hybrid / Paid Gemini API — plus Agent vs Standard Mode ONLY when DeepX Flow is chosen), locks consistent characters and scenes across short and 10-20+ min long videos, supports 6 official trained styles (finance, vox, stickman, noir, doodle, arcade), 3-tier voice with 0ms sync, and resumable -14 LUFS single-bed rendering.
+description: Simple, autonomous 2D & 2.5D/3D video studio (V4.x) for Android Termux and Desktop. Writes clear, everyday human scripts for an 11-15 audience, searches & reads real-time trending topics, asks minimal questions (Style, Topic, Duration, Language, Ratio, BG Music Yes/No, SFX Yes/No, Voiceover choice, Asset Generator: DeepX Google Flow MCP / Anti-Gravity Agent Loop / Smart Hybrid / Paid Gemini API — plus Agent vs Standard Mode ONLY when DeepX Flow is chosen), fans out parallel sub-agents & workflows for fast motion-graphic development, asset generation and long-form chapters, locks consistent characters and scenes across short and 10-20+ min long videos, supports 6 official trained styles (finance, vox, stickman, noir, doodle, arcade), 3-tier voice with 0ms sync, and resumable -14 LUFS single-bed rendering.
 ---
 """
 
@@ -144,6 +144,22 @@ For any video **5 minutes or longer** (especially 10–20 min):
   ![Storyboard QC Sheet](/abs/path/to/project/_stills/sheet.jpg)
   ![Final Master](/abs/path/to/project/master.mp4)
   ```
+
+---
+
+## 8. Parallel Sub-Agent Acceleration (Mandatory for Faster Motion Graphics & Production)
+Never do large motion-graphic builds, multi-chapter storyboards, or bulk asset/QA work slowly one-by-one when tasks can run in parallel. **Actively fan out multiple specialized sub-agents (`invoke_subagent` / `run_workflow`)** to cut total build time by 3–5×:
+1. **Motion-Graphic Development & Engine Upgrades (Parallel Builders):**
+   - Split independent motion-graphic tasks across parallel sub-agents with **disjoint file/module ownership** (e.g., Sub-Agent A builds new animated widgets/charts, Sub-Agent B builds custom transitions/camera FX, Sub-Agent C builds style recipes & prompt contracts, Sub-Agent D writes & runs visual QC + `selftest` verification).
+2. **Parallel Chapter Writing & Storyboarding (Especially 5–20+ Min Videos):**
+   - Fan out **3–6 chapter sub-agents in parallel** so each sub-agent writes its own 2–3 min chapter (`chapter_01..06`), shot list, and motion-graphic choreography concurrently — then the coordinator merges them cleanly into one master `LINES.tsv`, `SHOTS.json`, and `EDIT.json`.
+3. **Parallel Voice + Asset Generation + Keying:**
+   - Run **voiceover synthesis (`studio.py voice`)** in parallel with **Phase-1 anchor generation (`STYLE_REF`, `CHAR_01..`, `LOC_01..`)**.
+   - Once Phase-1 anchors lock, fan out **Phase-2 asset generation across parallel workers/sub-agents** (`scripts/antigravity-bulk-loop.py` via `run_workflow`, 4–6 workers on Android / 12–16 on Desktop, or Smart Hybrid Flow + Loop running simultaneously).
+4. **Parallel Audit, Pre-Flight QC & Chunk Verification:**
+   - Run independent audits (`script-audit`, `consistency`, `sync-audit`, `pacing`, `qc`) and independent visual-still checks in parallel before final render/join.
+5. **Zero-Conflict Coordination Rule:**
+   - Give every sub-agent a clear, disjoint scope (specific chapter, scene range, or file set) so two sub-agents never overwrite the same file; the coordinator always merges final JSONs and runs the final `qc` + `render` + visual proof check.
 """
 
 
