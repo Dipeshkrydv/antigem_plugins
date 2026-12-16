@@ -1,0 +1,33 @@
+{
+  "title": "3D Starter Short",
+  "studio_style": "blocky_story",
+  "fps": 30,
+  "width": 720,
+  "height": 1280,
+  "style": {
+    "caption": {"mode": "word", "size": 58, "y": 0.775},
+    "clapBursts": false
+  },
+  "cast": {
+    "hero": {"preset": "kid"}
+  },
+  "shots": [
+    {
+      "set": "plaza",
+      "mood": "day",
+      "lines": ["In this *3D* city,"],
+      "cast": {"hero": {"spot": "front", "face": "shock", "do": [{"do": "wave", "at": 0}]}},
+      "extras": {"walkers": 5},
+      "camera": {"on": "hero", "shot": "wide", "move": "ref-drone-descend"},
+      "fx": [{"title": {"text": "3D STORY MODE", "style": "banner"}, "at": 0.1}]
+    },
+    {
+      "set": "street",
+      "mood": "day",
+      "lines": ["every habit builds your *brain.*"],
+      "cast": {"hero": {"spot": "center", "face": "grin", "do": [{"do": "jump", "at": 0.1}]}},
+      "camera": {"on": "hero", "shot": "full", "move": "ref-push"},
+      "fx": [{"bulb": "hero", "at": 0.15}]
+    }
+  ]
+}

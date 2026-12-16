@@ -1,0 +1,27 @@
+{
+  "name": "3d-video-editing-studio",
+  "displayName": "3D Video Editing Studio (Cinema Director & 2.5D/3D Short Studio v4.0)",
+  "version": "4.0.0",
+  "description": "Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio (v4.0.0): 16 Official 3D/2.5D Styles led by Hand-Inked Story Shorts (2D bean-head actors + screen-space WorldInkPass + two-tone hand-painted cel worlds + firing cannons, collapsing bridges, giant storm waves, comic explosions & film-director camera.keys), Anatomy X-Ray, Psychology Mind, Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 34 Worlds, 62 Props, 9 In-World Action FX, Still-to-Film depthshot.js, Reference Video Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "logo": "icon.png",
+  "author": {
+    "name": "Dipesh Kr Yadav",
+    "url": "https://github.com/Dipeshkrydv/antigem_plugins"
+  },
+  "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "repository": "https://github.com/Dipeshkrydv/antigem_plugins",
+  "keywords": [
+    "3d-video-editor",
+    "threejs-animation",
+    "boom-camera-3d",
+    "stickman-3d",
+    "vox-3d-diorama",
+    "puppet-3d",
+    "mythology-3d",
+    "roblox-blocky",
+    "blender-glb",
+    "google-flow-router",
+    "image-story-router",
+    "critique-qa-agent"
+  ]
+}

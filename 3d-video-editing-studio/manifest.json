@@ -1,0 +1,198 @@
+{
+  "author": "Dipesh Kr Yadav",
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "description": "Cinema Director & Hand-Inked 2.5D/3D Animated Short Studio (v4.0.0 — Zero Empty Space, Zero Roblox Bias): 16 True-3D/2.5D Styles led by Hand-Inked Story Shorts (2D bean-head actors + screen-space WorldInkPass + two-tone hand-painted cel worlds + firing cannons, collapsing bridges, giant storm waves, comic explosions & film-director camera.keys), Body Anatomy X-Ray, Psychology Mind Chamber, Fern/Hoog Documentary Maps, Movie Explain, Live CodeFrames Painterly Anime, Mythology, Stickman, Puppet, Vinyl Sticker, Vox, Doodle, Noir, Arcade, Survival & Roblox; 8 Rigs, 34 Worlds, 62 Props, 9 In-World Action FX, Still-to-Film depthshot.js, Reference Video Watcher (`studio.py watch`), 4-Engine Router & 13-Gate Critique QA.",
+  "entrypoint": "studio.py",
+  "icon": "icon.png",
+  "icons": {
+    "128": "icon.png",
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png"
+  },
+  "id": "3d-video-editing-studio",
+  "keywords": [
+    "3d-video-editor",
+    "threejs-animation",
+    "boom-camera-3d",
+    "stickman-3d",
+    "vox-3d-diorama",
+    "puppet-3d",
+    "mythology-3d",
+    "roblox-blocky",
+    "blender-glb",
+    "google-flow-router",
+    "image-story-router",
+    "critique-qa-agent"
+  ],
+  "manifest_version": 3,
+  "mcp_tools": [
+    {
+      "description": "3D Studio v4.0 status: lists all 16 universal 3D/2.5D styles (incl. Hand-Inked Story Short with WorldInkPass), 8 rigs (toon2d + smooth sculpted/X-ray + chibi + stickman + puppet + sticker + voxel + blocky), 34 worlds, 55 cast presets, 62 props, 9 in-world action FX, film-director camera.keys + 15 boom cameras, Still-to-Film depthshot.js, and Reference Video Watcher.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "studio3d_status"
+    },
+    {
+      "description": "List all 16 official universal 3D/2.5D animation styles (Hand-Inked Story Short, Anatomy X-Ray, Psychology Mind, Fern/Hoog Documentary Maps, Movie Explain, Mythology, Live Anime BG, Stickman, Puppet, Sticker, Vox, Doodle, Noir, Arcade, Survival, Roblox), rigs, palettes, moods, boom cameras, sets, and props.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "style": {
+            "description": "Optional style id (toon_short_3d, anatomy_3d, psychology_3d, documentary_3d, movie_explain_3d, mythology_3d, anime_3d, stickman_3d, puppet_3d, sticker_3d, vox_3d, doodle_3d, noir_3d, arcade_3d, survival_3d, blocky_story).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "studio3d_list_styles"
+    },
+    {
+      "description": "Plan a word-by-word 3D storyboard breakdown with crazy boom camera choreography, style-locked rigs, sets, props, and SFX across any of the 13 styles and 4 engines.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "description": "Aspect ratio: 9:16 (Shorts/Reels), 16:9 (YouTube widescreen), or 1:1.",
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "engine": {
+            "description": "Target production engine: code_3d (default), ai_image (deepdoc), ai_video_flow (Google Flow), or hybrid_3d (Blender/Sculta GLB).",
+            "enum": [
+              "code_3d",
+              "ai_image",
+              "ai_video_flow",
+              "hybrid_3d"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "description": "Optional list of short narration phrases (~3-6 words per visual beat).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "style": {
+            "description": "3D style id (default stickman_3d).",
+            "type": "string"
+          },
+          "topic": {
+            "description": "Topic or concept title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "name": "studio3d_plan_short"
+    },
+    {
+      "description": "Route a 3D video project to any of the 4 unified engines (code_3d Three.js, ai_image deepdoc/image-story-director, ai_video_flow deepx-google-flow, hybrid_3d Blender/Sculta .glb) and return exact CLI export & critique commands.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "engine": {
+            "description": "Engine mode: code_3d, ai_image, ai_video_flow, or hybrid_3d.",
+            "enum": [
+              "code_3d",
+              "ai_image",
+              "ai_video_flow",
+              "hybrid_3d"
+            ],
+            "type": "string"
+          },
+          "project_dir": {
+            "description": "Path to the video project directory.",
+            "type": "string"
+          },
+          "style": {
+            "description": "3D style id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_dir"
+        ],
+        "type": "object"
+      },
+      "name": "studio3d_route_engine"
+    },
+    {
+      "description": "Validate an existing 3D video project's story.json against all 22 sets, 35 presets, 49 props, boom camera energy, expressions, and creative variety budget.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "project_dir": {
+            "description": "Absolute path to the 3D project directory containing story.json.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_dir"
+        ],
+        "type": "object"
+      },
+      "name": "studio3d_validate_story"
+    },
+    {
+      "description": "Return exact CLI commands to voice/align, check, preview sheet, run 12-Gate Critique QA (--fix), mix (-14 LUFS), and render a 3D video on desktop GPU or Android Termux.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mobile": {
+            "type": "boolean"
+          },
+          "preview_only": {
+            "type": "boolean"
+          },
+          "project_dir": {
+            "type": "string"
+          },
+          "preset": {
+            "enum": [
+              "draft",
+              "turbo",
+              "fast",
+              "1080p"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_dir"
+        ],
+        "type": "object"
+      },
+      "name": "studio3d_render_command"
+    }
+  ],
+  "name": "3D Video Editing Studio",
+  "permissions": [
+    "antigemFiles"
+  ],
+  "skills": "skills",
+  "version": "4.0.0",
+  "worker": "worker.js"
+}
