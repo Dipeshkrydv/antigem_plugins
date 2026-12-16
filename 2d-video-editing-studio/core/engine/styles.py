@@ -162,7 +162,7 @@ STYLES = {
             "accent": (215, 38, 61), "accent2": (242, 165, 65), "panel": (16, 17, 22, 215),
             "caption": "cinema", "asset_frame": "clean", "photo_frame": "polaroid",
             "stamp_color": (205, 38, 48), "string_color": (196, 30, 45),
-            "letterbox": 0.075, "grade": "eq=contrast=1.07:saturation=0.86:gamma=0.97",
+            "letterbox": 0.0, "grade": "eq=contrast=1.07:saturation=0.86:gamma=0.97",
             "grain": 4, "vignette": True, "transition": "dip", "camera": "push_in",
             "kicker_prefix": "CASE FILE", "title_font": "display",
             "boxes": ["label", "pill", "torn", "marker", "neon"], "accent3": (120, 170, 210),

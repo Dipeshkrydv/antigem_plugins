@@ -375,7 +375,7 @@ IDENTITY
   underlines, ZERO `//` slashes, ZERO text walls.
 
 WHAT MAKES IT WORK
-  * cinema-wide letterbox (7.5%) so every frame reads as "35mm cinema footage, not a slide"
+  * 100% full-bleed edge-to-edge 16:9 / 9:16 cinema framing (`letterbox: 0.0` — ZERO black top/bottom gaps!)
   * cold cyan shadows + warm amber highlights, with blood-red (#E63946) ONLY on rare reveals/REC dots
   * Netflix opening & chapter titles (`era_card`): `era_title` (`ae_glow_reveal` + `light_sweep: True`) +
     `float_name` (`ae_slide_up` + `glow: 0.35`) + `fx: ["iris_spotlight", "light_leak"]` + `captions: False`
@@ -392,7 +392,7 @@ ESSENTIAL ELEMENTS
   redact        sliding reveal bar that uncovers hidden truth on a named word cue
   stamp         CLASSIFIED / COLD CASE / EXPOSED -- max 2 rubber stamps per video
   lower_third   witness statement with role under the name
-  camcorder_hud live ticking surveillance viewfinder inside letterbox safe zone
+  camcorder_hud live ticking surveillance viewfinder inside full-bleed 16:9 / 9:16 safe zone
 
 LAYOUTS unique to this style (100% 16:9 and 9:16 parity)
   era_card           box-free theatrical Netflix intro / chapter opener (`captions: False`)

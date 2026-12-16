@@ -3989,12 +3989,13 @@ class Engine:
                 rem = max(0.0, ph["hold"] - t)
                 fade_out = kit.ease_out_cubic(kit.clamp(rem / 0.09)) if rem < 0.09 else 1.0
                 if self.cap_style == "movie_sub":
-                    # Gentle theatrical subtitle fade, tucked cleanly near bottom above letterbox bar
+                    # Gentle theatrical subtitle fade, tucked cleanly near bottom of full-bleed 16:9/9:16 frame
                     alpha_c = kit.ease_out_cubic(kit.clamp(dt / 0.14)) * fade_out
                     sp2 = kit.with_alpha(sp, alpha_c)
                     x = cx + (cw - sp.width) / 2
                     lb_px = int(self.H * self.look.get("letterbox", 0)) if (sc and sc["bg_is_image"] and self.aspect == "16:9") else 0
-                    y = min(cy + chh - sp.height, self.H - lb_px - sp.height - int(18 * self.S))
+                    bot_pad = int(42 * self.S) if (lb_px == 0 and self.aspect == "16:9") else int(18 * self.S)
+                    y = min(cy + chh - sp.height, self.H - lb_px - sp.height - bot_pad)
                 else:
                     e = kit.fast_snap(kit.clamp(dt / 0.16))
                     alpha_c = kit.ease_out_cubic(kit.clamp(dt / 0.09)) * fade_out
