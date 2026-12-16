@@ -11,8 +11,8 @@
       "name": "2d-video-editing-studio",
       "source": "./2d-video-editing-studio",
       "displayName": "2D Video Editing Studio",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.4.0): 6 Official Trained Styles (High-Detail 2D Cartoon Finance + 3D Cinema MG with --visual-mode, Vox/Box 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1, Retro Arcade · 106 recipes), Seamless VFX cinema_blend Optical Compositing (light-wrap + grounded floor shadows — zero dummy cutouts!), Parallel Sub-Agent Acceleration (3-5x faster builds), Universal Phase-1 STYLE_REF+CHAR_01+LOC_XX Consistency Lock (5-20+ min ready), bold underlined typography (zero AI kickers), 0.0ms Whisper+acoustic sync, and $0 Free-Plan Turbo Stack (DeepX Google Flow Nano Banana 3 + Anti-Gravity Loop + Smart Hybrid + Edge TTS + -14 LUFS mastering).",
-      "version": "4.4.0",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.2.0): 6 Official Trained Styles (Finance Cartoon+3D Widgets, Vox 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1, Retro Arcade · 104+ recipes), Universal 14-Archetype Multi-Character Designer (`studio.py character` — zero hardcoded single stickman, 10,000+ unique looks + custom user prompts + CHAR_01..CHAR_04 casts), Phase-1 STYLE_REF+CHAR_XX+LOC_XX Lock & Zero-Empty-Scene Long-Video Engine (5-20+ min), silky 30fps captions/visuals/text/number/cutout animations, 10-pack topic-adaptive fonts, 0.0ms Whisper+2ms acoustic sync, Nano Banana 3 dual-path generation (free DeepX Google Flow + Anti-Gravity Loop + Smart Hybrid + Gemini API), optional BGM/SFX toggles, humanized Cartesia/Edge TTS, -14 LUFS mastering, and Anti-Offline Shield.",
+      "version": "4.2.0",
       "author": {
         "name": "Dipesh Kr Yadav"
       },

@@ -10,6 +10,7 @@ Run every step from inside a PROJECT folder OR pass `--project <dir>` to any com
   python studio.py doctor                          full V4.0 system, shaper, styles, fonts, Nano Banana & audio diagnostic
   python studio.py script-audit [LINES.tsv]        0-100 viral hook, pacing & 7-act retention audit
   python studio.py direct [--style finance]        intelligent Script -> Story Analysis -> SHOTS.json + EDIT.json
+  python studio.py character [--list|--prompt ...] universal 14-archetype Character & Multi-Cast Designer -> CAST.json
   python studio.py voice   [--voice anuj]          LINES.tsv  -> VO.wav, VO.tsv, WORDS.tsv   (Cartesia / Edge-TTS)
   python studio.py sync    [--lang hi] [--whisper-model auto]  0ms Whisper + 2ms acoustic onset lock (VO.wav <-> WORDS.tsv <-> EDIT.json)
   python studio.py voice-polish <cmd> [args]       voice cleanup, silence trim, filler surgery, audit & -14 LUFS mastering
@@ -927,6 +928,8 @@ def main() -> None:
             run(os.path.join(CORE, "flow_safe.py"), *_filter_legacy_flow_args(rest_no_eng))
         else:
             run(os.path.join(CORE, "deepx_assets.py"), *[x for x in rest_no_eng if x != "--no-lint"])
+    elif cmd == "character":
+        run(os.path.join(CORE, "character_designer.py"), *rest)
     elif cmd == "sync":
         run(os.path.join(CORE, "voice.py"), "--sync-existing", *rest)
     elif cmd == "key":

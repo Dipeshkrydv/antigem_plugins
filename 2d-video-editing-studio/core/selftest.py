@@ -393,6 +393,40 @@ def main():
             return f"12 curves + 5 stickman_card looks + 10 topic font packs ({pk_ai}/{pk_hist}/{pk_crime}/{pk_myth}) ok"
         check("v4.2: universal motion physics", v42_motion_and_transitions)
 
+        def v45_universal_character_designer():
+            import character_designer as cd
+            assert len(cd.CHARACTER_ARCHETYPES) >= 14, len(cd.CHARACTER_ARCHETYPES)
+            # 1. Five distinct user topics MUST select 5 distinct character archetypes & DNA fingerprints
+            topics = [
+                ("gym workout muscle strength", "gym_fitness_hustler"),
+                ("ancient roman empire king battle", "ancient_era_scholar"),
+                ("quantum physics laboratory experiment", "professor_scientist"),
+                ("stop blaming others psychology mindset", "hoodie_genz"),
+                ("anime ninja warrior epic tournament", "anime_shinobi_hero"),
+            ]
+            seen_arch, seen_fp = set(), set()
+            for t_txt, expected in topics:
+                c = cd.design_cast(t_txt, topic=t_txt, style="stickman")[0]
+                assert c["archetype"] == expected, f"{t_txt!r} -> {c['archetype']} != {expected}"
+                seen_arch.add(c["archetype"])
+                seen_fp.add(c["dna_fingerprint"])
+            assert len(seen_arch) == 5 and len(seen_fp) == 5
+            # 2. Explicit custom user character ALWAYS overrides stock archetypes 100%
+            custom = cd.design_cast(
+                "general story", topic="general story", style="stickman",
+                user_character="teen girl with curly hair, teal hoodie, and yellow headphones",
+            )[0]
+            assert custom["archetype"] == "custom_user" and "yellow headphones" in custom["dna"]
+            # 3. Multi-character cast detection creates CHAR_01 + CHAR_02 + CHAR_03 automatically
+            multi = cd.design_cast(
+                "Rohan worked late when his strict boss shouted, then a wise scientist mentor explained the truth.",
+                topic="Office mindset story", style="stickman",
+            )
+            ids = [x["id"] for x in multi]
+            assert len(multi) >= 3 and ids[:3] == ["CHAR_01", "CHAR_02", "CHAR_03"], ids
+            return f"14 archetypes x 12 palettes; 5 distinct casts + custom user override + {len(multi)}-char ensemble ok"
+        check("v4.5: universal character designer", v45_universal_character_designer)
+
         # ---------------------------------------------------------------- workflow
         def newproj():
             sh([STUDIO, "new", p], tmp)

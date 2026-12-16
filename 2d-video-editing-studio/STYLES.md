@@ -121,18 +121,22 @@ IDENTITY
 ## Vox 3D Cinema Diorama  (`vox`)
 
 ```text
-Vox / Box Pure 3-Mode 3D Camera Diorama Engine (V5.0).
+Vox / Box Pure 3-Mode 3D Camera Diorama Engine (V5.1 — Psychological Real-World Scale Math).
 
 IDENTITY
   A pure, full-bleed 3D camera parallax diorama documentary engine for `vox` (and its `box` alias).
   Every single 3-4s scene is a living, multi-plane 3D camera world ("making images feel like a real
   cinematic video"): sunlit warm cream-to-teal-gold sky (`white`), obsidian amber-glow night (`dark`),
-  or seamless daylight-to-night crossfade (`mix`), layered with drifting volumetric clouds (`z: 0.22`),
-  mirror-seamless tiled panoramic mountain/city horizons (`z: 0.40`, `tile_x: True`, soft mist ground fade),
-  grounded architectural landmarks (`z: 0.68`, `ground_shadow: True`), swaying road signboards (`z: 0.84`),
-  rolling/grounded hero vehicles or full-world hero portraits (`z: 1.00`, `auto_wheel` spinning wheels +
-  suspension bob), bokeh foreground foliage framing (`z: 1.48`, `blur: 2.5+`), and restrained Z-sandwiched
-  editorial years/stats (`bigtext`, `z_plane: "behind"`) rising behind the monuments.
+  or seamless daylight-to-night crossfade (`mix`), anchored onto an automatic perspective land/road
+  plane (`ground_plane: "auto"`), layered with drifting volumetric clouds (`z: 0.22`, `h: 0.30`),
+  mirror-seamless tiled panoramic mountain/city horizons (`z: 0.40`, `tile_x: True`, `y: 0.78`, `h: 0.60`,
+  soft mist ground fade), towering epic architectural monuments (`z: 0.68`, `h: 0.80-0.86`, `y: 0.90`,
+  `role: "monument"`, `ground_shadow: True`), swaying road signboards (`z: 0.84`), real-world-scale
+  rolling vehicles (`z: 0.96-0.98`, `h: 0.28-0.32`, `y: 0.92`, `role: "vehicle"`, `auto_wheel: True`,
+  smooth `move_x`, `bob_px: 1.8`) or off-center Rule-of-Thirds full-waist studio portraits (`z: 1.00`,
+  `h: 0.58-0.62`, `y: 1.00`, `x: ±0.24`, `role: "character"`), bokeh foreground foliage framing
+  (`z: 1.48`, `h: 0.62`, `y: 0.99`, `blur: 2.6`, `sway_deg: 1.5`), and restrained Z-sandwiched editorial
+  years/stats (`bigtext`, `z_plane: "behind"`, `"accent2"` warm gold on dark/mix scenes).
 
 THREE OFFICIAL VOX/BOX 3D DIORAMA MODES (`LOOK_PRESETS`)
   1. `vox_white` (Pure White / Sunlit Daylight — Flagship Reference Look):
@@ -321,7 +325,7 @@ AVOID
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** hand-drawn 2D cartoon illustration for a history explainer channel, clean dark ink outlines, flat colours with soft shading, a bright natural and varied colour palette like a modern flat cartoon: clear blue skies, fresh greens, clean whites, light pastel walls, colourful objects, balanced neutral daylight. Not sepia, not brown, not golden or orange colour cast. Full-bleed background that fills the whole frame, simple and readable. People are simple round-head stick-figure characters with dot eyes and thin limbs. Crisp clean linework, clear readable composition, sharp high-quality detail, no blur, no muddy colours
+- **Style lock:** hand-drawn 2D cartoon explainer illustration, crisp clean dark ink outlines, flat colours with soft cel-shading, a bright natural and varied colour palette like a modern 2D cartoon: clear blue skies, fresh greens, clean whites, light pastel walls, colourful objects, balanced neutral daylight. Not sepia, not brown, not golden or orange colour cast. Full-bleed background that fills the whole frame, simple and readable. Characters match the exact cast archetype, wardrobe, hair, and proportions locked in CHAR_01..CHAR_04 (never default to a single generic blank stickman unless requested). Crisp clean linework, clear readable composition, sharp high-quality detail, no blur, no muddy colours
 - **Scenes:** hand-drawn 2D cartoon illustration for a history and science explainer channel with clean dark ink outlines and flat colours with soft shading; ONE literal, complete, natural full-bleed 2D cartoon scene showing exactly what the narration sentence describes (who does what, where, with what); leave small named objects OUT of the scene when they will pop in as cut-out stickers; add 'no people' on pure object/food close-ups
 - **Cut-outs:** hand-drawn 2D cartoon sticker for a stickman explainer: clean dark ink outline, flat bright colours with soft shading, ONE single isolated subject centred with a generous empty margin on all sides on a solid flat pure chroma-key magenta #FF00FF filling the entire background and showing through every gap, the subject itself contains no magenta or pink anywhere, hard crisp edges, no drop shadow, no glow, no ground, no scenery
 - **Avoid:** no photorealism, no live-action photo, no 3D CGI render, no photographic skin, no glossy gradients, no sepia brown colour cast unless warm look, no empty white background on scenes, no character sheet line-up inside a scene, no multiple copies of the same person, no split panel, no text, no letters, no numbers, no labels, no captions, no watermark, no logo, no UI, no frame, no blur, no muddy colours

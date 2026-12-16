@@ -96,12 +96,13 @@ LOOK_PRESETS = {
         "accent3": (75, 150, 200),
         "when": "science, health, food, everyday-things history, anything cutting between today and the past (DEFAULT)",
         "prompt_lock": (
-            "hand-drawn 2D cartoon illustration for a history explainer channel, clean dark ink outlines, "
-            "flat colours with soft shading, a bright natural and varied colour palette like a modern flat cartoon: "
+            "hand-drawn 2D cartoon explainer illustration, crisp clean dark ink outlines, "
+            "flat colours with soft cel-shading, a bright natural and varied colour palette like a modern 2D cartoon: "
             "clear blue skies, fresh greens, clean whites, light pastel walls, colourful objects, balanced neutral "
             "daylight. Not sepia, not brown, not golden or orange colour cast. Full-bleed background that fills the "
-            "whole frame, simple and readable. People are simple round-head stick-figure characters with dot eyes and "
-            "thin limbs. Crisp clean linework, clear readable composition, sharp high-quality detail, no blur, no muddy colours"
+            "whole frame, simple and readable. Characters match the exact cast archetype, wardrobe, hair, and "
+            "proportions locked in CHAR_01..CHAR_04 (never default to a single generic blank stickman unless requested). "
+            "Crisp clean linework, clear readable composition, sharp high-quality detail, no blur, no muddy colours"
         ),
         "character_sheet_prompt": (
             "Character design sheet for a 2D cartoon explainer: simple stick-figure style characters, each shown "
@@ -127,11 +128,11 @@ LOOK_PRESETS = {
         "accent3": (76, 126, 92),
         "when": "ancient humans, early civilisations, religion and myth, villages, Indian history",
         "prompt_lock": (
-            "warm hand-drawn 2D cartoon illustration for a history explainer channel, thick clean dark-brown ink "
+            "warm hand-drawn 2D cartoon explainer illustration, thick clean dark-brown ink "
             "outlines, flat warm colours with soft painterly shading and subtle paper grain, golden ochre and amber "
             "dominant palette, a full-bleed colourful background that fills the entire frame (never a white or blank "
-            "background), cinematic warm light, simple and readable. People are simple round-head stick-figure "
-            "characters with dot eyes and thin limbs. Crisp clean linework, clear readable composition"
+            "background), cinematic warm light, simple and readable. Characters match the exact era-accurate cast "
+            "design, wardrobe, hair, and proportions locked in CHAR_01..CHAR_04. Crisp clean linework, clear readable composition"
         ),
         "character_sheet_prompt": (
             "Character design sheet for a 2D cartoon explainer: simple stick-figure style characters, each shown "
@@ -158,11 +159,10 @@ LOOK_PRESETS = {
         "accent3": (76, 148, 214),
         "when": "topics full of numbers, comparisons, this-vs-that, psychology, money, the body, what-if",
         "prompt_lock": (
-            "hand-drawn 2D stick figure explainer illustration, clean black ink outlines of even weight like a "
-            "felt-tip pen, flat colour fills limited to a few clear accents (sky blue, grass green, skin beige, one "
-            "red), simple readable full-bleed backgrounds drawn in the same ink style (rooms, landscapes, streets), "
-            "off-white paper tone, generous empty space. People are classic stickmen: a perfectly round white head "
-            "outlined in black, two small black dot eyes, a simple line mouth, thin black stick limbs"
+            "hand-drawn 2D stick-figure explainer illustration, clean black ink outlines of even weight like a "
+            "felt-tip pen, flat colour fills limited to a few clear accents, simple readable full-bleed backgrounds "
+            "drawn in the same ink style (rooms, landscapes, streets), off-white paper tone, generous empty space. "
+            "Characters strictly follow the exact archetype, headwear, wardrobe, and expressive face locked in CHAR_01..CHAR_04"
         ),
         "character_sheet_prompt": (
             "Character design sheet for a 2D stick-figure explainer: classic stickman characters, each shown front "
@@ -189,9 +189,8 @@ LOOK_PRESETS = {
         "prompt_lock": (
             "2D illustrated graphic-novel style, detailed hand-painted backgrounds with realistic perspective and "
             "muted natural colours (stone greys, cool blues, rust, faded greens), soft cinematic light, a full-bleed "
-            "scene that fills the whole frame. Characters are simple stick figures drawn in clean ink: a round white "
-            "head with two small black dot eyes and a simple mouth, thin black stick limbs, with real clothing items "
-            "and accessories drawn over the stick body"
+            "scene that fills the whole frame. Characters match the exact expressive 2D ink-and-cel design, real "
+            "clothing, hair, and accessories locked in CHAR_01..CHAR_04"
         ),
         "character_sheet_prompt": (
             "Character design sheet for a 2D graphic-novel stick-figure serial: one recurring stick-figure hero and "
@@ -216,11 +215,11 @@ LOOK_PRESETS = {
         "accent3": (96, 158, 212),
         "when": "mysteries, unexplained events, dark history, space, the deep sea, after-dark stories",
         "prompt_lock": (
-            "hand-drawn 2D cartoon illustration for a mystery explainer channel, clean dark outlines, flat colours "
-            "with soft shading, a moody night palette of deep blues and teals lit by warm firelight, lantern light "
+            "hand-drawn 2D cartoon explainer illustration, clean dark outlines, flat colours "
+            "with soft shading, a moody night palette of deep blues and teals lit by warm firelight, neon, lantern "
             "or moonlight (keep characters' faces clearly lit by a nearby light source), a full-bleed background "
-            "that fills the whole frame, readable contrast. People are simple round-head stick-figure characters "
-            "with dot eyes and thin limbs"
+            "that fills the whole frame, readable contrast. Characters strictly follow the exact archetype, outfit, "
+            "and silhouette locked in CHAR_01..CHAR_04"
         ),
         "character_sheet_prompt": (
             "Character design sheet for a 2D cartoon mystery explainer: simple stick-figure style characters, each "
