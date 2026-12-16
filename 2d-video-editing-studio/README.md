@@ -1,8 +1,8 @@
-# 2D Video Editing Studio — V4.0
+# 2D Video Editing Studio — V4.2.0 (Universal Multi-Character & 30fps Long-Form Engine)
 
 **Autonomous 2D & 2.5D Broadcast Video Production Engine for Android (Termux / AntiGem Mobile) & Desktop (macOS / Linux / Windows).**
 
-Turn a topic, brief, or script into a polished, word-synced explainer or documentary across **6 official flagship styles**, **real-time trending topic search & deep article reader**, **2.5D/3D cinema depth parallax**, **Nano Banana 3 dual-path visual generation** with **multi-ref Character + Scene + Location lock**, a **3-tier zero-failure voice waterfall**, **3-bus `-14 LUFS` audio mastering (with optional BGM & SFX toggles)**, and **resumable 5–20+ minute single-bed long-form rendering** — while staying flat **under 140 MB RAM** on Android phones.
+Turn a topic, brief, or script into a polished, **0.0ms Whisper + acoustic word-synced** explainer or documentary across **6 official flagship styles**, a **Universal 14-Archetype Multi-Character Designer (`studio.py character` — 10,000+ unique looks + custom user character prompts + automatic `CHAR_01..CHAR_04` casts, zero hardcoded single stickman)**, **Phase-1 `STYLE_REF + CHAR_XX + LOC_XX` consistency lock & zero-empty-scene 5–20+ min engine**, **silky 30fps animations** (captions, visuals, text, numbers & cutouts), **10-pack topic-adaptive Latin + Devanagari fonts**, **real-time trending topic search & deep article reader**, **Nano Banana 3 dual-path visual generation**, a **3-tier humanized voice waterfall**, **3-bus `-14 LUFS` audio mastering (with optional BGM & SFX toggles)**, and **resumable single-bed long-form rendering** — staying flat **under 140–180 MB RAM** on Android phones.
 
 ---
 
@@ -13,7 +13,7 @@ Turn a topic, brief, or script into a polished, word-synced explainer or documen
    ```text
    Dipeshkrydv/antigem_plugins
    ```
-3. Click **Install** on **2D Video Editing Studio (v4.0.0)**.
+3. Click **Install** on **2D Video Editing Studio (v4.2.0)**.
 
 ### Local Python Dependencies
 ```bash
@@ -35,7 +35,7 @@ Run `python3 studio.py styles` or inspect [`STYLES.md`](./STYLES.md) for palette
 |---|---|---|
 | 1 | `finance` | **High-Detail 2D Cartoon Finance & Mixed Cinema MG (V4.2 Hybrid)** — Story-first 2D cartoon storytelling mixed with living 3D cinema stages (`cinema_3d_dark`/`cinema_3d_light`), compounding spline curves, `calc_card`, KPI counters, and parabolic coin flows (`--visual-mode auto \| cartoon_only \| explain_only`). |
 | 2 | `vox` | **Vox 3-Mode 3D Cinema Diorama** — `vox_white`, `vox_mix`, and `vox_dark` (+ `vox_linen`) combining multi-plane photorealistic Nano Banana 3 assets into unified 3D camera dioramas (`diorama_3d`) with minimal typography only. |
-| 3 | `stickman` | **Stickman Hybrid Documentary (ZIP-Sourced)** — Full-bleed still 2D cartoon scenes + hard cuts, round-head stick-figure cast locked via split character sheet, white-bordered die-cut stickers (`auto` face-safe placement), radial `stickman_card` beat/collage/counter cards (`PatrickHand-Regular` + `Kalam-Bold`), **5 topic looks** (`bright` default, `warm`, `ink`, `painted`, `night`), and zero burnt-in subtitles. |
+| 3 | `stickman` | **Stickman Hybrid Documentary (V4.5 Universal Multi-Character)** — Silky 30fps full-bleed 2D cartoon scenes + living camera (`breath`/`dolly_drift`/`punch_react`), **14 studio character archetypes × 12 palettes + custom user prompts (`studio.py character`) + multi-character `CHAR_01..CHAR_04` casts**, Rule-of-Thirds rack-focused cutouts (`bg_focus`, `match_scene_lighting`), scene-palette-derived dimensional `stickman_card`s (`derive_card_palette()`), 10-pack topic-adaptive Latin + upright Devanagari fonts, and zero burnt-in subtitles. |
 | 4 | `noir` | **Cinematic Documentary & Crime Noir** — Film-level 35mm full-bleed (`80%+`), shallow-DoF `bg_blur` rack-focus bokeh, `match_bg` lighting, dark-velvet `cinema_plate`, sculpted `mg_text_fx` glow/light-sweep, `movie_sub` (OFF on intro/chapters). |
 | 5 | `doodle` | **Hand-Drawn Doodle** — Warm `#F8F6EF` paper, strict 3-crayon palette, `Kalam` hand lettering, drawn-on whiteboard reveals. |
 | 6 | `arcade` | **Hybrid Retro (16-Bit Arcade + 80s/90s VHS/CRT)** — Pixel-art stages & sprites, VHS camcorder HUD, CRT scanlines, animated 16-bit HP bars, synthwave glitches, RPG double-border dialogue boxes. |

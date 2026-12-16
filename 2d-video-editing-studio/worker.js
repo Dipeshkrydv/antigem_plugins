@@ -49,18 +49,26 @@ const STYLES = {
     }
   },
   stickman: {
-    name: "Stickman Storytelling",
-    recipes: [
-      "whiteboard_hero", "story_scene", "reaction_bubble", "pose_twist_swap",
-      "napkin_compare", "meter_gauge", "row3_labels", "row2_labels",
-      "number_hero", "pop_question", "desk_moment", "thought_moment"
+    name: "Stickman Hybrid Documentary (V4.5 Universal Multi-Character)",
+    character_archetypes: [
+      "street_cap_creator", "hoodie_genz", "raincoat_storyteller", "hustle_suit_tie",
+      "ancient_era_scholar", "professor_scientist", "anime_shinobi_hero", "gym_fitness_hustler",
+      "indie_deadpan_storytime", "shadow_silhouette_noir", "cozy_beret_narrator",
+      "warm_editorial_round", "teen_casual_shorts", "minimal_sketch_classic"
     ],
-    palette: ["#FAF7F0", "#181614", "#D63C28", "#F0AF0F", "#2563EB"],
+    character_rule: "NEVER reuse one hardcoded stickman — supports custom user prompts (--character) + 14 studio archetypes x 12 palettes (10,000+ looks) + automatic CHAR_01..CHAR_04 casts via studio.py character",
+    recipes: [
+      "scene_living", "scene_sticker", "scene_duo_stickers", "scene_punch_react",
+      "scene_tag", "reaction_swap", "beat_card", "beat_card_sticker",
+      "collage_hero", "collage_pair", "collage_trio", "collage_timeline",
+      "counter_card", "sticker_counter_card", "no_sign_collage", "bar_chart_scene"
+    ],
+    palette: ["#FCF9EE", "#1C202C", "#E6783C", "#E8B84B", "#4B96C8", "#D8483C"],
     fonts: {
-      headline: "PatrickHand-Regular / Baloo2-Bold",
-      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
-      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
-      mono: "SpaceMono-Bold / Khand-Bold"
+      topic_adaptive_packs: 10,
+      headline: "Topic-Adaptive (InterDisplay / Oswald / Anton / Outfit / PatrickHand / Playfair / YatraOne)",
+      devanagari: "Crisp Upright HarfBuzz (Baloo2 / NotoSansDevanagari / NotoSerifDevanagari / Khand / YatraOne)",
+      caption: "off (zero burnt-in subtitles on stickman)"
     }
   },
   noir: {
@@ -433,6 +441,8 @@ async function execute(tool, args = {}) {
       flow_connected: !!login.logged_in, flow_account: login.account || null,
       ...(login.logged_in ? {} : { action_required: 'LOGIN_REQUIRED', message: login.message }),
       supported_styles: Object.keys(STYLES),
+      character_archetypes: STYLES.stickman.character_archetypes,
+      character_designer: "python3 studio.py character --list | --project <dir> [--prompt '<user character>'] [--archetype <key>] [--count 1-5]",
       style_aliases: { documentary: "vox", box: "vox", box_paper: "vox", money: "finance", wealth: "finance", investing: "finance" },
       free_plan_stack: "100% $0 Free-Plan Ready: Edge Neural TTS + DeepX Google Flow (Nano Banana 3 -> Pro -> 2.1 -> Anti-Gravity Loop cascade) + Smart Hybrid Parallel Workers + Seamless VFX cinema_blend + Fast -14 LUFS Render",
       asset_engine: 'DeepX Google Flow engine (built in, Nano Banana 3 default): Agent Mode or Standard mode, auto Agent fallback on unusual-activity blocks'
@@ -481,6 +491,8 @@ async function execute(tool, args = {}) {
 
     return {
       project_dir: projectDir,
+      character_command: `python3 studio.py character --project "${projectDir}"`,
+      sync_command: `python3 studio.py sync --project "${projectDir}"`,
       direct_command: `python3 studio.py direct --project "${projectDir}"`,
       qc_command: `python3 studio.py qc --project "${projectDir}"`,
       pacing_command: `python3 studio.py pacing --project "${projectDir}"`,
@@ -495,6 +507,8 @@ async function execute(tool, args = {}) {
         ? `python3 studio.py preview --project "${projectDir}"`
         : `python3 studio.py render --fast --project "${projectDir}"`,
       hints: {
+        character: `python3 studio.py character --project "${projectDir}"`,
+        sync: `python3 studio.py sync --project "${projectDir}"`,
         direct: `python3 studio.py direct --project "${projectDir}"`,
         qc: `python3 studio.py qc --project "${projectDir}"`,
         pacing: `python3 studio.py pacing --project "${projectDir}"`,
