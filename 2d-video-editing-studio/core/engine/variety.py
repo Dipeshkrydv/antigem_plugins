@@ -401,8 +401,13 @@ def direct(spec, style_name, look):
                 and tr_norm == prev_tr
                 and tr_norm not in ("", "cut")
             )
+            is_tr_pingpong = (
+                len(recent_trans) >= 2
+                and tr_norm in recent_trans[-2:]
+                and tr_norm not in ("", "cut")
+            )
             if auto and not sc.get("lock_transition"):
-                if not tr_norm or is_tr_repeat or too_many_cuts:
+                if not tr_norm or is_tr_repeat or is_tr_pingpong or too_many_cuts:
                     new_tr, trans_cursor = _pick_from_bank(trans, recent_trans, trans_cursor)
                     if new_tr:
                         if tr_norm != new_tr:
@@ -428,7 +433,9 @@ def direct(spec, style_name, look):
         if is_d3:
             cur_mv = _infer_diorama_move(d3)
             prev_mv = recent_d3_moves[-1] if recent_d3_moves else None
-            if prev_mv and cur_mv == prev_mv:
+            is_d3_rep = bool(prev_mv and cur_mv == prev_mv)
+            is_d3_pp = bool(len(recent_d3_moves) >= 2 and cur_mv in recent_d3_moves[-2:])
+            if is_d3_rep or (auto and is_d3_pp):
                 if auto and not sc.get("lock_camera"):
                     new_mv, d3_cursor = _pick_from_bank(DIORAMA_MOVES, recent_d3_moves, d3_cursor)
                     if new_mv:
@@ -438,7 +445,7 @@ def direct(spec, style_name, look):
                         _adapt_diorama_stops(d3, new_mv)
                         cur_mv = new_mv
                         rep["cameras_varied"] += 1
-                else:
+                elif is_d3_rep:
                     camera_repeats += 1
             elif d3 is not None and not d3.get("camera_move") and auto:
                 d3["camera_move"] = cur_mv
@@ -458,20 +465,26 @@ def direct(spec, style_name, look):
             prev_cam = recent_cams[-1] if recent_cams else None
             locked_still = (eff_cam == "still" and bool(sc.get("lock_camera")))
             # Do not flag/mutate omitted procedural-card "still" defaults, only explicit or non-still repeats
-            check_cam_repeat = (
+            is_cam_rep = (
                 bool(prev_cam)
                 and eff_cam == prev_cam
                 and not locked_still
                 and (eff_cam != "still" or raw_cam is not None)
             )
-            if check_cam_repeat:
+            is_cam_pp = (
+                len(recent_cams) >= 2
+                and eff_cam in recent_cams[-2:]
+                and not locked_still
+                and eff_cam != "still"
+            )
+            if is_cam_rep or (auto and is_cam_pp):
                 if auto and not sc.get("lock_camera"):
                     new_cam, cam_cursor = _pick_from_bank(cam_bank, recent_cams, cam_cursor)
                     if new_cam:
                         sc["camera"] = new_cam
                         eff_cam = new_cam
                         rep["cameras_varied"] += 1
-                else:
+                elif is_cam_rep:
                     if eff_cam != "still":
                         camera_repeats += 1
             # Also guard consecutive depth25d presets (e.g. Noir 2.5D stages)
@@ -642,11 +655,11 @@ def direct(spec, style_name, look):
                 is_primary = not scene_primary_recorded
                 repeats_primary = bool(is_primary and prev_primary and eff_e == prev_primary)
                 repeats_sibling = bool((not is_primary) and scene_prev_enter and eff_e == scene_prev_enter)
-                pingpong_omitted = bool(
-                    is_primary and not raw_e and len(recent_primary_enters) >= 2
+                pingpong_primary = bool(
+                    is_primary and len(recent_primary_enters) >= 2
                     and eff_e in recent_primary_enters[-2:]
                 )
-                if repeats_primary or repeats_sibling or pingpong_omitted:
+                if repeats_primary or repeats_sibling or (auto and pingpong_primary):
                     if auto and not d.get("lock_enter"):
                         is_title_like = (t in ("title", "quote") and d.get("box") not in ("strip", "manifesto_stack"))
                         avoid = list(recent_primary_enters[-2:])
