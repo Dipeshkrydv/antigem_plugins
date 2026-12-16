@@ -1,40 +1,46 @@
-// 2D Video Editing Studio — AntiGem worker (v4.1.0).
+// 2D Video Editing Studio — AntiGem worker (v4.4.0).
 // Google Flow asset generation uses the built-in DeepX engine (deepx-core.js): login check,
 // Agent Mode / Standard mode choice, Nano Banana 3 dual-path support, bidirectional Agent <-> Standard switching,
-// ≤24-per-part Agent queue and automatic Agent fallback.
+// ≤24-per-part Agent queue and automatic Agent fallback ($0 Free-Plan ready).
 import { configureDeepX, deepxExecute, deepxGenerate, loginCheck, jobs, snapshot, sleep, mcpListener } from './deepx-core.js';
 
 const PLUGIN_ID = "2d-video-editing-studio";
-const PLUGIN_VERSION = "4.1.0";
+const PLUGIN_VERSION = "4.4.0";
 configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
 
-// 7 Real V4.0 Official Flagship Styles (synced 1:1 with styles/*.py & core/engine/styles.py)
+// 6 Official V4.4 Trained Styles (synced 1:1 with styles/*.py & core/engine/styles.py)
 const STYLES = {
   finance: {
-    name: "Finance Editorial & Box-Stickman",
+    name: "High-Detail 2D Cartoon Finance & Mixed Cinema MG",
+    visual_modes: ["auto", "cartoon_only", "explain_only"],
+    compositing: "cinema_blend (VFX optical light-wrap + grounded floor shadows + blur_focus — zero dummy cutouts)",
     recipes: [
-      "compound_curve", "cashflow_breakdown", "stickman_money_metaphor", "kpi_dashboard",
-      "coin_transfer", "compare_paths", "time_cost_clock", "unit_multiplier",
-      "trap_rejected", "wealth_verdict", "historical_ledger", "compare_assets"
+      "wealth_odometer", "compound_curve", "inflation_bars", "cashflow_breakdown",
+      "psychology_discipline", "risk_compounding_scale", "kpi_dashboard", "unit_multiplier",
+      "time_cost_clock", "decade_timeline", "coin_transfer", "compare_paths",
+      "trap_rejected", "wealth_verdict", "historical_ledger", "compare_assets",
+      "story_commute_grind", "story_desk_pressure", "story_rack_focus_stakes", "story_confrontation"
     ],
-    palette: ["#0F172A", "#F5F7FA", "#22C55E", "#F5B700", "#3B82F6", "#EF4444"],
+    palette: ["#0B0F17", "#0F172A", "#F7F3EB", "#F5B700", "#22C55E", "#3B82F6", "#EF4444"],
     fonts: {
       display: "Anton-Regular / Khand-Bold",
-      headline: "Manrope-Bold / Khand-Bold",
-      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
-      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
-      mono: "SpaceMono-Bold / Khand-Bold"
+      headline: "Montserrat-ExtraBold / Khand-Bold",
+      body: "Manrope-Bold / NotoSansDevanagari-Bold",
+      caption: "Montserrat-Bold / NotoSansDevanagari-Bold"
     }
   },
   vox: {
-    name: "Vox Editorial Documentary",
+    name: "Vox 3D Cinema Diorama",
+    modes: ["white", "dark", "mix"],
+    compositing: "cinema_blend (VFX optical light-wrap + grounded contact shadows — zero white cutout sticker halos)",
     recipes: [
-      "hook_strip_hero", "archive_board", "map_assembly", "diorama_pan",
-      "polaroid_stack", "manifesto_finale", "bar_chart", "spline_data",
-      "light_cone", "arch_orb", "seesaw_compare", "highlight_sweep",
-      "blueprint_breakdown", "framed_portrait"
+      "diorama_journey_white", "diorama_journey_dark", "diorama_mix_reveal", "monument_parallax",
+      "date_milestone_minimal", "color_wipe_archive", "hook_strip_hero", "archive_board",
+      "map_assembly", "diorama_pan", "polaroid_stack", "manifesto_finale",
+      "bar_chart", "spline_data", "light_cone", "arch_orb",
+      "seesaw_compare", "highlight_sweep", "blueprint_breakdown", "framed_portrait"
     ],
-    palette: ["#EAE2D3", "#16120E", "#C84038", "#D4A82A", "#589350"],
+    palette: ["#F4ECD8", "#0E1117", "#EAE2D3", "#181614", "#D9483B", "#E8B84B", "#2E6F7E"],
     fonts: {
       headline: "PlayfairDisplay-Bold / NotoSerifDevanagari-VF",
       body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
@@ -51,23 +57,7 @@ const STYLES = {
     ],
     palette: ["#FAF7F0", "#181614", "#D63C28", "#F0AF0F", "#2563EB"],
     fonts: {
-      headline: "Kalam-Bold",
-      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
-      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
-      mono: "SpaceMono-Bold / Khand-Bold"
-    }
-  },
-  sticker: {
-    name: "Sticker Hybrid",
-    recipes: [
-      "sunburst_hero", "hero_sticker", "comic_crash", "diecut_trio",
-      "compare_cards", "flatlay_board", "speech_pop", "quote_card",
-      "number_badge", "person_sticker", "outro_pop"
-    ],
-    palette: ["#F7F3EB", "#141416", "#C81D2B", "#1D4ED8", "#047857"],
-    fonts: {
-      display: "Anton-Regular / Khand-Bold",
-      headline: "Baloo2-ExtraBold",
+      headline: "PatrickHand-Regular / Baloo2-Bold",
       body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
       caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
       mono: "SpaceMono-Bold / Khand-Bold"
@@ -91,7 +81,7 @@ const STYLES = {
     }
   },
   doodle: {
-    name: "Hand-Drawn Doodle",
+    name: "Hand-Drawn Doodle V5.1 Broadcast Cinema",
     recipes: [
       "hook_metaphor", "cause_effect", "margin_point", "notebook_person",
       "time_sketch", "pie_breakdown", "count_row", "big_number",
@@ -99,9 +89,9 @@ const STYLES = {
     ],
     palette: ["#F8F6EF", "#1F1C18", "#C8321B", "#F6BE1A", "#224DC2"],
     fonts: {
-      headline: "Kalam-Bold",
-      body: "Kalam-Bold",
-      caption: "Kalam-Bold",
+      headline: "InterDisplay-ExtraBold / NotoSansDevanagari-Bold",
+      body: "Inter-SemiBold / Baloo2-Bold",
+      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
       mono: "SpaceMono-Bold / Khand-Bold"
     }
   },
@@ -126,13 +116,18 @@ const STYLES = {
 const STYLE_ALIASES = {
   documentary: "vox",
   vox_documentary: "vox",
+  vox_3d: "vox",
+  box: "vox",
+  box_paper: "vox",
+  box_style: "vox",
   paper: "vox",
   collage: "vox",
-  box_paper: "vox",
+  diorama: "vox",
   finance_editorial: "finance",
   finance_doc: "finance",
   finance_documentary: "finance",
   money: "finance",
+  wealth: "finance",
   investing: "finance",
   fintech: "finance",
   economics: "finance",
@@ -140,10 +135,6 @@ const STYLE_ALIASES = {
   stickman_hybrid: "stickman",
   explainer: "stickman",
   stick_figure: "stickman",
-  pop_art: "sticker",
-  cutout: "sticker",
-  vinyl: "sticker",
-  sticker_hybrid: "sticker",
   crime: "noir",
   suspense: "noir",
   truecrime: "noir",
@@ -155,6 +146,7 @@ const STYLE_ALIASES = {
   hand_drawn_doodle: "doodle",
   crayon: "doodle",
   sketchbook: "doodle",
+  whiteboard: "doodle",
   "8bit": "arcade",
   "16bit": "arcade",
   retro: "arcade",
@@ -441,7 +433,8 @@ async function execute(tool, args = {}) {
       flow_connected: !!login.logged_in, flow_account: login.account || null,
       ...(login.logged_in ? {} : { action_required: 'LOGIN_REQUIRED', message: login.message }),
       supported_styles: Object.keys(STYLES),
-      style_aliases: { documentary: "vox" },
+      style_aliases: { documentary: "vox", box: "vox", box_paper: "vox", money: "finance", wealth: "finance", investing: "finance" },
+      free_plan_stack: "100% $0 Free-Plan Ready: Edge Neural TTS + DeepX Google Flow (Nano Banana 3 -> Pro -> 2.1 -> Anti-Gravity Loop cascade) + Smart Hybrid Parallel Workers + Seamless VFX cinema_blend + Fast -14 LUFS Render",
       asset_engine: 'DeepX Google Flow engine (built in, Nano Banana 3 default): Agent Mode or Standard mode, auto Agent fallback on unusual-activity blocks'
     };
   }

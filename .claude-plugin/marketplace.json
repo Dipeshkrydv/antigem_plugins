@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.4.0), Cutaway 3D Studio (v1.1.0), 2D Video Editing Studio (v4.1.0), Facebook Automation & SEO Studio (v1.9.1), Meta Suite Page Management (v3.0.1), DeepX Google Flow Studio (v1.3.1), DeepDoc (v3.1.3), YouTube Automation (v3.2.2), and Instagram Automation, Cover & SEO Studio (v1.1.2).",
+  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.4.0), Cutaway 3D Studio (v1.1.0), 2D Video Editing Studio (v4.4.0), Facebook Automation & SEO Studio (v1.9.1), Meta Suite Page Management (v3.0.1), DeepX Google Flow Studio (v1.3.1), DeepDoc (v3.1.3), YouTube Automation (v3.2.2), and Instagram Automation, Cover & SEO Studio (v1.1.2).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -11,8 +11,8 @@
       "name": "2d-video-editing-studio",
       "source": "./2d-video-editing-studio",
       "displayName": "2D Video Editing Studio",
-      "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.1.0): 6 Official Trained Styles (Finance Cartoon+3D Widgets, Vox 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1 Broadcast Cinema, Retro Arcade · 106 recipes), Universal Phase-1 STYLE_REF+CHAR_01+LOC_XX Consistency Lock & Zero-Empty-Scene Long-Video Engine (5-20+ min), silky 30fps captions/visuals/text/number/cutout animations, 10-pack topic-adaptive Latin+Devanagari fonts, 0.0ms Whisper+2ms acoustic sync, Nano Banana 3 dual-path generation (free DeepX Google Flow + Anti-Gravity Loop + Smart Hybrid + Gemini API), optional BGM/SFX toggles, humanized Cartesia/Edge voice waterfall, -14 LUFS mastering, and Anti-Offline Shield.",
-      "version": "4.1.0",
+      "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.4.0): 6 Official Trained Styles (High-Detail 2D Cartoon Finance + 3D Cinema MG with --visual-mode, Vox/Box 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1, Retro Arcade · 106 recipes), Seamless VFX cinema_blend Optical Compositing (light-wrap + grounded floor shadows — zero dummy cutouts!), Parallel Sub-Agent Acceleration (3-5x faster builds), Universal Phase-1 STYLE_REF+CHAR_01+LOC_XX Consistency Lock (5-20+ min ready), bold underlined typography (zero AI kickers), 0.0ms Whisper+acoustic sync, and $0 Free-Plan Turbo Stack (DeepX Google Flow Nano Banana 3 + Anti-Gravity Loop + Smart Hybrid + Edge TTS + -14 LUFS mastering).",
+      "version": "4.4.0",
       "author": {
         "name": "Dipesh Kr Yadav"
       },

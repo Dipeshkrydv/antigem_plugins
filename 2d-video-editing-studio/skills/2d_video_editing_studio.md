@@ -128,3 +128,7 @@ Never do large motion-graphic builds, multi-chapter storyboards, or bulk asset/Q
    - Run independent audits (`script-audit`, `consistency`, `sync-audit`, `pacing`, `qc`) and independent visual-still checks in parallel before final render/join.
 5. **Zero-Conflict Coordination Rule:**
    - Give every sub-agent a clear, disjoint scope (specific chapter, scene range, or file set) so two sub-agents never overwrite the same file; the coordinator always merges final JSONs and runs the final `qc` + `render` + visual proof check.
+6. **$0 Free-Plan Crazy-Quality Fast Stack (Zero Paid APIs Needed):**
+   - **Voice (`$0` unlimited):** Free Edge Neural TTS (`--provider edge`) + `voice-polish` + `-14 LUFS` warm broadcast mastering (automatic fallback if Cartesia quota is empty).
+   - **Visuals (`$0` unlimited):** DeepX Google Flow MCP (`Nano Banana 3 -> Pro -> 2.1 -> Anti-Gravity Loop` auto-cascade, Agent Mode `<=24`/part or `--route hybrid` parallel workers) + Phase-1 `STYLE_REF`/`CHAR_01`/`LOC_XX` lock + seamless VFX `cinema_blend` compositing (light-wrap + grounded floor shadows — zero dummy cutout borders!).
+   - **Fast Smooth Render (`$0`):** Parallel chapter/asset preparation + `studio.py render --fast` (or `split --part-sec 120 --render` + lossless `-c:v copy` `join` for 5–20+ min videos at flat `<180 MB` RAM).

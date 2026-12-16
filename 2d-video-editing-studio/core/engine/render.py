@@ -3358,6 +3358,32 @@ class Engine:
                         "without diorama_3d/depth25d and with floating cutout(s) "
                         "-- wrap scene in multi-plane diorama_3d (clouds + horizon + landmark + hero + fg bokeh)"
                     )
+        if styles.canonical(self.style_name) == "noir":
+            raw_cap = str(self.spec.get("captions", "auto") or "").strip().lower()
+            if raw_cap not in ("auto", "movie_sub", "off", "none", "false"):
+                self.warnings.append(
+                    f"NOIR QUALITY VIOLATION: captions={raw_cap!r} is banned for Film-Level Cinema "
+                    "-- use \"captions\": \"movie_sub\" (subtle movie subtitles) or \"off\""
+                )
+            for sc in self.scenes:
+                sid = sc.get("id", sc.get("i", "?"))
+                lay = str(sc.get("layout") or "")
+                if lay in ("era_card", "redacted_statement", "cold_open") and sc.get("captions", True):
+                    self.warnings.append(
+                        f"NOIR QUALITY VIOLATION [scene {sid}]: captions must be false on {lay!r} theatrical cards"
+                    )
+                for it in sc.get("raw_items") or []:
+                    if not isinstance(it, dict):
+                        continue
+                    if str(it.get("frame") or "").lower() == "polaroid":
+                        self.warnings.append(
+                            f"NOIR QUALITY VIOLATION [scene {sid}]: white 'polaroid' box banned -- use frame='cinema_plate' + match_bg=true"
+                        )
+                    txt_v = str(it.get("text") or "")
+                    if "//" in txt_v or "~" in txt_v:
+                        self.warnings.append(
+                            f"NOIR QUALITY VIOLATION [scene {sid}]: AI slash '//' or underline '~' in {txt_v!r} -- use clean '·' middot & sculpted 3D glow"
+                        )
 
     def _init_captions(self):
         self.cap_keys = [w for w in self.spec.get("highlight_words", []) if w]
@@ -3632,16 +3658,58 @@ class Engine:
             if sc.get("bg_focus") and not sc.get("bg_blur"):
                 max_r = float(sc["bg_focus"]) if isinstance(sc.get("bg_focus"), (int, float)) and not isinstance(sc.get("bg_focus"), bool) else 5.2
                 dim_max = 0.16
+                cinema_shader = False
             else:
-                max_r = float(sc["bg_blur"]) if isinstance(sc.get("bg_blur"), (int, float)) and not isinstance(sc.get("bg_blur"), bool) else 12.5
-                dim_max = 0.24
-            fg_t0 = min((it.t_in for it in sc["items"] if it.type in ("asset", "photo")), default=sc["t0"])
-            bp = kit.fast_snap(kit.clamp((tq - fg_t0 + 0.12) / 0.52))
+                raw_r = float(sc["bg_blur"]) if isinstance(sc.get("bg_blur"), (int, float)) and not isinstance(sc.get("bg_blur"), bool) else 9.5
+                # Cap optical bokeh gracefully so architecture stays evocatively legible (never dead flat mud!)
+                max_r = min(raw_r, 10.5)
+                dim_max = 0.22
+                cinema_shader = True
+            fg_t0 = min((it.t_in for it in sc["items"] if it.type in ("asset", "photo", "title", "redact")), default=sc["t0"])
+            bp = kit.ease_in_out_cubic(kit.clamp((tq - fg_t0 + 0.18) / 0.58))
             cur_r = max_r * self.S * bp
             if cur_r >= 0.8:
-                out = out.filter(ImageFilter.GaussianBlur(radius=cur_r))
-                dim_k = 1.0 - dim_max * bp
-                out = Image.fromarray(np.clip(np.asarray(out, dtype=np.float32) * dim_k, 0, 255).astype(np.uint8))
+                if cinema_shader:
+                    # Hollywood Anamorphic Optical Cinema Bokeh Shader:
+                    # 1. Specular highlight bokeh lift (lamps/windows bloom into golden/cyan cinema discs!)
+                    f0 = np.asarray(out, dtype=np.float32)
+                    lum = 0.299 * f0[..., 0] + 0.587 * f0[..., 1] + 0.114 * f0[..., 2]
+                    hi = np.clip((lum - 142.0) / 113.0, 0.0, 1.0)[..., None]
+                    f_bloom = np.clip(f0 + hi * hi * (58.0 * bp), 0.0, 255.0).astype(np.uint8)
+                    # 2. 2x Anamorphic horizontal-weighted optical bokeh pass
+                    ow, oh = out.size
+                    sw = max(8, int(round(ow * 0.82)))
+                    ana = Image.fromarray(f_bloom).resize((sw, oh), Image.BILINEAR)
+                    ana = ana.filter(ImageFilter.GaussianBlur(radius=cur_r))
+                    out_b = ana.resize((ow, oh), Image.BILINEAR)
+                    # 3. Chiaroscuro radial spotlight depth shader + velvety shadow crush + subtle teal/amber split-tone
+                    arr = np.asarray(out_b, dtype=np.float32)
+                    skey = (ow, oh)
+                    sh_cache = self.__dict__.setdefault("_cinema_blur_shader_cache", {})
+                    if skey not in sh_cache:
+                        yy, xx = np.mgrid[0:oh, 0:ow].astype(np.float32)
+                        dx = (xx - ow * 0.50) / max(1.0, ow * 0.54)
+                        dy = (yy - oh * 0.44) / max(1.0, oh * 0.56)
+                        rad = np.sqrt(dx * dx + dy * dy)
+                        # Velvety vignette falloff: rich lit center (0.96) -> deep obsidian cinema edges (0.34)
+                        rad_mask = np.clip(0.96 - 0.62 * np.power(np.clip(rad / 1.18, 0.0, 1.25), 1.65), 0.30, 0.98)
+                        # Subtle diagonal volumetric studio beam from upper-right to center-left
+                        beam_d = np.abs((xx / max(1.0, float(ow))) * 0.68 - (yy / max(1.0, float(oh))) * 0.55 - 0.08)
+                        beam = np.exp(-(beam_d * beam_d) / 0.042) * 0.14
+                        sh_cache[skey] = (rad_mask[..., None], beam[..., None])
+                    rad_m, beam_m = sh_cache[skey]
+                    # Blend from sharp (1.0) to full chiaroscuro cinema shader as bp goes 0 -> 1
+                    shade = (1.0 - bp) + bp * np.clip(rad_m * (1.0 - dim_max * 0.55) + beam_m, 0.26, 1.05)
+                    # Subtle contrast S-crush on darks + warm amber / cold cyan chiaroscuro depth polish
+                    arr = arr * shade
+                    arr[..., 0] = arr[..., 0] * (1.0 + 0.035 * bp) + beam_m[..., 0] * (24.0 * bp)
+                    arr[..., 1] = arr[..., 1] * (1.0 + 0.012 * bp) + beam_m[..., 0] * (15.0 * bp)
+                    arr[..., 2] = arr[..., 2] * (1.0 + 0.025 * bp) + (1.0 - rad_m[..., 0]) * (10.0 * bp)
+                    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+                else:
+                    out = out.filter(ImageFilter.GaussianBlur(radius=cur_r))
+                    dim_k = 1.0 - dim_max * bp
+                    out = Image.fromarray(np.clip(np.asarray(out, dtype=np.float32) * dim_k, 0, 255).astype(np.uint8))
         if use_quant and not in_xfade and not self.NO_CACHE:
             if len(wc) >= 4:
                 wc.pop(next(iter(wc)))

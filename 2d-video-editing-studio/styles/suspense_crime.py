@@ -157,15 +157,15 @@ LAYOUTS_16_9 = {
         "stamp": (0.80, 0.55, 0.16, 0.14),
         "label": (0.04, 0.49, 0.15, 0.055),
     },
-    # Centred suspect face with call-outs on either side
+    # Centred commanding suspect cinema_plate flanked by sculpted 3D title & forensic evidence prop
     "interrogation": {
         "tag": (0.06, 0.08, 0.88, 0.045),
-        "center": (0.34, 0.135, 0.32, 0.60),
-        "l1": (0.04, 0.20, 0.28, 0.12),
-        "l2": (0.04, 0.42, 0.28, 0.12),
-        "r1": (0.68, 0.20, 0.28, 0.12),
-        "r2": (0.68, 0.42, 0.28, 0.12),
-        "stamp": (0.68, 0.56, 0.28, 0.15),
+        "center": (0.30, 0.130, 0.40, 0.64),
+        "l1": (0.04, 0.19, 0.24, 0.22),
+        "l2": (0.04, 0.44, 0.24, 0.14),
+        "r1": (0.72, 0.16, 0.24, 0.34),
+        "r2": (0.72, 0.53, 0.24, 0.14),
+        "stamp": (0.72, 0.68, 0.24, 0.09),
     },
     # 2x2 CCTV grid of time-stamped frames
     "cctv_grid": {
@@ -283,10 +283,10 @@ LAYOUTS_9_16 = {
 
 # Recipes are TEMPLATES: core/story_director.py & core/auto_edit.py fill every name / text / cue from the voiceover.
 RECIPES = {
-    # 1. Theatrical Netflix Intro / Chapter Opener — Sculpted metallic glow + light sweep + 35mm light leak + ZERO captions!
+    # 1. Theatrical Netflix Intro / Chapter Opener — Sculpted metallic glow + light sweep + 35mm light leak + gold dust + ZERO captions!
     "era_opener": {
         "use_for": ["hook", "place"], "layout": "era_card", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "film_burn", "fx": ["iris_spotlight", "light_leak"], "captions": False,
+        "transition": "film_burn", "fx": ["iris_spotlight", "light_leak"], "atmosphere": "gold_dust", "captions": False,
         "items": [
             {"type": "keyword", "text": "MUMBAI · NOVEMBER 1992", "box": "era_title", "slot": "title",
              "at": "WORD", "enter": "ae_glow_reveal", "light_sweep": True},
@@ -306,32 +306,41 @@ RECIPES = {
         "transition": "film_burn", "fx": "camcorder_hud",
         "items": [],
     },
-    # 4. 2.5D Rack-Focus Prop & Stat Highlight — creamy bokeh (bg_blur: 13.0) + color-matched prop + sculpted 3D glow highlight!
+    # 4. 2.5D Anamorphic Bokeh Multi-Layer Prop & Sculpted 3D Stat Highlight (alive glowing font + velvet sub-fact + color-matched prop!)
     "dossier_glass": {
         "use_for": ["object", "list", "number"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "drift",
-        "transition": "smooth_zoom", "bg_blur": 13.0, "fx": "light_leak",
+        "transition": "smooth_zoom", "bg_blur": 9.5, "fx": ["iris_spotlight", "light_leak"], "atmosphere": "cinema_bokeh",
         "items": [
+            {"type": "kicker", "text": "INVESTIGATIVE RECORD · VERIFIED", "slot": "tag", "design": "cinema_clean"},
             {"type": "title", "text": "*$4.2B* VANISHED", "font": "noir_serif", "slot": "title",
-             "at": "WORD", "material": "silver-3d", "glow": 0.48, "glow_color": "#F2A541"},
+             "at": "WORD", "material": "silver-3d", "glow": 0.55, "glow_color": "#F2A541", "light_sweep": True},
+            {"type": "keyword", "text": "OFFSHORE LEDGER WIPED BEFORE SUNRISE", "box": "glass_card", "slot": "l1",
+             "at": "WORD", "enter": "ae_slide_up", "glow": 0.25},
             {"type": "asset", "name": "SRC_EXHIBIT", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
-    # 5. Urgent Highlighted Stat Beat with 2.5D Rack-Focus Background Bokeh + Color-Matched Evidence Cutout
+    # 5. Urgent Highlighted Stat Beat with Anamorphic Bokeh Shader + Color-Matched Evidence Cutout
     "breaking_intel": {
         "use_for": ["number", "reveal"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "luma_wipe", "bg_blur": 13.0, "fx": "light_leak",
+        "transition": "luma_wipe", "bg_blur": 9.5, "fx": ["iris_spotlight", "light_leak"], "atmosphere": "cinema_bokeh",
         "items": [
+            {"type": "kicker", "text": "FINANCIAL AUDIT · EXHIBIT", "slot": "tag", "design": "cinema_clean"},
             {"type": "counter", "to": 4200, "prefix": "$", "suffix": "M", "slot": "title", "at": "WORD"},
             {"type": "asset", "name": "SRC_EVIDENCE", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
-    # 6. Signature Plot Twist / Subject Reveal — blurred dark backdrop (bg_blur: 14.0) + dark-velvet cinema_plate in 2.5D parallax!
+    # 6. Signature Multi-Layer Plot Twist / Subject Reveal — anamorphic bokeh + commanding dark cinema_plate + sculpted 3D title + forensic prop!
     "twist_reveal": {
         "use_for": ["reveal", "hook", "person"], "layout": "interrogation", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "iris_wipe", "fx": ["iris_spotlight", "light_leak"], "bg_blur": 14.0,
+        "transition": "iris_wipe", "fx": ["iris_spotlight", "light_leak"], "bg_blur": 10.0, "atmosphere": "cinema_bokeh",
         "items": [
+            {"type": "title", "text": "*THE* ARCHITECT", "font": "noir_serif", "slot": "l1",
+             "at": "WORD", "material": "gold-3d", "glow": 0.52, "glow_color": "#F2A541", "light_sweep": True},
+            {"type": "keyword", "text": "INSIDE ACCESS · ZERO FORCED ENTRY", "box": "glass_card", "slot": "l2",
+             "at": "WORD", "enter": "ae_slide_up"},
             {"type": "photo", "src": "SRC_FACE", "slot": "center", "frame": "cinema_plate", "caption": "THE ARCHITECT",
              "at": "WORD", "enter": "depth_focus", "match_bg": True},
+            {"type": "asset", "name": "SRC_EXHIBIT", "slot": "r1", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
     # 7. Cold Open Redaction Hook (ZERO captions on cold open!)

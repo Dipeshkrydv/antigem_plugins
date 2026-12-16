@@ -4039,6 +4039,7 @@ def _build_noir_scene_spec(
             "camera": "push_in",
             "transition": "cut",
             "fx": ["iris_spotlight", "light_leak"],
+            "atmosphere": "gold_dust",
             "captions": False,
         }
         return "era_card", items, meta
@@ -4051,8 +4052,9 @@ def _build_noir_scene_spec(
         meta = {
             "camera": "still",
             "transition": "dip",
-            "bg_blur": 13.0,
-            "fx": "iris_spotlight",
+            "bg_blur": 9.5,
+            "fx": ["iris_spotlight", "light_leak"],
+            "atmosphere": "gold_dust",
             "captions": False,
         }
         return "redacted_statement", items, meta
@@ -4084,6 +4086,7 @@ def _build_noir_scene_spec(
             "camera": "push_in",
             "transition": "film_burn",
             "fx": ["iris_spotlight", "light_leak"],
+            "atmosphere": "gold_dust",
             "captions": False,
         }
         return "era_card", items, meta
@@ -4108,12 +4111,32 @@ def _build_noir_scene_spec(
         }
         return "cinematic_full", [], meta
 
-    # 5. 2.5D Rack-Focus Character / Plot Twist Reveal (bg_blur: 14.0 + dark cinema_plate, ZERO white Polaroids!)
+    # 5. 2.5D Multi-Layer Character / Plot Twist Reveal (anamorphic bokeh shader + commanding cinema_plate + alive 3D title + forensic prop!)
     if is_twist and last_kind != "twist" and (idx >= 3 or sc.get("signature_hero_beat")):
         reveal_src = "CHAR_01" if has_char_anchor else (sc.get("scene_plate") or "STYLE_REF")
         cap_lbl = _short_headline(text, max_words=3, emphasize=False).upper() or "THE ARCHITECT"
+        hl_twist = _short_headline(text, max_words=2, emphasize=True).upper().replace("~", "") or "*THE* ARCHITECT"
+        sub_clue = _truncate_words(_strip_ui_widget_terms(text), 30).upper()
         noir_state.update({"last_kind": "twist", "since_highlight": 0, "highlight_n": highlight_n + 1})
         items = [
+            {
+                "type": "title",
+                "text": hl_twist,
+                "font": "noir_serif",
+                "slot": "l1",
+                "material": "gold-3d",
+                "glow": 0.54,
+                "glow_color": "#F2A541",
+                "light_sweep": True,
+            },
+            {
+                "type": "keyword",
+                "text": sub_clue,
+                "box": "glass_card",
+                "slot": "l2",
+                "enter": "ae_slide_up",
+                "glow": 0.22,
+            },
             {
                 "type": "photo",
                 "src": reveal_src,
@@ -4122,23 +4145,30 @@ def _build_noir_scene_spec(
                 "caption": cap_lbl[:22],
                 "enter": "depth_focus",
                 "match_bg": True,
-            }
+            },
+            {
+                "type": "asset",
+                "name": primary_prop,
+                "slot": "r1",
+                "enter": "depth_focus",
+                "match_bg": True,
+            },
         ]
         meta = {
             "camera": "push_in",
             "transition": "iris_wipe",
             "fx": ["iris_spotlight", "light_leak"],
-            "bg_blur": 14.0,
+            "bg_blur": 10.0,
+            "atmosphere": "cinema_bokeh",
             "captions": True,
         }
         return "interrogation", items, meta
 
-    # 6. 2.5D Rack-Focus Prop & Sculpted 3D Stat Highlight (bg_blur: 13.0 + match_bg: True + silver/gold-3d glow!)
+    # 6. 2.5D Multi-Layer Prop & Alive Glowing Sculpted 3D Stat Highlight (anamorphic bokeh shader + 3D light_sweep + glass_card + prop!)
     if (is_prop_hit or since_highlight >= 3) and last_kind not in ("rack_prop", "twist") and idx >= 2:
-        hl_text = _short_headline(text, max_words=3, emphasize=True).upper()
-        # Ensure ZERO AI underlines (`~...~`) ever appear in noir cinema highlights
-        hl_text = hl_text.replace("~", "")
-        mat = "gold-3d" if (highlight_n % 2 == 1 and has_quant) else "silver-3d"
+        hl_text = _short_headline(text, max_words=3, emphasize=True).upper().replace("~", "")
+        mat = "gold-3d" if (highlight_n % 2 == 1) else "silver-3d"
+        sub_fact = _truncate_words(_strip_ui_widget_terms(text), 38).upper()
         noir_state.update({"last_kind": "rack_prop", "since_highlight": 0, "highlight_n": highlight_n + 1})
         items = [
             {
@@ -4147,8 +4177,17 @@ def _build_noir_scene_spec(
                 "font": "noir_serif",
                 "slot": "title",
                 "material": mat,
-                "glow": 0.48,
+                "glow": 0.55,
                 "glow_color": "#F2A541",
+                "light_sweep": True,
+            },
+            {
+                "type": "keyword",
+                "text": sub_fact,
+                "box": "glass_card",
+                "slot": "l1",
+                "enter": "ae_slide_up",
+                "glow": 0.25,
             },
             {
                 "type": "asset",
@@ -4161,8 +4200,9 @@ def _build_noir_scene_spec(
         meta = {
             "camera": "drift",
             "transition": "smooth_zoom",
-            "bg_blur": 13.0,
-            "fx": "light_leak",
+            "bg_blur": 9.5,
+            "fx": ["iris_spotlight", "light_leak"],
+            "atmosphere": "cinema_bokeh",
             "captions": True,
         }
         return "intel_brief", items, meta
@@ -4770,7 +4810,7 @@ def compile_edit(
             "sfx": sc["sfx"],
             "items": paced_items,
         }
-        for _mk in ("bg_blur", "bg_dim", "fx"):
+        for _mk in ("bg_blur", "bg_dim", "fx", "atmosphere"):
             if scene_meta.get(_mk) is not None:
                 scene_entry[_mk] = scene_meta[_mk]
         if "captions" in scene_meta:

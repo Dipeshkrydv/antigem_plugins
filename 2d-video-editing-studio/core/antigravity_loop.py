@@ -105,8 +105,27 @@ def build_manifest(project_dir=".", out_name="antigravity-loop-manifest.json", s
             is_cutout = kind in ("asset", "cutout", "sprite", "sticker", "prop")
             tsv_row = tsv_prompts.get(sid, {})
             prompt = (tsv_row.get("prompt") or item.get("prompt") or item.get("desc") or "").strip()
+            if not prompt:
+                # Auto-assemble rich prompt from structured SHOTS.json fields when ELEMENTS.tsv hasn't been compiled yet
+                parts = []
+                if item.get("subject"):
+                    parts.append(str(item["subject"]).strip())
+                if is_cutout:
+                    if item.get("material"):
+                        parts.append(str(item["material"]).strip())
+                    if item.get("view"):
+                        parts.append(str(item["view"]).strip())
+                    parts.append("centered cleanly on flat solid pure #FF00FF magenta background, zero cast shadow on background, no text, no border")
+                else:
+                    if item.get("location") and str(item["location"]).strip().lower() not in str(item.get("subject", "")).lower():
+                        parts.append(f"setting: {str(item['location']).strip()}")
+                    if item.get("lighting"):
+                        parts.append(f"lighting: {str(item['lighting']).strip()}")
+                    if item.get("composition"):
+                        parts.append(str(item["composition"]).strip())
+                prompt = ". ".join(p.rstrip(".") for p in parts if p)
             if pr_lock and pr_lock[:32].lower() not in prompt.lower():
-                prompt = f"{prompt}. Visual style lock: {pr_lock}"
+                prompt = f"{prompt}. Visual style lock: {pr_lock}" if prompt else f"Visual style lock: {pr_lock}"
             merged_refs = list(dict.fromkeys(_split_refs(item.get("refs")) + _split_refs(item.get("ref")) + _split_refs(tsv_row.get("ref"))))
             shots.append({
                 "id": sid,
