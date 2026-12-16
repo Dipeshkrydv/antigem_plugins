@@ -23,8 +23,9 @@ Capabilities:
      - Reads `antigravity-loop-manifest.json` (or `flow-assets.json`), OR auto-imports `ELEMENTS.tsv`!
      - Saves full-bleed scenes to `elements/raw/<id>.png`.
      - Saves transparent assets/sprites/stickers (`"transparent": true`) to BOTH `elements/raw/<id>.png`
-       AND true 32-bit RGBA `elements/cut/<id>.png` via macOS Apple Vision (`scripts/matte_cut.sh`,
-       <0.15s/image on Apple Silicon) with automatic cross-platform fallback to `core/key.py`!
+       AND true 32-bit RGBA `elements/cut/<id>.png` via Nano Banana pure `#FF00FF` chroma-key
+       prompts + V4.5+ `core/key.py` (smoky automotive glass + razor-sharp unmixing; NEVER Apple
+       Silicon Vision / `rembg` cuts!).
 
 Expected Args (passed to `run_workflow`):
   {
@@ -74,13 +75,12 @@ max_retries = max(0, min(5, int(args.get("max_retries", 2))))
 default_aspect = str(args.get("aspect", "9:16" if IS_ANDROID else "16:9"))
 palette_lock = str(args.get("palette_lock", ""))
 
-# Dynamically locate studio root, matte_cut.sh, and core/key.py (zero hardcoded user paths)
+# Dynamically locate studio root and core/key.py (zero hardcoded user paths)
 studio_root = pathlib.Path(WORKSPACES[0]).resolve() if WORKSPACES else proj
 for cand in (proj, studio_root, studio_root / "2d-video-editing-studio"):
-    if (cand / "scripts" / "matte_cut.sh").is_file():
+    if (cand / "core" / "key.py").is_file():
         studio_root = cand
         break
-matte_script = studio_root / "scripts" / "matte_cut.sh"
 key_script = studio_root / "core" / "key.py"
 
 # Resolve manifest: explicit arg -> antigravity-loop-manifest.json -> flow-assets.json -> auto-parse ELEMENTS.tsv
@@ -156,19 +156,10 @@ def resolve_existing_path(p_str: str) -> pathlib.Path | None:
 
 
 def extract_transparent_cutout(src_img: pathlib.Path, out_png: pathlib.Path) -> tuple[bool, str]:
-    """Android-first transparent RGBA cutout extraction:
-    - Primary cross-platform (Android Termux / Linux / Windows): pure-Python `core/key.py` chroma-key unmixing
-    - Optional macOS accelerator: Apple Vision `scripts/matte_cut.sh` when running on Darwin (non-mobile).
+    """V4.6 Nano Banana Transparent Portrait & Chroma-Key Extraction (ALL platforms):
+    Uses pure-Python V4.5+ `core/key.py` chroma-key unmixing + enclosed smoky automotive glass
+    neutralization (NEVER Apple Silicon Vision / `rembg` cuts that produce boxy edges or halos!).
     """
-    if not IS_ANDROID and platform.system() == "Darwin" and matte_script.is_file():
-        proc = subprocess.run(
-            ["bash", str(matte_script), str(src_img), str(out_png)],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode == 0 and out_png.is_file() and out_png.stat().st_size > 1024:
-            return True, "apple-vision-rgba"
-    # Primary Android / cross-platform keyer (zero macOS dependencies!)
     if key_script.is_file():
         proc = subprocess.run(
             [sys.executable, str(key_script), str(src_img), str(out_png)],
@@ -176,9 +167,9 @@ def extract_transparent_cutout(src_img: pathlib.Path, out_png: pathlib.Path) -> 
             text=True,
         )
         if proc.returncode == 0 and out_png.is_file() and out_png.stat().st_size > 1024:
-            return True, "android-native-key-rgba"
+            return True, "nb3-chroma-key-rgba"
     shutil.copy2(src_img, out_png)
-    return False, "matte unavailable; copied raw RGB"
+    return False, "key.py unavailable; copied raw RGB"
 
 
 async def generate_one(
@@ -221,13 +212,15 @@ async def generate_one(
     pal_block = f"\nLOCKED COLOR PALETTE / STYLE LOCK: {palette_lock}\n" if palette_lock else ""
 
     if transparent:
-        if not IS_ANDROID and platform.system() == "Darwin" and matte_script.is_file():
-            bg_spec = "a pure, flat, uniform solid dark-neutral studio backdrop (#0B0F1A, zero gradients, zero checkerboard, zero cast shadows)"
-        else:
-            bg_spec = "a pure, flat, uniform solid #FF00FF chroma-key magenta backdrop (zero gradients, zero cast shadows)"
+        bg_spec = (
+            "a 100% pure, flat, uniform, unlit solid #FF00FF chroma-key magenta backdrop "
+            "(zero gradients, zero cast shadows on backdrop, zero pink bounce light on subject)"
+        )
         framing_rules = (
-            f"Strict isolation rules: Render ONLY the single isolated hero object/character/sprite/sticker centered "
-            f"with generous 15% clean margin on ALL sides against {bg_spec}, zero watermarks, zero text, "
+            f"Strict Nano Banana transparent-cutout isolation rules: Render ONLY the single isolated hero "
+            f"object/character/portrait/prop completely inside the frame with generous 15% clean margin on "
+            f"left, right, and top (BOTH shoulders and full edges completely uncropped — ZERO boxy side crops!) "
+            f"against {bg_spec}, zero white sticker halo, zero rembg cutout look, zero watermarks, zero text, "
             f"so background removal extracts razor-clean transparent alpha edges."
         )
     else:

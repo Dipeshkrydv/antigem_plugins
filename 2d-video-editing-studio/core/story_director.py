@@ -168,9 +168,9 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
             "sky_blue": "#4B96C8",
         },
         "medium": (
-            "hand-drawn 2D cartoon illustration for a history/science explainer channel with clean dark ink "
-            "outlines, flat colours with soft shading, full-bleed colourful scenes and simple round-head "
-            "stick-figure characters with dot eyes and thin limbs"
+            "hand-drawn 2D cartoon explainer illustration with crisp dark ink outlines, flat colours with soft "
+            "cel-shading, full-bleed colourful environments, and expressive cast characters matching the exact "
+            "14-archetype or custom user design locked in CHAR_01..CHAR_04"
         ),
         "lighting": "balanced neutral daylight flat cartoon shading (not sepia/brown in bright default look)",
         "music_bed": "music/tech_and_corporate/tech_modern.mp3",
@@ -3540,7 +3540,9 @@ def _pick_scene_surface(
         return plate if (plate and not plate_used_as_item) else "crt_grid"
 
     # stickman: FULL-BLEED 2D cartoon worlds + locked LOC_XX continuity plates (ZERO empty cream walls!)
-    # Alternate ~1 in 5 beats onto scene-palette-derived dimensional `stickman_card` for clean visual rhythm.
+    # Deliberately alternate ~1 in 4 contrast/number beats onto scene-palette-derived dimensional `stickman_card`.
+    if idx > 0 and idx % 4 == 3 and not sc.get("signature_hero_beat"):
+        return "stickman_card"
     if plate and not plate_used_as_item:
         return plate
     return "stickman_card"
@@ -4020,6 +4022,137 @@ def _build_stickman_or_noir_items(
     hero_asset = f"char_hero_{sc['hero_pose']}" if (hero_enabled and sc.get("hero_pose")) else None
     plate = sc.get("scene_plate")
     items: List[Dict[str, Any]] = []
+
+    if style_key == "stickman":
+        # V4.6 Full-Feature Stickman Choreography:
+        # - Minimal 1-4 word typography (ZERO book-style walls!)
+        # - Smooth 30fps `squash_pop` / `crash_in` + `float: True` cutouts (alternating left <-> right)
+        # - Scene-adaptive `stickman_tag` animated number counters on percentage/currency/time beats
+        # - `ae_slide_up` / `ae_scale_blur` punchy beat titles & `state_swap` 2-frame reaction twists
+        idx_s = int(sc.get("index", 0))
+        short_hl = _short_headline(sc["text"], max_words=4)
+        hero_side = "right" if idx_s % 2 == 0 else "left"
+        other_side = "left" if hero_side == "right" else "right"
+        pop_enter = "squash_pop" if idx_s % 2 == 0 else "crash_in"
+
+        if metaphor == "turning_point_paradox" and hero_enabled:
+            layout = "duo"
+            items.append({"type": "title", "slot": "title", "text": short_hl, "enter": "ae_scale_blur"})
+            bubble_type = "thought_bubble" if "?" in sc["text"] else "speech_bubble"
+            items.append({
+                "type": bubble_type,
+                "slot": other_side,
+                "text": _truncate_words(short_hl.replace("*", "").replace("~", ""), 26),
+                "tail": "bottom_right" if other_side == "left" else "bottom_left",
+            })
+            items.append({
+                "type": "state_swap",
+                "slot": hero_side,
+                "from_asset": "char_hero_idle",
+                "to_asset": "char_hero_shock",
+                "effect": "snap_pop",
+            })
+            return layout, items
+
+        if metaphor == "comparison_choice":
+            layout = "compare_cards"
+            left_lbl = ent["comparisons"][0]["left"] if ent["comparisons"] else "Before"
+            right_lbl = ent["comparisons"][0]["right"] if ent["comparisons"] else "After"
+            pol = _classify_compare_polarity(left_lbl, right_lbl, sc["text"])
+            items.append({"type": "title", "slot": "title", "text": short_hl, "enter": "ae_slide_up"})
+            items.append({
+                "type": "bento_card",
+                "slot": "left",
+                "title": _truncate_words(left_lbl.upper(), 18),
+                "value": ent["currencies"][0]["raw"] if ent["currencies"] else pol["left_delta"],
+                "delta": pol["left_delta"],
+                "progress": pol["left_progress"],
+                "color": pol["left_accent"],
+                "sub": pol["left_sub"],
+            })
+            items.append({
+                "type": "bento_card",
+                "slot": "right",
+                "title": _truncate_words(right_lbl.upper(), 18),
+                "value": ent["currencies"][1]["raw"] if len(ent["currencies"]) >= 2 else pol["right_delta"],
+                "delta": pol["right_delta"],
+                "progress": pol["right_progress"],
+                "color": pol["right_accent"],
+                "sub": pol["right_sub"],
+            })
+            return layout, items
+
+        if metaphor == "closing_manifesto":
+            layout = "hero"
+            items.append({"type": "title", "slot": "title", "text": short_hl, "enter": "ae_scale_blur"})
+            if hero_asset or primary_prop:
+                items.append({
+                    "type": "asset", "slot": hero_side,
+                    "name": hero_asset or primary_prop,
+                    "enter": "crash_in", "float": True,
+                })
+            return layout, items
+
+        # Quantitative / Number / Percentage / Year beat -> Silky 30fps `stickman_tag` animated counter + cutout!
+        has_pct = bool(ent.get("percentages"))
+        has_curr = bool(ent.get("currencies"))
+        has_year = bool(ent.get("years"))
+        if has_pct or has_curr or has_year:
+            layout = "duo"
+            if has_pct:
+                p_val = float(ent["percentages"][0]["value"])
+                cnt_item = {
+                    "type": "counter", "slot": other_side, "box": "stickman_tag",
+                    "from": 0, "to": int(round(p_val)), "suffix": "%",
+                    "label": _truncate_words(short_hl.replace("*", "").replace("~", ""), 18),
+                    "dur": 0.90,
+                }
+            elif has_curr:
+                c_val = float(ent["currencies"][0]["value"])
+                cnt_item = {
+                    "type": "counter", "slot": other_side, "box": "stickman_tag",
+                    "from": 0, "to": int(round(c_val)), "prefix": dom_curr,
+                    "label": _truncate_words(short_hl.replace("*", "").replace("~", ""), 18),
+                    "dur": 0.95,
+                }
+            else:
+                y_val = int(ent["years"][0])
+                cnt_item = {
+                    "type": "counter", "slot": other_side, "box": "stickman_tag",
+                    "from": max(0, y_val - 25), "to": y_val, "plain": True,
+                    "label": _truncate_words(short_hl.replace("*", "").replace("~", ""), 18),
+                    "dur": 0.85,
+                }
+            items.append(cnt_item)
+            items.append({
+                "type": "asset", "slot": hero_side,
+                "name": hero_asset or primary_prop,
+                "enter": pop_enter, "float": True,
+            })
+            return layout, items
+
+        # Hook or dimensional `stickman_card` beat -> crisp minimal 1-4 word animated headline + floating cutout
+        if idx_s == 0 or (idx_s % 4 == 3):
+            layout = "duo" if (hero_asset and primary_prop) else "hero"
+            items.append({
+                "type": "title", "slot": "title", "text": short_hl,
+                "enter": "ae_scale_blur" if idx_s == 0 else "ae_slide_up",
+            })
+            if layout == "duo":
+                items.append({"type": "asset", "slot": other_side, "name": primary_prop, "enter": "squash_pop", "float": True})
+                items.append({"type": "asset", "slot": hero_side, "name": hero_asset, "enter": "crash_in", "float": True})
+            else:
+                items.append({"type": "asset", "slot": hero_side, "name": hero_asset or primary_prop, "enter": pop_enter, "float": True})
+            return layout, items
+
+        # Visual-first full-bleed cartoon storytelling beat -> ZERO title clutter, bold Rule-of-Thirds floating cutout!
+        layout = "duo" if (hero_asset and primary_prop and idx_s % 3 == 0) else "hero"
+        if layout == "duo":
+            items.append({"type": "asset", "slot": other_side, "name": primary_prop, "enter": "squash_pop", "float": True})
+            items.append({"type": "asset", "slot": hero_side, "name": hero_asset, "enter": "crash_in", "float": True})
+        else:
+            items.append({"type": "asset", "slot": hero_side, "name": hero_asset or primary_prop, "enter": pop_enter, "float": True})
+        return layout, items
 
     if metaphor == "turning_point_paradox" and hero_enabled:
         # Put speech/thought bubble in spacious `left` slot, state_swap in spacious `right` slot (NEVER tiny `label`!)
@@ -5264,6 +5397,11 @@ def compile_edit(
                 scene_entry["atmosphere"] = "gold_dust"
             elif sc["metaphor"] in ("turning_point_paradox", "cashflow_trap", "closing_manifesto"):
                 scene_entry["atmosphere"] = "cinema_bokeh"
+        if style_key == "stickman" and bg != "stickman_card" and any(
+            str(it.get("type", "")).lower() in ("asset", "counter", "state_swap", "bento_card") for it in paced_items
+        ):
+            # Subtle cinema rack-focus blur (5.2px + 16% dim) when hero cutouts/tags land on full-bleed cartoon worlds
+            scene_entry["bg_focus"] = True
         if extra_cuts and not sc.get("diorama_3d") and not scene_meta.get("depth25d") and style_key != "noir":
             scene_entry["cuts"] = extra_cuts
         if sc.get("signature_hero_beat"):

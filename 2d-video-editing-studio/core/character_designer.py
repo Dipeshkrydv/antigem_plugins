@@ -298,6 +298,9 @@ def _extract_named_people(text: str) -> List[str]:
         "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Twenty", "Fifty",
         "Hundred", "Thousand", "Million", "Billion", "First", "Second", "Third", "Then", "After", "Before",
         "Because", "Inside", "Outside", "Over", "Under", "Still", "Never", "Always", "Even", "Only", "Just",
+        "Stop", "Start", "Look", "Think", "Make", "Build", "Learn", "Watch", "Keep", "Take", "Give", "Find",
+        "Compare", "Comparing", "Focus", "Focusing", "Work", "Working", "Try", "Trying", "Wait", "Waiting",
+        "Check", "Avoid", "Follow", "Remember", "Imagine", "Notice", "Discover", "Meet", "Here", "There",
         "Money", "Rupees", "Dollars", "India", "Nepal", "America", "China", "Russia", "Europe",
         "Chapter", "Scene", "Hook", "Truth", "Secret", "Rule", "People", "Humans", "Today", "Tomorrow",
         "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
@@ -308,7 +311,8 @@ def _extract_named_people(text: str) -> List[str]:
     seen = set()
     for m in re.finditer(r"\b([A-Z][a-z]{2,14})\b", text or ""):
         cand = m.group(1)
-        if cand in stop or cand.lower() in seen:
+        # Skip common gerunds/participles/adverbs capitalized at sentence starts
+        if cand in stop or cand.lower() in seen or cand.endswith(("ing", "tion", "ment", "ness", "ly")):
             continue
         seen.add(cand.lower())
         found.append(cand)
