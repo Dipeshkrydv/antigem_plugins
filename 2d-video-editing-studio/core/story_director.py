@@ -1906,53 +1906,82 @@ def _prop_catalog_for(style_key: str) -> Dict[str, Dict[str, str]]:
 
 
 def _build_noir_cinema_plate(sc: Dict[str, Any], topic: str, idx: int) -> Tuple[str, str, str, str]:
-    """Voiceover-literal 35mm anamorphic cinema scene generator for `noir` (Cinematic Documentary & Crime).
-    Translates EVERY spoken voiceover line directly into a concrete 35mm film still with consistent
-    location taxonomy so 10–15 minute films maintain rock-solid visual continuity across chapters."""
+    """Hyper-detailed, voiceover-literal 35mm feature-film prompt architect for `noir` (Cinematic Documentary & Crime).
+    Because 85–90% of a prestige documentary is pure animated 35mm imagery (minimal typography), EVERY single spoken
+    voiceover line is translated into a rich foreground/midground/background cinematography frame with authentic
+    environmental storytelling, motivated practical lighting, atmospheric physics, and consistent Phase-1 locations."""
     raw_line = _strip_ui_widget_terms(str(sc.get("text") or sc.get("headline") or "").strip())
     low = raw_line.lower()
     topic_clean = _strip_ui_widget_terms(topic or "the investigation")
 
-    # Classify canonical recurring cinema location so Phase-1 LOC_01..LOC_06 lock cleanly across 10-15 min films
+    # Rich environmental storytelling + recurring location lock (LOC_01..LOC_06) for 10–15 min film continuity
     if re.search(r"\b(?:vault|bank|safe|treasury|gold|reserve|billion|million|crore)\b|बैंक|तिजोरी", low):
-        loc_name = "high-security subterranean bank vault and marble corridor at night"
-        light = "cold flickering overhead steel-corridor fluorescent contrasting warm amber vault light"
-    elif re.search(r"\b(?:camera|cctv|corridor|hallway|elevator|lobby|security|guard|footage|enter|entered)\b|कैमरा|कॉरिडोर|लिफ्ट|फुटेज", low):
-        loc_name = "dimly lit concrete security corridor and surveillance hallway at 2 AM"
-        light = "harsh overhead security strip light casting long chiaroscuro shadows across wet tile"
-    elif re.search(r"\b(?:interrogat|suspect|architect|mastermind|confess|witness|question|trap|man|woman|officer|agent)\b|संदिग्ध|पूछताछ|मास्टरमाइंड|गवाह", low):
+        loc_name = "high-security subterranean bank vault and arched stone corridor at night"
+        env_detail = (
+            "massive riveted brushed-steel circular vault door standing slightly ajar, interlocking brass gears, "
+            "weathered damp concrete arches, faint floor puddle reflections, glowing red security indicator lamp"
+        )
+        light = "warm hanging caged tungsten bulb above the vault door contrasting cold steel-blue shadows down the corridor"
+    elif re.search(r"\b(?:camera|cctv|corridor|hallway|elevator|lobby|security|guard|footage|enter|entered|shadow)\b|कैमरा|कॉरिडोर|लिफ्ट|फुटेज", low):
+        loc_name = "dimly lit concrete security corridor and basement hallway at 2 AM"
+        env_detail = (
+            "long perspective of damp weathered concrete walls, heavy iron security doors, gleaming wet tiled floor reflecting "
+            "distant overhead strip lights, lone silhouetted figure disappearing into mist at the far end of the hall"
+        )
+        light = "flickering cool overhead fluorescent tube cutting through thin atmospheric haze with deep chiaroscuro shadows"
+    elif re.search(r"\b(?:interrogat|suspect|architect|mastermind|confess|witness|question|trap|insider|man|woman|officer|agent)\b|संदिग्ध|पूछताछ|मास्टरमाइंड|गवाह", low):
         loc_name = "shadowy bare-concrete interrogation chamber with single hanging metal lamp"
-        light = "single hard overhead tungsten bulb carving deep chiaroscuro shadows and cold teal rim light"
-    elif re.search(r"\b(?:war\s+room|office|desk|headquarters|agency|cia|raw|police|file|dossier|archive|map|plan)\b|ऑफिस|डेस्क|फ़ाइल|जांच|पुलिस", low):
-        loc_name = "late-night investigative war room with glass evidence wall and glowing desk lamp"
-        light = "warm amber practical desk lamp cutting through deep desaturated teal-black room shadows"
+        env_detail = (
+            "scarred dark wooden table in foreground, metal folding chair, textured damp concrete walls, floating dust motes "
+            "in the downward cone of light, subtle cold reflection on dark one-way observation glass behind"
+        )
+        light = "single hard overhead tungsten pendant casting dramatic chiaroscuro rim light and deep teal-black room shadows"
+    elif re.search(r"\b(?:war\s+room|office|desk|headquarters|agency|cia|raw|police|file|dossier|archive|map|plan|detective)\b|ऑफिस|डेस्क|फ़ाइल|जांच|पुलिस", low):
+        loc_name = "late-night investigative war room with brass desk lamp and cork evidence wall"
+        env_detail = (
+            "aged mahogany detective desk stacked with manila case folders, vintage brass magnifying lens, fountain pen, "
+            "softly lit corkboard map pinned with photographs in the moody background depth, rain-streaked dark window"
+        )
+        light = "warm amber practical banker's desk lamp illuminating the foreground desk against cool midnight-blue shadows"
     elif re.search(r"\b(?:court|judge|trial|parliament|senate|prison|jail|verdict|arrest|handcuff)\b|अदालत|जेल|कोर्ट|गिरफ्तार", low):
         loc_name = "austere wood-paneled courtroom and shadowed stone hallway at dusk"
-        light = "dramatic diagonal shaft of late-afternoon amber light through tall blinds into dark oak shadows"
-    elif re.search(r"\b(?:server|data|cyber|hack|screen|computer|trading|wall\s+street|stock|market)\b|सर्वर|कंप्यूटर|बाज़ार|ट्रेडिंग", low):
-        loc_name = "dark high-security server vault and late-night financial operations floor"
-        light = "cold cyan monitor glow intersecting warm practical amber desk accents in volumetric haze"
+        env_detail = (
+            "carved dark oak gallery benches, polished brass railings, tall arched windows with slatted venetian blinds, "
+            "long dramatic floor shadows stretching across worn marble tiles, silent atmospheric stillness"
+        )
+        light = "diagonal shaft of golden late-afternoon sunlight slicing through tall blinds into deep velvet wood shadows"
+    elif re.search(r"\b(?:server|data|cyber|hack|screen|computer|trading|wall\s+street|stock|market|digital|log|erased)\b|सर्वर|कंप्यूटर|बाज़ार|ट्रेडिंग", low):
+        loc_name = "dark high-security server vault and late-night financial operations room"
+        env_detail = (
+            "rows of matte-black mainframe tape racks and vintage CRT terminals, tiny blinking amber and emerald status LEDs, "
+            "glass reflections across dark polished floor, subtle cool mist rising from floor cooling vents"
+        )
+        light = "soft cold cyan terminal glow intersecting subtle warm amber rack indicators in dark atmospheric depth"
     else:
-        loc_name = f"rain-slicked midnight city street and moody exterior setting of {topic_clean}"
-        light = "warm sodium streetlamp cutting through rain mist with cold cyan shadows on wet asphalt"
+        loc_name = f"rain-slicked midnight city street and atmospheric heritage exterior of {topic_clean}"
+        env_detail = (
+            "neoclassical weathered stone bank facade glistening in steady night rain, glowing vintage wrought-iron streetlamps "
+            "reflecting long golden streaks across wet cobblestones, solitary vintage dark sedan parked at the curb, rolling night mist"
+        )
+        light = "warm sodium streetlamps cutting through rain mist with cold cyan-slate shadows across wet stone architecture"
 
-    shot_angles = [
-        "wide 35mm anamorphic establishing shot",
-        "tense 50mm medium close-up with shallow depth of field",
-        "dramatic low-angle 35mm over-the-shoulder cinema frame",
-        "intimate 85mm shallow-focus telephoto detail shot",
-        "moody high-angle surveillance perspective through doorway glass",
-        "silhouetted 35mm anamorphic side-profile framed against practical backlight",
+    shot_grammar = [
+        ("24mm anamorphic wide establishing shot", "sweeping architectural scale with foreground rain/surface detail leading into deep atmospheric background"),
+        ("50mm anamorphic medium shot", "intimate human-eye perspective with rich foreground texture and creamy shallow depth-of-field background"),
+        ("85mm shallow-focus cinematic close-up", "razor-sharp focal detail on key physical storytelling elements with lush anamorphic background bokeh"),
+        ("35mm dramatic low-angle cinema frame", "monumental tension looking slightly upward through atmospheric haze and directional practical light"),
+        ("35mm over-the-shoulder documentary perspective", "immersive investigative vantage point looking past foreground silhouette into the lit scene"),
+        ("28mm moody high-angle surveillance frame", "quiet observational perspective from above capturing full room geometry and long shadows"),
     ]
-    cam_gram = shot_angles[idx % len(shot_angles)]
+    cam_lens, depth_cue = shot_grammar[idx % len(shot_grammar)]
     subj = (
-        f"Photorealistic 35mm anamorphic feature-film documentary still ({cam_gram}) directly depicting the exact "
-        f"narrative moment: {raw_line}; set in {loc_name}, illuminated by {light}, deep crushed obsidian shadows "
-        f"with desaturated teal-blue lowlights and warm amber practical highlights, subtle volumetric haze, authentic "
-        f"35mm Kodak film grain, generous dark uncluttered negative space for theatrical framing, ZERO text, ZERO UI, "
-        f"ZERO cartoon or illustration artifacts"
+        f"Prestige Netflix / feature-film 35mm anamorphic documentary still ({cam_lens}) directly dramatizing: {raw_line}. "
+        f"Environment & micro-detail: {env_detail}, set in {loc_name}. "
+        f"Framing & depth: {depth_cue}. Lighting: {light}. "
+        "Color & texture: natural Kodak 35mm film grain, rich tonal latitude, desaturated cool shadows, warm practical highlights, "
+        "authentic lived-in textures, 100% full-bleed edge-to-edge 16:9 cinema composition, ZERO text, ZERO UI, ZERO watermark, ZERO cartoon"
     )
-    focal = f"razor-sharp 35mm cinema focus dramatizing '{_truncate_words(raw_line, 48)}' with creamy anamorphic bokeh falloff"
+    focal = f"crisp 35mm optical focus on physical storytelling details of '{_truncate_words(raw_line, 48)}' with authentic cinema depth"
     return subj, loc_name, light, focal
 
 
@@ -4101,29 +4130,30 @@ def _build_noir_scene_spec(
     has_char_anchor: bool,
     noir_state: Dict[str, Any],
 ) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
-    """Dedicated Film-Level Cinematic Documentary & Crime Noir Director (V4.1).
+    """Pure Prestige Documentary & Crime Cinema Director (V4.2 — Image-First, Minimal Typography!).
 
-    Reproduces feature-film / Netflix Original visual craft automatically for both 60s shorts and 10–15 min films:
-      - Intro (Beat 0) & Chapter Openers (every ~14 scenes in long videos):
-          `era_card` + `era_title` (`ae_glow_reveal`, `light_sweep: True`) + `float_name` (`ae_slide_up`, `glow: 0.35`)
-          + `fx: ["iris_spotlight", "light_leak"]` + `captions: False` (STRICTLY ZERO captions on intro/chapters!)
-      - ~55-60% Pure Full-Bleed Animated 35mm Film Storytelling:
-          `cinematic_full` + `items: []` (ZERO text clutter!) + living camera + subtle `movie_sub` (+ `camcorder_hud` on CCTV beats)
-      - ~20-22% 2.5D Rack-Focus Prop & Stat Highlights (never back-to-back):
-          `intel_brief` + `bg_blur: 13.0` + `fx: "light_leak"` + sculpted `silver-3d`/`gold-3d` serif highlight + `depth_focus` `match_bg: True` prop
-      - ~12-15% 2.5D Rack-Focus Character / Twist Reveals (never back-to-back):
-          `interrogation` + `bg_blur: 14.0` + `fx: ["iris_spotlight", "light_leak"]` + `transition: "iris_wipe"` + dark-velvet `cinema_plate` (ZERO white Polaroids!)
-      - Final Beat (Verdict / Outro):
-          `redacted_statement` + sliding `redact` reveal + `bg_blur: 13.0` + `fx: "iris_spotlight"` + `captions: False`
+    Built strictly around real documentary cinema discipline (for 60s shorts AND 10–15 min multi-chapter films):
+      - 80–85% PURE FULL-BLEED 35MM ANIMATED IMAGERY (`cinematic_full`, `items: []` — ZERO text clutter, ZERO boxes!)
+        gliding seamlessly with non-repeating 3D pinhole parallax (`depth25d`) & directional slides (`pan_right`/`pan_left`/`rise`).
+      - TYPOGRAPHY ONLY AT 3 PURPOSEFUL MOMENTS (NEVER spamming text on every scene!):
+          1. Start (Beat 0 Intro) + Long-Form Chapter Resets (every ~16 scenes / ~2.5 min): clean simple documentary title
+             (`era_card`, `era_title` + `float_name`, `captions: False`, ZERO boxes, ZERO black bars).
+          2. Rare Middle Highlight (strictly spaced >= 5 scenes apart — e.g. 1 key stat/reveal in an 8-scene short,
+             or 1 every ~90s in a 10–15 min film): clean simple warm-ivory/gold title + subtle `depth_focus` prop or `cinema_plate`
+             over gentle optical bokeh (`bg_blur: 7.5`, ZERO cluttered sub-boxes!).
+          3. End (Final Beat Outro): clean simple theatrical closing title (`era_card`, `era_title`, `captions: False`,
+             ZERO ugly black redaction bars!).
+      - ZERO consecutive camera, transition, or entrance repeats; ZERO mid-scene zoom-pumping cuts.
     """
     text = str(sc.get("text") or "").strip()
     ent = sc.get("entities") or {}
     props = [f"prop_{p}" for p in (sc.get("props") or [])]
     primary_prop = sc.get("prop_asset") or (props[0] if props else "prop_exhibit_ledger")
     last_kind = str(noir_state.get("last_kind") or "")
-    since_highlight = int(noir_state.get("since_highlight", 0))
+    since_typo = int(noir_state.get("since_typo", 0))
     highlight_n = int(noir_state.get("highlight_n", 0))
     chapter_n = int(noir_state.get("chapter_n", 1))
+
     noir_cams = [
         "pan_right",        # smooth horizontal slide right
         "parallax_drift",   # smooth 2.5D diagonal glide
@@ -4133,8 +4163,9 @@ def _build_noir_scene_spec(
         "pull_out",         # smooth wide reveal (rare, never back-to-back!)
     ]
     noir_depth_presets = ["truck_right_dolly", "crane_reveal", "hero_orbit_3d", "truck_left_dolly", "archival_float"]
-    noir_trans = ["smooth_glide", "anamorphic_wipe", "film_burn", "swish_wipe", "luma_wipe", "dip"]
-    noir_fg_enters = ["slide", "depth_focus", "slide_l", "blur_focus", "ae_scale_blur"]
+    # Clean, smooth documentary transitions only (NO jarring cartoon circle iris_wipe!)
+    noir_trans = ["smooth_glide", "fade", "film_burn", "luma_wipe", "anamorphic_wipe", "dip"]
+    noir_fg_enters = ["fade", "depth_focus", "slide", "blur_focus", "slide_l"]
 
     def _pick_non_repeat(pool: List[str], state_key: str, preferred: Optional[str] = None) -> str:
         prev_v = str(noir_state.get(state_key) or "")
@@ -4150,11 +4181,11 @@ def _build_noir_scene_spec(
         noir_state[state_key] = chosen
         return chosen
 
-    # 1. Beat 0: Theatrical Netflix Opening Title Card (ZERO captions! Smooth horizontal slide, never static zoom)
+    # 1. START (Beat 0): Clean Simple Documentary Opening Title (ZERO boxes, ZERO captions!)
     if idx == 0:
         era_main, era_sub = _noir_era_title(sc, topic, chapter_num=1)
         cam_0 = _pick_non_repeat(noir_cams, "last_cam", preferred="pan_right")
-        noir_state.update({"last_kind": "intro", "since_highlight": 0, "chapter_n": 1, "last_tr": "cut"})
+        noir_state.update({"last_kind": "intro", "since_typo": 0, "chapter_n": 1, "last_tr": "cut"})
         items = [
             {
                 "type": "keyword",
@@ -4169,43 +4200,52 @@ def _build_noir_scene_spec(
                 "text": era_sub,
                 "box": "float_name",
                 "slot": "label",
-                "enter": "ae_slide_up",
-                "glow": 0.35,
+                "enter": "fade",
+                "glow": 0.20,
             },
         ]
         meta = {
             "camera": cam_0,
             "transition": "cut",
-            "fx": ["iris_spotlight", "light_leak"],
+            "fx": ["light_leak"],
             "atmosphere": "gold_dust",
             "captions": False,
         }
         return "era_card", items, meta
 
-    # 2. Final Beat (when >= 5 scenes): Theatrical Redacted Verdict Outro (ZERO captions! Smooth pull-out reveal)
+    # 2. END (Final Beat when >= 5 scenes): Clean Simple Documentary Closing Title (ZERO black redact bar, ZERO captions!)
     if idx == total_scenes - 1 and total_scenes >= 5:
-        verdict_txt = _short_headline(text, max_words=6, emphasize=False).upper() or "THE FILE WAS NEVER CLOSED"
+        end_main = _short_headline(text, max_words=5, emphasize=False).upper() or "THE FILE WAS NEVER CLOSED"
         cam_v = _pick_non_repeat(noir_cams, "last_cam", preferred="pull_out")
         tr_v = _pick_non_repeat(noir_trans, "last_tr", preferred="dip")
-        noir_state.update({"last_kind": "verdict", "since_highlight": 0})
-        items = [{"type": "redact", "text": verdict_txt, "slot": "title"}]
+        noir_state.update({"last_kind": "outro", "since_typo": 0})
+        items = [
+            {
+                "type": "keyword",
+                "text": end_main[:38],
+                "box": "era_title",
+                "slot": "title",
+                "enter": "ae_glow_reveal",
+                "light_sweep": True,
+            },
+        ]
         meta = {
             "camera": cam_v,
             "transition": tr_v,
-            "bg_blur": 9.5,
-            "fx": ["iris_spotlight", "light_leak"],
+            "bg_blur": 6.5,
+            "fx": ["light_leak"],
             "atmosphere": "gold_dust",
             "captions": False,
         }
-        return "redacted_statement", items, meta
+        return "era_card", items, meta
 
-    # 3. Long-Form Chapter Reset Card (every ~14 scenes / ~2.5 min in 5–15+ min videos, ZERO captions!)
-    if total_scenes >= 18 and idx >= 14 and idx % 14 == 0 and idx < total_scenes - 2:
+    # 3. Long-Form Chapter Opener (every ~16 scenes / ~2.5 min in 10–15+ min documentaries, ZERO captions!)
+    if total_scenes >= 18 and idx >= 15 and idx % 16 == 0 and idx < total_scenes - 2:
         chapter_n += 1
         era_main, era_sub = _noir_era_title(sc, topic, chapter_num=chapter_n)
         cam_c = _pick_non_repeat(noir_cams, "last_cam")
-        tr_c = _pick_non_repeat(noir_trans, "last_tr", preferred="anamorphic_wipe")
-        noir_state.update({"last_kind": "chapter", "since_highlight": 0, "chapter_n": chapter_n})
+        tr_c = _pick_non_repeat(noir_trans, "last_tr", preferred="fade")
+        noir_state.update({"last_kind": "chapter", "since_typo": 0, "chapter_n": chapter_n})
         items = [
             {
                 "type": "keyword",
@@ -4220,14 +4260,14 @@ def _build_noir_scene_spec(
                 "text": era_sub,
                 "box": "float_name",
                 "slot": "label",
-                "enter": "ae_slide_up",
-                "glow": 0.35,
+                "enter": "fade",
+                "glow": 0.20,
             },
         ]
         meta = {
             "camera": cam_c,
             "transition": tr_c,
-            "fx": ["iris_spotlight", "light_leak"],
+            "fx": ["light_leak"],
             "atmosphere": "gold_dust",
             "captions": False,
         }
@@ -4240,14 +4280,13 @@ def _build_noir_scene_spec(
     )
     is_cctv = bool(_NOIR_CCTV_RE.search(text))
     is_twist = bool(sc.get("signature_hero_beat") or _NOIR_TWIST_RE.search(text))
-    is_prop_hit = bool(has_quant or _NOIR_PROP_HIGHLIGHT_RE.search(text))
 
-    # 4. Surveillance / Archive Camcorder Beat (pure full-bleed 3D truck/slide + live viewfinder HUD, ZERO text clutter!)
+    # 4. Surveillance / Archive Beat — 100% Pure Full-Bleed 35mm Imagery + Discreet Viewfinder HUD (ZERO text clutter!)
     if is_cctv and last_kind != "camcorder":
         cam_s = _pick_non_repeat(noir_cams, "last_cam", preferred="pan_left")
         tr_s = _pick_non_repeat(noir_trans, "last_tr", preferred="film_burn")
         d3d_preset = _pick_non_repeat(noir_depth_presets, "last_d3d", preferred="truck_right_dolly")
-        noir_state.update({"last_kind": "camcorder", "since_highlight": since_highlight + 1})
+        noir_state.update({"last_kind": "camcorder", "since_typo": since_typo + 1})
         meta = {
             "camera": cam_s,
             "transition": tr_s,
@@ -4257,97 +4296,26 @@ def _build_noir_scene_spec(
         }
         return "cinematic_full", [], meta
 
-    # 5. 2.5D Multi-Layer Character / Plot Twist Reveal (3D tilt_3d cinema_plate + alive 3D title + sliding prop, ZERO repeats!)
-    if is_twist and last_kind != "twist" and (idx >= 3 or sc.get("signature_hero_beat")):
-        reveal_src = "CHAR_01" if has_char_anchor else (sc.get("scene_plate") or "STYLE_REF")
-        hl_twist = _short_headline(text, max_words=2, emphasize=True).upper().replace("~", "") or "*THE* ARCHITECT"
-        hl_plain = hl_twist.replace("*", "").strip()
-        cap_lbl = "PRIME SUSPECT" if hl_plain in ("REAL ARCHITECT", "THE ARCHITECT") else "KEY FIGURE"
-        sub_clue = "VERIFIED · INSIDE ACCESS"
-        cam_t = _pick_non_repeat(noir_cams, "last_cam", preferred="rise")
-        tr_t = _pick_non_repeat(noir_trans, "last_tr", preferred="iris_wipe")
-        ent_prop = _pick_non_repeat(noir_fg_enters, "last_enter", preferred="slide")
-        noir_state.update({"last_kind": "twist", "since_highlight": 0, "highlight_n": highlight_n + 1})
-        items = [
-            {
-                "type": "title",
-                "text": hl_twist,
-                "font": "noir_serif",
-                "slot": "l1",
-                "material": "gold-3d",
-                "glow": 0.54,
-                "glow_color": "#F2A541",
-                "enter": "slide_l",
-                "light_sweep": True,
-            },
-            {
-                "type": "keyword",
-                "text": sub_clue,
-                "box": "glass_card",
-                "slot": "l2",
-                "enter": "ae_slide_up",
-                "glow": 0.22,
-            },
-            {
-                "type": "photo",
-                "src": reveal_src,
-                "slot": "center",
-                "frame": "cinema_plate",
-                "caption": cap_lbl,
-                "enter": "depth_focus",
-                "match_bg": True,
-                "tilt_3d": {"yaw": -7.5, "pitch": 2.0, "enter_yaw": -19.0, "sheen": True, "reflection": 0.14, "rim_glow": True},
-            },
-            {
-                "type": "asset",
-                "name": primary_prop,
-                "slot": "r1",
-                "enter": ent_prop,
-                "match_bg": True,
-                "tilt_3d": {"yaw": 10.0, "pitch": 2.0, "enter_yaw": 22.0, "sheen": True, "rim_glow": False},
-            },
-        ]
-        meta = {
-            "camera": cam_t,
-            "transition": tr_t,
-            "fx": ["iris_spotlight", "light_leak"],
-            "bg_blur": 10.0,
-            "atmosphere": "cinema_bokeh",
-            "captions": True,
-        }
-        return "interrogation", items, meta
-
-    # 6. 2.5D Multi-Layer Prop & Alive Glowing Sculpted 3D Stat Highlight (3D tilt_3d + smooth slide + ZERO repeats!)
-    if (is_prop_hit or since_highlight >= 3) and last_kind not in ("rack_prop", "twist") and idx >= 2:
+    # 5. RARE MIDDLE HIGHLIGHT (Strictly sparse: at most once every >= 5 scenes, or 1–2 middle accents in a short film!)
+    #    Clean simple documentary color (warm ivory/gold, ZERO cluttered glass_card sub-boxes, gentle 7.5px shallow-DoF!)
+    min_typo_gap = 4 if total_scenes <= 10 else 6
+    if has_quant and since_typo >= 2 and highlight_n == 0 and idx < total_scenes - 2:
         hl_text = _short_headline(text, max_words=3, emphasize=True).upper().replace("~", "")
-        mat = "gold-3d" if (highlight_n % 2 == 1) else "silver-3d"
-        prop_tag = str(primary_prop).replace("prop_", "").replace("_", " ").upper()
-        sub_fact = f"EXHIBIT · {prop_tag}" if prop_tag else "VERIFIED RECORD"
         cam_p = _pick_non_repeat(noir_cams, "last_cam")
-        tr_p = _pick_non_repeat(noir_trans, "last_tr", preferred="smooth_glide" if highlight_n % 2 == 0 else "anamorphic_wipe")
-        ent_p = _pick_non_repeat(noir_fg_enters, "last_enter")
-        ent_t = "slide_l" if highlight_n % 2 == 0 else "ae_scale_blur"
-        yaw_sign = -1.0 if highlight_n % 2 == 0 else 1.0
-        noir_state.update({"last_kind": "rack_prop", "since_highlight": 0, "highlight_n": highlight_n + 1})
+        tr_p = _pick_non_repeat(noir_trans, "last_tr", preferred="smooth_glide")
+        ent_p = _pick_non_repeat(noir_fg_enters, "last_enter", preferred="depth_focus")
+        noir_state.update({"last_kind": "mid_stat", "since_typo": 0, "highlight_n": highlight_n + 1})
         items = [
             {
                 "type": "title",
-                "text": hl_text or "THE MISSING TRAIL",
+                "text": hl_text or "THE MISSING SUM",
                 "font": "noir_serif",
                 "slot": "title",
-                "material": mat,
-                "glow": 0.55,
-                "glow_color": "#F2A541",
-                "enter": ent_t,
+                "material": "silver-3d",
+                "glow": 0.36,
+                "glow_color": "#E8C67D",
+                "enter": "blur_focus",
                 "light_sweep": True,
-            },
-            {
-                "type": "keyword",
-                "text": sub_fact,
-                "box": "glass_card",
-                "slot": "l1",
-                "enter": "ae_slide_up",
-                "glow": 0.25,
             },
             {
                 "type": "asset",
@@ -4355,26 +4323,54 @@ def _build_noir_scene_spec(
                 "slot": "right",
                 "enter": ent_p,
                 "match_bg": True,
-                "tilt_3d": {"yaw": 9.5 * yaw_sign, "pitch": 2.5, "enter_yaw": 21.0 * yaw_sign, "sheen": True, "reflection": 0.12, "rim_glow": False},
+                "tilt_3d": {"yaw": -7.0, "pitch": 1.8, "enter_yaw": -14.0, "sheen": True, "rim_glow": False},
             },
         ]
         meta = {
             "camera": cam_p,
             "transition": tr_p,
-            "bg_blur": 9.5,
-            "fx": ["iris_spotlight", "light_leak"],
+            "bg_blur": 7.5,
+            "fx": "light_leak",
             "atmosphere": "cinema_bokeh",
             "captions": True,
         }
         return "intel_brief", items, meta
 
-    # 7. Default (~55-60% of beats): Pure Full-Bleed Animated 35mm Film Storytelling — alternates TRUE 3D `depth25d` parallax
-    #    (`truck_right_dolly`, `crane_reveal`, `hero_orbit_3d`, `truck_left_dolly`) with silky directional slides (`pan_right`/`pan_left`/`rise`),
-    #    ZERO consecutive camera/transition repeats and ZERO irritating mid-scene zoom-in/zoom-out pumping!
+    if is_twist and since_typo >= min_typo_gap and idx < total_scenes - 1:
+        reveal_src = "CHAR_01" if has_char_anchor else (sc.get("scene_plate") or "STYLE_REF")
+        cap_lbl = _short_headline(text, max_words=2, emphasize=False).upper() or "THE ARCHITECT"
+        cam_t = _pick_non_repeat(noir_cams, "last_cam", preferred="rise")
+        tr_t = _pick_non_repeat(noir_trans, "last_tr", preferred="fade")
+        noir_state.update({"last_kind": "mid_portrait", "since_typo": 0, "highlight_n": highlight_n + 1})
+        items = [
+            {
+                "type": "photo",
+                "src": reveal_src,
+                "slot": "center",
+                "frame": "cinema_plate",
+                "caption": cap_lbl[:22],
+                "enter": "depth_focus",
+                "match_bg": True,
+                "tilt_3d": {"yaw": -6.0, "pitch": 1.5, "enter_yaw": -13.0, "sheen": True, "reflection": 0.10, "rim_glow": False},
+            },
+        ]
+        meta = {
+            "camera": cam_t,
+            "transition": tr_t,
+            "bg_blur": 7.5,
+            "fx": "light_leak",
+            "atmosphere": "cinema_bokeh",
+            "captions": True,
+        }
+        return "interrogation", items, meta
+
+    # 6. DEFAULT (~80-85% of the ENTIRE documentary!): PURE FULL-BLEED 35MM ANIMATED FILM IMAGERY (ZERO typography clutter!)
+    #    Smoothly alternates true 3D pinhole parallax (`depth25d`) & silky directional slides (`pan_right`/`pan_left`/`rise`),
+    #    ZERO consecutive camera/transition repeats, letting the hyper-detailed 35mm cinema artwork hold 100% of viewer focus!
     cam_f = _pick_non_repeat(noir_cams, "last_cam")
     tr_f = _pick_non_repeat(noir_trans, "last_tr")
     use_3d_stage = (last_kind != "pure_3d")
-    noir_state.update({"last_kind": "pure_3d" if use_3d_stage else "pure_slide", "since_highlight": since_highlight + 1})
+    noir_state.update({"last_kind": "pure_3d" if use_3d_stage else "pure_slide", "since_typo": since_typo + 1})
     meta = {
         "camera": cam_f,
         "transition": tr_f,

@@ -283,64 +283,55 @@ LAYOUTS_9_16 = {
 
 # Recipes are TEMPLATES: core/story_director.py & core/auto_edit.py fill every name / text / cue from the voiceover.
 RECIPES = {
-    # 1. Theatrical Netflix Intro / Chapter Opener — Sculpted metallic glow + light sweep + 35mm light leak + gold dust + ZERO captions!
+    # 1. Clean Documentary Intro / Chapter Opener — Simple ivory serif + subtle glow & light_sweep + ZERO captions, ZERO boxes!
     "era_opener": {
-        "use_for": ["hook", "place"], "layout": "era_card", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "film_burn", "fx": ["iris_spotlight", "light_leak"], "atmosphere": "gold_dust", "captions": False,
+        "use_for": ["hook", "place"], "layout": "era_card", "bg": "SCENE_BG", "camera": "pan_right",
+        "transition": "fade", "fx": ["light_leak"], "atmosphere": "gold_dust", "captions": False,
         "items": [
             {"type": "keyword", "text": "MUMBAI · NOVEMBER 1992", "box": "era_title", "slot": "title",
              "at": "WORD", "enter": "ae_glow_reveal", "light_sweep": True},
             {"type": "keyword", "text": "THE NIGHT THE VAULT OPENED", "box": "float_name", "slot": "label",
-             "at": "WORD", "enter": "ae_slide_up", "glow": 0.35},
+             "at": "WORD", "enter": "fade", "glow": 0.20},
         ],
     },
-    # 2. Pure Full-Bleed Animated 35mm Cinema Scene — ZERO typography clutter! (Primary storytelling spine)
+    # 2. Pure Full-Bleed Animated 35mm Cinema Scene — 85% of the video! ZERO typography clutter!
     "cinematic_scene": {
         "use_for": ["place", "hook", "object", "person"], "layout": "cinematic_full", "bg": "SCENE_BG",
-        "camera": "push_in", "transition": "film_burn",
+        "camera": "pan_right", "transition": "smooth_glide",
         "items": [],
     },
-    # 3. Found-Footage / Archive Camcorder Surveillance Beat — Pure full-bleed footage + live ticking viewfinder HUD!
+    # 3. Found-Footage / Archive Camcorder Surveillance Beat — Pure full-bleed footage + discreet viewfinder HUD!
     "camcorder_tape": {
-        "use_for": ["place", "person"], "layout": "cinematic_full", "bg": "SCENE_BG", "camera": "push_in",
+        "use_for": ["place", "person"], "layout": "cinematic_full", "bg": "SCENE_BG", "camera": "pan_left",
         "transition": "film_burn", "fx": "camcorder_hud",
         "items": [],
     },
-    # 4. 2.5D Anamorphic Bokeh Multi-Layer Prop & Sculpted 3D Stat Highlight (alive glowing font + velvet sub-fact + color-matched prop!)
+    # 4. Rare Middle Highlight — ONE clean documentary stat + floating forensic prop over gentle 7.5px shallow-DoF (NO cluttered boxes!)
     "dossier_glass": {
-        "use_for": ["object", "list", "number"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "drift",
-        "transition": "smooth_zoom", "bg_blur": 9.5, "fx": ["iris_spotlight", "light_leak"], "atmosphere": "cinema_bokeh",
+        "use_for": ["object", "list", "number"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "parallax_drift",
+        "transition": "smooth_glide", "bg_blur": 7.5, "fx": "light_leak", "atmosphere": "cinema_bokeh",
         "items": [
-            {"type": "kicker", "text": "INVESTIGATIVE RECORD · VERIFIED", "slot": "tag", "design": "cinema_clean"},
             {"type": "title", "text": "*$4.2B* VANISHED", "font": "noir_serif", "slot": "title",
-             "at": "WORD", "material": "silver-3d", "glow": 0.55, "glow_color": "#F2A541", "light_sweep": True},
-            {"type": "keyword", "text": "OFFSHORE LEDGER WIPED BEFORE SUNRISE", "box": "glass_card", "slot": "l1",
-             "at": "WORD", "enter": "ae_slide_up", "glow": 0.25},
+             "at": "WORD", "material": "silver-3d", "glow": 0.36, "glow_color": "#E8C67D", "enter": "blur_focus", "light_sweep": True},
             {"type": "asset", "name": "SRC_EXHIBIT", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
-    # 5. Urgent Highlighted Stat Beat with Anamorphic Bokeh Shader + Color-Matched Evidence Cutout
+    # 5. Rare Middle Number Highlight — clean counter + floating forensic cutout over gentle shallow-DoF
     "breaking_intel": {
-        "use_for": ["number", "reveal"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "luma_wipe", "bg_blur": 9.5, "fx": ["iris_spotlight", "light_leak"], "atmosphere": "cinema_bokeh",
+        "use_for": ["number", "reveal"], "layout": "intel_brief", "bg": "SCENE_BG", "camera": "pan_left",
+        "transition": "luma_wipe", "bg_blur": 7.5, "fx": "light_leak", "atmosphere": "cinema_bokeh",
         "items": [
-            {"type": "kicker", "text": "FINANCIAL AUDIT · EXHIBIT", "slot": "tag", "design": "cinema_clean"},
             {"type": "counter", "to": 4200, "prefix": "$", "suffix": "M", "slot": "title", "at": "WORD"},
             {"type": "asset", "name": "SRC_EVIDENCE", "slot": "right", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
-    # 6. Signature Multi-Layer Plot Twist / Subject Reveal — anamorphic bokeh + commanding dark cinema_plate + sculpted 3D title + forensic prop!
+    # 6. Rare Middle Character / Reveal — gentle shallow-DoF + clean dark-velvet cinema_plate portrait (NO clutter, NO black bars!)
     "twist_reveal": {
-        "use_for": ["reveal", "hook", "person"], "layout": "interrogation", "bg": "SCENE_BG", "camera": "push_in",
-        "transition": "iris_wipe", "fx": ["iris_spotlight", "light_leak"], "bg_blur": 10.0, "atmosphere": "cinema_bokeh",
+        "use_for": ["reveal", "hook", "person"], "layout": "interrogation", "bg": "SCENE_BG", "camera": "rise",
+        "transition": "fade", "fx": "light_leak", "bg_blur": 7.5, "atmosphere": "cinema_bokeh",
         "items": [
-            {"type": "title", "text": "*THE* ARCHITECT", "font": "noir_serif", "slot": "l1",
-             "at": "WORD", "material": "gold-3d", "glow": 0.52, "glow_color": "#F2A541", "light_sweep": True},
-            {"type": "keyword", "text": "INSIDE ACCESS · ZERO FORCED ENTRY", "box": "glass_card", "slot": "l2",
-             "at": "WORD", "enter": "ae_slide_up"},
             {"type": "photo", "src": "SRC_FACE", "slot": "center", "frame": "cinema_plate", "caption": "THE ARCHITECT",
              "at": "WORD", "enter": "depth_focus", "match_bg": True},
-            {"type": "asset", "name": "SRC_EXHIBIT", "slot": "r1", "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
     # 7. Cold Open Redaction Hook (ZERO captions on cold open!)
@@ -421,12 +412,13 @@ RECIPES = {
              "at": "WORD", "enter": "depth_focus", "match_bg": True},
         ],
     },
-    # 14. Verdict / Outro: redacted final statement resolving on the closing word (ZERO captions!)
+    # 14. Verdict / Outro: clean theatrical closing title over gentle bokeh (ZERO black redaction bar, ZERO captions!)
     "verdict": {
-        "use_for": ["outro", "reveal", "quote"], "layout": "redacted_statement", "bg": "SCENE_BG",
-        "camera": "still", "transition": "dip", "bg_blur": 13.0, "fx": "iris_spotlight", "captions": False,
+        "use_for": ["outro", "reveal", "quote"], "layout": "era_card", "bg": "SCENE_BG",
+        "camera": "pull_out", "transition": "dip", "bg_blur": 6.5, "fx": "light_leak", "atmosphere": "gold_dust", "captions": False,
         "items": [
-            {"type": "redact", "text": "THE FILE WAS NEVER CLOSED", "slot": "title", "reveal": "WORD"},
+            {"type": "keyword", "text": "THE FILE WAS NEVER CLOSED", "box": "era_title", "slot": "title",
+             "enter": "ae_glow_reveal", "light_sweep": True},
         ],
     },
 }

@@ -475,7 +475,7 @@ IMAGE PROMPTS (Nano Banana 3 35mm chiaroscuro lock)
 | `evidence_board` | list | `evidence_board` |
 | `cctv_grid` | list, place | `cctv_grid` |
 | `case_number` | number | `focus` |
-| `verdict` | outro, reveal, quote | `redacted_statement` |
+| `verdict` | outro, reveal, quote | `era_card` |
 
 ---
 
