@@ -1,0 +1,209 @@
+{
+  "version": "2.0",
+  "api_version": "2026-08-14",
+  "model_id": "sonic-3.6",
+  "pronunciation_dict_id": "",
+  "pronunciation_dict_name": "studio-master-pronunciations",
+  "defaults": {
+    "voice_en": "kyle",
+    "voice_hi": "anuj",
+    "voice_hinglish": "anuj",
+    "pace": "youtube",
+    "master_preset": "narrator",
+    "auto_direct": true,
+    "auto_trim_silence": true,
+    "auto_retry_boring": true,
+    "min_expression_score": 56
+  },
+  "voices": {
+    "kyle": {
+      "id": "c961b81c-a935-4c17-bfb3-ba2239de8c2f",
+      "name": "Kyle",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — warm, conversational male storyteller"
+    },
+    "leo": {
+      "id": "0834f3df-e650-4766-a20c-5a93a43aa6e3",
+      "name": "Leo",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — high-range expressive male"
+    },
+    "jace": {
+      "id": "6776173b-fd72-460d-89b3-d85812ee518d",
+      "name": "Jace",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — dynamic male narrator"
+    },
+    "gavin": {
+      "id": "f4a3a8e4-694c-4c45-9ca0-27caf97901b5",
+      "name": "Gavin",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — grounded documentary male"
+    },
+    "maya": {
+      "id": "cbaf8084-f009-4838-a096-07ee2e6612b1",
+      "name": "Maya",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — lively expressive female"
+    },
+    "tessa": {
+      "id": "6ccbfb76-1fc6-48f7-b71d-91ac6298247b",
+      "name": "Tessa",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — bright engaging female"
+    },
+    "dana": {
+      "id": "cc00e582-ed66-4004-8336-0175b85c85f6",
+      "name": "Dana",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — crisp expressive female"
+    },
+    "marian": {
+      "id": "26403c37-80c1-4a1a-8692-540551ca2ae5",
+      "name": "Marian",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Cartesia Emotive — calm authority female narrator"
+    },
+    "monica": {
+      "id": "1b4ea5fb-b1c0-43ee-a7be-4e315878c2b1",
+      "name": "Monica",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Rich emotional range female narrator"
+    },
+    "brandon": {
+      "id": "5cad89c9-d88a-4832-89fb-55f2f16d13d3",
+      "name": "Brandon",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Confident persuasive male presenter"
+    },
+    "kiefer": {
+      "id": "228fca29-3a0a-435c-8728-5cb483251068",
+      "name": "Kiefer",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Confident multilingual presenter (works great with Hinglish too)"
+    },
+    "ariana": {
+      "id": "ec1e269e-9ca0-402f-8a18-58e0e022355a",
+      "name": "Ariana",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Warm approachable female host"
+    },
+    "finn": {
+      "id": "15070120-82ab-48e5-87e5-c4bf28fa4bf9",
+      "name": "Finn",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Upbeat energetic male presenter"
+    },
+    "nolan": {
+      "id": "65209f8e-6140-4a20-b819-3cc2e21da19b",
+      "name": "Nolan",
+      "category": "emotive_en",
+      "locale": "en-US",
+      "style": "Warm dependable conversational male"
+    },
+    "skylar": {
+      "id": "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4",
+      "name": "Skylar",
+      "category": "stable_en",
+      "locale": "en-US",
+      "style": "Stable pleasant female guide"
+    },
+    "daniel": {
+      "id": "47c38ca4-5f35-497b-b1a3-415245fb35e1",
+      "name": "Daniel",
+      "category": "stable_en",
+      "locale": "en-US",
+      "style": "Stable authoritative male narrator"
+    },
+    "gemma": {
+      "id": "62ae83ad-4f6a-430b-af41-a9bede9286ca",
+      "name": "Gemma",
+      "category": "stable_en",
+      "locale": "en-GB",
+      "style": "British female narrator"
+    },
+    "archie": {
+      "id": "ef191366-f52f-447a-a398-ed8c0f2943a1",
+      "name": "Archie",
+      "category": "stable_en",
+      "locale": "en-GB",
+      "style": "British male narrator"
+    },
+    "anuj": {
+      "id": "7e8cb11d-37af-476b-ab8f-25da99b18644",
+      "name": "Anuj",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Expressive Hindi male storyteller"
+    },
+    "siya": {
+      "id": "4459a9a5-69d6-4680-b970-e13dc51845b6",
+      "name": "Siya",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Gentle expressive Hindi female storyteller"
+    },
+    "dev": {
+      "id": "910fb75e-1d20-4840-ac63-ac6b26a71bdc",
+      "name": "Dev",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Warm genuine Hindi male conversationalist"
+    },
+    "rohan": {
+      "id": "4877b818-c7fe-4c89-b1cf-eadf8e23da72",
+      "name": "Rohan",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Clear measured Hindi male narrator"
+    },
+    "neha": {
+      "id": "47f3bbb1-e98f-4e0c-92c5-5f0325e1e206",
+      "name": "Neha",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Clear Hindi female host"
+    },
+    "kabir": {
+      "id": "cb9c954d-bcaa-43ed-82bf-aeb5e88a3cb5",
+      "name": "Kabir",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Composed structured Hindi male"
+    },
+    "sana": {
+      "id": "e6b71342-48f1-4c70-a13a-d197b176ff24",
+      "name": "Sana",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Friendly precise Hindi female"
+    },
+    "varun": {
+      "id": "4cd9f881-58f7-4969-876a-00983214c362",
+      "name": "Varun",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Steady articulate Hindi male"
+    },
+    "sneha": {
+      "id": "6b02ffe5-e3cb-48c0-a023-c72f85953375",
+      "name": "Sneha",
+      "category": "hindi",
+      "locale": "hi-IN",
+      "style": "Empathetic warm Hindi female"
+    }
+  }
+}

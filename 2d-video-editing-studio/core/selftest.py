@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""selftest.py: test every feature of the studio on THIS machine (Android/Termux phone, Linux, macOS, Windows).
+"""selftest.py: test every feature of the studio V4.0 on THIS machine (Android/Termux phone, Linux, macOS, Windows).
 
     python studio.py selftest            full run (~1-2 min on a phone)
     python studio.py selftest --quick    skip the 1080p video render, the audio mix and the speed benchmark
@@ -8,16 +8,29 @@ It builds a throw-away project in a temp folder (synthetic voiceover, images and
 credits), exercises each stage, prints PASS / FAIL with timings, and deletes the folder. Exit code 1 if anything fails.
 
 What it proves
-  environment      Python, Pillow + raqm (Hindi conjuncts), numpy, scipy, ffmpeg, workers/memory
-  engine           layouts do not overlap (16:9 and 9:16), all style engines load, plans exist
-  workflow         new project -> plan -> lint (must REJECT a duplicate) -> prompts
-  flow generation  against a FAKE Flow bridge: a run is flagged half-way, then resumed; no prompt is sent twice,
-                   an identical-prompt twin is copied, a third run sends nothing
-  render           every style renders non-blank frames; every item type draws; the frame cache is pixel-identical
-                   to full rendering; speed benchmark with / without the cache
-  tools            chroma-key + asset-sheet split, timeline cues, the Claude Code hook, the audio mix
+  environment      Python, Pillow, RAQM or FFmpeg libass complex shaping (Hindi conjuncts), numpy, scipy, ffmpeg
+  engine           layouts do not overlap (16:9 and 9:16), all 6 official styles pass spec lint
+  v4.0 shaping     complex Devanagari shaping (`क्षत्रिय ज्ञान ₹100`) renders cleanly
+  v4.0 widgets     all V4.0 widgets (spline_chart, calc_card, kpi_ring, metric_bar, clock, pie, cross, comic_burst,
+                   bento_card, hp_bar, camcorder_hud, iris_spotlight) & depth25d stage smoke test
+  v4.0 pipeline    script_audit, story_director, consistency_audit, nano_banana.capabilities(), auto_edit, reveal holds
+  workflow         new project -> plan -> lint (must REJECT a duplicate) -> prompts -> --project CLI & doctor
+  flow generation  against a FAKE Flow bridge: flag -> resume, no duplicates, character refs
+  render           every style renders non-blank frames; frame cache is pixel-identical; 1080p render (`--1080p`)
+  tools            chroma-key + asset-sheet split, timeline cues, Claude Code hook, mix.py --selfcheck, audio mix
 """
-import argparse, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,8 +60,11 @@ def sh(args, cwd, env=None, ok=(0,), timeout=300):
 
 
 # ====================================================================== synthetic project data
-LINES = [("01", "चौदह सितंबर अठारह सौ छियालीस काठमांडू", 0.4), ("02", "यहीं से शुरू हुआ राणा शासन का दौर", 0.6),
-         ("03", "एक सौ चार साल तक सत्ता एक खानदान की रही", 1.0)]
+LINES = [
+    ("01", "चौदह सितंबर अठारह सौ छियालीस काठमांडू", 0.4),
+    ("02", "यहीं से शुरू हुआ राणा शासन का दौर", 0.6),
+    ("03", "एक सौ चार साल तक सत्ता एक खानदान की रही", 1.0),
+]
 
 
 def make_voice(p, secs=12.0):
@@ -63,10 +79,13 @@ def make_voice(p, secs=12.0):
             t += per
         vo.append((lid, t0, t, text))
         t += gap * 0.3
-    open(os.path.join(p, "LINES.tsv"), "w", encoding="utf-8").write("id\ttext\tgap\n" + "".join(f"{a}\t{b}\t{c}\n" for a, b, c in LINES))
-    open(os.path.join(p, "VO.tsv"), "w", encoding="utf-8").write("id\tstart\tend\ttext\n" + "".join(f"{a}\t{b:.3f}\t{c:.3f}\t{d}\n" for a, b, c, d in vo))
-    open(os.path.join(p, "WORDS.tsv"), "w", encoding="utf-8").write(
-        "line\tword_idx\tstart\tend\tword\tsrc\n" + "".join(f"{l}\t{i}\t{s:.3f}\t{e:.3f}\t{w}\tcartesia\n" for l, i, s, e, w in words))
+    with open(os.path.join(p, "LINES.tsv"), "w", encoding="utf-8") as f:
+        f.write("id\ttext\tgap\n" + "".join(f"{a}\t{b}\t{c}\n" for a, b, c in LINES))
+    with open(os.path.join(p, "VO.tsv"), "w", encoding="utf-8") as f:
+        f.write("id\tstart\tend\ttext\n" + "".join(f"{a}\t{b:.3f}\t{c:.3f}\t{d}\n" for a, b, c, d in vo))
+    with open(os.path.join(p, "WORDS.tsv"), "w", encoding="utf-8") as f:
+        f.write("line\tword_idx\tstart\tend\tword\tsrc\n"
+                + "".join(f"{l}\t{i}\t{s:.3f}\t{e:.3f}\t{w}\tcartesia\n" for l, i, s, e, w in words))
 
 
 def make_images(p):
@@ -93,11 +112,21 @@ def make_images(p):
 
 
 def write_json(p, name, obj):
-    json.dump(obj, open(os.path.join(p, name), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    with open(os.path.join(p, name), "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
 
 
 EDITS = {
-    "documentary": {"style": "documentary", "scenes": [
+    "finance": {"style": "finance", "scenes": [
+        {"at": "@01", "bg": "editorial_cream", "layout": "finance_split", "items": [
+            {"type": "title", "text": "₹100 का *असली* सच"},
+            {"type": "bento_card", "title": "RETURN", "value": "11.4%", "delta": "+3.2%", "progress": 0.78, "slot": "left"},
+            {"type": "asset", "name": "cut_a", "slot": "right"}]},
+        {"at": "@02", "bg": "finance_slate", "layout": "hero", "items": [
+            {"type": "title", "text": "राणा शासन का *दौर*"},
+            {"type": "counter", "from": 0, "to": 104, "suffix": " साल", "slot": "stamp"},
+            {"type": "asset", "name": "cut_b", "slot": "right"}]}]},
+    "vox": {"style": "vox", "scenes": [
         {"at": "@01", "bg": "white", "layout": "numeral_collage", "items": [
             {"type": "bigtext", "text": "1846", "slot": "back", "color": "accent2"},
             {"type": "asset", "name": "cut_a", "slot": "center", "halftone": "bw", "ground": True},
@@ -113,13 +142,6 @@ EDITS = {
         {"at": "@03", "bg": "grid", "layout": "chart_grid", "items": [
             {"type": "kicker", "text": "DATA"}, {"type": "title", "text": "सत्ता *कितनी*", "box": "plain", "sub": "स्रोत"},
             {"type": "chart", "slot": "band", "rows": [{"label": "साल", "value": 104}, {"label": "प्रधानमंत्री", "value": 9}]}]}]},
-    "sticker": {"style": "sticker", "scenes": [
-        {"at": "@01", "bg": "paper", "layout": "row3", "items": [
-            {"type": "asset", "name": "cut_a", "slot": "a", "label": "चीन"}, {"type": "asset", "name": "cut_b", "slot": "b", "label": "रुपये"},
-            {"type": "asset", "name": "cut_c", "slot": "c", "label": "इंग्लैंड"}]},
-        {"at": "@02", "bg": "mat", "layout": "flatlay", "items": [
-            {"type": "keyword", "text": "क्रिएटिव", "box": "block", "slot": "title"},
-            {"type": "badge", "icon": "play", "slot": "e"}, {"type": "asset", "name": "cut_a", "slot": "a", "frame": "retro", "halftone": "retro"}]}]},
     "noir": {"style": "noir", "scenes": [
         {"at": "@01", "bg": "bg_a", "layout": "hero", "items": [
             {"type": "kicker", "text": "CASE FILE"}, {"type": "title", "text": "14 सितंबर *1846*"},
@@ -127,21 +149,21 @@ EDITS = {
         {"at": "@02", "bg": "bg_b", "layout": "board", "items": [
             {"type": "photo", "src": "bg_a", "slot": "a", "caption": "A"}, {"type": "photo", "src": "bg_b", "slot": "b", "caption": "B"},
             {"type": "string", "from": "a", "to": "b"}]}]},
-    "box": {"style": "box", "scenes": [
-        {"at": "@01", "bg": "grid", "layout": "kpi_row", "items": [
-            {"type": "title", "text": "तीन *आँकड़े*"}, {"type": "counter", "from": 0, "to": 104, "slot": "a"},
-            {"type": "bento_card", "title": "GROWTH", "value": "104 साल", "delta": "+38%", "progress": 0.78, "slot": "b"}]}]},
     "stickman": {"style": "stickman", "scenes": [
-        {"at": "@01", "bg": "paper", "layout": "whiteboard_hero", "items": [
-            {"type": "speech_bubble", "text": "दिमाग का इस्तेमाल करो!", "slot": "title"},
-            {"type": "asset", "name": "cut_a", "slot": "center"}]},
-        {"at": "@02", "bg": "paper", "layout": "hero", "items": [
-            {"type": "highlight_sweep", "text": "सत्ता एक खानदान की रही", "slot": "title"},
-            {"type": "asset", "name": "cut_b", "slot": "right"}]}]},
-    "kinetic": {"style": "kinetic", "scenes": [
-        {"at": "@01", "bg": "dark", "layout": "mega_word", "items": [{"type": "title", "text": "*रुकिए*"}]}]},
-    "cinematic": {"style": "cinematic", "scenes": [
-        {"at": "@01", "bg": "bg_b", "layout": "hero", "items": [{"type": "title", "text": "एक *नई* सुबह"}]}]},
+        {"at": "@01", "bg": "stickman_card", "layout": "beat_card_icon", "transition": "cut", "items": [
+            {"type": "title", "text": "पहली बार कैसे हुआ?", "slot": "title", "enter": "ae_slide_up"},
+            {"type": "asset", "name": "cut_a", "slot": "icon", "frame": "sticker", "enter": "squash_pop", "float": True}]},
+        {"at": "@02", "bg": "bg_a", "layout": "scene_full", "camera": "breath", "transition": "smooth_glide", "items": [
+            {"type": "asset", "name": "cut_b", "slot": "auto", "frame": "sticker", "enter": "squash_pop", "float": True},
+            {"type": "keyword", "text": "1846 | काठमांडू", "box": "stickman_tag", "slot": "auto", "enter": "crash_in"}]}]},
+    "doodle": {"style": "doodle", "scenes": [
+        {"at": "@01", "bg": "notebook", "layout": "doodle.split_sketch", "items": [
+            {"type": "title", "text": "छोटा *आइडिया*", "slot": "title"},
+            {"type": "asset", "name": "cut_a", "slot": "sketch"}]}]},
+    "arcade": {"style": "arcade", "scenes": [
+        {"at": "@01", "bg": "crt_grid", "layout": "arcade.stage_hero", "items": [
+            {"type": "title", "text": "STAGE *01*", "slot": "title"},
+            {"type": "asset", "name": "cut_a", "slot": "hero"}]}]},
 }
 
 
@@ -194,7 +216,8 @@ class FakeFlow:
                     out.append({"job_id": i, "status": "failed", "error": "PUBLIC_ERROR_UNUSUAL_ACTIVITY"})
                 elif time.time() - j["t"] > self.delay:
                     p = os.path.join(self.dir, f"fake_{i}.jpg")
-                    open(p, "wb").write(b"\xff\xd8fake" + j["prompt"].encode())
+                    with open(p, "wb") as f:
+                        f.write(b"\xff\xd8fake" + j["prompt"].encode())
                     out.append({"job_id": i, "status": "done", "files": [{"path": p}]})
                 else:
                     out.append({"job_id": i, "status": "running"})
@@ -210,16 +233,22 @@ def main():
     tmp = tempfile.mkdtemp(prefix="dstudio_selftest_")
     p = os.path.join(tmp, "proj")
     print(f"platform: {platform.platform()} | python {sys.version.split()[0]} | cpus {os.cpu_count()} | temp {tmp}\n")
+    sys.path.insert(0, HERE)
     sys.path.insert(0, os.path.join(ROOT, "core", "engine"))
     try:
         # ---------------------------------------------------------------- environment
         def env():
-            from PIL import features, __version__
-            import numpy
+            from PIL import __version__
+            import numpy  # noqa: F401
+            import kit
+            import render
             assert shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg/ffprobe not found on PATH"
-            assert features.check("raqm"), ("Pillow has no RAQM: Hindi conjuncts (क्ष, त्र, ज्ञ) and matras will render WRONG. "
-                                            "Linux: apt install libraqm0 libfribidi0; Termux: pkg install python-pillow; "
-                                            "Windows/macOS: pip install -U pillow")
+            assert kit.HAS_COMPLEX_SHAPING, (
+                "Neither Pillow RAQM nor FFmpeg libass complex shaper is available: Hindi conjuncts (क्ष, त्र, ज्ञ) "
+                "and matras will render WRONG. Linux: apt install libraqm0 libfribidi0 ffmpeg; "
+                "Termux: pkg install python-pillow ffmpeg; macOS: brew install ffmpeg; Windows: pip install -U pillow"
+            )
+            shaper = "libraqm" if kit.RAQM_OK else "ffmpeg-libass"
             try:
                 import scipy  # noqa: F401
                 sc = "scipy ok"
@@ -230,16 +259,14 @@ def main():
                 cv = "opencv ok (faster camera moves)"
             except ImportError:
                 cv = "opencv not installed (optional: pip install opencv-python-headless)"
-            sys.path.insert(0, os.path.join(ROOT, "core", "engine"))
-            import render
-            return f"pillow {__version__}, raqm, numpy, {sc}; {cv}; render workers: {render.default_workers()}"
+            return f"pillow {__version__}, shaper={shaper}, numpy, {sc}; {cv}; render workers: {render.default_workers()}"
         check("environment", env)
 
         def engine():
             import layouts, styles
             assert layouts.selfcheck(), "layout slots overlap"
             names = [n for n, _ in styles.list_styles()]
-            assert len(names) >= 5, names
+            assert len(names) >= 6, names
             for n in names:
                 pl = styles.plan_for(n)
                 assert pl["beat_s"] > 0 and abs(sum(pl["mix"].values()) - 1) < 0.05, n
@@ -248,35 +275,225 @@ def main():
 
         def styles_spec():
             import layouts, styles  # noqa: F401
+            expected = {"finance", "vox", "stickman", "noir", "doodle", "arcade"}
+            assert expected.issubset(set(styles.OFFICIAL)), f"missing official styles: {expected - set(styles.OFFICIAL)}"
             probs = styles.lint_official()
             assert not probs, "; ".join(f"{s}: {m}" for s, m in probs[:12]) + (f" (+{len(probs) - 12} more)" if len(probs) > 12 else "")
+            # Explicitly verify every official style's recipes resolve cleanly in BOTH 16:9 and 9:16
+            for st in styles.OFFICIAL:
+                canon = styles.canonical(st)
+                for aspect_name, tab in (("16:9", layouts.L169), ("9:16", layouts.L916)):
+                    for rn, r in styles.RECIPES.get(st, {}).items():
+                        ln = r["layout"]
+                        key = ln if "." in ln else (f"{canon}.{ln}" if f"{canon}.{ln}" in tab else ln)
+                        assert key in tab, f"{st}.{rn} missing layout {ln} in {aspect_name}"
             n_rec = sum(len(styles.RECIPES.get(s, {})) for s in styles.OFFICIAL)
-            return f"{len(styles.OFFICIAL)} official styles fully specified ({', '.join(styles.OFFICIAL)}), {n_rec} recipes"
+            return f"{len(styles.OFFICIAL)} official styles pass 16:9+9:16 lint ({', '.join(styles.OFFICIAL)}), {n_rec} recipes"
         check("style specs (6 official styles)", styles_spec)
+
+        def devanagari_shaping():
+            import numpy as np
+            import kit
+            shaper = "libraqm" if kit.RAQM_OK else "ffmpeg-libass"
+            sp, meta = kit.text_block("क्षत्रिय ज्ञान ₹100", "headline", 54, (24, 24, 24), 900)
+            assert sp.width > 60 and sp.height > 20, f"tiny shaped sprite: {sp.size}"
+            alpha = np.asarray(sp.getchannel("A"))
+            opaque = int((alpha > 80).sum())
+            assert opaque > 250, f"Devanagari text rendered nearly blank ({opaque} opaque px)"
+            assert len(meta.get("boxes", [])) == 3, f"expected 3 shaped word boxes, got {meta}"
+            return f"shaper={shaper}; 'क्षत्रिय ज्ञान ₹100' -> {sp.width}x{sp.height}px ({opaque} ink px)"
+        check("v4.0: Devanagari complex shaping", devanagari_shaping)
+
+        def v4_widgets_and_depth():
+            import numpy as np
+            from PIL import Image
+            import kit, styles, depth25d
+            look = styles.get("finance")["look"]
+            S = 0.75
+            sprites = {
+                "spline_chart": kit.spline_chart([10, 24, 52, 120], ["Y1", "Y5", "Y10", "Y20"], 0.85, look, S, 640, 360, title="GROWTH", prefix="₹", suffix="L"),
+                "calc_card": kit.calc_card("CASHFLOW", [{"label": "Income", "value": "+₹1L"}, {"label": "Tax", "value": "-₹30k"}], "NET", "+₹70k", 0.9, look, S, 560),
+                "kpi_ring": kit.kpi_ring(68, "SAVINGS", "68%", 0.9, look, S, 240),
+                "metric_bar": kit.metric_bar("DEBT", 24, 100, 0.9, look, S, 480, style="finance", suffix="%"),
+                "clock_face": kit.clock_face(9, 45, 0.85, look, S, 220, label="9:45"),
+                "pie_wedge": kit.pie_wedge(65, "COMPOUND", 0.9, look, S, 220),
+                "cross_slash": kit.cross_slash(220, 220, 0.9, (239, 68, 68), S),
+                "comic_burst": kit.comic_burst_sprite("BOOM!", look, 48, S),
+                "bento_card": kit.bento_card("YIELD", "12.4%", "+2.1%", 0.8, "Annual real return", look, S, 480),
+                "hp_bar": kit.animated_hp_bar("BOSS HP", 42, 100, look, S, 460),
+                "camcorder_hud": kit.camcorder_hud_overlay(640, 360, 2.5, label="REC", sub="SP // 1998", S=0.5),
+                "iris_spotlight": kit.iris_spotlight_overlay(640, 360, strength=0.72),
+            }
+            for wname, sp in sprites.items():
+                assert sp.width > 10 and sp.height > 10, f"widget {wname} empty: {sp.size}"
+                arr = np.asarray(sp.convert("RGBA"))
+                assert arr[..., 3].max() > 20, f"widget {wname} completely transparent"
+
+            # depth25d smoke check (pose, palette, grade, auto_split_layers, DepthStage.render)
+            rgb = np.zeros((360, 640, 3), dtype=np.uint8)
+            rgb[:, :, 0] = np.linspace(30, 210, 640, dtype=np.uint8)[None, :]
+            rgb[:, :, 2] = np.linspace(180, 40, 360, dtype=np.uint8)[:, None]
+            pose = depth25d.pose_at("dolly_in_hero", 1.5, 4.0)
+            assert "z" in pose or "zoom" in pose or len(pose) >= 3, pose
+            pal = depth25d.sample_photo_palette(rgb)
+            assert isinstance(pal, dict) and pal, pal
+            graded = depth25d.apply_grade(rgb, grade="archival_bw", strength=0.8)
+            assert graded.shape == rgb.shape and graded.std() > 4
+            layers = depth25d.auto_split_layers(rgb, S=0.5)
+            assert len(layers) >= 2, f"auto_split_layers returned {len(layers)}"
+
+            # Also verify DepthStage renders a live frame from an image on disk
+            bg_path = os.path.join(tmp, "depth_test_bg.jpg")
+            Image.fromarray(rgb).save(bg_path, quality=90)
+            fake_eng = type("FakeEng", (), {"W": 640, "H": 360, "S": 360 / 1080.0, "fps": 24.0, "look": look, "warnings": []})()
+            sc_cfg = {"id": "01", "bg": bg_path, "t0": 0.0, "t1": 4.0, "depth25d": {"preset": "dolly_in_hero"}}
+            stage = depth25d.DepthStage(fake_eng, sc_cfg, find_image=lambda nm: bg_path if nm == bg_path else None)
+            fr = stage.render(1.5)
+            assert fr.size == (640, 360) and np.asarray(fr).std() > 4, f"DepthStage bad frame: {fr.size}"
+            return f"{len(sprites)} V4.0 widgets + depth25d ({len(layers)} split layers, DepthStage 640x360) ok"
+        check("v4.0: widgets + depth25d smoke", v4_widgets_and_depth)
+
+        def v42_motion_and_transitions():
+            import numpy as np
+            from PIL import Image
+            import kit, collage, styles as st_mod
+            # 1. All 12+ universal measured curves & AE beziers
+            for cname in ("crash_in", "pop_over", "bounce_hard", "whip", "glide", "fast_snap",
+                          "silk_flow", "ben_marriott", "clip_whip", "out_elastic", "in_out_quart", "in_out_sine"):
+                assert abs(kit.ease(cname, 0.0)) < 1e-4, f"{cname}(0) != 0"
+                assert abs(kit.ease(cname, 1.0) - 1.0) < 1e-4, f"{cname}(1) != 1"
+                mid = kit.ease(cname, 0.5)
+                assert 0.05 < mid < 1.6, f"{cname}(0.5) out of range: {mid}"
+            sx, sy = kit.squash_stretch(0.25, 0.14)
+            assert abs(sx * sy - 1.0) < 0.05, f"squash_stretch not volume-preserving: {sx}x{sy}"
+            ix, iy = kit.micro_impact(0.03)
+            assert abs(ix) > 0.1 or abs(iy) > 0.1, "micro_impact dead"
+            fdy, frot = kit.living_float(1.2, seed=7)
+            assert abs(fdy) <= 4.0 and abs(frot) <= 1.2
+            # 2. Optical blur & masked baseline slide-up + stickman_tag + all 5 stickman_card looks
+            st_look = st_mod.get("stickman")["look"]
+            tag_sp = kit.text_box("50,000|YEARS AGO", "stickman_tag", st_look, 46, 520, 0.6)
+            assert tag_sp.width > 40 and tag_sp.height > 30
+            bl = kit.optical_blur_rgba(tag_sp, 8.0, vx=-1.0, vy=0.5)
+            assert bl.size == tag_sp.size
+            ms = kit.masked_slide_up(tag_sp, 0.55)
+            assert ms.size == tag_sp.size and np.asarray(ms)[..., 3].max() > 30
+            presets = st_mod.SPECS["stickman"]["LOOK_PRESETS"]
+            for lk_name in ("bright", "warm", "ink", "painted", "night"):
+                lk = st_mod.resolve_scene_look("stickman", st_look, preset_name=lk_name)
+                card_im = collage.background("stickman_card", 320, 180, lk)
+                assert card_im.size == (320, 180) and np.asarray(card_im).std() > 1.5, f"stickman_card {lk_name} flat"
+            # 3. Topic-adaptive typography selects distinct clean fonts for different topics
+            pk_ai, fm_ai = st_mod.resolve_topic_fonts("How AI chips and quantum rockets shape the future")
+            pk_hist, fm_hist = st_mod.resolve_topic_fonts("Ancient Roman empire and kings of history")
+            pk_crime, fm_crime = st_mod.resolve_topic_fonts("Secret CIA murder conspiracy mystery case")
+            pk_myth, fm_myth = st_mod.resolve_topic_fonts("भगवान श्री कृष्ण और महाभारत का रहस्य")
+            assert len({pk_ai, pk_hist, pk_crime, pk_myth}) == 4, (pk_ai, pk_hist, pk_crime, pk_myth)
+            assert len({fm_ai["title_font"], fm_hist["title_font"], fm_crime["title_font"], fm_myth["title_font"]}) == 4
+            return f"12 curves + 5 stickman_card looks + 10 topic font packs ({pk_ai}/{pk_hist}/{pk_crime}/{pk_myth}) ok"
+        check("v4.2: universal motion physics", v42_motion_and_transitions)
 
         # ---------------------------------------------------------------- workflow
         def newproj():
             sh([STUDIO, "new", p], tmp)
             for f in ("core", "studio.py", "EDIT.json", "SHOTS.json"):
                 assert os.path.lexists(os.path.join(p, f)), f
+            assert not os.path.lexists(os.path.join(p, "CHARACTER_MODE.md")), "broken CHARACTER_MODE.md should not be linked"
             make_voice(p, 12.0)
             make_images(p)
-            return "project + synthetic voice/images created"
+            return "project + synthetic voice/images created (no broken rule/CHARACTER_MODE symlinks)"
         check("studio.py new (+ test data)", newproj)
+
+        def v4_modules_smoke():
+            import script_audit, story_director, consistency_audit, nano_banana, auto_edit, shot_lint, collage
+            # 1. script_audit
+            sample_script = (
+                "क्या आप जानते हैं कि ₹10,000 हर महीने निवेश करने पर 20 साल में ₹1 करोड़ बन सकते हैं? "
+                "लेकिन 85% लोग एक छिपी गलती करते हैं। असली खेल compounding का है — "
+                "पहले 5 साल धीमे लगते हैं, फिर अचानक curve ऊपर फटता है। "
+                "तो आज का एक छोटा कदम आपके अगले 20 साल बदल देगा।"
+            )
+            sa = script_audit.audit_script(sample_script, target_sec=45.0, lang="auto", style="finance")
+            assert 0 <= sa["score"] <= 100 and len(sa["acts"]) >= 1, sa
+
+            # 2. nano_banana.capabilities()
+            caps = nano_banana.capabilities()
+            assert caps["primary_free_path"] == "deepx_google_flow" and caps["flow_model"] == "Nano Banana 3", caps
+
+            # 3. story_director
+            sd_dir = os.path.join(tmp, "sd_proj")
+            os.makedirs(sd_dir, exist_ok=True)
+            with open(os.path.join(sd_dir, "LINES.tsv"), "w", encoding="utf-8") as f:
+                f.write("id\ttext\tgap\n"
+                        "01\t₹10,000 का एक छोटा फैसला 20 साल में ₹1 करोड़ कैसे बन जाता है?\t0.3\n"
+                        "02\tलेकिन 80% लोग inflation के जाल में फंस जाते हैं।\t0.4\n"
+                        "03\tआइए गणित देखते हैं: 12% बनाम 6% का असली फर्क।\t0.4\n")
+            sd = story_director.direct_project(sd_dir, style="finance", aspect="16:9", write=True)
+            assert sd["summary"]["scenes"] == 3 and sd["summary"]["shots_total"] >= 3, sd["summary"]
+            assert os.path.isfile(os.path.join(sd_dir, "SHOTS.json")) and os.path.isfile(os.path.join(sd_dir, "EDIT.json"))
+
+            # 4. consistency_audit on synthetic images in p
+            ca = consistency_audit.audit_consistency(p)
+            assert ca["total_images"] >= 5 and 0 <= ca["mean_score"] <= 100, ca
+            assert os.path.isfile(ca["contact_sheet"]) and os.path.isfile(ca["report_path"])
+
+            # 5. auto_edit V4.0 fixes: PROC_BGS sync, _cue_word, _short_label, Hindi numbers, build_auto_edit
+            for k in collage.KINDS:
+                assert k.lower() in auto_edit.PROC_BGS, f"collage kind {k!r} missing from auto_edit.PROC_BGS"
+            assert auto_edit._cue_word("1957") == "w:1957"
+            assert auto_edit._short_label({"cue": "w:1957"}) == "1957"
+            hi_nums = auto_edit._numbers("एक सौ चार साल और अठारह सौ छियालीस में")
+            vals = [x["value"] for x in hi_nums]
+            assert 104 in vals and 1846 in vals, f"Hindi word numbers failed: {vals}"
+            old = os.getcwd()
+            os.chdir(sd_dir)
+            try:
+                ed = auto_edit.build_auto_edit("SHOTS.json", "AUTO_EDIT.json")
+                assert len(ed["scenes"]) == 3
+                holds = shot_lint.check_reveal_holds("AUTO_EDIT.json")
+                assert isinstance(holds, list)
+            finally:
+                os.chdir(old)
+
+            return (f"script_audit={sa['score']}/100, director={sd['summary']['scenes']}sc/{sd['summary']['shots_total']}sh, "
+                    f"consistency={ca['mean_score']:.0f}/100, nb3={caps['flow_model']}, auto_edit+holds ok")
+        check("v4.0: director/audit/nb3/auto_edit", v4_modules_smoke)
+
+        def mix_selfcheck_and_project_cli():
+            # 1. mix.py --selfcheck
+            r_mix = sh([os.path.join(HERE, "mix.py"), "--selfcheck"], ROOT)
+            assert "selfcheck ok" in r_mix.stdout, r_mix.stdout
+
+            # 2. studio.py doctor
+            r_doc = sh([STUDIO, "doctor"], tmp)
+            assert "DEEPESH STUDIO V4.0" in r_doc.stdout and "Official Styles" in r_doc.stdout, r_doc.stdout[-300:]
+
+            # 3. Universal --project <dir> (both before AND after subcommand, from OUTSIDE project dir!)
+            write_json(p, "E_proj_cli.json", EDITS["vox"])
+            r1 = sh([STUDIO, "--project", p, "check", "--edit", "E_proj_cli.json"], tmp)
+            r2 = sh([STUDIO, "check", "--project", p, "--edit", "E_proj_cli.json"], tmp)
+            assert "Working inside project directory" in r1.stdout and "Working inside project directory" in r2.stdout
+            return "mix --selfcheck ok; doctor ok; --project <dir> works before & after subcommand"
+        check("v4.0: mix selfcheck + --project CLI", mix_selfcheck_and_project_cli)
 
         def plan():
             sh([STUDIO, "plan", "--style", "documentary"], p)
-            pl = json.load(open(os.path.join(p, "PLAN.json"), encoding="utf-8"))
+            with open(os.path.join(p, "PLAN.json"), encoding="utf-8") as f:
+                pl = json.load(f)
             assert pl["images"] > 0 and pl["total_beats"] >= 3
             return f"{pl['total_beats']} beats -> {pl['images']} images {pl['counts']}"
         check("plan (style-aware)", plan)
 
         def lint():
-            shot = lambda n, subj, line, cue: {"name": n, "kind": "scene", "subject": subj, "location": "palace courtyard",
-                                              "time": "midnight", "lighting": "torches", "palette": "teal and amber", "mood": "tense",
-                                              "focal": "the gate", "line": line, "cue": cue}
-            dup = {"style": "documentary", "shots": [shot("s1", "armed soldiers wait at the palace gate", "01", "काठमांडू"),
-                                                      shot("s2", "armed soldiers wait at the palace gate", "01", "काठमांडू")]}
+            shot = lambda n, subj, line, cue: {
+                "name": n, "kind": "scene", "subject": subj, "location": "palace courtyard",
+                "time": "midnight", "lighting": "torches", "palette": "teal and amber", "mood": "tense",
+                "focal": "the gate", "line": line, "cue": cue,
+            }
+            dup = {"style": "documentary", "shots": [
+                shot("s1", "armed soldiers wait at the palace gate", "01", "काठमांडू"),
+                shot("s2", "armed soldiers wait at the palace gate", "01", "काठमांडू"),
+            ]}
             write_json(p, "SHOTS.json", dup)
             plan_json = os.path.join(p, "PLAN.json")
             if os.path.exists(plan_json):
@@ -285,12 +502,15 @@ def main():
             out = r.stdout + r.stderr
             assert r.returncode == 1 and ("same picture" in out or "IDENTICAL" in out), \
                 "lint must REJECT two shots describing the same picture:\n" + out[-300:]
-            ok = {"style": "documentary", "shots": [shot("s1", "armed soldiers wait at the palace gate", "01", "काठमांडू"),
-                                                     {"name": "c1", "kind": "asset", "subject": "a vintage portrait photograph of a stern general",
-                                                      "material": "albumen print", "view": "straight-on", "line": "02", "cue": "राणा"}]}
+            ok = {"style": "documentary", "shots": [
+                shot("s1", "armed soldiers wait at the palace gate", "01", "काठमांडू"),
+                {"name": "c1", "kind": "asset", "subject": "a vintage portrait photograph of a stern general",
+                 "material": "albumen print", "view": "straight-on", "line": "02", "cue": "राणा"},
+            ]}
             write_json(p, "SHOTS.json", ok)
             sh([STUDIO, "prompts"], p)
-            rows = open(os.path.join(p, "ELEMENTS.tsv"), encoding="utf-8").read().strip().splitlines()
+            with open(os.path.join(p, "ELEMENTS.tsv"), encoding="utf-8") as f:
+                rows = f.read().strip().splitlines()
             assert len(rows) == 3, rows
             return "duplicate rejected; clean list -> 2 prompts"
         check("lint rejects duplicates + prompts", lint)
@@ -301,7 +521,8 @@ def main():
             os.makedirs(os.path.join(fd, "elements", "raw"))
             rows = ["id\tname\tprompt\tkind\taspect_ratio\tparts"] + [f"a{i}\ta{i}\tprompt number {i}\tbg\t16:9\t" for i in range(1, 7)]
             rows.append("twin\ttwin\tprompt number 2\tbg\t16:9\t")                          # identical prompt to a2
-            open(os.path.join(fd, "ELEMENTS.tsv"), "w", encoding="utf-8").write("\n".join(rows) + "\n")
+            with open(os.path.join(fd, "ELEMENTS.tsv"), "w", encoding="utf-8") as f:
+                f.write("\n".join(rows) + "\n")
             fake = FakeFlow()
             fake.dir = fd
             env_ = {"FLOW_MCP_URL": fake.url, "FLOW_GUARD_LEDGER": os.path.join(fd, "ledger.json"), "FLOW_GUARD_GAP": "0.05"}
@@ -331,18 +552,21 @@ def main():
         def flow_refs():
             fd = os.path.join(tmp, "flow_refs")
             os.makedirs(os.path.join(fd, "elements", "raw"))
-            rows = ["id\tname\tprompt\tkind\taspect_ratio\tparts\tref",
-                    "mira_talk\tmira_talk\tpose talk\tprop\t3:4\t\tmira_idle",     # listed BEFORE its master on purpose
-                    "mira_idle\tmira_idle\tpose idle master\tprop\t3:4\t\t",
-                    "mira_wow\tmira_wow\tpose wow\tprop\t3:4\t\tmira_idle",
-                    "bg_x\tbg_x\ta background\tbg\t16:9\t\t"]
-            open(os.path.join(fd, "ELEMENTS.tsv"), "w", encoding="utf-8").write("\n".join(rows) + "\n")
+            rows = [
+                "id\tname\tprompt\tkind\taspect_ratio\tparts\tref",
+                "mira_talk\tmira_talk\tpose talk\tprop\t3:4\t\tmira_idle",     # listed BEFORE its master on purpose
+                "mira_idle\tmira_idle\tpose idle master\tprop\t3:4\t\t",
+                "mira_wow\tmira_wow\tpose wow\tprop\t3:4\t\tmira_idle",
+                "bg_x\tbg_x\ta background\tbg\t16:9\t\t",
+            ]
+            with open(os.path.join(fd, "ELEMENTS.tsv"), "w", encoding="utf-8") as f:
+                f.write("\n".join(rows) + "\n")
             fake = FakeFlow(delay=0.6)
             fake.dir = fd
             env_ = {"FLOW_MCP_URL": fake.url, "FLOW_GUARD_LEDGER": os.path.join(fd, "ledger.json"), "FLOW_GUARD_GAP": "0.05"}
             gen = os.path.join(HERE, "flow_safe.py")
             sh([gen], fd, env_, ok=(0,))
-            order = [p for p, _ in fake.refs]
+            order = [pr for pr, _ in fake.refs]
             assert order.index("pose idle master") < order.index("pose talk") and order.index("pose idle master") < order.index("pose wow"), \
                 f"master must be sent before its poses: {order}"
             for prm, ref in fake.refs:
@@ -380,12 +604,11 @@ def main():
                 import render
                 times = [0.2 + 0.41 * i for i in range(28)]
                 bad = []
-                for st in ("documentary", "sticker", "noir"):
+                for st in ("vox", "stickman", "noir"):
                     render.Engine.NO_CACHE = False
                     fast = render.Engine(f"E_{st}.json", 0.4)
                     render.Engine.NO_CACHE = True
                     slow = render.Engine(f"E_{st}.json", 0.4)
-                    keys = {}
                     for t in times:
                         render.Engine.NO_CACHE = False
                         f1 = np.asarray(fast.frame(t))
@@ -437,16 +660,20 @@ def main():
 
         def variety_engine():
             import variety
-            spec = {"scenes": [{"items": [{"type": "kicker", "text": "K"}, {"type": "stamp", "text": f"S{i}"}]} for i in range(7)]}
-            rep = variety.direct(spec, "noir", {"transition": "dip"})
-            fams = rep["emphasis"]
+            spec_noir = {"scenes": [{"items": [{"type": "kicker", "text": "K"}, {"type": "stamp", "text": f"S{i}"}]} for i in range(7)]}
+            rep_noir = variety.direct(spec_noir, "noir", {"transition": "dip"})
+            fams = rep_noir["emphasis"]
             assert fams.count("rubber") <= 2, f"rubber stamp used {fams.count('rubber')}x (budget 2): {fams}"
             assert all(a != b for a, b in zip(fams, fams[1:])), f"consecutive emphasis beats share a design: {fams}"
-            ks = rep["kickers"]
-            assert all(a != b for a, b in zip(ks, ks[1:])), f"consecutive kickers share a design: {ks}"
-            tr = [s.get("transition") for s in spec["scenes"][1:]]
+            assert all(k == "cinema_clean" for k in rep_noir["kickers"]), f"noir should use box-free cinema_clean kickers: {rep_noir['kickers']}"
+            tr = [s.get("transition") for s in spec_noir["scenes"][1:]]
             assert len(set(tr)) >= 3, f"transitions never vary: {tr}"
-            return f"7 stamps -> {', '.join(fams)}; kickers {len(set(ks))} designs; transitions {len(set(tr))} kinds"
+
+            spec_vox = {"scenes": [{"items": [{"type": "kicker", "text": "K"}, {"type": "stamp", "text": f"S{i}"}]} for i in range(7)]}
+            rep_vox = variety.direct(spec_vox, "vox", {"transition": "fade"})
+            ks = rep_vox["kickers"]
+            assert all(a != b for a, b in zip(ks, ks[1:])), f"consecutive vox kickers share a design: {ks}"
+            return f"7 stamps -> {', '.join(fams)}; vox kickers {len(set(ks))} designs (noir=cinema_clean); transitions {len(set(tr))} kinds"
         check("v3: creative variety engine", variety_engine)
 
         def kicker_size():
@@ -457,13 +684,14 @@ def main():
                 sp = kit.kicker("CASE FILE #BUR-2018 // DELHI", v, look, 46, 960, on_image=True, index=3)
                 bb = sp.getchannel("A").point(lambda q: 255 if q > 128 else 0).getbbox()   # visible ink, not shadow
                 hs[v] = bb[3] - bb[1]
-                assert hs[v] >= 34, f"kicker {v} only {hs[v]}px tall at 1080p -- unreadable on a phone"
+                min_h = 22 if v == "cinema_clean" else 34
+                assert hs[v] >= min_h, f"kicker {v} only {hs[v]}px tall at 1080p (min {min_h}px)"
             return "kicker heights @1080p: " + ", ".join(f"{k} {v}px" for k, v in hs.items())
-        check("v3: kicker readable size (5 designs)", kicker_size)
+        check("v3: kicker readable size (6 designs)", kicker_size)
 
         def character_mode():
             import numpy as np
-            edit = {"style": "toon", "aspect": "16:9", "scenes": [
+            edit = {"style": "stickman", "aspect": "16:9", "scenes": [
                 {"at": "@01", "layout": "stage", "stage": {"particles": "petals"}, "items": [
                     {"type": "kicker", "text": "NEPAL"},
                     {"type": "character", "cast": "mira", "x": 0.3, "from": "left",
@@ -504,7 +732,7 @@ def main():
                 os.chdir(p)
                 try:
                     rows = []
-                    for st in ("documentary", "sticker", "noir"):
+                    for st in ("vox", "stickman", "noir"):
                         res = {}
                         for label, nc in (("before", True), ("after", False)):
                             render.Engine.NO_CACHE = nc
@@ -526,9 +754,12 @@ def main():
 
             def full():
                 t0 = time.time()
-                sh([STUDIO, "render", "--edit", "E_documentary.json", "--to", "4", "--out", "full.mp4"], p, timeout=600)
-                out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0",
-                                      os.path.join(p, "full.mp4")], capture_output=True, text=True).stdout.split()
+                sh([STUDIO, "render", "--1080p", "--edit", "E_vox.json", "--to", "4", "--out", "full.mp4"], p, timeout=600)
+                out = subprocess.run(
+                    ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0",
+                     os.path.join(p, "full.mp4")],
+                    capture_output=True, text=True,
+                ).stdout.split()
                 assert any("1920,1080" in x for x in out) and any("aac" in x for x in out), out
                 return f"4 s of 1080p + audio in {time.time() - t0:.1f}s"
             check("render: 1080p video + audio mux", full)
@@ -543,8 +774,8 @@ def main():
             d.polygon([(250, 560), (420, 920), (80, 920)], fill=(40, 160, 40))
             d.rectangle([620, 580, 920, 940], fill=(230, 200, 40))
             im.save(os.path.join(p, "elements", "raw", "sheet_t.jpg"), quality=92)
-            open(os.path.join(p, "ELEMENTS.tsv"), "w", encoding="utf-8").write(
-                "id\tname\tprompt\tkind\taspect_ratio\tparts\nsheet_t\tsheet_t\tx\tsheet\t1:1\tw1,w2,w3,w4|2x2\n")
+            with open(os.path.join(p, "ELEMENTS.tsv"), "w", encoding="utf-8") as f:
+                f.write("id\tname\tprompt\tkind\taspect_ratio\tparts\nsheet_t\tsheet_t\tx\tsheet\t1:1\tw1,w2,w3,w4|2x2\n")
             sh([STUDIO, "key"], p)
             for n in ("w1", "w2", "w3", "w4"):
                 assert os.path.exists(os.path.join(p, "elements", "cut", f"{n}.png")), n
@@ -552,14 +783,59 @@ def main():
         check("key + asset-sheet split", keysplit)
 
         def timeline():
+            old = os.getcwd()
             os.chdir(p)
-            from timeline import Timeline
-            tl = Timeline("WORDS.tsv")
-            assert tl.resolve("@02") > tl.resolve("@01") and not tl.estimated_lines
-            assert tl.resolve("राणा") > 0 and len(tl.phrases()) >= 3
-            os.chdir(tmp)
-            return f"{len(tl.words)} exact words; cues + caption phrases ok"
-        check("timeline cues + captions", timeline)
+            try:
+                import numpy as np
+                from timeline import Timeline
+                import voice as _voice
+                import mix as _mix
+
+                tl = Timeline("WORDS.tsv")
+                assert tl.lead == 0.0, f"expected 0ms cue_lead, got {tl.lead}"
+                assert tl.resolve("@02") > tl.resolve("@01") and not tl.estimated_lines
+                assert tl.resolve("राणा") > 0 and len(tl.phrases()) >= 3
+
+                # 1. Verify 0.0ms visual-to-SFX cue parity between Timeline and mix.Resolver
+                vo_rows = _mix.tsv("VO.tsv")
+                w_rows = _mix.tsv("WORDS.tsv")
+                res = _mix.Resolver(vo_rows, w_rows)
+                t_vis = Timeline("WORDS.tsv", lead=0.0).resolve("राणा")
+                t_sfx = res("राणा")
+                assert abs(t_vis - t_sfx) < 1e-6, f"visual vs SFX drift: {t_vis} vs {t_sfx}"
+
+                # 2. Verify Monotonic Fuzzy DP alignment (Devanagari + number variants) + 2ms acoustic onset snapping
+                sr = 16000
+                dur_s = 2.0
+                wav = np.zeros(int(sr * dur_s), dtype=np.float32)
+                t_axis = np.arange(int(sr * 0.35), dtype=np.float32) / sr
+                burst = (0.45 * np.sin(2.0 * np.pi * 520.0 * t_axis)).astype(np.float32)
+                # True speech bursts start at EXACTLY 0.250s and 1.100s
+                wav[int(0.250 * sr) : int(0.250 * sr) + len(burst)] = burst
+                wav[int(1.100 * sr) : int(1.100 * sr) + len(burst)] = burst
+                rows_f = [
+                    {"id": "01", "text": "50,000 इंसानों"},
+                    {"id": "02", "text": "आग जलाई"},
+                ]
+                # Deliberately drifted Whisper output (+58ms early on burst 1, +62ms late on burst 2, variant spelling)
+                w_noisy = [
+                    ("50000", 0.192, 0.390),
+                    ("इंसानो", 0.400, 0.590),
+                    ("आग", 1.162, 1.300),
+                    ("जलाई", 1.310, 1.450),
+                ]
+                vo_a, words_a = _voice._align_lines_to_whisper(rows_f, w_noisy, dur_s, audio=wav, sr=sr)
+                err1_ms = abs(words_a[0][2] - 0.250) * 1000.0
+                err2_ms = abs(words_a[2][2] - 1.100) * 1000.0
+                assert err1_ms <= 6.0 and err2_ms <= 6.0, f"acoustic onset snap failed: {err1_ms:.1f}ms, {err2_ms:.1f}ms"
+                assert all(w[5] != "estimate" for w in words_a), f"unexpected estimate fallback: {words_a}"
+                return (
+                    f"{len(tl.words)} exact words; 0.0ms visual==SFX parity; "
+                    f"whisper fuzzy DP + 2ms acoustic snap ({err1_ms:.1f}ms/{err2_ms:.1f}ms)"
+                )
+            finally:
+                os.chdir(old)
+        check("timeline cues + 0ms whisper/acoustic sync", timeline)
 
         def hook():
             h = os.path.join(ROOT, "hooks", "flow_guard_hook.py")
@@ -574,9 +850,11 @@ def main():
 
         if not a.quick:
             def mix():
-                open(os.path.join(p, "cues.tsv"), "w", encoding="utf-8").write(
-                    "label\tkind\tfile\tat\tdur\tgain_db\tfade_in\tfade_out\n"
-                    "bed\tloop\taudio/music/crime_and_suspense/mystery_ambient.mp3\t0.0\tall\t-24\t1.5\t2.5\n")
+                with open(os.path.join(p, "cues.tsv"), "w", encoding="utf-8") as f:
+                    f.write(
+                        "label\tkind\tfile\tat\tdur\tgain_db\tfade_in\tfade_out\n"
+                        "bed\tloop\taudio/music/crime_and_suspense/mystery_ambient.mp3\t0.0\tall\t-24\t1.5\t2.5\n"
+                    )
                 sh([STUDIO, "mix"], p, timeout=300)
                 assert os.path.getsize(os.path.join(p, "mix.wav")) > 100000
                 return "music bed + voice -> mix.wav"

@@ -20,6 +20,8 @@ CLI:
   python core/flow_guard.py reset      clear the pause after you have checked Flow by hand
 """
 
+from __future__ import annotations
+
 import json, os, sys, time
 from contextlib import contextmanager
 
@@ -53,23 +55,25 @@ def _ledger():
     os.makedirs(os.path.dirname(LEDGER) or ".", exist_ok=True)
     with open(LEDGER, "a+") as fh:
         _lock(fh)
-        fh.seek(0)
         try:
-            data = json.loads(fh.read() or "{}")
-        except ValueError:
-            data = {}
-        data.setdefault("last", 0.0)
-        data.setdefault("paused", False)
-        data.setdefault("flags", 0)
-        data.setdefault("sent_total", 0)
-        data.pop("sent", None)            # legacy keys from the old quota ledger
-        data.pop("cooldown_until", None)
-        yield data
-        fh.seek(0)
-        fh.truncate()
-        fh.write(json.dumps(data))
-        fh.flush()
-        fcntl.flock(fh, fcntl.LOCK_UN)
+            fh.seek(0)
+            try:
+                data = json.loads(fh.read() or "{}")
+            except ValueError:
+                data = {}
+            data.setdefault("last", 0.0)
+            data.setdefault("paused", False)
+            data.setdefault("flags", 0)
+            data.setdefault("sent_total", 0)
+            data.pop("sent", None)            # legacy keys from the old quota ledger
+            data.pop("cooldown_until", None)
+            yield data
+            fh.seek(0)
+            fh.truncate()
+            fh.write(json.dumps(data))
+            fh.flush()
+        finally:
+            _unlock(fh)
 
 
 def check(n=1):

@@ -4,365 +4,401 @@
 
 | # | Style | Use in SHOTS.json / EDIT.json | Aliases |
 |---|---|---|---|
-| 1 | **Vox / Box Paper Collage** | `"style": "vox"` | `box_paper`, `collage`, `documentary`, `paper`, `vox_documentary` |
-| 2 | **Stickman Storytelling** | `"style": "stickman"` | `explainer`, `stick_figure`, `stickman_hybrid` |
-| 3 | **Sticker Hybrid** | `"style": "sticker"` | `cutout`, `pop_art`, `sticker_hybrid`, `vinyl` |
-| 4 | **Suspense Noir / Crime Thriller** | `"style": "noir"` | `crime`, `suspense`, `suspense_crime`, `thriller`, `truecrime` |
-| 5 | **Hand-Drawn Doodle** | `"style": "doodle"` | `crayon`, `hand_drawn`, `hand_drawn_doodle`, `sketchbook`, `whiteboard` |
-| 6 | **Retro 8-Bit Arcade** | `"style": "arcade"` | `8bit`, `arcade_8bit`, `pixel`, `retro`, `retro_8bit`, `retro_arcade` |
+| 1 | **High-Detail 2D Cartoon Finance & Mixed Cinema MG** | `"style": "finance"` | `economics`, `finance_editorial`, `fintech`, `investing`, `money`, `pov_finance`, `wealth` |
+| 2 | **Vox 3D Cinema Diorama** | `"style": "vox"` | `collage`, `diorama`, `documentary`, `paper`, `vox_documentary` |
+| 3 | **Stickman Hybrid Documentary** | `"style": "stickman"` | `explainer`, `stick_figure`, `stickman_hybrid` |
+| 4 | **Cinematic & Documentary / Crime** | `"style": "noir"` | `cinematic_doc`, `crime`, `documentary_cinema`, `geopolitics`, `history_doc`, `investigative`, `mystery`, `suspense`, `suspense_crime`, `thriller`, `truecrime` |
+| 5 | **Hand-Drawn Doodle Studio** | `"style": "doodle"` | `crayon`, `hand_drawn`, `hand_drawn_doodle`, `sketchbook`, `whiteboard` |
+| 6 | **Hybrid Retro (16-Bit Arcade + VHS/CRT)** | `"style": "arcade"` | `16bit`, `8bit`, `arcade_8bit`, `crt`, `pixel`, `retro`, `retro_8bit`, `retro_arcade`, `retro_hybrid`, `synthwave`, `vhs` |
 
 ---
 
-## Vox / Box Paper Collage  (`vox`)
+## High-Detail 2D Cartoon Finance & Mixed Cinema MG  (`finance`)
 
 ```text
-Vox / Box Paper Collage — editorial paper-collage explainer engine (rebuilt from reference frames).
+High-Detail 2D Cartoon Finance Storytelling & Mixed Cinema Motion Graphics Studio (V4.2).
 
 IDENTITY
-  A premium editorial explainer built like a hand-made magazine spread that moves. Black-and-white halftone
-  cut-outs of people, places and objects are layered on real paper with ONE spot colour per scene, giant
-  numerals behind the subject, highlighter headlines and pen annotations. Smart, tactile, data-literate.
+  A zero-hardcoding, instruction-first 2D cel-shaded cartoon finance storytelling & cinema motion graphics
+  studio combining feature-grade high-detail 2D narrative art with living 3D cinema data animations
+  (ZERO photorealistic stock clichés, ZERO goofy slapstick comedy, ZERO tiny AI-slop kickers):
 
-REFERENCES THIS ENGINE IS BUILT AROUND
-  * "1925" / "1927"   a GIANT numeral in spot colour (mustard / navy) sits BEHIND halftone black-and-white
-                      cut-outs (a walking woman, Statue of Liberty, a ship, a desk lamp with a light cone)
-                      with tiny paper annotation labels left and right of it
-  * "Porsche 356"     yellow highlighter STRIP with a bold serif headline, a small serif sub-line
-                      ("The price at launch is $3,750") and ONE clean cut-out car on graph paper
-  * "Higgs + Claude"  strip headline across the top, a person on a yellow CIRCLE, torn-paper cut-outs
-                      (film camera, reel, TV) pinned around, hand-drawn dashed arrows, small icon chips
-  * hands collage     B&W hands + ONE yellow object (glove, notebook) on torn paper, black pen LOOPS
-                      and scattered ransom-note letters tying everything together
-  * bar chart         serif title, thin source line, textured horizontal bars on graph paper
-  * Capitol           halftone building with orange colour BLOCKS and a glitch-pixel edge
+  * **ZERO HARDCODING / USER-INSTRUCTION SUPREMACY:**
+    NEVER hardcode a preset protagonist, ethnicity, gender, wardrobe, location, or fixed chart ratio.
+    Every character, setting, prop, and visual balance is driven 100% by the user's exact request & script:
+    - `--visual-mode cartoon_only` / `story_only`: 100% high-detail 2D cartoon narrative animation across the whole video.
+    - `--visual-mode explain_only` / `data_only`: 100% mixed Nano Banana cartoon assets + bold 3D motion graphics.
+    - `--visual-mode auto` (default when unspecified): Story-First spine (~65-75% high-detail 2D cartoon story)
+      + surgical mixed data bursts (~25-35%, max 2 consecutive scenes) ONLY when real math/numbers hit.
 
-WHAT MAKES IT PROFESSIONAL (and why the old version looked flat)
-  1. Cut-outs are HALFTONE B&W prints with one spot colour -- never a coloured picture in a frame
-  2. Depth: giant type and colour blocks sit BEHIND the subject (layer order), soft ground shadow beneath it
-  3. Every edge is hand-made: torn paper with a white fibre rim, scissor-cut border, tiny stop-motion "boil"
-  4. The surface is real: crumpled white paper / graph paper / kraft, with a vignette -- never a flat fill
-  5. Type is editorial: Playfair + Noto Serif Devanagari, ink-texture (pinholes), highlighter strips
-  6. Annotations are paper labels and hand-drawn arrows/loops, never vector pills
-  7. Colour discipline: ink black + ONE spot colour per scene (mustard OR navy OR orange); the rest is paper
+  * **HIGH-DETAIL 2D NARRATIVE STORY SCENES (Nano Banana 3):**
+    Feature-grade 2D cel-shaded webtoon/anime storytelling craft with rich layered 2D painted environments
+    (textured surfaces, wood/brick grain, glass reflections, warm/cool rim lighting, detailed everyday props,
+    city/outdoor depth — NEVER sparse flat empty walls). Background crowds simplify to muted neutral-grey
+    silhouettes (`#64748B`) when crowd scenes occur; 2D rack-focus links foreground financial reality to human stakes.
 
-ITEM TYPES TO USE
-  bigtext      giant numeral/word behind the subject        {"type":"bigtext","text":"1925","slot":"back","color":"accent2"}
-  asset        halftone cut-out, `ground` shadow            {"type":"asset","name":"ct_x","slot":"center","halftone":"bw","spot":"accent2"}
-  photo        torn halftone print                          {"type":"photo","src":"sc_x","frame":"torn","slot":"left"}
-  block        colour slab / circle / glitch edge           {"type":"block","shape":"circle","color":"accent2","slot":"back"}
-  note         thin paper annotation label                  {"type":"note","text":"...","slot":"l1"}
-  title        `box:"strip"` highlighter strip + `sub`      {"type":"title","text":"...","sub":"..."}
-  arrow/loops  hand-drawn dashed arrow / pen loops          {"type":"arrow","from":"a","to":"b"}
-  badge        UI chip (play/star/hash/check/bell/mail...)  {"type":"badge","icon":"play","slot":"l1"}
-  ransom       ransom-note letters                          {"type":"ransom","text":"WHY","slot":"l1"}
-  chart        textured bar chart                           {"type":"chart","rows":[{"label":"..","value":42}],"slot":"band"}
-  counter, list, timeline, callout, stamp, lower_third also work
+  * **MIXED NANO BANANA ASSETS + LIVING 3D CINEMA MOTION GRAPHICS:**
+    On data/explainer beats, ALWAYS mix keyed Nano Banana 3 2D cartoon prop cutouts (`hover_float`) WITH
+    living 3D studio stages (`cinema_3d_dark` / `cinema_3d_light`, volumetric rays/bokeh) and 3D-tilted
+    glowing widgets (`odometer`, `spline_chart`, `bar_chart`, `calc_card`, `balance_scale`, `psychology_meter`,
+    `kpi_ring`, `bento_card`, `clock`, `tiles`, `fly` coin flows) and `anamorphic_wipe` / `laser_reveal`.
 
-LAYOUTS (names usable in EDIT.json)
-  numeral_collage  giant numeral behind a centre cut-out, notes either side, small cut-outs low-left/right
-  strip_hero       strip title + sub-line, ONE big cut-out, notes either side
-  desk_collage     title strip, five cut-outs scattered around a circle/block, arrows + loops between them
-  chart_grid       serif title with sub-line, bar chart band
-  framed_portrait  gilt-framed portrait with a name/role lower-third (use bg "chalk")
-  wide_cutout      wide halftone building/panorama with two colour blocks and a title top-left
-
-AVOID  dark cinematic grading, letterbox, neon, sticker outlines, vector pills, more than one spot colour,
-       colour photos shown un-halftoned next to halftone ones, centred layout for every scene
+  * **BOLD CLEAN TYPOGRAPHY ONLY (ZERO AI-SLOP KICKERS):**
+    Strictly zero tiny uppercase `//` kickers, `[02]` tags, or thin `micro_label` chips. Use big, heavy bold
+    fonts (`Montserrat-ExtraBold` / `Khand-Bold`, `Anton` counters) with bold accent color + thick straight
+    underline (`~*word*~` via `underline_style: "bold_bar"`).
 ```
 
 ### Palette
 
 | Role | Hex | Use |
 |---|---|---|
-| canvas | `#F4F0E6` | crumpled white paper (also grid / kraft / chalk surfaces) |
-| ink | `#181614` | type, halftone blacks, pen loops |
-| muted | `#706A62` | source lines, secondary notes |
-| accent1 | `#EC6624` | orange spot colour: action, blocks, orbs |
-| accent2 | `#F7C424` | mustard spot colour: facts, highlighter, giant numerals |
-| accent3 | `#1B3880` | navy spot colour: numbers, charts |
-| stamp | `#EC6624` | seals and stamps |
-| string | `#181614` | arrows and loops |
-| panel | `#FAF7EE` | paper notes |
+| canvas | `#0B0F17` | midnight slate/obsidian studio (#0B0F17 / #0F172A) & warm editorial cream (#F7F3EB) |
+| ink | `#F5F7FA` | crisp off-white headlines and captions on dark slate; charcoal #18181B on cream |
+| muted | `#94A3B8` | secondary labels, chart ticks, and muted grey background crowd silhouettes |
+| accent1 | `#F5B700` | bullion gold: key counters, coins, trajectory arcs, warm doorway/highlight accents |
+| accent2 | `#22C55E` | emerald green: compounding growth, cashflow gain, assets |
+| accent3 | `#3B82F6` | cobalt blue: neutral benchmarks, night skies, calm analytical cues |
+| stamp | `#EF4444` | warning crimson: debt traps, EMIs, inflation erosion, red slashes |
+| string | `#F5B700` | gold trajectory arcs, flowchart arrows and annotation leaders |
+| panel | `#131A26` | elevated dark-slate data cards & high-contrast box captions |
 
-**Colour rule:** ink black + ONE spot colour per scene (orange OR mustard OR navy); everything else is paper
+**Colour rule:** Mature institutional cinema & high-psychology documentary (ZERO goofy cartoons, ZERO slide kickers/stamps): living cinema_3d_dark (#0B0F17) & cinema_3d_light (#F4F0E8) stages, photorealistic Nano Banana 3 studio objects, brushed gold #D4AF37 & emerald #10B981 glowing 3D dashboards
+
+### Typography
+
+- Font roles: title `extrabold`, label `headline`, number `display`, caption `caption`
+- Max words: title 5, label 3, keyword 3
+- Keyword treatments: `pill`, `glass_pill`
+
+### Motion
+
+- Entrances: laser_reveal, pop, rise, fade, wipe, snap
+- Camera: push_in, drift, rack_focus, still
+- Transitions: anamorphic_wipe, zoom_blur, rack_dissolve, smooth_zoom, luma_wipe, cut
+- Never: shake, jitter, slapstick bounce, vhs_glitch, neon flicker, rubber_stamp, hand_oval
+
+### Image prompt contract (added to every Flow prompt)
+
+- **Style lock:** Ultra-detailed prestige financial documentary editorial studio photography and architectural cinema still-life: moody dramatic golden-amber and cool obsidian rim lighting, rich tactile physical materials (brushed bullion gold, veined dark obsidian marble, thick architectural glass, fine shimmering gold sand, matte black steel, carved stone), shallow cinema depth of field, mature serious human-psychology documentary tone, ZERO cartoon or comic style; palette anchored in deep obsidian #0B0F17, warm alabaster #F4F0E8, brushed gold #D4AF37, and institutional emerald #10B981
+- **Scenes:** museum-grade editorial studio photography and architectural documentary cinema matte art with physical micro-texture, controlled chiaroscuro specular highlights, and zero cartoon outlines; ONE unmistakable high-psychology editorial subject or architectural still-life metaphor with dramatic silhouette and generous uncluttered negative space for 3D-tilted glowing telemetry charts and Z-sandwiched monumental numbers
+- **Cut-outs:** isolated single ultra-detailed studio editorial photograph of a mature financial psychology object (brushed-brass hourglass draining fine gold dust beside gold bullion bars, matte-obsidian marble chess king beside brushed-gold pawn, luxury gold-and-obsidian justice balance scale, architectural bank vault wheel, matte-black titanium credit card, melting ice block over currency, or backlit solitary thinker silhouette) with crisp physical rim lighting and clean edges, centred with generous margin on solid flat pure chroma-key magenta #FF00FF filling every background pixel and inner gap, zero cartoon outlines, zero drop shadow, zero magenta spill
+- **Avoid:** no cartoon, no comic ink outline, no stickman, no goofy comedy face, no flat clipart, no plastic toy look, no childish vector icon, no gibberish text, no fake currency serial numbers, no watermark, no logo, no UI chrome, no borders, no frames, no split screen, no multi-pose character sheet, no drop shadow, no cast shadow
+
+### Asset plan
+
+- One visual beat every 1.0s; mix: scene 30%, asset 50%, reuse 5%, text 15%
+- Scene menu: High-detail 2D cel-shaded narrative scene: protagonist at an emotional evening threshold or doorway, warm interior glow contrasting cool night exterior, rich layered architectural texture and personal props tailored strictly to the script; High-detail 2D cel-shaded narrative scene: protagonist navigating a richly detailed crowded commute or public street while surrounding bystanders simplify to muted neutral-grey silhouettes so the colored hero stands out; High-detail 2D cel-shaded narrative scene: protagonist working or planning at a richly detailed desk or workspace with textured wood grain, warm lamp pool, personal props, and a wide window showing detailed day/night skyline depth; High-detail 2D cel-shaded narrative POV scene with shallow-depth rack focus linking foreground financial obligations (bills, ledger, or screen) to human personal stakes in the background depth plane; High-detail 2D cel-shaded narrative scene: protagonist pausing nervously before an architectural glass or wooden doorway with crisp reflections and layered interior depth; High-detail 2D cel-shaded over-the-shoulder confrontation or negotiation scene across a polished desk against expansive sunlit windows, characters and attire derived strictly from the script; Clean 2D cel-shaded editorial backdrop on midnight slate studio grid with generous negative space for mixed Nano Banana cutouts and animated charts; Clean 2D cel-shaded editorial backdrop on warm cream paper stage with clean split visual metaphor floor
+- Cut-out menu: 2D cel-shaded cartoon gold coin with embossed rim and crisp 3.5px charcoal ink outline, no people; 2D cel-shaded cartoon tied stack of emerald green banknotes with gold band, isometric 3/4 view, no people; 2D cel-shaded cartoon dark leather wallet opening cleanly with cash peeking out, no people; 2D cel-shaded cartoon matte-black credit card with gold chip and red warning stripe, zero readable numbers, no people; 2D cel-shaded cartoon slate calculator with emerald equals button, blank screen, no people; 2D cel-shaded cartoon cream piggy bank with gold coin slot, crisp ink outline, no people; 2D cel-shaded cartoon minimalist modern house with emerald illuminated window, no people; 2D cel-shaded cartoon heavy circular steel bank vault door with gold dial, no people; 2D cel-shaded cartoon cream financial ledger sheet with bar lines and red corner seal, zero gibberish text, no people; 2D cel-shaded cartoon glass and brass hourglass draining golden sand, no people; 2D cel-shaded cartoon silver open laptop displaying clean simple bar blocks, zero gibberish text, no people; 2D cel-shaded cartoon script-matched everyday prop or symbolic financial object with crisp 3.5px charcoal ink contour, no people
+
+### Recipes (scene templates; autopilot fills them from each voice line)
+
+| Recipe | Use for | Layout |
+|---|---|---|
+| `wealth_odometer` | hook, number | `finance_split` |
+| `compound_curve` | number, hook, reveal | `stat_grid` |
+| `inflation_bars` | number, compare | `chart_focus` |
+| `cashflow_breakdown` | number, object, list | `finance_split` |
+| `psychology_discipline` | person, hook, reveal | `hero` |
+| `risk_compounding_scale` | compare, reveal | `finance_split` |
+| `kpi_dashboard` | number, list | `stat_grid` |
+| `unit_multiplier` | number, list | `chart_focus` |
+| `time_cost_clock` | number, reveal, object | `hero_r` |
+| `decade_timeline` | list, place, reveal | `timeline` |
+| `coin_transfer` | object, reveal, compare | `finance_split` |
+| `compare_paths` | compare | `compare_cards` |
+| `trap_rejected` | reveal, object, hook | `hero` |
+| `wealth_verdict` | quote, outro | `quote` |
+| `historical_ledger` | place, person, quote | `finance_split` |
+| `compare_assets` | compare, object | `compare_cards` |
+| `story_commute_grind` | person, place, hook | `clean` |
+| `story_desk_pressure` | person, reveal | `clean` |
+| `story_rack_focus_stakes` | reveal, number, person | `clean` |
+| `story_confrontation` | person, quote, outro | `clean` |
+
+---
+
+## Vox 3D Cinema Diorama  (`vox`)
+
+```text
+Vox 3D Cinema Diorama — photorealistic multi-plane documentary & cinema collage engine (V4.1).
+
+IDENTITY
+  A feature-grade 3D camera parallax diorama and editorial documentary cinema engine for `vox`.
+  Ultra-detailed photorealistic Nano Banana 3 architectural landmarks, weathered vintage vehicles,
+  misty mountain horizons, painted road signboards, and botanical foliage are composited in genuine multi-plane
+  3D depth with realistic grounded contact shadows (ZERO ugly thick cartoon outlines!) and restrained minimal
+  typography (clean dates like `1960`, diegetic road signboards like `बंबई` / `दिल्ली` / `आगरा`, or 1-3 word
+  anchors — NEVER paragraph walls or cluttered boxes!).
+
+THREE OFFICIAL VOX VISUAL MODES (`LOOK_PRESETS`)
+  1. `vox_white` (Pure White / Light Mode — Flagship Reference Look):
+     Luminous sunlit warm cream parchment floor (#F4ECD8 / `vox_sky_white`) grading seamlessly into cinema
+     teal-gold sky, drifting clouds, misty snow-capped mountains, photorealistic Nano Banana 3 landmark &
+     vehicle cutouts with realistic ground shadows, foreground foliage parallax, and crisp dark charcoal
+     (#181614) minimal dates and diegetic road signboards.
+  2. `vox_dark` (Dark Mode):
+     Deep cinematic charcoal-obsidian canvas (#0E1117 / `vox_sky_dark`), moody amber/teal cinema lighting,
+     photorealistic cutouts with grounded contact shadows, warm off-white (#F4F1EA) minimal dates/labels,
+     and crimson (#D9483B) / warm gold (#E8B84B) accents.
+  3. `vox_mix` (Dark + White Mix):
+     Alternates seamlessly between luminous warm parchment (`vox_sky_white` #F4ECD8) and deep obsidian
+     chambers (`vox_sky_dark` #0E1117) across story beats for high emotional and visual contrast.
+  4. `vox_linen` (Classic Archival Linen — Preserved):
+     Warm archival linen paper (#EAE2D3 / `archival_linen`) with `+` registration marks, silver-gelatin B&W
+     torn photography, selective-color `vox_cutout` crimson-rimmed heroes, and `kraft_tape` spreads.
+
+SIGNATURE MOVES (20 CINEMA DIORAMA & EDITORIAL RECIPES, 16:9 + 9:16 VERIFIED)
+  * `diorama_journey_white`  3D camera truck-dolly across sunlit `vox_sky_white`, mountains, landmark, hero vehicle & date
+  * `diorama_journey_dark`   3D dolly-in across moody `vox_sky_dark` obsidian sky, amber-teal hero & minimal gold year
+  * `diorama_mix_reveal`     light-to-dark `vox_mix` 3D crane reveal with seamless `state_swap` hero transformation
+  * `monument_parallax`      3D hero-orbit parallax around photorealistic sandstone monument & foreground foliage
+  * `date_milestone_minimal` giant minimal editorial year (`1960`) + single photorealistic landmark/object hero
+  * `color_wipe_archive`     smooth archival B&W-to-photorealistic-color `color_wipe` restoration reveal on `vox_linen`
+  * `hook_strip_hero`        tilted torn B&W archival strip + selective-color `vox_cutout` hero + crisp serif hook
+  * `archive_board`          counter-tilted B&W prints + `photo_popout` + `kraft_tape` + floating crimson numeral
+  * `map_assembly`           torn vintage map + `pin`/`rule` + modular `assembly` + `color_wipe` payoff
+  * `diorama_pan`            horizon backdrop + 3 photorealistic heroes + minimal `micro_label` row
+  * `polaroid_stack`         counter-tilted torn prints bridged by `kraft_tape` + `pull_quote` + crimson `loops`
+  * `manifesto_finale`       `paper_fade` horizon + `manifesto_stack` + `state_swap` hero
+  * `bar_chart`              clean serif title + textured editorial horizontal bars on `grid`
+  * `spline_data`            clean serif title + archival `spline_chart` trend curve
+  * `light_cone`             halftone `cone` beam expanding behind hero cutout + minimal title
+  * `arch_orb`               editorial crimson `ring` orb behind architectural hero cutout
+  * `seesaw_compare`         side-by-side photorealistic cutout pair + minimal `micro_label` anchors + arrow
+  * `highlight_sweep`        chisel-tip yellow marker sweep over primary-source quote + archival document
+  * `blueprint_breakdown`    technical cyan-navy `blueprint` canvas + patent drafting cutout + spec anchor
+  * `framed_portrait`        archival torn portrait + clean `lower_third` + minimal location anchor
+
+AVOID
+  thick cartoon sticker outlines on photorealistic cutouts, flat clipart vectors, paragraph text walls,
+  forced yellow title boxes, muddy corner vignettes, chunky polka-dot faces, neon cyber glow, cluttered frames.
+```
+
+### Palette
+
+| Role | Hex | Use |
+|---|---|---|
+| canvas | `#F4ECD8` | sunlit warm cream parchment floor (#F4ECD8 / vox_sky_white) grading into cinema teal-gold sky |
+| ink | `#181614` | crisp editorial charcoal ink for minimal dates, diegetic signboards and serif headlines (15.6:1) |
+| muted | `#635B52` | subtle dates, place anchors and archival attributions (5.9:1) |
+| accent1 | `#D9483B` | cinema crimson: floating dates, key emphasis numerals, route lines and map pins |
+| accent2 | `#E8B84B` | sunlit cinema gold: warm light accents, highlighter sweeps and active caption pill |
+| accent3 | `#2E6F7E` | atmospheric cinema teal: sky horizon harmony, charts and depth accents |
+| stamp | `#D9483B` | crimson editorial emphasis seals and map pins |
+| string | `#D9483B` | crimson route paths, narrative loops and leader lines |
+| panel | `#FBF7EE` | luminous parchment cards & high-contrast box captions (16.4:1 contrast) |
+
+**Colour rule:** 3 official modes: vox_white (#F4ECD8 sunlit diorama), vox_dark (#0E1117 obsidian cinema), vox_mix (light+dark contrast) + vox_linen (#EAE2D3 archival B&W); photorealistic Nano Banana 3 cutouts with grounded shadows and minimal 1-3 word typography
 
 ### Typography
 
 - Font roles: title `serif`, label `body`, number `serif`, caption `caption`
-- Max words: title 7, label 4, keyword 3, note 6
-- Keyword treatments: `highlighter`, `strip`, `note`, `marker`, `torn`, `tag`
+- Max words: title 5, label 3, keyword 3, note 4
+- Keyword treatments: `micro_label`, `editorial_numeral`, `kraft_tape`, `pull_quote`, `note`
 
 ### Motion
 
-- Entrances: snap, slide, rise, wipe, grow
-- Camera: drift, push_in, pan_right
-- Transitions: slide, paper_slide, smooth_zoom, luma_wipe
-- Never: shake, flash, neon glow
+- Entrances: rise, slide, snap, wipe, fade
+- Camera: truck_right_dolly, dolly_in_hero, hero_orbit_3d, crane_reveal, pan_spread, drift
+- Transitions: whip_paper, paper_slide, smooth_zoom, luma_wipe
+- Never: shake, jitter, flash, neon glow, vhs_glitch
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** high-contrast black-and-white archival photograph look with deep blacks, bright highlights and fine grain, even documentary light, the same tonal range and grain in every image so the halftone collage reads as one film
-- **Scenes:** high-contrast black-and-white archival photograph, editorial paper-collage source image; ONE dominant subject with a clean, crisp silhouette that can be cut out, high-contrast black-and-white photograph with deep blacks and bright highlights, simple even studio lighting, no background clutter, no cast shadow, newsprint-ready tonal range
-- **Cut-outs:** isolated high-contrast black-and-white archival photograph, crisp clean silhouette, even studio-flat lighting, no shadow, ready to be cut out and halftoned
-- **Avoid:** no colour photograph, no 3D render, no cinematic film look, no neon, no cartoon, no watermark, no text, no letters, no numbers, no UI, no frames, no borders, no drop shadow, no background scenery
+- **Style lock:** ultra-detailed photorealistic 3D diorama matte-painting and editorial documentary photography crafted for multi-plane 3D camera parallax: authentic physical surface textures (weathered hand-painted patina, carved sandstone and aged masonry, brushed brass and oxidized metal, natural sunlit botanical foliage, atmospheric drifting mist and layered mountain ridges); clean edge isolation tailored for depth-layer compositing (sky, mountains, landmark, hero_vehicle, wheel, signboard, fg_tree) with realistic directional sunlight or moody amber-teal cinema rim light; strictly photorealistic tactile detail across every asset
+- **Scenes:** photorealistic 3D diorama matte-painting plate and medium-format editorial documentary photography with rich weathered real-world textures (carved sandstone, sun-faded paint, metallic patina, natural foliage), OR silver-gelatin archival monochrome photography for vintage linen spreads, OR crisp patent technical drafting diagrams for engineering breakdowns; ONE unmistakable photorealistic historical landmark, weathered vintage vehicle, atmospheric mountain plane, painted road signpost, or tactile documentary artifact cleanly composed for 3D camera parallax depth layering, with generous uncluttered negative space for a single minimal date or 1-3 word anchor
+- **Cut-outs:** ultra-detailed photorealistic isolated single 3D diorama plane or subject (architectural landmark, weathered vintage vehicle, spoked wheel assembly, rustic painted road signpost, misty mountain ridge, or foreground botanical tree foliage branch) photographed in natural directional studio light with authentic physical surface patina, centred with generous margin on solid flat pure chroma-key magenta #FF00FF filling every background pixel and inner gap, razor-clean natural silhouette edge with zero white outline and zero magenta spill, single clean subject ready for 3D parallax extraction
+- **Avoid:** no cartoon, no flat clipart, no vector illustration, no thick outline, no comic ink outline, no plastic CGI gloss, no neon glow, no watermark, no logo, no text, no letters, no numbers, no UI, no frames, no borders, no drop shadow, no cast shadow, no heavy vignette, no split screen, no multi-pose lineup
 
 ### Asset plan
 
-- One visual beat every 1.1s; mix: scene 35%, asset 50%, reuse 5%, text 10%
-- Scene menu: archival street / crowd photograph; interior room photograph; landscape / place photograph; group portrait; action moment (hands, working, marching); wide panorama (skyline, harbour, fort); antique archival map with highlighted neon boundaries; retro TV projection room with light cone
-- Cut-out menu: person portrait, torso, facing camera; person full-length, walking; object on its own (tool, vehicle, machine); map of a place; newspaper clipping / document / letter; building or monument; hands holding something (camera, magnifying glass); giant open palm holding city architecture; businessman tightrope walker with briefcase; server rack with snaking power cables; animal / plant; coin / medal / jewel; flag / emblem / seal; clock / calendar / date page; crowd cut-out
+- One visual beat every 1.2s; mix: scene 35%, asset 50%, reuse 5%, text 10%
+- Scene menu: sunlit cinema teal-gold sky with drifting cumulus clouds and distant snow-capped mountain peaks; historic carved sandstone monument avenue bathed in warm golden-hour atmospheric haze; moody obsidian-teal dusk highway stretching toward distant illuminated city towers; silver-gelatin archival monochrome bustling street panorama with rich 35mm film detail; vintage hand-engraved topographic cartography spread with subtle weathered paper texture; panoramic mountain pass and coastal harbor horizon matte painting for 3D parallax
+- Cut-out menu: photorealistic weathered vintage hero vehicle side profile with authentic painted patina, isolated on magenta; photorealistic carved sandstone architectural landmark or monument facade, isolated on magenta, no people; photorealistic misty layered mountain ridge plane for background 3D parallax, isolated on magenta; photorealistic weathered metal road signboard post on clean wooden pole, isolated on magenta, no people; photorealistic foreground botanical tree branch or tropical palm foliage cluster for 3D parallax, isolated on magenta; photorealistic detailed spoked wheel or mechanical brass assembly with metallic patina, isolated on magenta, no people; patent technical blueprint ink diagram of a mechanical assembly, isolated on magenta, no people; photorealistic historical artifact, brass compass, or vintage luggage trunk, isolated on magenta, no people
 
 ### Recipes (scene templates; autopilot fills them from each voice line)
 
 | Recipe | Use for | Layout |
 |---|---|---|
-| `numeral_collage` | number, hook | `numeral_collage` |
-| `strip_card` | object, hook | `strip_hero` |
-| `desk_collage` | list, object | `desk_collage` |
-| `pen_loops` | list, reveal | `desk_collage` |
+| `diorama_journey_white` | hook, place, object | `diorama_stage` |
+| `diorama_journey_dark` | hook, place, reveal | `diorama_stage` |
+| `diorama_mix_reveal` | reveal, compare, hook | `diorama_stage` |
+| `monument_parallax` | place, person, object | `diorama_stage` |
+| `date_milestone_minimal` | number, reveal, outro | `date_milestone` |
+| `color_wipe_archive` | reveal, quote, outro | `date_milestone` |
+| `hook_strip_hero` | hook, object | `hook_strip` |
+| `archive_board` | place, person, number | `archive_board` |
+| `map_assembly` | place, reveal, object | `map_assembly` |
+| `diorama_pan` | list, place, object | `diorama_pan` |
+| `polaroid_stack` | person, quote, reveal | `polaroid_stack` |
+| `manifesto_finale` | outro, quote | `manifesto_finale` |
 | `bar_chart` | number | `chart_grid` |
-| `framed_portrait` | person, quote | `framed_portrait` |
-| `wide_blocks` | place | `wide_cutout` |
-| `polaroid_pin` | object, reveal | `stat_hero` |
+| `spline_data` | number, reveal | `chart_grid` |
+| `light_cone` | object, reveal | `light_cone` |
 | `arch_orb` | place, hook | `strip_hero` |
 | `seesaw_compare` | compare | `split_compare` |
-| `light_cone` | object, reveal | `strip_hero` |
 | `highlight_sweep` | quote, outro | `doc_highlight` |
+| `blueprint_breakdown` | object, list, reveal | `wide_cutout` |
+| `framed_portrait` | person, quote | `framed_portrait` |
 
 ---
 
-## Stickman Storytelling  (`stickman`)
+## Stickman Hybrid Documentary  (`stickman`)
 
 ```text
-Stickman Storytelling: an expressive comic stickman explainer with selective colour.
+Stickman Hybrid Documentary — Universal Next-Level Animated Explainer Engine (V4.2).
 
 IDENTITY
-  A funny, sharp storyteller. A simple stick figure with a clean white round head acts out the idea in hand-drawn
-  scenes: reacting, pointing, falling, climbing, arguing with itself. The comedy is in the POSE and the FACE, the
-  clarity is in the staging. It reads like a modern comic strip that moves.
+  Fuses the proven visual purity of the `stickman-hybrid` documentary explainer pack (`boat_hi`, `food`,
+  `food_hi`, `fire_hi`, `time_hi`, `light_en`, `teeth_hybrid`) with cinema-grade universal motion physics
+  ported from `motion graphic` (`MGEase` 12 human-film measured curves, squash-and-stretch elastic pops,
+  living breathing camera + 2.5D sticker parallax, smooth optical transitions, and minimal AE beat-card
+  animators). 100% topic-universal — ZERO hardcoded topics, scenes, or characters.
 
-CANVAS
-  Warm paper #F5F1E6 for diagram beats, or a full hand-drawn 2D scene (cliff, desk, road, cave, city) drawn in muted
-  slate / ink cross-hatching so the coloured hero pops. Never a photograph.
+CORE VISUAL & MOTION PRINCIPLES
+  1. Visual Language (ZIP 1 Authentic Purity):
+     - Full-bleed, full-colour hand-drawn 2D cartoon scenes filling 100% of the frame (never blank white scenes).
+     - Consistent round-head stick-figure cast locked via ONE Character Sheet split into per-character
+       references (`img/ref_<name>.jpg`) with big round heads, dot eyes, curved line mouths, thin limbs.
+     - Five topic-calibrated visual looks (`LOOK_PRESETS`): `bright` (DEFAULT), `warm`, `ink`, `painted`, `night`.
+     - White-bordered die-cut stickers (`frame: "sticker"`) for objects the narration names that the scene does
+       not already draw, auto-placed off faces/white heads (`slot: "auto"`), plus `frame: "clean"` (no white rim)
+       for red prohibition `"no X"` signs.
+     - Radial-vignette `stickman_card` beats (`CARD_IN -> CARD_OUT` + subtle grain) for punchy questions,
+       collage hero/pair/trio/timeline rows, and framed `stickman_tag` counters.
+  2. Next-Level Smooth Animation (Ported from `motion graphic` — Universal across ANY topic):
+     - Living Camera (`breath`, `punch_react`, `dolly_drift`) + subtle 2.5D foreground sticker parallax: scenes
+       feel organically alive like studio animation, never frozen slideshows and never jarring jitter.
+     - Organic Sticker Physics: `squash_pop` (`pop_over` spring + volume-preserving squash-and-stretch + 2.4px
+       micro-impact landing recoil), `crash_in` (1.18 overshoot punchline props), optional subtle `float: true`
+       living breath, and 2-frame comedic `state_swap` reaction twists.
+     - Smart Hybrid Transitions: crisp `cut` for rapid-fire hook/list beats + silky optical transitions
+       (`smooth_glide`, `smooth_zoom` for time-rewinds, `whip_pan_blur` for comedic contrast, `smooth_morph`,
+       `iris_reveal`) on era leaps, location shifts, and act turns.
+  3. Minimal Typography & Clean Documentary Sound:
+     - ZERO burnt-in bottom subtitles (`caption: "off"`).
+     - Minimal typography in `PatrickHand-Regular` (Latin) + `Kalam-Bold` (Devanagari/Hindi via HarfBuzz/RAQM)
+       strictly on radial beat/question cards (revealed with silky `ae_slide_up` or `ae_scale_blur`) and rare
+       compact `stickman_tag` dates/names/map places.
+     - Light `-23 dB` explainer music bed + subtle CC0 paper `card-place` (-25 dB) & real-world foley — NEVER
+       cheap mouth-pop/pluck spam on stickers.
 
-PALETTE (selective colour)
-  Scenes stay muted (slate, warm grey, paper). Only the stickman's outfit and the ONE hero prop carry saturated colour:
-  cobalt #2A6BD1, marker red #D63C28 or warm amber #F0AF0F. One saturated colour per scene, plus ink black and white.
-
-CHARACTER
-  White round head, black ink contour 3 to 5 px, dot or oval eyes, expressive eyebrows, simple mouth (smirk, shock,
-  grin, frown). Limbs are clean lines with readable hands. Outfit comes from the story: the cast in SHOTS.json
-  `world.characters`, or clothing that fits the era and job (caveman tunic, Roman soldier, office shirt, lab coat).
-  Same face, line weight and proportions in every shot.
-
-TYPOGRAPHY
-  Handwritten Kalam for titles (2 to 5 words). Labels 1 to 3 words in plain dark ink under the drawing.
-  Emphasis: doodle circle, marker underline, one sticky note. At most ONE speech bubble per scene, 1 to 4 words.
-
-COMPOSITION
-  Rule of thirds: the character on one third, the thing it reacts to on the other. Big empty paper for text.
-  Rows of 2 to 4 labelled drawings for lists and comparisons.
-
-MOTION
-  Snappy but clean: pop with settle, slide in, quick whip transitions between story beats, gentle drift on scenes.
-  No continuous wobble or shaking.
-
-SIGNATURE MOVES
-  whiteboard hero (character + circled keyword) · reaction beat (character + big prop) · labelled row · napkin math
-  (two sides of a comparison) · pop title for questions and punchlines
+SIGNATURE UNIVERSAL RECIPES (15 RECIPES, 16:9 + 9:16 VERIFIED, ZERO HARDCODING)
+  * `scene_living`          full-bleed 2D cartoon scene with living `breath` camera, zero clutter
+  * `scene_sticker`         full-bleed scene + 1 `squash_pop` floating sticker in quiet corner (`slot: "auto"`)
+  * `scene_duo_stickers`    full-bleed scene + 2 `squash_pop` stickers popping on spoken words (`slot: "auto"`)
+  * `scene_punch_react`     comedic/twist scene with snappy `punch_react` camera + `crash_in` reaction sticker
+  * `scene_tag`             full-bleed scene + compact rounded `stickman_tag` date/place/name (`slot: "auto"`)
+  * `reaction_swap`         2-frame comedic `state_swap` reaction twist + `punch_react` camera on `stickman_card`
+  * `beat_card`             radial `stickman_card` with minimal `ae_slide_up` question / twist beat
+  * `beat_card_sticker`     radial `stickman_card` with `ae_scale_blur` question + `squash_pop` accent icon below
+  * `collage_hero`          radial `stickman_card` with 1 giant centred `squash_pop` floating hero sticker
+  * `collage_pair`          radial `stickman_card` with 2 side-by-side `squash_pop` stickers
+  * `collage_trio`          radial `stickman_card` with 3 `squash_pop` stickers in a row
+  * `collage_timeline`      radial `stickman_card` with 4 evolution stickers across a horizontal timeline
+  * `counter_card`          radial `stickman_card` with framed `stickman_tag` animated counter
+  * `sticker_counter_card`  radial `stickman_card` with hero sticker left + framed `stickman_tag` counter right
+  * `no_sign_collage`       radial `stickman_card` with 2 plain (`frame: "clean"`) `crash_in` red-prohibition stickers
+  * `bar_chart_scene`       full-bleed scene + animated right-side paper-and-ink bar chart card
 
 AVOID
-  photoreal people or places, 3D renders, glossy gradients, more than one saturated colour per scene, speech-bubble
-  clutter, the same outfit for every era, paragraphs of text.
+  photoreal people or places, 3D CGI renders, burnt-in bottom subtitles, paragraph walls, empty white scene
+  backgrounds, dead frozen static cards, duplicate stickers repeating the scene, cheap pop/click SFX spam,
+  character sheet line-ups pasted into scenes, AI-rendered gibberish text inside images.
 ```
 
 ### Palette
 
 | Role | Hex | Use |
 |---|---|---|
-| canvas | `#F5F1E6` | paper for diagram beats |
-| ink | `#181614` | all contours and handwriting |
-| muted | `#6E665C` | scenery tone, secondary text |
-| accent1 | `#D63C28` | marker red: problem, danger, emphasis |
-| accent2 | `#F0AF0F` | warm amber: idea, highlight |
-| accent3 | `#2A6BD1` | cobalt: the hero colour, calm facts |
-| stamp | `#D63C28` | emphasis marks |
-| string | `#181614` | arrows |
-| panel | `#FFFCF4` | notes and bubbles |
+| canvas | `#FCF9EE` | bright default radial card centre (#FCF9EE grading to pale sky #C4DEF0) |
+| ink | `#1C202C` | clean dark ink outlines, card headlines and paper tag lettering (16.5:1) |
+| muted | `#5C6474` | secondary subtle captions and chart labels |
+| accent1 | `#E6783C` | warm coral-orange bar highlight, map pins and emphasis accents |
+| accent2 | `#E8B84B` | warm amber highlight & golden question accents |
+| accent3 | `#4B96C8` | clear cartoon sky-blue edge vignette & water tones |
+| stamp | `#D8483C` | prohibition / emphasis red |
+| string | `#1C202C` | clean ink arrows and connectors |
+| panel | `#FFFDF6` | crisp rounded paper tags and bar-chart cards |
 
-**Colour rule:** scenes muted; ONE saturated colour per scene on the character or hero prop
+**Colour rule:** full-colour full-bleed 2D cartoon scenes matching one of 5 topic looks (bright default, warm, ink, painted, night) + white-bordered die-cut stickers + radial-vignette beat/collage cards + smooth living camera & optical transitions
 
 ### Typography
 
-- Font roles: title `hand`, label `body`, number `hand`, caption `caption`
-- Max words: title 5, label 3, keyword 3, speech_bubble 4
-- Keyword treatments: `doodle_circle`, `marker`, `note`, `tag`, `pill`
+- Font roles: title `stickman_hand`, label `stickman_hand`, number `stickman_hand`, caption `stickman_hand`
+- Max words: title 8, label 3, keyword 4
+- Keyword treatments: `stickman_tag`
 
 ### Motion
 
-- Entrances: pop, slide, rise, draw
-- Camera: drift, push_in, pan_right, pan_left
-- Transitions: whip, slide, smooth_zoom, cut
-- Never: shake, jitter
+- Entrances: squash_pop, crash_in, ae_slide_up, ae_scale_blur, ae_xy_reveal, pop, rise
+- Camera: breath, punch_react, dolly_drift, still
+- Transitions: smooth_glide, smooth_zoom, whip_pan_blur, smooth_morph, iris_reveal, cut
+- Never: shake, jitter, vhs_glitch, crt_power
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** modern 2D comic stickman illustration: clean white round head, black ink contours 3 to 5 px, expressive eyebrows, simple readable limbs, flat cel shading; muted slate and paper-toned scenery with ONE saturated colour on the character or hero prop; identical character design and line weight in every image
-- **Scenes:** modern 2D digital comic illustration with an expressive stickman character, clean vector ink lines; ONE expressive stickman moment that reads in one second: a clear pose and facial expression, the object or place it reacts to, empty paper-toned space for a headline
-- **Cut-outs:** isolated 2D comic stickman character or single prop with crisp black ink outline and flat cel shading, outfit and props that fit the story's era
-- **Avoid:** no photorealism, no live-action photo, no 3D CGI render, no photographic skin, no glossy gradients, no text, no letters, no captions, no watermark, no logo, no UI, no frame, no border, no messy scribble, no blur
+- **Style lock:** hand-drawn 2D cartoon illustration for a history explainer channel, clean dark ink outlines, flat colours with soft shading, a bright natural and varied colour palette like a modern flat cartoon: clear blue skies, fresh greens, clean whites, light pastel walls, colourful objects, balanced neutral daylight. Not sepia, not brown, not golden or orange colour cast. Full-bleed background that fills the whole frame, simple and readable. People are simple round-head stick-figure characters with dot eyes and thin limbs. Crisp clean linework, clear readable composition, sharp high-quality detail, no blur, no muddy colours
+- **Scenes:** hand-drawn 2D cartoon illustration for a history and science explainer channel with clean dark ink outlines and flat colours with soft shading; ONE literal, complete, natural full-bleed 2D cartoon scene showing exactly what the narration sentence describes (who does what, where, with what); leave small named objects OUT of the scene when they will pop in as cut-out stickers; add 'no people' on pure object/food close-ups
+- **Cut-outs:** hand-drawn 2D cartoon sticker for a stickman explainer: clean dark ink outline, flat bright colours with soft shading, ONE single isolated subject centred with a generous empty margin on all sides on a solid flat pure chroma-key magenta #FF00FF filling the entire background and showing through every gap, the subject itself contains no magenta or pink anywhere, hard crisp edges, no drop shadow, no glow, no ground, no scenery
+- **Avoid:** no photorealism, no live-action photo, no 3D CGI render, no photographic skin, no glossy gradients, no sepia brown colour cast unless warm look, no empty white background on scenes, no character sheet line-up inside a scene, no multiple copies of the same person, no split panel, no text, no letters, no numbers, no labels, no captions, no watermark, no logo, no UI, no frame, no blur, no muddy colours
 
 ### Asset plan
 
-- One visual beat every 1.1s; mix: scene 35%, asset 55%, reuse 2%, text 8%
-- Scene menu: hand-drawn 2D landscape (cliff over mountains, river rapids, desert path); muted indoor room (desk with notebooks, sunlit window, library, office); fork in the road with a wooden signpost; historical setting drawn in cross-hatched ink (cave, fort, market); city street in muted slate tones; a stage or podium the stickman stands on
-- Cut-out menu: stickman showing an emotion (confused, stressed, triumphant, shocked, smirking); stickman doing one clear action (running, pointing, climbing, carrying, falling); stickman in era-appropriate clothing from world.characters; stickman holding the hero prop of this line; a single hero prop drawn in the same ink style; symbol prop (lightbulb, clock, money stack, warning sign, question mark); doodle diagram (arrow, rising graph, scale, ladder)
+- One visual beat every 2.0s; mix: scene 55%, asset 30%, reuse 5%, text 10%
+- Scene menu: modern everyday opening scene with the recurring round-head stickman cast; full-bleed 2D cartoon world scene with the recurring stickman cast performing a clear physical action; close-up of a key object, food, tool, or artifact in matching 2D cartoon ink (no people); simple bright 2D cartoon map of the region with green land, blue sea, no text, and a red location pin; wide environmental establishing scene filling 100% of the frame in the active topic look; visual metaphor or progression scene showing before-to-after contrast in one clear illustration
+- Cut-out menu: isolated 1:1 die-cut object sticker on #FF00FF magenta named in the narration (no people); isolated 1:1 die-cut 'no X' prohibition sticker with red circle-slash baked into the art (rendered plain); isolated 1:1 die-cut expressive cast pose sticker referencing img/ref_<name>.jpg (for reaction swaps & surprises); isolated 1:1 die-cut symbol or icon sticker matching the active topic look
 
 ### Recipes (scene templates; autopilot fills them from each voice line)
 
 | Recipe | Use for | Layout |
 |---|---|---|
-| `whiteboard_hero` | hook, person, reveal | `whiteboard_hero` |
-| `story_scene` | place, person, hook | `retro_hero` |
-| `reaction_bubble` | person, quote, reveal | `whiteboard_hero` |
-| `napkin_compare` | compare | `napkin_math` |
-| `row3_labels` | list, object | `stickman.row3` |
-| `row2_labels` | compare, object | `stickman.row2` |
-| `number_hero` | number | `whiteboard_hero` |
-| `pop_question` | hook, outro, quote | `stickman.pop_title` |
-| `desk_moment` | place, object, outro | `retro_hero` |
+| `scene_living` | place, person, hook | `scene_full` |
+| `scene_sticker` | object, person, place, hook | `scene_full` |
+| `scene_duo_stickers` | list, object, reveal | `scene_full` |
+| `scene_punch_react` | reveal, person, hook | `scene_full` |
+| `scene_tag` | number, place, person | `scene_full` |
+| `reaction_swap` | reveal, person, compare | `collage_1` |
+| `beat_card` | hook, reveal, quote, outro | `beat_card` |
+| `beat_card_sticker` | hook, reveal, outro | `beat_card_icon` |
+| `collage_hero` | object, reveal | `collage_1` |
+| `collage_pair` | compare, object | `collage_2` |
+| `collage_trio` | list, object | `collage_3` |
+| `collage_timeline` | list, compare, outro | `collage_4` |
+| `counter_card` | number, reveal | `counter_card` |
+| `sticker_counter_card` | number, object | `sticker_counter` |
+| `no_sign_collage` | compare, reveal | `no_sign_2` |
+| `bar_chart_scene` | number, compare | `bar_scene` |
 
 ---
 
-## Sticker Hybrid  (`sticker`)
+## Cinematic & Documentary / Crime  (`noir`)
 
 ```text
-Sticker Hybrid: pop-art vinyl die-cut stickers on tactile paper.
-
-IDENTITY
-  Bold, witty, high-energy explainer. Every idea is a glossy vinyl STICKER (thick white die-cut border, soft two-tier
-  shadow) slapped onto crumpled paper or a cutting mat. Satire through visual metaphor: a brain handing out advice,
-  a parody product, a burning wallet. Punchy and clean, never cluttered.
-
-CANVAS
-  Crumpled off-white paper #F4F1EA (default), graph grid for data beats, green cutting mat for "desk" flat-lays.
-
-PALETTE
-  ink #141416 · crimson #E63946 (problem, punchline) · sunflower #FFB703 (idea, money, highlight) ·
-  mint #06D6A0 (good, solution). The stickers themselves are vivid; the page stays neutral. One accent leads per scene.
-
-TYPOGRAPHY
-  Rounded heavy display (Baloo 2 ExtraBold) for titles, 2 to 5 words. Labels as small pills under stickers.
-  Keyword treatments: sticky note, tag, pill, marker, colour block. Speech bubble max 4 words, max 1 per scene.
-
-IMAGE LANGUAGE (what Flow must draw)
-  Pop-art vector sticker illustrations: thick dark ink contour, vibrant flat cel shading, glossy highlight.
-  Cut-outs are generated on magenta; the ENGINE adds the white die-cut border and the shadow (so prompts must not
-  draw a border or a background). Scenes: simple illustrated backdrops in the same vector style.
-
-COMPOSITION
-  A hero sticker centre (or 2 to 3 stickers in a row), generous paper around each, labels beneath.
-  Slight sticker tilt (2 to 5 degrees) is part of the look; never stack more than 4 stickers.
-
-MOTION
-  Slap-on pop with a gentle settle, quick whip transitions, soft drift. No shaking, no vibrating stickers.
-
-SIGNATURE MOVES
-  hero sticker · die-cut trio · compare cards · flat-lay desk · speech pop · quote card · big number badge
-
-AVOID
-  photographs, dark cinematic grading, letterbox, more than 4 stickers on screen, double borders
-  (white border drawn by Flow AND by the engine), paragraphs, neon.
-```
-
-### Palette
-
-| Role | Hex | Use |
-|---|---|---|
-| canvas | `#F4F1EA` | crumpled paper |
-| ink | `#141416` | text and contours |
-| muted | `#6C6C72` | secondary text |
-| accent1 | `#E63946` | crimson: problem, punchline |
-| accent2 | `#FFB703` | sunflower: idea, money, highlight |
-| accent3 | `#06D6A0` | mint: good, solution |
-| stamp | `#E63946` | emphasis marks |
-| string | `#141416` | arrows |
-| panel | `#FFFFFF` | cards, bubbles |
-
-**Colour rule:** page neutral, stickers vivid; ONE accent leads each scene
-
-### Typography
-
-- Font roles: title `round`, label `round`, number `display`, caption `caption`
-- Max words: title 5, label 3, keyword 3, speech_bubble 4
-- Keyword treatments: `sticky`, `tag`, `pill`, `marker`, `block`
-
-### Motion
-
-- Entrances: pop, drop, slide, snap
-- Camera: drift, push_in
-- Transitions: whip, smooth_zoom, slide
-- Never: shake, jitter, vibrate
-
-### Image prompt contract (added to every Flow prompt)
-
-- **Style lock:** pop-art vector sticker illustration, thick dark ink contour of even weight, vibrant flat cel shading with one glossy highlight, crimson / sunflower / mint accents, identical outline weight and shading style in every image
-- **Scenes:** pop-art vector illustration, bold ink outlines, vibrant flat cel shading; ONE bold readable subject or visual metaphor, instantly legible at thumbnail size, simple shapes, clean empty area for a headline
-- **Cut-outs:** isolated pop-art vector sticker illustration of a single subject, thick black ink contour, vibrant cel shading, plain edges with nothing around the subject and NO shadow (the engine adds the white die-cut edge)
-- **Avoid:** no photograph, no photorealism, no 3D render, no text, no letters, no captions, no watermark, no logo, no signature, no UI, no split screen, no collage, no frame, no border around the image
-
-### Asset plan
-
-- One visual beat every 1.3s; mix: scene 25%, asset 65%, reuse 2%, text 8%
-- Scene menu: simple illustrated backdrop of the place in the same vector style; visual-metaphor scene (giant object, tiny people); desk flat-lay seen from above; split scene: good side vs bad side; pop-art city / office / kitchen backdrop
-- Cut-out menu: person or character sticker with a clear expression; single object sticker (product, tool, food, money); satirical parody object (no real brand marks); anatomical / symbolic metaphor sticker (brain, heart, wallet); icon sticker (star, check, warning, lightbulb); badge sticker with a big shape (no text); animal / plant sticker
-
-### Recipes (scene templates; autopilot fills them from each voice line)
-
-| Recipe | Use for | Layout |
-|---|---|---|
-| `hero_sticker` | hook, object, reveal | `sticker_cluster` |
-| `diecut_trio` | list, object | `sticker.row3` |
-| `compare_cards` | compare | `compare_cards` |
-| `flatlay_board` | place, list | `sticker.flatlay` |
-| `speech_pop` | quote, person | `speech_sticker` |
-| `quote_card` | quote, outro | `quote_card` |
-| `number_badge` | number | `sticker_cluster` |
-| `person_sticker` | person | `sticker_cluster` |
-| `outro_pop` | outro, reveal | `quote_card` |
-
----
-
-## Suspense Noir / Crime Thriller  (`noir`)
-
-```text
-Suspense Noir / Crime Thriller — true-crime noir engine.
+Suspense Noir / Crime Thriller — true-crime noir engine (V4.0).
 
 IDENTITY
   A prestige true-crime documentary. Full-bleed cinematic chiaroscuro photography carries most beats; the case
-  is assembled on top of it with case-file tags, redaction bars that slide away on the reveal word, polaroids on
-  a red-string board and forensic cut-outs. Slow, tense, investigative; every frame feels like evidence.
-
-The visual language of prestige true-crime documentary series and investigative podcasts turned into video:
-cold opens, case files, deep noir photography, red-string evidence boards,
-polaroid portraits pinned to cork, redaction bars that slide to reveal, CCTV framing with
-timestamps, forensic callouts tagged like exhibits, cinema letterbox and 35mm grain.
+  is assembled on top of it with legible evidence tags, frosted glass dossier pills, redaction reveals that slide
+  away on the reveal word, polaroids pinned on a real tactile corkboard (`cork`), architectural crime-scene
+  schematics (`blueprint`), and dark studio interrogation chambers (`studio_glow`). Slow, tense, investigative.
 
 WHAT MAKES IT WORK
   * cinema-wide letterbox (7.5%) so every frame reads as "footage, not image"
-  * cold cyan shadows + warm amber highlights, with blood-red used ONLY on stamps/strings
-  * never leave the frame bare -- a photo, a pin, a label, a timestamp, something
-  * redactions and reveals are the signature move: hide a name until the beat it drops
-  * the rubber stamp SLAMS with screen shake and sub-bass -- but only TWICE per video (the reveal, the verdict);
-    other emphasis beats are tabs, tape, seals, scrawls, redactions (core/engine/variety.py enforces it)
-  * every photo is a polaroid with hand-written caption and a red/amber pushpin
-  * evidence boards (`board` layout) connect photos with red string on named cues
+  * tactile genre surfaces: `studio_glow` dark chambers, `cork` detective pinboard, `blueprint` crime-scene plans
+  * cold cyan shadows + warm amber highlights, with WCAG-safe blood-red (#E63946) ONLY on stamps/strings/one title word
+  * crisp, legible forensic boxes (`evidence_tag`, `glass_pill`, `cctv`, `label`, `tape`) — NEVER blank black boxes
+  * redactions (`redact` item type) slide away on the reveal cue to uncover the hidden name
+  * the rubber stamp SLAMS with a subtle settle — STRICTLY MAX 2x per video (the reveal, the verdict);
+    other emphasis beats rotate across tabs, tape, seals, and scrawls (core/engine/variety.py enforces it)
+  * every photo is a polaroid with hand-written caption and a red/amber pushpin on corkboard evidence spreads
   * CCTV-framed photos get a timestamp overlay like "03:14:22 // CAM 04"
 
 ESSENTIAL ELEMENTS
   kicker        case-file tag: "CASE FILE #4092-A // EVIDENCE 03"
   title         bold claim with one *word* in blood-red
-  redact        black bar that slides away on a named cue (prime suspect reveal)
+  redact        sliding reveal bar that uncovers hidden text on a named cue
   stamp         CLASSIFIED / COLD CASE / PRIME SUSPECT -- design rubber (max 2) | tab | tape | seal | scrawl
   photo         polaroid frame with handwritten caption (default)
   callout       forensic tag "EXHIBIT A -- 9mm shell" pointing to a detail
@@ -370,59 +406,63 @@ ESSENTIAL ELEMENTS
   lower_third   witness statement with role under the name
   timeline      case chronology with timestamps
 
-LAYOUTS unique to this style
+LAYOUTS unique to this style (100% 16:9 and 9:16 parity)
   evidence_board     cork-pin photos + central stamp + strings between slots
   interrogation      centred face, left/right call-outs
   cctv_grid          four CCTV photo panels with timestamps
-  dossier            open folder spread: documents left, photos right
-  cold_open          giant redacted title + case kicker + ticking clock
+  dossier            open folder spread: documents left, photo stack right, legible stamp zone
+  cold_open          giant redacted title + case kicker + stamp
+  cinematic_full     edge-to-edge photography + discreet CCTV tag
+  redacted_statement full-screen reveal statement
+  era_card           box-free chapter / era opener over cinema plate
+  intel_brief        frosted optical-glass dossier briefing + hero forensic cutout
 
 AVOID
-  * stickers, doodle accents, bright primary colours, speech bubbles
-  * clean/soft caption plates (use `cinema` with amber highlight)
-  * fast whip transitions (dip-to-black and slow fades sell the genre)
+  * stickers, cartoon illustrations, doodle accents, bright primary colours, speech bubbles, blank redaction boxes
+  * clean/soft pastel caption plates (use `cinema_glow` with amber highlight)
+  * fast whip transitions (dip-to-black, `film_burn`, `iris`, and slow fades sell the genre)
 
-IMAGE PROMPTS come out as low-key chiaroscuro cinema photography:
-hard practical light sources (single desk lamp, interrogation bulb, headlights, torch),
-desaturated teal shadows, one warm amber highlight, deep crushed shadows, volumetric haze,
-heavy 35mm grain, matte-painting detail.
+IMAGE PROMPTS (Nano Banana 3 chiaroscuro lock)
+  Low-key chiaroscuro 35mm anamorphic cinema photography: single hard practical light source (desk lamp,
+  interrogation bulb, headlights, torch), desaturated teal shadows, warm amber highlights, deep crushed blacks,
+  volumetric haze, 35mm grain, zero cartoon or sticker artifacts.
 ```
 
 ### Palette
 
 | Role | Hex | Use |
 |---|---|---|
-| canvas | `#0A0B0E` | near-black cinema base |
-| ink | `#ECE8DE` | warm off-white type |
-| muted | `#8A8C94` | case-file grey |
-| accent1 | `#D7263D` | evidence blood-red: stamps, strings, one word in a title |
-| accent2 | `#F2A541` | amber: timestamps, reveals, practical light |
-| accent3 | `#78AAD2` | cold cyan rim light |
-| stamp | `#CD2630` | heavy ink red stamps (max 2 per video) |
-| string | `#C41E2D` | evidence string |
-| panel | `#0E1016` | dossier cards |
+| canvas | `#0A0B0E` | near-black cinema base (plus studio_glow / cork / blueprint surfaces) |
+| ink | `#ECE8DE` | warm off-white dossier type (16.1:1 contrast) |
+| muted | `#9CA0AA` | case-file steel grey (7.5:1 contrast) |
+| accent1 | `#E63946` | evidence blood-red: stamps, strings, one word in a title (4.7:1 WCAG AA) |
+| accent2 | `#F2A541` | amber: timestamps, reveals, practical light (9.6:1) |
+| accent3 | `#78AAD2` | cold cyan rim light and blueprint lines (8.0:1) |
+| stamp | `#D62839` | heavy ink red stamps (strict max 2 rubber stamps per video) |
+| string | `#C41E2D` | evidence yarn string |
+| panel | `#0E1016` | frosted dossier cards |
 
 **Colour rule:** cold cyan shadows + warm amber highlights; blood-red ONLY on stamps, strings and one title word
 
 ### Typography
 
-- Font roles: title `vintage`, label `mono`, number `display`, caption `caption`, case: upper
-- Max words: title 6, label 4, keyword 3
-- Keyword treatments: `cctv`, `timestamp`, `redact_bar`, `label`, `torn`
+- Font roles: title `cinema_era`, label `mono`, number `display`, caption `cine_clean`, case: upper
+- Max words: title 6, label 4, keyword 4
+- Keyword treatments: `evidence_tag`, `glass_pill`, `cctv`, `label`, `tape`, `era_title`, `glass_card`, `breaking_ticker`, `float_name`, `timestamp`, `torn`
 
 ### Motion
 
-- Entrances: fade, rise, slam, wipe
+- Entrances: blur_focus, punch_zoom, fade, rise, slam, wipe
 - Camera: push_in, drift, still
-- Transitions: dip, fade, luma_wipe
+- Transitions: dip, film_burn, iris, iris_wipe, fade, smooth_zoom, luma_wipe
 - Never: whip, bouncy pop, sticker wobble
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** cinematic photoreal true-crime documentary still on 35mm anamorphic film, low-key chiaroscuro from a single hard practical light, desaturated teal shadows and warm amber highlights, heavy film grain, the same grade in every image
-- **Scenes:** cinematic photoreal true-crime documentary still, 35mm anamorphic film, matte-painting background depth; ONE dominant focal subject, pitch-black negative space on one side, a single hard practical light source (desk lamp / interrogation bulb / torch / headlights), cold teal shadows with warm amber highlights, one BLOOD-RED accent only, crushed shadows, heavy atmosphere, the headline area kept pitch dark
-- **Cut-outs:** photoreal museum-archive evidence photograph, forensic documentation lighting
-- **Avoid:** no text, no letters, no captions, no watermark, no logo, no signature, no UI, no borders, no frames, no split screen, no collage, no cartoon, no illustration, no neon colours
+- **Style lock:** cinematic photoreal true-crime documentary still shot on 35mm anamorphic film, low-key chiaroscuro from a single hard practical light source, desaturated teal shadows and warm amber highlights, authentic 35mm film grain, deep crushed blacks, identical colour grade and lens character in every image
+- **Scenes:** cinematic photoreal true-crime documentary still, 35mm anamorphic film, realistic atmospheric depth; ONE dominant focal subject, deep pitch-black negative space on one side, a single hard practical light source (desk lamp / interrogation bulb / torch / headlights), cold teal shadows with warm amber highlights, one BLOOD-RED accent only, crushed shadows, heavy volumetric atmosphere, the headline area kept pitch dark
+- **Cut-outs:** isolated photoreal forensic museum-archive evidence object photographed under crisp directional table-lamp lighting on flat solid pure magenta, sharp surface detail, zero cartoon outlines, zero shadow
+- **Avoid:** no text, no letters, no captions, no watermark, no logo, no signature, no UI, no borders, no frames, no split screen, no collage, no cartoon, no sticker, no illustration, no neon colours
 
 ### Asset plan
 
@@ -436,6 +476,8 @@ heavy 35mm grain, matte-painting detail.
 |---|---|---|
 | `cold_open` | hook, reveal | `cold_open` |
 | `evidence_board` | list, person | `evidence_board` |
+| `crime_dossier` | list, object, reveal | `dossier` |
+| `crime_blueprint` | place, object | `intel_brief` |
 | `prime_suspect` | person, reveal | `interrogation` |
 | `witness_quote` | quote | `quote` |
 | `cinematic_scene` | place, hook, object | `cinematic_full` |
@@ -443,197 +485,242 @@ heavy 35mm grain, matte-painting detail.
 | `two_suspects` | compare | `duo` |
 | `case_number` | number | `focus` |
 | `verdict` | outro, reveal, quote | `redacted_statement` |
+| `era_opener` | hook, place | `era_card` |
+| `dossier_glass` | object, list, number | `intel_brief` |
+| `camcorder_tape` | place, person | `cinematic_full` |
+| `breaking_intel` | number, reveal | `intel_brief` |
+| `twist_reveal` | reveal, hook, person | `interrogation` |
 
 ---
 
-## Hand-Drawn Doodle  (`doodle`)
+## Hand-Drawn Doodle Studio  (`doodle`)
 
 ```text
-Hand-Drawn Doodle: a warm sketchbook explainer drawn in crayon and felt-tip ink.
+Hand-Drawn Doodle Cinema Studio (V5.1): Broadcast-Grade Illustrated Sketchbook & Typography Engine.
 
 IDENTITY
-  A smart friend explains the idea by drawing it on good paper while talking. Every frame is one clear
-  visual metaphor drawn with thick, slightly imperfect black crayon lines, and coloured with only three
-  crayons. It feels handmade, warm and calm. Nothing is photographic and nothing is glossy.
+  High-retention Ted-Ed × Kurzgesagt × Modern Editorial Sketchbook Cinema — NEVER boring PowerPoint slides,
+  NEVER sloppy cursive fonts, NEVER cartoonish pixel jitter, and NEVER dummy PIL geometric shapes! Combines
+  **rich full-bleed hand-drawn ink & watercolor/marker illustrated worlds** (generated by Google Flow Nano
+  Banana 3) with **4 tactile sketchbook surfaces** (`doodle_notebook`, `doodle_chalkboard`, `doodle_blueprint`,
+  `doodle_kraft`), **silky 2-Phase Ink-First → Color-Wash `sketch_draw`**, **prestige upright studio display
+  typography (`InterDisplay-Black` / `InterDisplay-ExtraBold` / `Inter-SemiBold` + `NotoSansDevanagari-Bold`)**,
+  **Apple optical `blur_reveal` headlines**, **weightless 2.5D parallax `float`**, **live self-drawing accent
+  rings (`doodle_circle`)**, **smooth editorial `highlighter` sweeps**, curved `arrow`s, `state_swap` flips,
+  and animated charts (`spline_chart`, `bar_chart`, `balance_scale`).
 
-CANVAS
-  Warm off-white fine-tooth paper #F8F6EF, always. No pure #FFFFFF, no dark pages, no gradients, no vignette.
-  Occasional notebook margin rule (the `margin_notes` layout). Bottom 15% of every frame stays EMPTY: captions live there.
+ZERO DUMMY ART LAW
+  NEVER draw cheap programmatic PIL circles/boxes as characters or hero artwork. EVERY full-bleed scene and
+  foreground cutout MUST be generated by Google Flow Nano Banana 3 (or Anti-Gravity Loop / Gemini API).
 
-PALETTE (strict 3-crayon rule)
-  ink black for every line · sunflower yellow · cobalt blue · tomato red.
-  One crayon colour carries the meaning in each scene (yellow = idea/insight, blue = fact/calm, red = problem/warning).
-  Never a fourth colour, never saturated fills over whole areas: crayon colour is scribble-shaded INSIDE lines.
+FOUR OFFICIAL SKETCHBOOK MODES (`LOOK_PRESETS`)
+  1. `doodle_notebook` (Default Flagship — Ruled Sketchbook Page):
+     Warm fine-tooth ruled paper (`notebook` #F8F6EF with double red margin + 3-hole binder edge),
+     charcoal felt-tip ink (#1F1C18), and strict 3-crayon accents (tomato red #C8321B, sunflower yellow #F6BE1A,
+     cobalt blue #224DC2).
+  2. `doodle_chalkboard` (Secret / Myth-Buster / Plot-Twist Dark Mode):
+     Matte slate classroom chalkboard (`chalk` #1C2924), crisp chalk-white ink (#F7F5EC), butter-yellow chalk
+     (#FAD64E), coral-red chalk (#F5725C), and sky-blue chalk (#76CEF5) — instant visual contrast on twists!
+  3. `doodle_blueprint` (Science / Brain / How-It-Works Graph Paper):
+     Crisp studio drafting graph sheet (`grid` #F3F6FA), deep fountain-pen navy ink (#14213D), electric cobalt
+     (#224DC2), vermilion red (#C8321B), and yellow highlighter (#F6BE1A).
+  4. `doodle_kraft` (Origin Story / Mind-Map Recycled Sketchbook):
+     Warm tactile tan kraft paper (`kraft` #DFC9A6), espresso ink (#1C1610), deep crimson (#A82214),
+     deep cobalt (#183EA8), and cream editorial callout cards (#FFFDF6).
 
 TYPOGRAPHY
-  Handwriting (Kalam, Latin + Devanagari) for everything. Titles 2 to 5 words, labels 1 to 3 words.
-  Emphasis is drawn: a doodle circle around a word, a marker underline, a yellow highlighter swipe.
-  No paragraphs, no serif, no all-caps blocks.
+  Prestige upright broadcast display typography (`InterDisplay-Black` titles, `InterDisplay-ExtraBold` badges
+  and numbers, `Inter-SemiBold` clean copy; `NotoSansDevanagari-Bold` for Hindi via HarfBuzz) with crisp
+  cream-halo contrast on bright full-bleed illustrated pages and zero bulky caption boxes (`caption: "off"`).
+  Titles 2-5 punchy words, labels 1-3 words. Zero paragraph walls.
 
-IMAGE LANGUAGE (what Flow must draw)
-  Crayon doodle illustrations of ONE metaphor: a lightbulb with legs, a brain on a treadmill, money as leaves on a tree,
-  a tiny person pushing a huge boulder labelled with nothing. Simple round-headed doodle people (dot eyes, expressive
-  brows, natural proportions), never bug-eyed, never realistic. Props are drawn the same way.
-  Scenes: the metaphor drawn on the paper with lots of empty paper around it. Cut-outs: the same drawing on magenta.
+MOTION & TRANSITIONS
+  - Silky 2-Phase Ink-First → Color-Wash `sketch_draw` (`ease_out_quint`, 0.82s, zero cartoonish bounce).
+  - Apple optical `blur_reveal` headlines + sleek `ae_slide_up` / `fade` badges + weightless 2.5D `float: True`
+    parallax life (ZERO 6Hz jitter, ZERO wobbly tilt, ZERO MS-Paint burst clutter!).
+  - Smooth `dolly_drift`, `breath`, and `smooth_zoom` camera moves + `smooth_glide`, `smooth_zoom`,
+    `whip_paper`, and `paper_slide` transitions.
 
-COMPOSITION
-  One idea per frame, centred or on the left/right third, 40%+ empty paper. Arrows connect cause to effect.
-  Labels sit right next to what they name. Sequences build: draw A, then draw the arrow, then draw B.
-
-MOTION
-  Things are DRAWN on, not flown in: wipe/draw reveals, gentle rise, small pop with settle. Arrows draw along
-  their path. Camera: slow drift or a gentle push toward the punchline. Transitions: paper slide or a clean cut.
-  No shake, no whip pans, no flashing.
-
-SIGNATURE MOVES
-  * metaphor_center: one big drawn metaphor with a circled keyword
-  * cause -> effect: two drawings joined by a hand-drawn arrow
-  * margin notes: a notebook page with the key point written in the margin
-  * counting row: 2 to 4 small drawings in a row, each labelled
-  * the "aha": the final drawing appears and the key word gets a yellow highlighter swipe
+SIGNATURE MOVES (18 ENGAGING RECIPES · 16:9 + 9:16 ZERO-OVERLAP VERIFIED)
+  * `hook_metaphor`        central hand-drawn metaphor + `sketch_draw` + red-pen `doodle_circle` curiosity hook
+  * `chalk_hook_secret`    high-contrast dark `chalk` chalkboard secret / myth-buster hook (`punch_react`)
+  * `cause_effect`         two crayon drawings linked by a live hand-drawn curved `arrow`
+  * `before_after_flip`    instant `state_swap` sketch flip right on the spoken twist word + `kraft_tape`
+  * `character_thought`    expressive doodle character + animated `thought_bubble` + `tape_label`
+  * `mind_map_web`         central idea surrounded by 3 sketched branch callouts on `kraft` / `notebook`
+  * `myth_vs_truth_scale`  animated hand-sketched `balance_scale` tipping Myth vs Reality on `grid` paper
+  * `growth_curve_sketch`  animated sketchbook `spline_chart` curve + `doodle_circle` milestone
+  * `bar_sketch_compare`   clean horizontal sketchbook `bar_chart` + `tape_label` takeaway
+  * `margin_point`         ruled notebook drawing + taped margin notes (`tape_label` + `sticky`)
+  * `notebook_person`      character spotlight on ruled notebook with `kraft_tape` nametag
+  * `time_sketch`          animated hand-sketched analog `clock` advancing across hours
+  * `pie_breakdown`        animated crayon `pie` ratio breakdown + `kraft_tape` callout
+  * `count_row`            3-step illustrated crayon row popping 1-2-3 with `float: True`
+  * `big_number`           giant animated hand-drawn `counter` + central crayon metaphor
+  * `two_ways`             Wrong vs Right side-by-side crayon battle (`sketch_row2`)
+  * `steps_timeline`       hand-drawn 3-step `timeline` path (`1 -> 2 -> 3`)
+  * `aha_outro`            punchy chalkboard/notebook "Aha!" payoff (`highlighter` + `doodle_circle`)
 
 AVOID
-  photos, 3D, gloss, gradients, drop-shadow heavy stickers, neon, more than 3 colours, speech-bubble clutter,
-  text inside the generated image, dense frames, anything in the bottom 15%.
+  photographs, 3D CGI, glossy plastic gradients, neon cyber clutter, heavy black drop shadows, cheap static
+  PowerPoint slides, text inside generated artwork, more than 3 crayon colors per scene, anything in bottom 15%.
 ```
 
 ### Palette
 
 | Role | Hex | Use |
 |---|---|---|
-| canvas | `#F8F6EF` | the paper; every frame |
-| ink | `#1F1C18` | every line and all handwriting |
-| muted | `#8A8378` | secondary handwriting, faint guide lines |
-| accent1 | `#E5482F` | tomato red: problem, warning, the wrong way |
-| accent2 | `#F6BE1A` | sunflower yellow: idea, insight, highlighter swipe |
-| accent3 | `#2A5BD7` | cobalt blue: fact, calm, the right way |
-| stamp | `#E5482F` | drawn emphasis marks |
-| string | `#1F1C18` | hand-drawn arrows |
-| panel | `#FFFDF6` | sticky notes |
+| canvas | `#F8F6EF` | warm fine-tooth sketchbook paper and ruled notebook pages |
+| ink | `#1F1C18` | charcoal felt-tip outlines and crisp InterDisplay headlines (15.7:1) |
+| muted | `#5C554C` | secondary studio labels and margin captions (6.8:1 WCAG pass) |
+| accent1 | `#C8321B` | tomato red crayon: problem, warning, red-pen circle (4.9:1) |
+| accent2 | `#F6BE1A` | sunflower yellow crayon: highlighter swipe & marker fill (10.6:1 w/ ink) |
+| accent3 | `#224DC2` | cobalt blue crayon: fact, science, calm, the right way (6.7:1) |
+| stamp | `#C8321B` | drawn emphasis marks and red-pen circles |
+| string | `#1F1C18` | hand-drawn curved arrows and mind-map branches |
+| panel | `#FFFDF6` | sticky notes, speech/thought bubbles, and tape labels |
 
-**Colour rule:** ONE crayon colour carries the meaning per scene; never a fourth colour
+**Colour rule:** 4 tactile sketchbook modes (notebook, chalk, grid, kraft); 3 authentic crayons per scene — never glossy gradients
 
 ### Typography
 
-- Font roles: title `hand`, label `hand`, number `hand`, caption `hand`
+- Font roles: title `pro_black`, label `pro_display`, number `pro_display`, caption `pro_clean`
 - Max words: title 5, label 3, keyword 3
-- Keyword treatments: `doodle_circle`, `marker`, `highlighter`, `note`, `sticky`
+- Keyword treatments: `doodle_circle`, `tape_label`, `kraft_tape`, `marker`, `highlighter`, `note`, `sticky`
 
 ### Motion
 
-- Entrances: draw, wipe, rise, pop
-- Camera: drift, push_in, still
-- Transitions: slide, paper_slide, cut, fade
-- Never: shake, whip, flash, jitter
+- Entrances: sketch_draw, blur_reveal, ae_slide_up, mask_rise, wipe, rise
+- Camera: dolly_drift, breath, smooth_zoom, drift, push_in, still
+- Transitions: smooth_glide, smooth_zoom, whip_paper, paper_slide, fade, cut
+- Never: shake, flash, jitter, cartoon_bounce
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** hand-drawn crayon doodle on warm off-white fine-tooth paper #F8F6EF, thick slightly imperfect black crayon outlines of even weight, colour only from three crayons (sunflower yellow, cobalt blue, tomato red) scribble-shaded inside the lines, same simple round-headed doodle people and the same line weight in every image
-- **Scenes:** modern minimalist hand-drawn crayon doodle illustration on paper; ONE clear visual metaphor drawn in crayon, generous empty paper around it (at least 40 percent), readable at thumbnail size, the bottom 15 percent of the frame left completely empty
-- **Cut-outs:** isolated hand-drawn crayon doodle of a single object or doodle person, thick black crayon outline, yellow / blue / red crayon shading only
-- **Avoid:** no photograph, no photorealism, no 3D render, no CGI, no glossy vector gradients, no neon, no text, no letters, no numbers, no captions, no watermark, no logo, no UI, no frame, no border, no colours other than black, sunflower yellow, cobalt blue and tomato red, nothing in the bottom 15 percent
+- **Style lock:** rich editorial hand-drawn fountain-pen ink and vibrant marker/watercolor sketchbook illustration (modern Ted-Ed and illustrated storybook craft), confident expressive charcoal ink outlines (#1F1C18) with lively cross-hatching and tactile warm paper tooth (#F8F6EF), vivid tomato red (#C8321B), sunflower gold (#F6BE1A), and electric cobalt blue (#224DC2) marker-and-watercolor washes, dynamic expressive characters, layered foreground/midground/background storytelling depth
+- **Scenes:** high-craft editorial hand-drawn ink, dry wax-crayon, and vibrant marker/watercolor sketchbook art; rich full-bleed hand-drawn illustrated storytelling scene OR bold expressive cutout metaphor with unmistakable focal hero, dynamic action/emotion, rich hand-inked environmental details (NEVER empty barren clipart), clean breathing room for 1 short headline, bottom 15 percent clear
+- **Cut-outs:** isolated high-craft hand-drawn fountain-pen ink and vibrant marker/crayon doodle character or prop on flat solid pure magenta, expressive lively charcoal ink contours with crisp cross-hatching, vibrant sunflower gold / electric cobalt / tomato crimson marker wash shading, zero shadow, clean hand-drawn silhouette edge
+- **Avoid:** no photograph, no photorealism, no 3D render, no CGI, no glossy plastic vector gradients, no neon, no heavy drop shadow, no cast shadow, no text, no letters, no numbers, no captions, no watermark, no logo, no UI, no frame, no border, no muddy grey mush, no colours outside charcoal ink plus tomato red, sunflower yellow and cobalt blue crayon accents, nothing in the bottom 15 percent
 
 ### Asset plan
 
-- One visual beat every 1.4s; mix: scene 30%, asset 55%, reuse 5%, text 10%
-- Scene menu: one big visual metaphor drawn in the middle of the page; cause and effect: two drawings and an arrow; a tiny doodle person facing a huge problem object; a simple doodle map with a dotted route; a doodle diagram (cycle, ladder, scale, funnel); a before / after pair of drawings; a doodle crowd of small round-headed people; a notebook page with a drawing and margin arrows
-- Cut-out menu: doodle person showing an emotion (curious, stuck, surprised, proud); doodle person doing one action; everyday object drawn in crayon (phone, clock, coin, book, lightbulb); symbol doodle (heart, star, warning, question mark); doodle arrow or path; doodle chart (rising line, bar, pie); doodle building or landmark; doodle animal or plant
+- One visual beat every 1.4s; mix: scene 48%, asset 42%, reuse 5%, text 5%
+- Scene menu: one bold visual metaphor drawn in confident ink and dry crayon; cause and effect: two playful sketches joined by a hand-drawn curved arrow; a small expressive doodle person facing a giant everyday problem object; a playful sketchbook map with dotted crayon paths and landmark icons; a creative hand-drawn diagram (cycle, ladder, balance scale, mind-map web); a clever before / after pair of hand-drawn ink sketches; an expressive doodle character with a lightbulb moment or brain on a treadmill; a chalk-style secret reveal sketch with bold hand-drawn stars and arrows
+- Cut-out menu: expressive doodle person showing a big clear emotion (curious, shocked, thinking, celebrating); doodle character performing a fun physical action (running, climbing, juggling, pointing); everyday object sketched in dry crayon (phone, clock, coin, brain, book, rocket, lightbulb); playful symbol doodle (heart, lightning bolt, warning triangle, giant question mark, trophy); hand-drawn curved arrow, spiral path, or starburst accent; hand-drawn sketch building, classroom, globe, or tiny planet; expressive cartoon animal, slime mold, or tiny mascot drawn in ink and crayon
 
 ### Recipes (scene templates; autopilot fills them from each voice line)
 
 | Recipe | Use for | Layout |
 |---|---|---|
+| `scene_illustrated_hook` | hook, place, reveal | `metaphor_center` |
+| `scene_illustrated_story` | object, person, place | `split_sketch` |
 | `hook_metaphor` | hook, object, reveal | `metaphor_center` |
+| `chalk_hook_secret` | hook, reveal, quote | `chalk_twist` |
 | `cause_effect` | compare, reveal | `duo` |
+| `before_after_flip` | reveal, compare, object | `split_sketch` |
+| `character_thought` | person, quote, hook | `split_sketch` |
+| `mind_map_web` | list, place, object | `mind_map` |
+| `myth_vs_truth_scale` | compare, reveal | `notebook_hero` |
+| `growth_curve_sketch` | number, reveal | `notebook_hero` |
+| `bar_sketch_compare` | number, compare | `notebook_hero` |
 | `margin_point` | object, place, quote | `margin_notes` |
 | `notebook_person` | person, object | `notebook_hero` |
-| `count_row` | list, number | `stickman.row3` |
+| `time_sketch` | number, place | `notebook_hero` |
+| `pie_breakdown` | number, compare | `notebook_hero` |
+| `count_row` | list, number | `sketch_row3` |
 | `big_number` | number | `metaphor_center` |
-| `two_ways` | compare | `stickman.row2` |
-| `aha_outro` | outro, reveal, quote | `stickman.pop_title` |
+| `two_ways` | compare | `sketch_row2` |
 | `steps_timeline` | list, number | `timeline` |
+| `aha_outro` | outro, reveal, quote | `sketch_pop` |
 
 ---
 
-## Retro 8-Bit Arcade  (`arcade`)
+## Hybrid Retro (16-Bit Arcade + VHS/CRT)  (`arcade`)
 
 ```text
-Retro 8-Bit Arcade: the story told as a 16-bit console game.
+Hybrid Retro (16-Bit Arcade + VHS/CRT): the story told as a 16-bit console game with 80s/90s CRT flair (V4.0).
 
 IDENTITY
-  The topic becomes a video game: chapters are STAGES, people are SPRITES, problems are BOSSES, numbers are SCORES
-  and HP bars, decisions are dialogue boxes. Everything is authentic 16-bit era pixel art (the console generation
-  after 8-bit): a visible pixel grid, a limited palette, dithered shading. The name says "8-bit" because that is
-  what viewers call the look; the art standard is 16-bit so it stays rich and readable.
+  The topic becomes a 16-bit console adventure fused with crisp CRT/VHS broadcast energy: chapters are STAGES,
+  people are PIXEL SPRITES, problems are BOSSES, numbers are SCORES and live draining HP/metric bars, decisions
+  appear in double-bordered RPG dialogue windows, and flashbacks rewind on 80s/90s VHS tape. Authentic 16-bit
+  pixel art with uniform integer pixel grids, hard edges, and dithered shading — zero blurry upscaling.
 
 CANVAS
-  Deep navy night #10101C behind full-frame pixel stages (side-scrolling levels, top-down maps, boss arenas).
-  CRT finishing: soft scanlines and a slight vignette (the renderer's grade + vignette).
+  Perspective 16-bit CRT synth horizon grid (`crt_grid`, default) over deep night-navy #10101C with faint scanlines,
+  alternating with full-frame 16-bit pixel stages (side-scrolling levels, top-down world maps, boss arenas).
 
-PALETTE (limited, like a real console)
-  navy #10101C base · arcade gold #FFD700 (score, coins, titles) · retro cyan #00E1FF (UI, player) ·
-  arcade crimson #FF325F (danger, boss, damage). At most these three accents plus the sprites' own palette.
+PALETTE (console-disciplined · WCAG AA/AAA verified on #10101C)
+  navy #10101C base · HUD white #F5F5FA (17.4:1) · muted slate #9B9BBA (7.0:1) ·
+  arcade gold #FFD700 (13.5:1 — titles, scores, coins) ·
+  retro cyan #00E1FF (11.9:1 — UI frames, pixel HUD, player) ·
+  arcade crimson #FF4D73 (5.9:1 — danger, boss HP, critical damage).
 
 TYPOGRAPHY
-  Monospaced bold (Space Mono) in UPPERCASE for HUD text: "STAGE 2", "HP", "SCORE 35000", "GAME OVER".
-  Dialogue in the double-bordered RPG box (`rpg` keyword treatment), max 6 words. Titles 1 to 4 words.
+  Monospaced HUD (`Space Mono` / `retro_hud`) and blocky display (`retro_bold`) in UPPERCASE:
+  "STAGE 2", "HP", "SCORE 35000", "GAME OVER".
+  Boxes: `pixel_hud`, `rpg`, `glitch_rgb`, `chrome_80s`, `vhs_hud`, `combo_pop`, `neon`, `label`, `comic_3d`.
+  Dialogue max 6 words, titles 1 to 4 words.
 
-IMAGE LANGUAGE (what Flow must draw)
-  16-bit pixel art with a consistent pixel size, hard pixel edges, no anti-aliasing, dithered shadows.
-  Scenes: side-scrolling level backdrops or 3/4 top-down maps of the story's place and era.
-  Cut-outs: one character sprite or one item sprite (coin, chest, potion, sword, key, flag) on magenta.
+IMAGE LANGUAGE (Nano Banana 3 pixel-art lock · `pixel: True` Nearest-Neighbor scaling)
+  16-bit console pixel art with ONE consistent pixel size across the whole canvas, crisp integer pixel edges,
+  strictly zero anti-aliasing, dithered shading.
+  Scenes: side-scrolling level backdrops or 3/4 top-down maps of the story's setting.
+  Cut-outs: one character sprite or item sprite (coin, chest, potion, sword, key, flag) on flat pure magenta (#FF00FF),
+  scaled by the engine with Nearest-Neighbor (`pixel: True`) so every pixel stays razor-sharp.
 
 COMPOSITION
-  HUD discipline: title / stage name top-left, score or counter top-right, the sprite in the middle third,
-  the dialogue box across the lower-middle (always above the caption band).
+  HUD discipline with strict phone-safe margins (y >= 0.07 in 9:16, y + h < 0.70 above captions):
+  stage/status HUD at top, sprite in the middle stage, live draining `hp_bar` / `metric_bar` or `rpg` dialogue below.
 
 MOTION
-  Game feel: pop with a hard settle, slide in from the side like a scrolling level, whip transitions between
-  stages, snap cuts. Camera: horizontal drift (side-scroll) or still. Never smooth cinematic zooms on sprites.
+  Game feel: glitch snaps, pop with crisp settle, horizontal side-scroll slide, `pixel_dissolve`, `iris`,
+  `vhs_glitch`, and `crt_power` transitions. Camera: horizontal drift/pan or still (never blurry zooms on sprites).
 
 SIGNATURE MOVES
-  title screen · stage card · boss reveal · RPG dialogue · loot / item card · score counter · level map · game over / continue
+  title screen · stage card · boss HP drain (`hp_bar`) · power meter (`metric_bar`) · RPG dialogue (`rpg`) ·
+  fighting-game VS arena · VHS cold open / rewind · loot compare · score counter · world map · game over
 
 AVOID
-  smooth digital painting, 3D, photographs, blurry upscaled pixels, mixed pixel sizes, neon gradients, more than
-  three UI accent colours, real game characters, logos or trademarks.
+  smooth digital painting, 3D CGI, photographs, blurry upscaled pixels, mixed pixel sizes, anti-aliased sprite edges,
+  real trademarked video-game characters, logos, or UI clutter inside generated images.
 ```
 
 ### Palette
 
 | Role | Hex | Use |
 |---|---|---|
-| canvas | `#10101C` | night-navy base behind stages |
-| ink | `#F5F5FA` | HUD text |
-| muted | `#8C8CAA` | secondary HUD text |
-| accent1 | `#FFD700` | arcade gold: titles, score, coins |
-| accent2 | `#00E1FF` | retro cyan: UI frames, the player |
-| accent3 | `#FF325F` | arcade crimson: danger, boss, damage |
-| stamp | `#FF325F` | GAME OVER / BOSS stamps |
+| canvas | `#10101C` | night-navy console base and CRT perspective horizon grid |
+| ink | `#F5F5FA` | crisp HUD text (17.4:1 contrast) |
+| muted | `#9B9BBA` | secondary HUD labels and stage tags (7.0:1 contrast) |
+| accent1 | `#FFD700` | arcade gold: titles, scores, coins (13.5:1) |
+| accent2 | `#00E1FF` | retro cyan: pixel HUD frames, player bars (11.9:1) |
+| accent3 | `#FF4D73` | arcade crimson: danger, boss HP, critical hits (5.9:1) |
+| stamp | `#FF4D73` | GAME OVER / BOSS stamps |
 | string | `#FFD700` | paths on the level map |
-| panel | `#18142A` | dialogue boxes |
+| panel | `#18142A` | double-bordered RPG dialogue boxes |
 
-**Colour rule:** max three UI accents (gold, cyan, crimson); the sprites keep their own palette
+**Colour rule:** three console HUD accents (gold, cyan, crimson); sprites keep their own crisp 16-bit palette
 
 ### Typography
 
-- Font roles: title `mono`, label `mono`, number `mono`, caption `mono`, case: upper
-- Max words: title 4, label 3, keyword 6
-- Keyword treatments: `rpg`, `neon`, `label`, `outline`
+- Font roles: title `retro_bold`, label `retro_hud`, number `retro_hud`, caption `retro_hud`, case: upper
+- Max words: title 4, label 4, keyword 6
+- Keyword treatments: `pixel_hud`, `rpg`, `glitch_rgb`, `chrome_80s`, `vhs_hud`, `combo_pop`, `neon`, `label`, `comic_3d`
 
 ### Motion
 
-- Entrances: pop, slide, snap, drop
+- Entrances: glitch_snap, punch_zoom, pop, slide, snap, drop
 - Camera: drift, pan_right, still
-- Transitions: whip, cut, flash
+- Transitions: pixel_dissolve, vhs_glitch, crt_power, iris, whip, flash, cut
 - Never: smooth_zoom on sprites, blur, shake loops
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** authentic 16-bit console era pixel art, one consistent pixel size across the whole image, hard pixel edges, no anti-aliasing, dithered shading, limited palette of deep navy, arcade gold, retro cyan and crimson plus the subject's own colours, same sprite proportions and pixel scale in every image
-- **Scenes:** 16-bit retro video game pixel art; ONE readable game moment: a clear sprite silhouette or a clear level backdrop, the story's subject turned into a game element, dark empty sky area for a HUD title
-- **Cut-outs:** isolated 16-bit pixel art sprite of a single character or item, hard pixel edges, consistent pixel size, no anti-aliasing
-- **Avoid:** no photograph, no photorealism, no 3D render, no smooth digital painting, no soft brush strokes, no anti-aliased edges, no blur, no mixed pixel sizes, no text, no letters, no numbers, no captions, no watermark, no logo, no trademarked game characters, no UI
+- **Style lock:** authentic 16-bit console era pixel art with a uniform integer pixel grid across the entire canvas, crisp stair-stepped hard pixel edges, zero anti-aliasing, classic ordered dither shading, limited palette of deep navy (#10101C), arcade gold (#FFD700), retro cyan (#00E1FF), and crimson (#FF4D73) plus the subject's natural colours, identical sprite proportions and pixel scale in every image
+- **Scenes:** 16-bit retro console video game pixel art, crisp integer pixel grid, dithered shading; ONE bold readable console-game moment: a clear pixel sprite silhouette or side-scrolling level backdrop turning the topic into a game stage, dark open sky area reserved for HUD text
+- **Cut-outs:** isolated 16-bit pixel art sprite of a single character or item on flat solid pure magenta, crisp 1-pixel dark ink outline, uniform integer pixel size, hard un-antialiased edges, ordered dither shading, zero shadow, zero glow, ready for nearest-neighbour scaling
+- **Avoid:** no photograph, no photorealism, no 3D render, no smooth digital painting, no soft brush strokes, no anti-aliased edges, no blur, no mixed pixel sizes, no drop shadow, no text, no letters, no numbers, no captions, no watermark, no logo, no trademarked game characters, no UI
 
 ### Asset plan
 
@@ -654,3 +741,8 @@ AVOID
 | `level_map` | place, list | `level_map` |
 | `power_up` | object, list | `boss_stage` |
 | `game_over` | outro | `game_over` |
+| `vhs_cold_open` | hook, place | `vhs_tape` |
+| `boss_hp_drain` | reveal, number, person | `boss_stage` |
+| `synthwave_stat` | number, reveal | `hud_score` |
+| `vhs_rewind_flashback` | place, quote | `vhs_tape` |
+| `arcade_vs_screen` | compare | `vs_arena` |

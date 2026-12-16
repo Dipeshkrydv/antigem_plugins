@@ -100,14 +100,20 @@ def fit(im):
 FLIP = set()
 
 
+LAMA = os.environ.get("LAMA_MODEL", os.path.join(os.path.expanduser("~"), ".cache", "lama", "big-lama.pt"))
+
+
+def cleaned(path):
+    """img/clean/<name>.png from delama.py (LaMa), if it is newer than the Flow file."""
+    c = os.path.join(os.path.dirname(path), "clean", os.path.splitext(os.path.basename(path))[0] + ".png")
+    return c if os.path.exists(c) and os.path.getmtime(c) >= os.path.getmtime(path) else None
+
+
 def picture(path):
-    """A scene picture, sparkle-free: img/clean/<name>.png from delama.py (LaMa) if it exists,
-    else the Flow file with the smooth fill."""
-    clean = os.path.join(os.path.dirname(path), "clean", os.path.splitext(os.path.basename(path))[0] + ".png")
-    if os.path.exists(clean) and os.path.getmtime(clean) >= os.path.getmtime(path):
-        im = fit(Image.open(clean).convert("RGB"))
-    else:
-        im = fit(unmark(Image.open(path)))
+    """A scene picture, sparkle-free: the LaMa-cleaned copy if there is one, else the Flow file with
+    the smooth fill (only when LaMa is not installed; main() refuses otherwise)."""
+    c = cleaned(path)
+    im = fit(Image.open(c).convert("RGB")) if c else fit(unmark(Image.open(path)))
     if os.path.splitext(os.path.basename(path))[0] in FLIP:      # mirrored after the mark is gone
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
     return im
@@ -614,6 +620,12 @@ def main():
     missing = sorted({r[1] for r in rows if r[1] not in ("card", "count", "tag") and not os.path.exists(r[1])})
     if missing:
         sys.exit("missing pictures: " + ", ".join(missing))
+    raw = sorted({r[1].strip() for r in rows if not r[0].strip().startswith("+") and r[1].strip() != "card"
+                  and not cleaned(r[1].strip())})
+    if raw and os.path.exists(LAMA):               # LaMa is installed: never fall back to the smooth fill
+        sys.exit(f"{len(raw)} pictures are not LaMa-cleaned yet ({', '.join(raw[:3])}). Run delama.py first "
+                 "(phone: sh ~/.claude/skills/stickman-hybrid/scripts/vpy.sh "
+                 "~/.claude/skills/stickman-hybrid/scripts/delama.py), then render again.")
     out = a.out or os.path.basename(os.getcwd()) + ".mp4"
     if any(r[0].strip().startswith("+") for r in rows):
         return render_motion(rows, words, total, audio, out)

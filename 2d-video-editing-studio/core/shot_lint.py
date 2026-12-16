@@ -11,9 +11,13 @@ Checks SHOTS.json (plus PLAN.json and the voiceover when present):
   WARNINGS (printed, generation allowed)
     * near-duplicates (>= 60 %), the same archetype 3 times in a row, too many wide shots / too few close-ups,
       consecutive scenes with the same shot size and angle, scene/asset mix far from the plan, missing focal/hook
+  REVEAL HOLD AUDIT (`check_reveal_holds(edit_path)`)
+    * enforces the >= 0.70s pre-cut reveal hold law on EDIT.json items and secondary reveals
 
 usage:  python studio.py lint            (also runs automatically inside `studio.py prompts`)
 """
+from __future__ import annotations
+
 import csv, hashlib, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -158,7 +162,6 @@ def lint(shots_path="SHOTS.json", quiet=False):
         run = run + 1 if arche[i] == arche[i - 1] else 1
         if run == 3:
             warns.append(f"archetype {arche[i]!r} used 3 times in a row")
-    menu = style["prompt"] if False else None
     if arche and len(set(arche)) < max(3, len(arche) * 0.18):
         warns.append(f"low variety: only {len(set(arche))} different archetypes across {len(arche)} images")
     miss_focal = sum(1 for u in scenes if not u.get("focal"))
@@ -204,7 +207,139 @@ def lint(shots_path="SHOTS.json", quiet=False):
     return errors, warns
 
 
+_REVEAL_TYPES = frozenset({
+    "asset", "photo", "title", "quote", "keyword", "counter", "bigtext", "stamp",
+    "callout", "lower_third", "redact", "highlight_sweep", "speech_bubble",
+    "thought_bubble", "comic_burst", "bento_card", "stat_card", "calc_card",
+    "spline_chart", "chart", "kpi_ring", "metric_bar", "hp_bar", "clock",
+    "clocks", "pie", "tiles", "list", "timeline", "state_swap", "photo_popout",
+    "color_wipe", "assembly", "note", "ransom", "kicker",
+})
+
+
+def check_reveal_holds(
+    edit_path: str = "EDIT.json",
+    min_hold: float = 0.70,
+    words_tsv: str | None = None,
+) -> list[str]:
+    """Enforce the >= 0.70s pre-cut reveal hold law across all scenes in EDIT.json.
+
+    Every foreground reveal (item `at`, `redact.reveal`, `state_swap.swap_at`, or timed
+    sub-items in `list`/`chart`/`timeline`) must remain on screen for at least `min_hold`
+    seconds before the scene cuts away so the viewer can actually read it.
+
+    Returns a list of human-readable violation strings (empty list means all holds pass).
+    """
+    if not os.path.exists(edit_path):
+        return [f"missing edit file: {edit_path}"]
+
+    with open(edit_path, encoding="utf-8") as f:
+        spec = json.load(f)
+    scenes = spec.get("scenes") or []
+    if not scenes:
+        return []
+
+    from timeline import Timeline
+
+    edit_dir = os.path.dirname(os.path.abspath(edit_path))
+    if words_tsv is None:
+        cand = os.path.join(edit_dir, "WORDS.tsv")
+        words_tsv = cand if os.path.exists(cand) else "WORDS.tsv"
+    tl = Timeline(words_tsv)
+
+    # Resolve scene boundaries (t0, t1) cleanly
+    timed: list[tuple[dict, float, float, int]] = []
+    prev_t = 0.0
+    for idx, sc in enumerate(scenes):
+        if idx == 0:
+            raw_t0 = tl.resolve(sc.get("at"), default=0.0, advance=True)
+            t0 = 0.0 if raw_t0 < 0.25 else raw_t0
+        else:
+            t0 = tl.resolve(sc.get("at"), default=prev_t + 3.0, advance=True, min_time=prev_t)
+            if t0 < prev_t:
+                t0 = prev_t
+        timed.append((sc, t0, 0.0, tl.ptr))
+        prev_t = t0
+
+    tl_end = tl.end()
+    resolved_scenes: list[tuple[dict, float, float, int]] = []
+    for idx, (sc, t0, _, ptr) in enumerate(timed):
+        if idx + 1 < len(timed):
+            t1 = timed[idx + 1][1]
+        else:
+            explicit_dur = sc.get("dur")
+            if isinstance(explicit_dur, (int, float)) and explicit_dur > 0:
+                t1 = t0 + float(explicit_dur)
+            else:
+                t1 = max(tl_end + 0.8, t0 + 2.5)
+        resolved_scenes.append((sc, t0, t1, ptr))
+
+    violations: list[str] = []
+    for idx, (sc, t0, t1, ptr) in enumerate(resolved_scenes):
+        sc_id = str(sc.get("id") or f"{idx + 1:02d}")
+        tl.ptr = ptr
+        for it in sc.get("items", []):
+            if not isinstance(it, dict):
+                continue
+            itype = str(it.get("type") or "")
+            has_explicit_at = it.get("at") not in (None, "", "-")
+            if itype not in _REVEAL_TYPES and not has_explicit_at:
+                continue
+
+            t_in = tl.resolve(it.get("at"), default=t0, advance=True)
+            if t_in < t0:
+                t_in = t0
+            label = itype
+            if it.get("name"):
+                label = f"{itype}({it['name']})"
+            elif it.get("src"):
+                label = f"{itype}({it['src']})"
+            elif it.get("text"):
+                txt_preview = str(it["text"]).strip()[:20]
+                label = f"{itype}({txt_preview!r})"
+
+            if t_in <= t1:
+                hold = t1 - t_in
+                if hold < min_hold - 1e-6:
+                    violations.append(
+                        f"scene {sc_id}: {label} lands at {t_in:.2f}s with only {hold:.2f}s hold "
+                        f"before cut at {t1:.2f}s (min {min_hold:.2f}s)"
+                    )
+
+            # Secondary reveal events inside the item
+            for sub_key in ("reveal", "swap_at"):
+                if it.get(sub_key) not in (None, "", "-"):
+                    t_sub = tl.resolve(it.get(sub_key), default=t_in, advance=False)
+                    if t0 <= t_sub <= t1 and (t1 - t_sub) < min_hold - 1e-6:
+                        violations.append(
+                            f"scene {sc_id}: {label}.{sub_key} triggers at {t_sub:.2f}s with only "
+                            f"{t1 - t_sub:.2f}s hold before cut at {t1:.2f}s (min {min_hold:.2f}s)"
+                        )
+
+            for seq_key in ("items", "rows", "points"):
+                seq = it.get(seq_key)
+                if not isinstance(seq, list):
+                    continue
+                for sub_idx, sub in enumerate(seq):
+                    if isinstance(sub, dict) and sub.get("at") not in (None, "", "-"):
+                        t_sub = tl.resolve(sub.get("at"), default=t_in, advance=True)
+                        if t0 <= t_sub <= t1 and (t1 - t_sub) < min_hold - 1e-6:
+                            violations.append(
+                                f"scene {sc_id}: {label}.{seq_key}[{sub_idx}] reveals at {t_sub:.2f}s "
+                                f"with only {t1 - t_sub:.2f}s hold before cut at {t1:.2f}s (min {min_hold:.2f}s)"
+                            )
+
+    return violations
+
+
 if __name__ == "__main__":
+    if "--check-holds" in sys.argv:
+        pos = [a for a in sys.argv[1:] if not a.startswith("-")]
+        v = check_reveal_holds(pos[0] if pos else "EDIT.json")
+        for msg in v:
+            print("  ⚠", msg)
+        print("  ✓ reveal holds OK (>= 0.70s)" if not v else f"  ⚠ {len(v)} reveal hold violation(s)")
+        sys.exit(1 if (v and "--strict" in sys.argv) else 0)
     pos = [a for a in sys.argv[1:] if not a.startswith("-")]
     e, _ = lint(pos[0] if pos else "SHOTS.json")
     sys.exit(1 if e else 0)

@@ -1,55 +1,172 @@
-// 2D Video Editing Studio — AntiGem worker (v3.5.9).
-// Google Flow asset generation uses the built-in DeepX engine (deepx-core.js v1.2.9): login check,
-// Agent Mode / Standard mode choice, bidirectional Agent <-> Standard switching, ≤24-per-part Agent queue and automatic Agent fallback.
+// 2D Video Editing Studio — AntiGem worker (v4.0.0).
+// Google Flow asset generation uses the built-in DeepX engine (deepx-core.js): login check,
+// Agent Mode / Standard mode choice, Nano Banana 3 dual-path support, bidirectional Agent <-> Standard switching,
+// ≤24-per-part Agent queue and automatic Agent fallback.
 import { configureDeepX, deepxExecute, deepxGenerate, loginCheck, jobs, snapshot, sleep, mcpListener } from './deepx-core.js';
 
 const PLUGIN_ID = "2d-video-editing-studio";
-const PLUGIN_VERSION = "3.6.0";
+const PLUGIN_VERSION = "4.0.0";
 configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
 
+// 7 Real V4.0 Official Flagship Styles (synced 1:1 with styles/*.py & core/engine/styles.py)
 const STYLES = {
-  documentary: {
-    name: "Vox Documentary Explainer",
-    recipes: ["stat_hero", "polaroid_pin", "arch_orb", "seesaw_compare", "light_cone", "selective_mono", "highlight_sweep"],
-    palette: ["#F4ECE1", "#E63946", "#FFB703", "#1D3557", "#111111"],
-    fonts: { headline: "Khand-Bold / PlayfairDisplay-Bold", body: "NotoSerifDevanagari / Lora-Bold", mono: "SpaceMono-Bold" }
+  finance: {
+    name: "Finance Editorial & Box-Stickman",
+    recipes: [
+      "compound_curve", "cashflow_breakdown", "stickman_money_metaphor", "kpi_dashboard",
+      "coin_transfer", "compare_paths", "time_cost_clock", "unit_multiplier",
+      "trap_rejected", "wealth_verdict", "historical_ledger", "compare_assets"
+    ],
+    palette: ["#0F172A", "#F5F7FA", "#22C55E", "#F5B700", "#3B82F6", "#EF4444"],
+    fonts: {
+      display: "Anton-Regular / Khand-Bold",
+      headline: "Manrope-Bold / Khand-Bold",
+      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
+      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
   },
-  box: {
-    name: "Box / Bento Data Grid & Structured Cards",
-    recipes: ["bento_card", "stat_hero", "split_compare", "progress_meter", "data_table"],
-    palette: ["#101216", "#FF3B30", "#FFC400", "#1C2029", "#F7F8FA"],
-    fonts: { headline: "Khand-Bold / Metropolis-Bold", body: "Mukta-Bold / Inter-Bold", mono: "SpaceMono-Bold" }
+  vox: {
+    name: "Vox Editorial Documentary",
+    recipes: [
+      "hook_strip_hero", "archive_board", "map_assembly", "diorama_pan",
+      "polaroid_stack", "manifesto_finale", "bar_chart", "spline_data",
+      "light_cone", "arch_orb", "seesaw_compare", "highlight_sweep",
+      "blueprint_breakdown", "framed_portrait"
+    ],
+    palette: ["#EAE2D3", "#16120E", "#C84038", "#D4A82A", "#589350"],
+    fonts: {
+      headline: "PlayfairDisplay-Bold / NotoSerifDevanagari-VF",
+      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
+      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
   },
   stickman: {
-    name: "Stickman / Modern Storytelling Explainer",
-    recipes: ["story_scene", "speech_bubble", "story_desk", "fork_in_road", "selective_color", "doodle_circle"],
-    palette: ["#F8F6EF", "#FF6B35", "#1D3557", "#2B2D42", "#111111"],
-    fonts: { headline: "Baloo2-ExtraBold / Kalam-Bold", body: "Kalam-Bold", mono: "SpaceMono-Bold" }
+    name: "Stickman Storytelling",
+    recipes: [
+      "whiteboard_hero", "story_scene", "reaction_bubble", "pose_twist_swap",
+      "napkin_compare", "meter_gauge", "row3_labels", "row2_labels",
+      "number_hero", "pop_question", "desk_moment", "thought_moment"
+    ],
+    palette: ["#FAF7F0", "#181614", "#D63C28", "#F0AF0F", "#2563EB"],
+    fonts: {
+      headline: "Kalam-Bold",
+      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
+      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
   },
   sticker: {
-    name: "Pop-Art Vinyl Die-Cut Cutouts & Sticker Collage",
-    recipes: ["diecut_hero", "duo_sticker", "trio_collage", "speech_sticker", "badge_pop"],
-    palette: ["#F4F1EA", "#E63946", "#FFB703", "#06D6A0", "#111111"],
-    fonts: { headline: "Classic tomato / Baloo2-ExtraBold", body: "Baloo2-Bold", mono: "SpaceMono-Bold" }
+    name: "Sticker Hybrid",
+    recipes: [
+      "sunburst_hero", "hero_sticker", "comic_crash", "diecut_trio",
+      "compare_cards", "flatlay_board", "speech_pop", "quote_card",
+      "number_badge", "person_sticker", "outro_pop"
+    ],
+    palette: ["#F7F3EB", "#141416", "#C81D2B", "#1D4ED8", "#047857"],
+    fonts: {
+      display: "Anton-Regular / Khand-Bold",
+      headline: "Baloo2-ExtraBold",
+      body: "Manrope-SemiBold / NotoSansDevanagari-Bold",
+      caption: "Montserrat-Bold / NotoSansDevanagari-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
   },
   noir: {
-    name: "Suspense Noir / Crime Documentary",
-    recipes: ["redact_bar", "cctv_timestamp", "evidence_board", "case_file", "classified_seal"],
-    palette: ["#0D0D0D", "#C1121F", "#FDF0D5", "#669BBC", "#222222"],
-    fonts: { headline: "YatraOne-Regular / TheGodfather", body: "NotoSerifDevanagari / PlayfairDisplay-Bold", mono: "SpaceMono-Bold" }
-  },
-  arcade: {
-    name: "Retro 8-Bit Arcade",
-    recipes: ["rpg_dialogue", "hp_bar", "coin_counter", "pixel_stage"],
-    palette: ["#1A1A2E", "#E94560", "#F8B500", "#00B4D8", "#0F3460"],
-    fonts: { headline: "SpaceMono-Bold", body: "SpaceMono-Bold", mono: "SpaceMono-Bold" }
+    name: "Cinematic & Documentary / Crime",
+    recipes: [
+      "cold_open", "evidence_board", "crime_dossier", "crime_blueprint",
+      "prime_suspect", "witness_quote", "cinematic_scene", "cctv_grid",
+      "two_suspects", "case_number", "verdict", "era_opener",
+      "dossier_glass", "camcorder_tape", "breaking_intel", "twist_reveal"
+    ],
+    palette: ["#0A0B0E", "#ECE8DE", "#E63946", "#F2A541", "#78AAD2", "#D62839"],
+    fonts: {
+      display: "Anton-Regular / Khand-Bold",
+      headline: "Montserrat-ExtraBold / Khand-Bold",
+      body: "Manrope-Bold / NotoSansDevanagari-Bold",
+      caption: "Manrope-Bold / NotoSansDevanagari-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
   },
   doodle: {
-    name: "Hand-Drawn Doodle & Sketchbook",
-    recipes: ["doodle_circle", "notebook_sketch", "marker_underline", "sticky_note"],
-    palette: ["#FAF7EE", "#2B2D42", "#E63946", "#457B9D", "#333333"],
-    fonts: { headline: "Kalam-Bold / Aakriti Bold", body: "Kalam-Bold", mono: "SpaceMono-Bold" }
+    name: "Hand-Drawn Doodle",
+    recipes: [
+      "hook_metaphor", "cause_effect", "margin_point", "notebook_person",
+      "time_sketch", "pie_breakdown", "count_row", "big_number",
+      "two_ways", "aha_outro", "steps_timeline"
+    ],
+    palette: ["#F8F6EF", "#1F1C18", "#C8321B", "#F6BE1A", "#224DC2"],
+    fonts: {
+      headline: "Kalam-Bold",
+      body: "Kalam-Bold",
+      caption: "Kalam-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
+  },
+  arcade: {
+    name: "Hybrid Retro (16-Bit Arcade + VHS/CRT)",
+    recipes: [
+      "title_screen", "stage_card", "boss_reveal", "rpg_dialogue",
+      "loot_compare", "score_counter", "level_map", "power_up",
+      "game_over", "vhs_cold_open", "boss_hp_drain", "synthwave_stat",
+      "vhs_rewind_flashback", "arcade_vs_screen"
+    ],
+    palette: ["#10101C", "#F5F5FA", "#FFD700", "#00E1FF", "#FF4D73"],
+    fonts: {
+      headline: "Aquawax-Black / Khand-Bold",
+      body: "SpaceMono-Bold / Khand-Bold",
+      caption: "SpaceMono-Bold / Khand-Bold",
+      mono: "SpaceMono-Bold / Khand-Bold"
+    }
   }
+};
+
+const STYLE_ALIASES = {
+  documentary: "vox",
+  vox_documentary: "vox",
+  paper: "vox",
+  collage: "vox",
+  box_paper: "vox",
+  finance_editorial: "finance",
+  finance_doc: "finance",
+  finance_documentary: "finance",
+  money: "finance",
+  investing: "finance",
+  fintech: "finance",
+  economics: "finance",
+  pov_finance: "finance",
+  stickman_hybrid: "stickman",
+  explainer: "stickman",
+  stick_figure: "stickman",
+  pop_art: "sticker",
+  cutout: "sticker",
+  vinyl: "sticker",
+  sticker_hybrid: "sticker",
+  crime: "noir",
+  suspense: "noir",
+  truecrime: "noir",
+  suspense_crime: "noir",
+  thriller: "noir",
+  cinematic_doc: "noir",
+  investigative: "noir",
+  hand_drawn: "doodle",
+  hand_drawn_doodle: "doodle",
+  crayon: "doodle",
+  sketchbook: "doodle",
+  "8bit": "arcade",
+  "16bit": "arcade",
+  retro: "arcade",
+  pixel: "arcade",
+  retro_arcade: "arcade",
+  retro_hybrid: "arcade",
+  vhs: "arcade"
+};
+
+const resolveStyle = name => {
+  const k = String(name || "vox").trim().toLowerCase();
+  return STYLES[k] ? k : (STYLE_ALIASES[k] || "vox");
 };
 
 
@@ -66,16 +183,66 @@ function parseTsv(text) {
   return lines.slice(1).map(l => { const cells = l.split('\t'); const o = {}; head.forEach((h, i) => { o[h] = (cells[i] ?? '').trim(); }); return o; });
 }
 
-async function bigFile(path) { try { const st = await chrome.antigem.stat({ path }); return st.isFile !== false && st.size > 1024 ? st.path : null; } catch { return null; } }
-async function donePath(dir, name) {
-  const cut = await bigFile(`${dir}/elements/cut/${name}.png`);
-  if (cut) return cut;
-  for (const e of IMG_EXT) { const p = await bigFile(`${dir}/elements/raw/${name}.${e}`); if (p) return p; }
+async function existsFile(path) {
+  try {
+    const st = await chrome.antigem.stat({ path });
+    return !!(st && st.isFile !== false);
+  } catch { return false; }
+}
+
+async function bigFile(path) {
+  try {
+    const st = await chrome.antigem.stat({ path });
+    return st && st.isFile !== false && Number(st.size) > 1024 ? (st.path || path) : null;
+  } catch { return null; }
+}
+
+async function rawPath(dir, name) {
+  for (const e of IMG_EXT) {
+    const p = await bigFile(`${dir}/elements/raw/${name}.${e}`);
+    if (p) return p;
+  }
   return null;
 }
+
+async function donePath(dir, name) {
+  const raw = await rawPath(dir, name);
+  if (raw) return raw;
+  return await bigFile(`${dir}/elements/cut/${name}.png`);
+}
+
+async function deleteOrZero(path) {
+  if (!(await existsFile(path))) return;
+  try {
+    if (typeof chrome.antigem?.deleteFile === 'function') { await chrome.antigem.deleteFile({ path }); return; }
+    if (typeof chrome.antigem?.removeFile === 'function') { await chrome.antigem.removeFile({ path }); return; }
+    if (typeof chrome.antigem?.unlink === 'function') { await chrome.antigem.unlink({ path }); return; }
+    // AntiGem fallback when no delete API exists: truncate to 0 bytes (bigFile checks size > 1024)
+    await chrome.antigem.writeFile({ path, data: '' });
+  } catch (e) {
+    console.warn(`[2d-studio] could not clear stale file ${path}:`, e?.message || e);
+  }
+}
+
 async function removeRaw(dir, name) {
-  // AntiGem has no delete API: overwrite stale raw files with an empty marker so the asset is regenerated
-  for (const e of IMG_EXT) { const p = `${dir}/elements/raw/${name}.${e}`; if (await bigFile(p)) await chrome.antigem.writeFile({ path: p, data: '' }).catch(() => {}); }
+  // Cleanly delete or zero-guard BOTH elements/raw/<name>.* AND stale elements/cut/<name>.png
+  for (const e of IMG_EXT) await deleteOrZero(`${dir}/elements/raw/${name}.${e}`);
+  await deleteOrZero(`${dir}/elements/cut/${name}.png`);
+}
+
+async function copyRawTwin(dir, leaderName, twinName) {
+  const src = await rawPath(dir, leaderName);
+  if (!src) throw new Error(`raw leader file missing or <=1024 bytes for ${leaderName}`);
+  const rawExt = (src.split('.').pop() || 'jpg').toLowerCase();
+  const ext = IMG_EXT.includes(rawExt) ? rawExt : 'jpg';
+  const dst = `${dir}/elements/raw/${twinName}.${ext}`;
+  for (const other of IMG_EXT) {
+    if (other !== ext) await deleteOrZero(`${dir}/elements/raw/${twinName}.${other}`);
+  }
+  await deleteOrZero(`${dir}/elements/cut/${twinName}.png`);
+  await chrome.antigem.copyFile({ from: src, to: dst });
+  if (!(await bigFile(dst))) throw new Error(`copied twin file is empty or <=1024 bytes: ${dst}`);
+  return dst;
 }
 
 function studioAskMode(pendingCount, groups) {
@@ -97,7 +264,7 @@ async function studioGenerateAssets(args) {
   const tsvPath = `${dir}/${args.elements || 'ELEMENTS.tsv'}`;
   let text;
   try { text = await chrome.antigem.readFile({ path: tsvPath }); }
-  catch { throw new Error(`Missing ${tsvPath}. Run \`python studio.py prompts\` in the project first.`); }
+  catch { throw new Error(`Missing ${tsvPath}. Run \`python3 studio.py prompts\` in the project first.`); }
   let rows = parseTsv(text).filter(r => r.kind !== 'video').map(r => ({
     name: String(r.name || r.id || '').trim(), prompt: String(r.prompt || '').trim(), kind: r.kind || '',
     aspect: r.aspect_ratio || (r.kind === 'bg' ? '16:9' : '1:1'), ref: String(r.ref || '').trim()
@@ -109,12 +276,37 @@ async function studioGenerateAssets(args) {
   const pending = [], twins = [], doneAlready = [];
   const leaderByKey = new Map();
   for (const r of rows) {
-    if (!regen.has(r.name) && await donePath(dir, r.name)) { doneAlready.push(r.name); continue; }
     const key = `${r.aspect}|${r.prompt}`;
+    if (!regen.has(r.name) && await donePath(dir, r.name)) {
+      doneAlready.push(r.name);
+      // Record already-existing asset with a valid raw file as leader so identical-prompt twins reuse it
+      if (!leaderByKey.has(key) && await rawPath(dir, r.name)) {
+        leaderByKey.set(key, r.name);
+      }
+      continue;
+    }
     if (leaderByKey.has(key)) { twins.push({ name: r.name, of: leaderByKey.get(key) }); continue; }
     leaderByKey.set(key, r.name); pending.push(r);
   }
-  if (!pending.length && !twins.length) return { all_done: true, generated: false, total: rows.length, message: `All ${rows.length} assets already exist in elements/ — zero Google Flow calls. Continue with \`python studio.py key\`.` };
+  if (!pending.length && !twins.length) {
+    return { all_done: true, generated: false, total: rows.length, message: `All ${rows.length} assets already exist in elements/ — zero Google Flow calls. Continue with \`python3 studio.py key\`.` };
+  }
+  if (!pending.length && twins.length) {
+    const saved = [], missing = [], errors = [];
+    for (const t of twins) {
+      try { await copyRawTwin(dir, t.of, t.name); saved.push(t.name); }
+      catch (e) {
+        const msg = `twin copy failed for ${t.name} (leader ${t.of}): ${e?.message || e}`;
+        console.error(`[2d-studio] ${msg}`);
+        errors.push(msg); missing.push(t.name);
+      }
+    }
+    return {
+      all_done: missing.length === 0, generated: false, total: rows.length,
+      already_done: doneAlready.length, saved, missing, ...(errors.length ? { errors } : {}),
+      message: `Copied ${saved.length}/${twins.length} identical-prompt twin(s) from elements/raw/ — zero Google Flow calls. Continue with \`python3 studio.py key\`.`
+    };
+  }
 
   const login = await loginCheck();
   if (!login.logged_in) return login;
@@ -124,66 +316,119 @@ async function studioGenerateAssets(args) {
   const byAspect = {}; pending.forEach(r => { byAspect[r.aspect] = (byAspect[r.aspect] || 0) + 1; });
   if (!mode) return studioAskMode(pending.length, byAspect);
 
+  const extraRefs = Array.isArray(args.references) ? args.references.filter(x => typeof x === 'string' && x.trim()) : [];
   const job = {
     job_id: crypto.randomUUID().slice(0, 8), type: 'workflow', kind: 'studio_assets', mode, status: 'running',
     stage: `generating ${pending.length} asset(s) in ${mode === 'agent' ? 'Agent Mode' : 'Standard mode'}`,
-    project_dir: dir, total: pending.length + twins.length, already_done: doneAlready.length, saved: [], missing: [], child_job_ids: [],
+    project_dir: dir, total: pending.length + twins.length, already_done: doneAlready.length,
+    saved: [], missing: [], errors: [], child_job_ids: [],
     request: args, abort: new AbortController()
   };
   jobs.set(job.job_id, job);
   job.completion = (async () => {
     const save = async (row, file) => {
-      if (!file?.path) return false;
-      const ext = (file.path.split('.').pop() || 'jpg').toLowerCase();
-      const dst = `${dir}/elements/raw/${row.name}.${IMG_EXT.includes(ext) ? ext : 'jpg'}`;
+      if (!file?.path) throw new Error('missing generated file path');
+      const rawExt = (file.path.split('.').pop() || 'jpg').toLowerCase();
+      const ext = IMG_EXT.includes(rawExt) ? rawExt : 'jpg';
+      const dst = `${dir}/elements/raw/${row.name}.${ext}`;
+      for (const other of IMG_EXT) {
+        if (other !== ext) await deleteOrZero(`${dir}/elements/raw/${row.name}.${other}`);
+      }
+      await deleteOrZero(`${dir}/elements/cut/${row.name}.png`);
       await chrome.antigem.copyFile({ from: file.path, to: dst });
+      if (!(await bigFile(dst))) throw new Error(`saved file is empty or <=1024 bytes (${dst})`);
       job.saved.push(row.name);
       return dst;
     };
-    // Phase 1: assets whose reference is ready (or none); phase 2: assets that reference a phase-1 asset
+    // Phase 1: assets whose reference(s) are ready (or none); phase 2: assets that reference any phase-1 asset
+    // Supports comma/pipe/semicolon-separated multi-refs (e.g. "STYLE_REF,CHAR_01,LOC_01")
+    const splitRefs = (s) => String(s || '').split(/[,|;]+/).map(x => x.trim()).filter(Boolean);
+    const pendingNames = new Set(pending.map(p => p.name));
     const phase1 = [], phase2 = [];
-    for (const r of pending) (!r.ref || await donePath(dir, r.ref) || !pending.some(p => p.name === r.ref) ? phase1 : phase2).push(r);
+    for (const r of pending) {
+      const rList = splitRefs(r.ref);
+      const waitsOnPending = rList.some(rn => pendingNames.has(rn));
+      (waitsOnPending ? phase2 : phase1).push(r);
+    }
     for (const phase of [phase1, phase2]) {
       if (!phase.length) continue;
       const groups = new Map();
       for (const r of phase) {
-        const refPath = r.ref ? await donePath(dir, r.ref) : null;
-        const key = `${r.aspect}|${refPath || ''}`;
-        if (!groups.has(key)) groups.set(key, { aspect: r.aspect, refPath, rows: [] });
+        const refPaths = [];
+        for (const rn of splitRefs(r.ref)) {
+          const rp = await rawPath(dir, rn) || await donePath(dir, rn);
+          if (rp && !refPaths.includes(rp)) refPaths.push(rp);
+        }
+        const key = `${r.aspect}|${refPaths.join('|')}`;
+        if (!groups.has(key)) groups.set(key, { aspect: r.aspect, refPaths, rows: [] });
         groups.get(key).rows.push(r);
       }
       for (const g of groups.values()) {
         job.abort.signal.throwIfAborted();
         job.stage = `${mode === 'agent' ? 'Agent Mode' : 'Standard mode'}: ${g.rows.length} asset(s) at ${g.aspect}`;
+        const refs = [...new Set([...(g.refPaths || []), ...extraRefs])];
         const res = await deepxGenerate({
           prompts: g.rows.map(r => r.prompt), generation_mode: mode, media_type: 'image', aspect_ratio: g.aspect,
-          image_model: args.model || 'Nano Banana 3', references: g.refPath ? [g.refPath] : [], download: true,
+          image_model: args.model || 'Nano Banana 3',
+          ...(args.thinking_level ? { thinking_level: args.thinking_level } : {}),
+          ...(args.image_resolution ? { image_resolution: args.image_resolution } : {}),
+          references: refs, download: true,
           expand_bulk: false, skip_login_check: true, wait_seconds: 0, style_lock: args.style_lock
         });
         const child = jobs.get(res.job_id);
         if (!child) throw new Error(res.error || 'Generation could not start');
         job.child_job_ids.push(child.job_id);
-        const onAbort = () => { child.abort.abort(); };
+        const onAbort = () => {
+          child.abort.abort();
+          if (child.fallback_job_id) {
+            const fb = jobs.get(child.fallback_job_id);
+            if (fb && !['done', 'failed', 'cancelled'].includes(fb.status)) {
+              fb.abort.abort();
+              fb.status = 'cancelled';
+              fb.stage = 'cancelled';
+            }
+          }
+        };
         job.abort.signal.addEventListener('abort', onAbort, { once: true });
+        if (job.abort.signal.aborted) onAbort();
         await child.completion;
         job.abort.signal.removeEventListener('abort', onAbort);
+        if (child.fallback_job_id && !job.child_job_ids.includes(child.fallback_job_id)) {
+          job.child_job_ids.push(child.fallback_job_id);
+        }
         const perItem = child.mode === 'agent' ? (child.items || []) : (child.scenes || []);
         for (let i = 0; i < g.rows.length; i++) {
-          const ok = await save(g.rows[i], perItem[i]?.files?.[0]).catch(() => false);
+          const ok = await save(g.rows[i], perItem[i]?.files?.[0]).catch(e => {
+            const msg = `save failed for ${g.rows[i].name}: ${e?.message || e}`;
+            console.error(`[2d-studio] ${msg}`);
+            job.errors.push(msg);
+            return false;
+          });
           if (!ok) job.missing.push(g.rows[i].name);
         }
         if (child.fallback_job_id) job.switched_to_agent = true;
       }
     }
     for (const t of twins) {
-      const src = await donePath(dir, t.of);
-      if (src) { const ext = src.split('.').pop(); await chrome.antigem.copyFile({ from: src, to: `${dir}/elements/raw/${t.name}.${ext}` }); job.saved.push(t.name); }
-      else job.missing.push(t.name);
+      try {
+        await copyRawTwin(dir, t.of, t.name);
+        job.saved.push(t.name);
+      } catch (e) {
+        const msg = `twin copy failed for ${t.name} (leader ${t.of}): ${e?.message || e}`;
+        console.error(`[2d-studio] ${msg}`);
+        job.errors.push(msg);
+        job.missing.push(t.name);
+      }
     }
-    job.status = job.missing.length && !job.saved.length ? 'failed' : 'done';
+    job.status = job.abort.signal.aborted ? 'cancelled' : (job.missing.length && !job.saved.length ? 'failed' : 'done');
     job.stage = `saved ${job.saved.length}/${job.total} asset(s) to elements/raw/${job.switched_to_agent ? ' (standard mode was blocked → switched to Agent Mode automatically)' : ''}${job.missing.length ? `; ${job.missing.length} not matched — run studio_generate_assets again (only missing ones are generated)` : ''}`;
-    job.next_step = job.missing.length ? 'Call studio_generate_assets again with the same project_dir and generation_mode to fill the missing assets, then run `python studio.py key`.' : 'Run `python studio.py key` and continue the autopilot (check → mix → render).';
-  })().catch(e => { job.status = job.abort.signal.aborted ? 'cancelled' : 'failed'; job.stage = job.status; job.error = e.message; });
+    job.next_step = job.missing.length ? 'Call studio_generate_assets again with the same project_dir and generation_mode to fill the missing assets, then run `python3 studio.py key`.' : 'Run `python3 studio.py key` and continue the autopilot (direct → check → mix → render).';
+  })().catch(e => {
+    console.error(`[2d-studio] studio_assets job ${job.job_id} error:`, e?.message || e);
+    job.status = job.abort.signal.aborted ? 'cancelled' : 'failed';
+    job.stage = job.status;
+    job.error = e.message;
+  });
   await Promise.race([job.completion, sleep(Math.max(0, Math.min(40, args.wait_seconds ?? 20)) * 1000)]);
   return { ...snapshot(job), poll: `deepx_job_status {"job_id":"${job.job_id}","wait_seconds":30}` };
 }
@@ -196,27 +441,34 @@ async function execute(tool, args = {}) {
       flow_connected: !!login.logged_in, flow_account: login.account || null,
       ...(login.logged_in ? {} : { action_required: 'LOGIN_REQUIRED', message: login.message }),
       supported_styles: Object.keys(STYLES),
-      asset_engine: 'DeepX Google Flow engine (built in): Agent Mode or Standard mode, auto Agent fallback on unusual-activity blocks'
+      style_aliases: { documentary: "vox" },
+      asset_engine: 'DeepX Google Flow engine (built in, Nano Banana 3 default): Agent Mode or Standard mode, auto Agent fallback on unusual-activity blocks'
     };
   }
   if (tool === 'studio_generate_assets') return studioGenerateAssets(args);
   if (tool === "studio_list_styles") {
-    if (args.style && STYLES[args.style]) {
-      return { style: args.style, details: STYLES[args.style] };
+    if (args.style) {
+      const resolved = resolveStyle(args.style);
+      return {
+        style: resolved,
+        ...(String(args.style).toLowerCase() !== resolved ? { requested: args.style, alias_of: resolved } : {}),
+        details: STYLES[resolved]
+      };
     }
-    return { styles: STYLES };
+    return { styles: STYLES, aliases: { documentary: "vox" } };
   }
 
   if (tool === "studio_plan_project") {
     const topic = args.topic || "Untitled Video";
-    const style = args.style || "documentary";
+    const style = resolveStyle(args.style || "vox");
     const aspect = args.aspect || "9:16";
     const lines = args.lines || ["Hook: The untold secret.", "Development: How the system works.", "Climax: The truth revealed."];
+    const styleInfo = STYLES[style] || STYLES.vox;
 
     const beats = lines.map((text, idx) => ({
       index: idx + 1,
       line: text,
-      suggested_recipe: (STYLES[style] && STYLES[style].recipes[idx % STYLES[style].recipes.length]) || "hero",
+      suggested_recipe: styleInfo.recipes[idx % styleInfo.recipes.length] || "hero",
       layout: idx % 2 === 0 ? "hero" : "duo"
     }));
 
@@ -226,7 +478,7 @@ async function execute(tool, args = {}) {
       aspect,
       line_count: lines.length,
       visual_beats: beats,
-      next_step: "Run python studio.py voice followed by python studio.py plan on device."
+      next_step: "Run python3 studio.py voice followed by python3 studio.py direct (or plan) on device."
     };
   }
 
@@ -236,14 +488,26 @@ async function execute(tool, args = {}) {
 
     return {
       project_dir: projectDir,
-      fast_command: `python studio.py render --fast --project "${projectDir}"`,
-      turbo_command: `python studio.py render --turbo --project "${projectDir}"`,
-      full_hd_command: `python studio.py render --1080p --project "${projectDir}"`,
-      preview_command: `python studio.py preview --project "${projectDir}"`,
-      master_command: `python studio.py render --fast --project "${projectDir}"`,
+      direct_command: `python3 studio.py direct --project "${projectDir}"`,
+      qc_command: `python3 studio.py qc --project "${projectDir}"`,
+      pacing_command: `python3 studio.py pacing --project "${projectDir}"`,
+      split_command: `python3 studio.py split --project "${projectDir}"`,
+      join_command: `python3 studio.py join --project "${projectDir}"`,
+      fast_command: `python3 studio.py render --fast --project "${projectDir}"`,
+      turbo_command: `python3 studio.py render --turbo --project "${projectDir}"`,
+      full_hd_command: `python3 studio.py render --1080p --project "${projectDir}"`,
+      preview_command: `python3 studio.py preview --project "${projectDir}"`,
+      master_command: `python3 studio.py render --fast --project "${projectDir}"`,
       recommended: isPreview
-        ? `python studio.py preview --project "${projectDir}"`
-        : `python studio.py render --fast --project "${projectDir}"`
+        ? `python3 studio.py preview --project "${projectDir}"`
+        : `python3 studio.py render --fast --project "${projectDir}"`,
+      hints: {
+        direct: `python3 studio.py direct --project "${projectDir}"`,
+        qc: `python3 studio.py qc --project "${projectDir}"`,
+        pacing: `python3 studio.py pacing --project "${projectDir}"`,
+        split: `python3 studio.py split --project "${projectDir}"`,
+        join: `python3 studio.py join --project "${projectDir}"`
+      }
     };
   }
 

@@ -1,0 +1,396 @@
+{
+  "name": "studio-master-pronunciations",
+  "description": "Master pronunciation dictionary for Deepesh Motion Studio (AI, Tech, Motion Design, Brands, Creator & Hinglish terms) using Cartesia Sonic 3.6 IPA and sounds-like rules.",
+  "items": [
+    {
+      "text": "Cartesia",
+      "pronunciation": "<<k|ɑ|ɹ|ˈ|t|i|ʒ|ə>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "Claude",
+      "pronunciation": "<<ˈ|k|l|ɔ|d>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "Anthropic",
+      "pronunciation": "<<æ|n|ˈ|θ|ɹ|ɑ|p|ɪ|k>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "Supabase",
+      "pronunciation": "<<ˈ|s|u|p|ɝ|ˌ|b|eɪ|s>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "Kubernetes",
+      "pronunciation": "<<ˌ|k|u|b|ɝ|ˈ|n|ɛ|t|i|z>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "PostgreSQL",
+      "pronunciation": "post-gress Q L",
+      "case_sensitive": false
+    },
+    {
+      "text": "Postgres",
+      "pronunciation": "<<ˈ|p|oʊ|s|t|ɡ|ɹ|ɛ|s>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "SQL",
+      "pronunciation": "sequel",
+      "case_sensitive": true
+    },
+    {
+      "text": "NoSQL",
+      "pronunciation": "no sequel",
+      "case_sensitive": false
+    },
+    {
+      "text": "GraphQL",
+      "pronunciation": "graph Q L",
+      "case_sensitive": false
+    },
+    {
+      "text": "FFmpeg",
+      "pronunciation": "F F M peg",
+      "case_sensitive": false
+    },
+    {
+      "text": "GLSL",
+      "pronunciation": "G L S L",
+      "case_sensitive": true
+    },
+    {
+      "text": "WebGL",
+      "pronunciation": "web G L",
+      "case_sensitive": false
+    },
+    {
+      "text": "Three.js",
+      "pronunciation": "three J S",
+      "case_sensitive": false
+    },
+    {
+      "text": "Next.js",
+      "pronunciation": "next J S",
+      "case_sensitive": false
+    },
+    {
+      "text": "Node.js",
+      "pronunciation": "node J S",
+      "case_sensitive": false
+    },
+    {
+      "text": "Remotion",
+      "pronunciation": "<<ɹ|i|ˈ|m|oʊ|ʃ|ə|n>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "Motlab",
+      "pronunciation": "mot lab",
+      "case_sensitive": false
+    },
+    {
+      "text": "HyperFrames",
+      "pronunciation": "hyper frames",
+      "case_sensitive": false
+    },
+    {
+      "text": "ClipPolish",
+      "pronunciation": "clip polish",
+      "case_sensitive": false
+    },
+    {
+      "text": "OpenAI",
+      "pronunciation": "open A I",
+      "case_sensitive": false
+    },
+    {
+      "text": "ChatGPT",
+      "pronunciation": "chat G P T",
+      "case_sensitive": false
+    },
+    {
+      "text": "Gemini",
+      "pronunciation": "<<ˈ|dʒ|ɛ|m|ə|n|aɪ>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "DeepSeek",
+      "pronunciation": "deep seek",
+      "case_sensitive": false
+    },
+    {
+      "text": "DeepX",
+      "pronunciation": "deep X",
+      "case_sensitive": false
+    },
+    {
+      "text": "Deepesh",
+      "pronunciation": "dee-pesh",
+      "case_sensitive": false
+    },
+    {
+      "text": "Antigravity",
+      "pronunciation": "anti-gravity",
+      "case_sensitive": false
+    },
+    {
+      "text": "NVIDIA",
+      "pronunciation": "<<ɛ|n|ˈ|v|ɪ|d|i|ə>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "PyTorch",
+      "pronunciation": "pie torch",
+      "case_sensitive": false
+    },
+    {
+      "text": "OAuth",
+      "pronunciation": "oh auth",
+      "case_sensitive": false
+    },
+    {
+      "text": "nginx",
+      "pronunciation": "engine X",
+      "case_sensitive": false
+    },
+    {
+      "text": "LaTeX",
+      "pronunciation": "<<ˈ|l|ɑ|t|ɛ|k>>",
+      "case_sensitive": true
+    },
+    {
+      "text": "YAML",
+      "pronunciation": "<<ˈ|j|æ|m|ə|l>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "JSON",
+      "pronunciation": "<<ˈ|dʒ|eɪ|s|ɑ|n>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "SaaS",
+      "pronunciation": "<<ˈ|s|æ|s>>",
+      "case_sensitive": true
+    },
+    {
+      "text": "macOS",
+      "pronunciation": "mac O S",
+      "case_sensitive": false
+    },
+    {
+      "text": "iOS",
+      "pronunciation": "eye O S",
+      "case_sensitive": true
+    },
+    {
+      "text": "GitHub",
+      "pronunciation": "git hub",
+      "case_sensitive": false
+    },
+    {
+      "text": "Vercel",
+      "pronunciation": "<<v|ɝ|ˈ|s|ɛ|l>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "Figma",
+      "pronunciation": "<<ˈ|f|ɪ|ɡ|m|ə>>",
+      "case_sensitive": false
+    },
+    {
+      "text": "API",
+      "pronunciation": "A P I",
+      "case_sensitive": true
+    },
+    {
+      "text": "APIs",
+      "pronunciation": "A P eyes",
+      "case_sensitive": true
+    },
+    {
+      "text": "SDK",
+      "pronunciation": "S D K",
+      "case_sensitive": true
+    },
+    {
+      "text": "CLI",
+      "pronunciation": "C L I",
+      "case_sensitive": true
+    },
+    {
+      "text": "MCP",
+      "pronunciation": "M C P",
+      "case_sensitive": true
+    },
+    {
+      "text": "LLM",
+      "pronunciation": "L L M",
+      "case_sensitive": true
+    },
+    {
+      "text": "LLMs",
+      "pronunciation": "L L ems",
+      "case_sensitive": true
+    },
+    {
+      "text": "TTS",
+      "pronunciation": "T T S",
+      "case_sensitive": true
+    },
+    {
+      "text": "STT",
+      "pronunciation": "S T T",
+      "case_sensitive": true
+    },
+    {
+      "text": "GPU",
+      "pronunciation": "G P U",
+      "case_sensitive": true
+    },
+    {
+      "text": "CPU",
+      "pronunciation": "C P U",
+      "case_sensitive": true
+    },
+    {
+      "text": "UI",
+      "pronunciation": "U I",
+      "case_sensitive": true
+    },
+    {
+      "text": "UX",
+      "pronunciation": "U X",
+      "case_sensitive": true
+    },
+    {
+      "text": "LUFS",
+      "pronunciation": "luffs",
+      "case_sensitive": true
+    },
+    {
+      "text": "FPS",
+      "pronunciation": "frames per second",
+      "case_sensitive": true
+    },
+    {
+      "text": "CTR",
+      "pronunciation": "C T R",
+      "case_sensitive": true
+    },
+    {
+      "text": "AdSense",
+      "pronunciation": "add sense",
+      "case_sensitive": false
+    },
+    {
+      "text": "HookRex",
+      "pronunciation": "hook rex",
+      "case_sensitive": false
+    },
+    {
+      "text": "MrBeast",
+      "pronunciation": "mister beast",
+      "case_sensitive": false
+    },
+    {
+      "text": "AirPods",
+      "pronunciation": "air pods",
+      "case_sensitive": false
+    },
+    {
+      "text": "Hinglish",
+      "pronunciation": "hing-lish",
+      "case_sensitive": false
+    },
+    {
+      "text": "AntiGem",
+      "pronunciation": "anti-gem",
+      "case_sensitive": false
+    },
+    {
+      "text": "AntiTerm",
+      "pronunciation": "anti-term",
+      "case_sensitive": false
+    },
+    {
+      "text": "Termux",
+      "pronunciation": "ter-mux",
+      "case_sensitive": false
+    },
+    {
+      "text": "gRPC",
+      "pronunciation": "G R P C",
+      "case_sensitive": false
+    },
+    {
+      "text": "APK",
+      "pronunciation": "A P K",
+      "case_sensitive": false
+    },
+    {
+      "text": "WebView",
+      "pronunciation": "web view",
+      "case_sensitive": false
+    },
+    {
+      "text": "rootfs",
+      "pronunciation": "root F S",
+      "case_sensitive": false
+    },
+    {
+      "text": "aarch64",
+      "pronunciation": "arm 64",
+      "case_sensitive": false
+    },
+    {
+      "text": "Jio",
+      "pronunciation": "jee-oh",
+      "case_sensitive": false
+    },
+    {
+      "text": "Opus",
+      "pronunciation": "oh-pus",
+      "case_sensitive": false
+    },
+    {
+      "text": "Firebase",
+      "pronunciation": "fire base",
+      "case_sensitive": false
+    },
+    {
+      "text": "GitLab",
+      "pronunciation": "git lab",
+      "case_sensitive": false
+    },
+    {
+      "text": "AGY",
+      "pronunciation": "A G Y",
+      "case_sensitive": false
+    },
+    {
+      "text": "DOM",
+      "pronunciation": "dom",
+      "case_sensitive": false
+    },
+    {
+      "text": "GPT",
+      "pronunciation": "G P T",
+      "case_sensitive": false
+    },
+    {
+      "text": "IDE",
+      "pronunciation": "I D E",
+      "case_sensitive": false
+    },
+    {
+      "text": "OSS",
+      "pronunciation": "O S S",
+      "case_sensitive": false
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+# 2D Video Editing Studio V4.0 — Python Dependencies
+# Core runtime (required for rendering, keying, 2.5D parallax, audio mix & free TTS)
+# Note: V4.0 writes 48 kHz 16-bit PCM WAV via stdlib `wave` + `numpy` (no libsndfile/soundfile required).
+Pillow>=10.0.0
+numpy>=1.24.0
+scipy>=1.10.0
+opencv-python-headless>=4.8.0
+edge-tts>=6.1.12
+
+# Optional: Bundled static ffmpeg/ffprobe fallback when system ffmpeg is unavailable
+# static-ffmpeg>=2.7
+
+# Optional: Path B Direct Gemini API v1beta (Nano Banana 3 native RGBA, layer decomposition, mask edit, SVG, 2K/4K/8K upscale)
+# Requires GEMINI_API_KEY in environment
+# google-genai>=3.8.0
+
+# Optional: Local forced word alignment when using --input-audio VO.wav
+# faster-whisper>=1.0.0

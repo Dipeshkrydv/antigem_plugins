@@ -43,7 +43,41 @@ Then decide, and tell me the decision:
 - **Strong machine** (NVIDIA GPU with ≥ 8 GB VRAM, or ≥ 16 GB RAM): Hindi voices can run
   locally.
 - **Weak machine** (anything less): Hindi/Indian-language voices will run on Kaggle's free
-  GPU (Step 7). Kokoro (English) still runs locally on any machine.
+  GPU (Step 7). Kokoro (English) still runs locally on any machine (a phone: see below).
+
+**Phone or PC.** It is a phone if `uname -o` prints `Android`, `$TERMUX_VERSION` or
+`$ANDROID_ROOT` is set, `/system/build.prop` exists, or I said I am on a phone. If unsure, ask me
+once. Write `device: phone` or `device: pc` as the first row of SETUP_STATUS.md. A phone always
+counts as a weak machine. On a phone:
+- **On a phone the WHOLE setup is one script; do not walk the steps below by hand.** Start it in
+  the background and write the video script while it runs:
+  `sh ~/.claude/skills/stickman-hybrid/scripts/phone_setup.sh > ~/phone_setup.log 2>&1`
+  It installs the app's packages in one `pkg` call, updates the Flow CLI, builds the sound
+  catalog, sets up an Ubuntu inside the app with Kokoro, faster-whisper, LaMa and the Kaggle CLI,
+  tests each one like a real video, and writes SETUP_STATUS.md. About 2 GB and 10-20 minutes the
+  first time; seconds when run again. It ends with `ALL OK`; show me its `[..s] OK` lines.
+  - Why the Ubuntu: the app's own Python is Android-native, so pip cannot use the ready-made
+    builds of torch, spacy or ctranslate2 and compiles them for half an hour (on Python 3.14 it
+    fails: a real phone lost 37 minutes this way). Inside Ubuntu they install ready-made.
+  - Afterwards run `kokoro_vo.py`, `align.py`, `delama.py` and the Kaggle CLI through
+    `sh ~/.claude/skills/stickman-hybrid/scripts/vpy.sh <script or -m kaggle.cli> <args>` (same
+    folder, same paths). Every other script runs on the app's own Python.
+  - If it stops without `ALL OK`: show me the log's last 15 lines, fix only that step, run the
+    script again. Never pip-install those tools into the app's Python, and never switch to
+    another voice engine (edge-tts and the rest are not allowed).
+  - Kaggle (Step 7) is needed only for Hindi or another Indian language. The language comes from
+    SKILL.md's first question; do not ask it again.
+- Kaggle token (Step 7) without notepad: I type it into the app's own terminal, never the
+  chat: `mkdir -p ~/.kaggle && read -rs t && printf %s "$t" > ~/.kaggle/access_token`, then
+  paste and press Enter (the token stays hidden on screen).
+- Guide me once so the work keeps running after I leave the app:
+  - Settings → Apps → the agent app (for example AntiGem or Termux) → Battery → allow
+    background activity / "Unrestricted" (the words differ by phone brand). Do the same for
+    Lemur. In Termux, also run `termux-wake-lock`.
+  - Set the agent to run commands without asking each time. Otherwise every command waits for
+    my tap and nothing runs while the phone is in my pocket.
+- Lemur saves Flow pictures into the phone's `Download` folder; `pictures.py` finds them there
+  (`/sdcard/Download`). That needs the agent app's "All files access" permission.
 
 ## Step 1: Node.js + Flow Connector (verify, update if old)
 
@@ -194,7 +228,9 @@ install.)*
 **8a. The sound kit.** The installer has already copied it to
 `~/.claude/skills/vox-doc-sound/`. If that folder is missing, say so: the user
 must re-run the installer from the zip. Inside it, run
-`python scripts/index_sfx.py`, which builds `CATALOG.tsv`.
+`python scripts/index_sfx.py`, which builds `CATALOG.tsv`. It takes seconds: the kit's own
+sounds ship pre-measured in `CATALOG.kit.tsv`. Run it in the foreground and never hold the
+script for it.
 ✅ Checkpoint:
 - Report how many SFX, ambiences and music tracks are in the catalog.
 - Play one whoosh and 10 seconds of one music bed.

@@ -1,134 +1,114 @@
 ---
 name: 2D Video Editing Studio
-description: Master Autonomous Video Director & Production Engine (v3.5.7) for broadcast-quality 2D explainers, documentaries, and animations with Anti-Offline Server Shield, direct in-memory FFmpeg streaming, high-speed render presets, and built-in DeepX Google Flow (v1.2.6 bidirectional Agent <-> Standard mode switching).
-version: 3.5.7
+description: Simple V4.x autonomous 2D & 2.5D/3D video studio with live trend search, 11-15 friendly human scripts, BGM/SFX toggles, consistent Character+Scene+Location lock, 6 official styles, and resumable 10-20+ min rendering.
+version: 4.1.0
 ---
 
-# 2D Video Editing Studio — Master Video Director (v3.5.7)
+# 2D Video Editing Studio — Final Master Rule (V4.x)
 
-Transform ideas, scripts, and concepts into broadcast-grade 2D video explainers across 6 official styles:
-1. **Vox / Box Paper Collage** (Tactile paper, halftone dot screens, giant stats, Polaroids with pushpins)
-2. **Stickman / Modern Storytelling** (YouTuber comic stickman in streetwear, selective color environments)
-3. **Sticker / Pop-Art Cutouts** (Die-cut white vinyl contours, 2-tier soft ambient shadows, satirical parodies)
-4. **Suspense Noir / True Crime** (Chiaroscuro lighting, redaction bars, CCTV timestamps, evidence boards)
-5. **Hand-Drawn Doodle** (Crayon doodles on warm paper, strict 3-crayon palette, drawn-on reveals)
-6. **Retro 8-Bit Arcade** (Pixel-art backdrops, RPG double-border dialogue boxes, HP bars)
+> Works on **Android (Termux / AntiGem)** and **Desktop (macOS / Linux / Windows)**.
+> Full style details: [`STYLES.md`](./STYLES.md) · Variety budgets: [`CREATIVE_DIRECTOR.md`](./CREATIVE_DIRECTOR.md).
 
-## 🛡️ Anti-Offline Server Shield & High-Speed Rendering (v3.2)
-- **Zero "Server Offline" Disconnections**: The engine yields CPU control every 10 frames (`time.sleep(0.001)`), keeping WebSocket and Node.js ping/pong heartbeats alive during long renders on mobile/Termux.
-- **Flat Memory Footprint (< 140 MB)**: Renders directly into an in-memory FFmpeg stdin pipe with scheduled `gc.collect()` cycles, completely preventing Android Low Memory Killer (`lmkd`) crashes.
-- **Hardcoded High-Speed Presets**:
-  - `python studio.py render --fast` : **720p HD mobile default (20–30 FPS)**, 4x faster, thermal & battery safe.
-  - `python studio.py render --turbo`: **540p ultrafast draft (45–55 FPS)**, 10x faster (5s of video in ~2.7s!).
-  - `python studio.py render --1080p`: Full 1080p broadcast master quality.
+---
 
-## Step 0: Mandatory Pre-Flight Installation
-Before planning or rendering, verify all dependencies are installed:
-```bash
-sh setup_mobile.sh
-python studio.py selftest --quick
-```
+## 1. Simple Human Language & 11–15 Audience Rule
+- **Talk simple:** Keep chat replies short, clear, and friendly. Never dump giant walls of jargon.
+- **Write for ages 11–15:** Every script must sound like a smart, friendly human talking to an 11 to 15 year old — short sentences, everyday words, fun real-life examples, strong hooks, and zero boring textbook or corporate words.
 
-## Production Commands
-- **New Project**: `python studio.py new projects/<name>`
-- **Voiceover**: `CARTESIA_API_KEY=... python studio.py voice --voice anuj`
-- **Shot Planning**: `python studio.py plan`
-- **Prompt Validation**: `python studio.py prompts`
-- **Asset Generation**: MCP `studio_generate_assets {project_dir}` (built-in DeepX Google Flow engine; terminal: `python studio.py generate --mode agent|standard`). See the Asset Generation section below.
-- **Cutout Keying**: `python studio.py key` (Die-cut contours + warm shadows)
-- **Edit Validation & Sheet**: `python studio.py check && python studio.py sheet`
-- **Audio Mix**: `python studio.py mix` (Voice + ducked music + SFX hits at -14 LUFS)
-- **Render Master**:
+---
+
+## 2. Smart Intake — Ask Only Missing Basics (Never Too Many Questions)
+- **Interactive Chat (Mode A):** Skip anything the user already told you. Ask ONLY what is missing in **ONE short card**:
+  1. **Style** (6 Official Trained Styles: `finance`, `vox`, `stickman`, `noir`, `doodle`, `arcade`)
+  2. **Topic** *(or run live `studio.py trends --read` to search & read a hot real-time topic)*
+  3. **Duration** (`45–60s` Short, `2–5 min`, or `10–20 min` Long Video)
+  4. **Language** (English, Hindi, Hinglish, etc.) & **Aspect Ratio** (`16:9` or `9:16`)
+  5. **BG Music?** (`Yes` / `No`) & **SFX (Sound Effects)?** (`Yes` / `No`)
+  6. **Voiceover?** (`Free Edge TTS ($0)`, `Cartesia Sonic 3.6`, or `Your Own Audio File`)
+  7. **Asset Generator?** (`DeepX Google Flow MCP ($0)`, `Anti-Gravity Agent Loop`, `Smart Hybrid (Flow + Loop)`, or `Paid Gemini API`)
+- **Conditional Card 2 (ONLY if DeepX Google Flow MCP or Smart Hybrid is chosen):**
+  - Run `deepx_check_login` first (if `LOGIN_REQUIRED`, tell them to sign in and wait).
+  - Ask **once**: **Agent Mode (`<=24`/part)** or **Standard Mode (per-asset + auto Agent fallback)**.
+  - *(If **Anti-Gravity Agent Loop** or **Paid Gemini API** is chosen, **skip Card 2** — zero extra questions!)*
+- **Zero questions after that** — run the full pipeline and render the final video (`master.mp4`) on autopilot.
+- **CLI / Headless (Mode B):** Ask zero questions. Read flags/files and run straight through.
+- **No legacy tools:** Never call `kokoro_vo.py`, `whisper_align.py`, `flow-auto`, or `ws://127.0.0.1:8792`.
+
+---
+
+## 3. Real-Time Trending Topic Search & Deep Reader (`studio.py trends` / `read-topic`)
+- When the user needs a topic or wants a researched viral script, run live search + deep read (`$0`, no API key):
   ```bash
-  python studio.py render --fast   # Mobile 720p HD (Default)
-  python studio.py render --turbo  # Ultrafast 540p draft (45-55 FPS)
-  python studio.py render --1080p  # Full 1080p HD
+  python3 studio.py trends --style <style> --read [--pick 1] [--duration 60|600|1200] [--project projects/<name>]
+  python3 studio.py read-topic "<topic or article URL>" --style <style> [--project projects/<name>]
   ```
-- **1-Command Autopilot**:
-  ```bash
-  CARTESIA_API_KEY=... python3 studio.py autopilot --voice anuj --lang hi --fast --mode agent   # --mode = user's last answer
-  ```
+- Searches live **Google Trends, Google News, Wikipedia Top Views, and Reddit**, **reads the real article/Wikipedia/Reddit facts and numbers**, and saves `TOPIC_RESEARCH.md` + `TOPIC_RESEARCH.json` straight into the project so Antigravity writes a real, factual, 11–15 friendly script (never guessing from a headline).
 
-## Google Flow Asset Generation (built-in DeepX engine v1.2.6, ONLY path)
-Never use any other Google Flow extension, `flow-auto`, or the old `ws://127.0.0.1:8792` bridge. Never tell the user to paste prompts, toggle modes manually, generate, or download in Google Flow by hand.
-1. **Login check:** `deepx_check_login`. If it returns `LOGIN_REQUIRED`, tell the user its one message (sign in to Google in the Flow tab of the AntiGem browser) and stop until they reply. If logged in, continue silently.
-2. **Last question:** after the script and voice setup, ask one multiple-choice question: **"Generate the visual assets with Agent Mode or without Agent Mode?"** No questions after this; the rest is autopilot.
-3. After `python studio.py prompts` has written ELEMENTS.tsv, call **`studio_generate_assets {project_dir, generation_mode}`** (`agent` = with Agent Mode, `standard` = without). Poll `deepx_job_status {job_id, wait_seconds:30}` until done. Files land in `elements/raw/<name>.<ext>`.
-   - Agent Mode: switches Flow Agent on cleanly (closes blocking panels, verifies spark switch / pill), pastes prompts in parts of ≤24 back-to-back, and auto-approves credits.
-   - Without Agent: `ensureStandardMode` automatically closes any open Agent side panel, turns off the spark switch/pill, invalidates stale settings cache, and waits for `Settings trigger` + main prompt box before exact per-asset generation. On a Google "unusual activity" / extension error it switches to Agent Mode automatically. Do not cancel or stop.
-   - Bidirectional switch tool: `deepx_flow_agent_toggle {active:true|false}` & `deepx_flow_agent_status` (serialized per tab).
-   - `missing` not empty → call it again (only missing assets are generated). `all_done` → continue.
-4. Continue: `python studio.py key` → `check` → `mix` → `render`. (CLI autopilot: `python studio.py autopilot ... --mode agent|standard`.)
+---
 
-## Exact Timeline Script & Duration Calibration Protocol
+## 4. Six Official Trained Styles (Pick 1 Per Video — No Lip-Flap Puppets)
+Lock ONE style per project (`studio.py styles` / `studio.py recipes <style>` — 6 official trained styles, 106 recipes):
+1. **`finance`** *(V4.2 Hybrid)* — High-detail 2D cartoon storytelling + mixed 3D cinema data widgets (`odometer`, `spline_chart`, `bar_chart`, `calc_card`, `balance_scale`, `kpi_ring`, etc.). Supports `--visual-mode auto | cartoon_only | explain_only`. Never hardcode a preset character — follow the user's script.
+2. **`vox`** *(3-Mode 3D Diorama)* — `vox_white`, `vox_mix`, `vox_dark` (+ `vox_linen`) combining multi-plane photorealistic Nano Banana 3 assets into one 3D camera scene (`diorama_3d`). Minimal text only.
+3. **`stickman`** *(V4.3 Hybrid)* — Full-color 2D cartoon scenes, split-sheet stickmen, die-cut stickers, palette-matched `stickman_card`s, living camera (`breath`/`punch_react`), zero burnt-in captions.
+4. **`noir`** — Cinematic mystery/documentary (`80%+` full-bleed film scenes, shallow bokeh, dark `cinema_plate`, case files; PG-13 safe for ages 11–15).
+5. **`doodle`** *(V5.1 Broadcast Sketchbook Cinema)* — Full-bleed hand-drawn ink & marker/watercolor worlds + 4 tactile modes (`doodle_notebook`, `doodle_chalkboard`, `doodle_blueprint`, `doodle_kraft`), **prestige upright studio fonts (`InterDisplay-Black` / `InterDisplay-ExtraBold`)**, **Apple optical `blur_reveal` titles**, **silky 2-phase Ink-First → Color-Wash `sketch_draw`**, weightless 2.5D parallax `float`, **live self-drawing `doodle_circle` & `highlighter`**, mind-maps, `state_swap` flips, and animated charts (20 recipes).
+6. **`arcade`** — 16-bit pixel stages/sprites + 80s/90s VHS/CRT HUD, HP bars, RPG dialogue boxes.
 
-The agent MUST generate the full, unabridged spoken script matching the user's requested duration with mathematical precision. Spoken narration pace standard: **130–150 words per minute (WPM)** (~2.2–2.5 words per second).
+---
 
-### Mandatory Duration & Word Count Standards
-| Requested Duration | Minimum Spoken Word Count | Minimum Spoken Lines in `LINES.tsv` | Narrative Architecture |
-|---|---|---|---|
-| **Short-Form (45–60s)** | **130–160 words** | **12–16 lines** | Rapid hook, 3 key beats, CTA |
-| **Full 2-Minute Explainer** | **260–300 words** | **25–35 lines** | 3-Act arc, deep proof, resolution |
-| **Full 3-Minute Explainer** | **400–450 words** | **40–55 lines** | Case setup, 4 evidence beats, climax |
-| **Full 5-Minute Documentary** | **650–750+ words** | **65–90+ lines** | Full 5-stage suspense or investigative breakdown |
+## 5. Consistent Character & Scene Lock + Zero Dummy Art Law (Every Video)
+- **ZERO DUMMY / PLACEHOLDER ART LAW:** NEVER draw cheap PIL circles, boxes, or fake programmatic stick-figures as hero art or demo visuals. EVERY scene, character, and prop MUST be generated by a real AI image engine (**Google Flow Nano Banana 3 MCP** default, **Anti-Gravity Agent Loop**, or **Paid Gemini API**).
+Never let characters or repeating rooms randomly morph between shots:
+- **Phase 1 (Lock Anchors First):** Generate `STYLE_REF` + every recurring character portrait (`CHAR_01..`) + every recurring place/room plate (`LOC_01..`) before regular shots. Characters always come from the user's script (zero hardcoded cast).
+- **Phase 2 (Attach Multi-Refs to Every Shot):** Put comma-separated refs (`STYLE_REF,CHAR_01,LOC_01`) in `ELEMENTS.tsv` (`ref` column) or `antigravity-loop-manifest.json` (`character_refs` + `location_refs`). Keep immutable Character DNA + single-pose Anti-Lineup lock (never split turnaround grids).
+- **Generation Paths (Zero Manual Pasting):**
+  - **Path A — Built-in DeepX Google Flow (`$0` default):** `Nano Banana 3 -> Pro -> 2.1 -> Anti-Gravity Loop` cascade via `studio_generate_assets` / `studio.py generate` (alias: `studio.py assets`). Cutouts on `#FF00FF` -> `core/key.py` RGBA + crisp white contours.
+  - **Path B — Anti-Gravity Bulk Loop (`scripts/antigravity-bulk-loop.py`):** Resumable parallel loop (`4–6` workers on Android, up to `12–16` on Desktop) with `style_anchor`, `character_refs`, `location_refs`, and `bulk-checkpoint.json`.
+  - **Smart Hybrid (Best for Characters + Long Videos):** `studio.py loop-manifest --route hybrid` sends hero character/location scenes to Google Flow and cutouts/props to Anti-Gravity Loop in parallel.
+  - **Path C (Optional):** Direct Gemini API (`GEMINI_API_KEY` + `gemini-nano-banana-3`, native RGBA).
+- **Visual Proof Gate:** Run `python3 studio.py consistency` before render and `--regen` any red/failed shots.
 
-### Strict Script Generation Laws
-1. **Zero-Abbreviation / Zero-Summarization Law**: NEVER generate a 30-second teaser or 1-minute placeholder script when 2, 3, or 5 minutes is requested. The script must contain every single spoken sentence and word needed to fill the entire timeline.
-2. **Explicit Timeline Timestamps**: Format each line with its projected timestamp interval:
-   ```text
-   [00:00 - 00:04] Line 01: Spoken narration hook goes here...
-   [00:04 - 00:08] Line 02: Next evidence sentence...
-   ...
-   [04:55 - 05:00] Line 78: Concluding revelation and thought-provoking outro.
+---
+
+## 6. Long Videos (10 to 20+ Min Rule)
+For any video **5 minutes or longer** (especially 10–20 min):
+1. **Chapter-by-Chapter Writing:** Build the script and storyboard in **2–3 min chapters** (~140–160 words/min), then combine into one master `LINES.tsv`, `SHOTS.json`, and `EDIT.json`. Never summarize or starve later minutes.
+2. **Smart Cast & Location Reuse:** Lock `1 STYLE_REF + 2–5 CHAR_XX + 4–10 LOC_XX` in Phase 1. Reuse locations with fresh camera moves, 2.5D crops, cutouts, and widgets (`~12–18` fresh unique assets/min; visual change every `2.5–4.0s`).
+3. **Smart Hybrid + Checkpoints:** Use `--route hybrid` (or Anti-Gravity Loop) so hundreds of assets resume cleanly if interrupted.
+4. **Voice for Long Videos:** Per-line `vo_parts/` cache avoids re-generating unchanged lines. If Cartesia free quota is low, use `$0` unlimited **Edge Neural TTS** (`--provider edge`).
+5. **Music Arc (if BG Music = Yes):** Switch crossfaded music tracks every `3–4 min` (`bed_01..bed_05`) so 10–20 min videos stay fresh.
+6. **Split & Lossless Single-Bed Join (Flat `<180 MB` RAM):**
+   ```bash
+   python3 studio.py split --project projects/<name> --part-sec 120 --render
+   python3 studio.py join  --project projects/<name> --out master.mp4
    ```
-3. **Word Count Verification Pre-Flight Check**: Always print the total word count and line count. If the word count is below the minimum required for the requested duration, the agent MUST expand the story, examples, forensic details, and technical depth before presenting it.
+   *(Auto-resumes already finished parts; pass `--force` only to re-render. Joins video-only CFR chunks with `-c:v copy` over ONE seamless `-14 LUFS` `mix.wav`.)*
 
-## Mandatory High-Density Word-to-Word Asset Generation Standard
+---
 
-Sparse visual assets (e.g. 4–7 images for 1 minute, or 50–60 images for 5 minutes) are strictly classified as **Visual Starvation Failures**. High-retention video requires continuous, rapid visual progression with at least one fresh visual entrance every **1.0 to 1.5 seconds**.
-
-### Compulsory Minimum Asset Floors
-Every video project MUST generate visual assets matching or exceeding these floors:
-- **1-Minute Video (~60s)**: **28 to 40+ distinct visual assets** (at least 20–25 generated Flow images + keyed props).
-- **2-Minute Video (~120s)**: **55 to 80+ distinct visual assets** (at least 45–60 generated Flow images).
-- **3-Minute Video (~180s)**: **85 to 120+ distinct visual assets** (at least 70–95 generated Flow images).
-- **5-Minute Video (~300s)**: **140 to 200+ distinct visual assets** (at least 120–160 generated Flow images).
-
-### Word-by-Word Script Directorial Breakdown
-The director agent MUST analyze the script **word-for-word**:
-1. **Every Key Concept Gets a Visual Twin**: Every character, location, weapon, evidence item, statistic, date, action verb, and emotional shift mentioned in narration must have a dedicated image or cutout prop.
-2. **Dual-Mode Visual Allocation**:
-   - **Mode A (Full-Bleed Photographic Backdrops)**: Edge-to-edge environment, historical scene, dark interrogation room, atmospheric alley (no magenta, no cutout).
-   - **Mode B (Cutout Props & Forensic Evidence)**: Isolated subject, character, weapon, document, cassette tape, fingerprint card, or sticker on `#FF00FF` magenta background, keyed via `studio.py key` with 2-tier natural shadows and die-cut contour.
-3. **Multi-Asset Layered Composition**: A scene is NEVER a lone sticker on a blank canvas. Every scene MUST stack:
-   - Layer 1: Ambient living canvas / photographic backdrop (Mode A).
-   - Layer 2: Primary subject or hero character (Mode B).
-   - Layer 3: Reinforcing contextual props, evidence markers, documents (Mode B).
-   - Layer 4: Procedural instruments, clocks, stamps (max 2/video), seals, or ASS kinetic typography tags.
-
-## Video Preview (Post-Render Playback)
-
-After video generation is complete, the agent MUST present the rendered video(s) directly in the chat for instant in-place preview — both single video and multiple video outputs.
-
-### Single Video Preview
-When a single `master.mp4` is rendered, display it immediately:
-```html
-<video src="/path/to/project/master.mp4" controls width="100%"></video>
-```
-
-### Multiple Video / Multi-Format Preview
-When multiple videos are rendered (e.g. preview + master, or multiple cuts/segments), display each with format fallbacks:
-```html
-<video controls poster="thumb.jpg">
-  <source src="clip.webm" type="video/webm">
-  <source src="clip.mp4" type="video/mp4">
-</video>
-```
-
-### Playback Rules
-- **Always present the video inline** after `python studio.py render` or `python studio.py preview` completes successfully.
-- Use the **actual absolute path** to the rendered file (e.g. `/data/user/0/com.termux/files/home/videos/my_video/master.mp4`).
-- For preview renders (540p draft), show with a note: `📺 Preview (540p draft)`.
-- For final renders (1080p master), show with: `🎬 Final Master (1080p)`.
-- If both `.webm` and `.mp4` exist, include both as `<source>` tags for maximum compatibility.
-- For multi-segment or multi-cut projects, present each video in order with a labeled heading.
+## 7. Voice, BGM/SFX Choice, 0ms Sync & Clean Finish
+- **3-Tier Voice (`core/voice.py`):** Cartesia Sonic 3.6 (`CARTESIA_API_KEY`) -> `$0` Edge Neural TTS (`--provider edge`) -> User Audio (`--input-audio VO.wav` + `studio.py sync`). Extra cleanup tools: `voice-polish`, `voice-director`, `sfx-spot`, `ref-audio`.
+- **Strictly Follow User's BGM & SFX Choice:**
+  - Save `"audio": {"bgm": true/false, "sfx": true/false}` in `EDIT.json` and/or pass `--no-bgm` / `--no-sfx` to `studio.py mix`, `render`, or `autopilot`.
+  - Voice-only (`--no-bgm --no-sfx`), SFX-only (`--no-bgm`), BGM-only (`--no-sfx`), and Full Mix all master cleanly to **-14 LUFS / -1.5 dBTP**.
+- **0ms Sync & Clean Look:** Run `sync-audit`, `pacing`, and `qc` before render. Max 2 short text items/scene, dynamic topic-matched fonts (`resolve_topic_fonts()`, HarfBuzz Latin + Devanagari), soft padded shadows, rubber stamp max 2x/video, zero jitter loops, zero hardcoded API keys.
+- **Quick Pipeline:**
+  ```bash
+  python3 studio.py doctor && python3 studio.py new projects/<name>
+  python3 studio.py trends --style <style>
+  python3 studio.py script-audit --project projects/<name>
+  python3 studio.py voice --project projects/<name> --voice anuj --lang en
+  python3 studio.py direct --project projects/<name> --style <style> --aspect 16:9
+  python3 studio.py generate --project projects/<name> --mode agent   # or `assets` / `loop-manifest --route hybrid`
+  python3 studio.py key --project projects/<name>
+  python3 studio.py consistency --project projects/<name>
+  python3 studio.py sync-audit --project projects/<name> && python3 studio.py pacing --project projects/<name> && python3 studio.py qc --project projects/<name>
+  python3 studio.py mix --project projects/<name> [--no-bgm] [--no-sfx]
+  python3 studio.py render --project projects/<name> --fast           # for >=5m use `split --part-sec 120 --render` + `join`
+  ```
+- **Show Final Output Inline (AntiGem Native Preview — never raw HTML video tags):**
+  ```markdown
+  ![Storyboard QC Sheet](/abs/path/to/project/_stills/sheet.jpg)
+  ![Final Master](/abs/path/to/project/master.mp4)
+  ```

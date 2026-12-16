@@ -1,164 +1,164 @@
-# 📱 2D Video Editing Studio — v3.2 Engine (Anti-Offline Server Shield)
+# 2D Video Editing Studio — V4.0
 
-> **🚀 What's New in v3.2 (Anti-Offline Server Shield & High-Speed Rendering):**
-> - 🛡️ **Anti-Offline Server Shield**: Micro-yields Python GIL every 10 frames (`time.sleep(0.001)`) to maintain WebSocket and Node.js ping/pong heartbeats, completely eliminating "Server Offline" disconnection errors on Android/Termux!
-> - ⚡ **Direct In-Memory FFmpeg Streaming**: Renders RGB24 frames straight to FFmpeg stdin pipe with scheduled `gc.collect()`, keeping RAM flat **under 140 MB** across 10,000+ frames with zero intermediate chunk files.
-> - 🏎️ **High-Speed Render Presets**:
->   - `python studio.py render --fast` : **720p HD mobile default (20–30 FPS)**, 4x faster, thermal & battery safe.
->   - `python studio.py render --turbo`: **540p ultrafast draft (45–55 FPS)**, 10x faster (5s video rendered in ~2.7s!).
->   - `python studio.py render --1080p`: Full 1080p broadcast master quality.
-> - 📦 **Step 0 Mandatory Pre-Flight Installation**: Enforced via `setup_mobile.sh` and built-in auto-installer in `studio.py`.
+**Autonomous 2D & 2.5D Broadcast Video Production Engine for Android (Termux / AntiGem Mobile) & Desktop (macOS / Linux / Windows).**
 
-```bash
-# 1-Command Autopilot Build & Render:
-CARTESIA_API_KEY=... python3 studio.py autopilot --voice anuj --lang hi --fast
-
-# Or Step-by-Step Production:
-python studio.py new ~/videos/my_video && cd ~/videos/my_video
-python studio.py voice && python studio.py plan && python studio.py prompts && python studio.py generate && python studio.py key
-python studio.py check && python studio.py sheet && python studio.py render --fast
-```
+Turn a topic, brief, or script into a polished, word-synced explainer or documentary across **6 official flagship styles**, **real-time trending topic search & deep article reader**, **2.5D/3D cinema depth parallax**, **Nano Banana 3 dual-path visual generation** with **multi-ref Character + Scene + Location lock**, a **3-tier zero-failure voice waterfall**, **3-bus `-14 LUFS` audio mastering (with optional BGM & SFX toggles)**, and **resumable 5–20+ minute single-bed long-form rendering** — while staying flat **under 140 MB RAM** on Android phones.
 
 ---
 
-## 🧩 Install as an AntiGem Plugin
+## Install as an AntiGem Plugin
 
-You can install **2D Video Editing Studio** directly inside the **AntiGem** app:
-
-1. Open **AntiGem**.
-2. Go to **Settings → Custom AntiGem Plugins → Repositories**.
-3. Add this repository:
-   ```
+1. Open **AntiGem** → **Settings → Custom AntiGem Plugins → Repositories**.
+2. Add repository:
+   ```text
    Dipeshkrydv/antigem_plugins
    ```
-   *(or `https://github.com/Dipeshkrydv/antigem_plugins`)*
-4. Browse the repository plugins and click **Install** on **2D Video Editing Studio**.
-5. All 26 autonomous skills, styles, fonts, and engines will be installed instantly with automatic updates!
+3. Click **Install** on **2D Video Editing Studio (v4.0.0)**.
 
----
-
-## 🌟 Key Features & Innovations
-
-### 1. 🛡️ Anti-Offline Server & Anti-LMK Shield (v3.2)
-- **Zero "Server Offline" Disconnections**: The engine yields CPU control every 10 frames (`time.sleep(0.001)`), keeping Termux's background WebSocket and Node.js heartbeat servers alive throughout 10+ minute renders.
-- **Flat Memory Footprint (< 140 MB)**: Renders directly into an in-memory FFmpeg stdin pipe with scheduled `gc.collect()` cycles, completely preventing Android's Low Memory Killer (`lmkd`) from sending `SIGKILL`.
-- **Fast 720p HD Default**: Automatically scales to 720p HD (720x1280) on mobile devices, delivering crisp high-definition visuals on phone screens at **20–30 FPS** (3.5x to 4x faster than software 1080p).
-- **Turbo Mode (`--turbo`)**: Need an ultra-fast draft? Run `python studio.py render --turbo` for **45–55 FPS** (~2.7s for 5s of video).
-
-### 2. 📱 Android Mobile First (Termux Optimized)
-- **1-Command Mobile Setup (`setup_mobile.sh`)**: Automatically configures FFmpeg, Python, Pillow, NumPy, and SoundFile with zero bloat.
-- **Turnkey CLI Pipeline (`mobile_run.py`)**: Run speech alignment, audio mixing, and video rendering with a single command.
-- **Android Low Memory Killer (LMK) Protection**: Throttles memory footprint (<150 MB peak RAM) and clamps workers to prevent Termux crashes on mobile phones.
-- **Mobile Safe-Zone Guard (1080x1920 / 720x1280)**: Automatically keeps all kinetic text, forensic stamps, and graphic callouts inside safe areas—clear of camera notches, status bars, and TikTok/Reels UI buttons.
-
-### 3. 🍌 Built-in DeepX Google Flow Asset Engine
-- **Exclusive Cloud Visual Engine**: Generates isolated character cutouts, stickmen, scene illustrations, and props via Google Flow (`🍌 Nano Banana 2.1` / `🍌 Nano Banana Pro` / `Imagen 3`) on solid `#FF00FF` magenta with lossless alpha unmixing.
-- **Login Check + One Question + Autopilot**: Before generating, the engine checks the Google sign-in in the AntiGem browser. If you are not signed in, it asks you once to sign in. It then asks one last question, *with Agent Mode or without Agent Mode*, and generates every asset on autopilot into `elements/raw/`. Agent Mode pastes prompts in parts of ≤24 back-to-back. Without Agent, it switches to Agent Mode automatically if Google shows an "unusual activity" error. No extension, no bridge, no manual pasting.
-
-### 4. ⏱️ 0.000s Audio-Visual Attack Sync Engine
-- **Physical Dead-Air Stripping (`core/strict_sync.py`)**: Automatically strips leading digital silence down to audio sample 0, locking **Audio Sample 0 (0.000s)** directly to **Video Frame 0**.
-- **Acoustic Activity Detection**: Isolates vocal bursts and breath pauses with FFmpeg `silencedetect`, preventing words from drifting into silent pauses.
-- **Instant Frame 0 Opacity**: In-animations attack immediately at `opacity = 1.0` on the onset frame without laggy opacity fade-ins.
-
-### 5. 🎨 Editorial Kinetic Typography & Curated Display Fonts
-- **Variable Font Fix**: Bundles curated static bold typography (`Anton-Regular.ttf`, `Khand-Bold.ttf`, `Baloo2-ExtraBold.ttf`, `LiberationSans-Bold.ttf`, `Aquawax-Black.ttf`), eliminating variable font hairline rendering bugs.
-- **Dynamic Text Auto-Fitting**: Intelligent multi-line word wrapping and font scaling guarantee zero text clipping across any screen resolution.
-- **Gradient Headline Reveals**: Fiery red-orange, royal purple, electric cyan, sunset, and gold gradient typography with dual-tier drop shadows.
-- **Tactile Forensic Elements**: Distressed classified evidence stamps with auto-scaling ink borders, realistic pushpinned gradient cards, and animated analog clocks with sweep sectors.
-
----
-
-## 🚀 Quick Start Guide
-
-### Option A: Turnkey Setup on Android Phone (Termux)
-1. Extract the package on your phone:
-   ```bash
-   termux-setup-storage
-   cd ~/storage/shared/Download
-   unzip "deepesh mobile studio.zip" -d deepesh_mobile_studio
-   cd deepesh_mobile_studio
-   ```
-2. Run the automated installer:
-   ```bash
-   sh setup_mobile.sh
-   ```
-3. Run the full mobile video production pipeline:
-   ```bash
-   python3 mobile_run.py
-   ```
-4. Preview the resulting video directly in your gallery:
-   ```bash
-   termux-open master.mp4
-   ```
-
----
-
-### Option B: High-Speed CLI Workflow
-1. **Create New Project**:
-   ```bash
-   python studio.py new ~/videos/my_video && cd ~/videos/my_video
-   ```
-2. **Generate Neural Voiceover (Cartesia AI)**:
-   ```bash
-   CARTESIA_API_KEY=... python studio.py voice --voice anuj --lang hi
-   ```
-3. **Plan Shots & Generate Google Flow Prompts**:
-   ```bash
-   python studio.py plan
-   python studio.py prompts
-   ```
-4. **Generate Flow Assets & Key Magenta Cutouts**:
-   ```bash
-   python studio.py generate --mode agent    # or --mode standard
-   python studio.py key
-   ```
-5. **QA Check & Storyboard Contact Sheet**:
-   ```bash
-   python studio.py check
-   python studio.py sheet
-   ```
-6. **High-Speed Render**:
-   ```bash
-   # Recommended Mobile Render (720p HD, < 140MB RAM, Zero Offline Server error):
-   python studio.py render --fast
-
-   # Super-Fast Draft Review (540p, 45-55 FPS):
-   python studio.py render --turbo
-
-   # Full 1080p Master Export:
-   python studio.py render --1080p
-   ```
-
----
-
-## 📁 Directory Architecture
-
+### Local Python Dependencies
+```bash
+pip install -r requirements.txt
+# Optional Path B (Direct Gemini API v1beta) & local audio alignment:
+pip install "google-genai>=3.8.0" faster-whisper
+# Verify environment & FFmpeg/libass/HarfBuzz support:
+python3 studio.py doctor
 ```
+> **Note:** V4.0 eliminates the `soundfile` / `libsndfile` system dependency by writing 48 kHz 16-bit PCM WAV via Python stdlib `wave` + `numpy`.
+
+---
+
+## 6 Flagship Official Styles (+ 2.5D Depth Parallax)
+
+Run `python3 studio.py styles` or inspect [`STYLES.md`](./STYLES.md) for palettes, typography contracts, and ready-to-use scene recipes.
+
+| # | Style Key | Description & V4.0 Signature Craft |
+|---|---|---|
+| 1 | `finance` | **High-Detail 2D Cartoon Finance & Mixed Cinema MG (V4.2 Hybrid)** — Story-first 2D cartoon storytelling mixed with living 3D cinema stages (`cinema_3d_dark`/`cinema_3d_light`), compounding spline curves, `calc_card`, KPI counters, and parabolic coin flows (`--visual-mode auto \| cartoon_only \| explain_only`). |
+| 2 | `vox` | **Vox 3-Mode 3D Cinema Diorama** — `vox_white`, `vox_mix`, and `vox_dark` (+ `vox_linen`) combining multi-plane photorealistic Nano Banana 3 assets into unified 3D camera dioramas (`diorama_3d`) with minimal typography only. |
+| 3 | `stickman` | **Stickman Hybrid Documentary (ZIP-Sourced)** — Full-bleed still 2D cartoon scenes + hard cuts, round-head stick-figure cast locked via split character sheet, white-bordered die-cut stickers (`auto` face-safe placement), radial `stickman_card` beat/collage/counter cards (`PatrickHand-Regular` + `Kalam-Bold`), **5 topic looks** (`bright` default, `warm`, `ink`, `painted`, `night`), and zero burnt-in subtitles. |
+| 4 | `noir` | **Cinematic Documentary & Crime Noir** — Film-level 35mm full-bleed (`80%+`), shallow-DoF `bg_blur` rack-focus bokeh, `match_bg` lighting, dark-velvet `cinema_plate`, sculpted `mg_text_fx` glow/light-sweep, `movie_sub` (OFF on intro/chapters). |
+| 5 | `doodle` | **Hand-Drawn Doodle** — Warm `#F8F6EF` paper, strict 3-crayon palette, `Kalam` hand lettering, drawn-on whiteboard reveals. |
+| 6 | `arcade` | **Hybrid Retro (16-Bit Arcade + 80s/90s VHS/CRT)** — Pixel-art stages & sprites, VHS camcorder HUD, CRT scanlines, animated 16-bit HP bars, synthwave glitches, RPG double-border dialogue boxes. |
+
+### 2.5D / 3D Multi-Plane Depth Parallax (`core/engine/depth25d.py`)
+- Exact pinhole camera presets (`dolly_in_hero`, `truck_right_dolly`, `hero_orbit_3d`, `crane_reveal`, `rack_focus_pull`, `archival_float`).
+- **Z-Sandwiched Typography:** Place editorial headlines *behind* midground subjects while foreground elements drift past.
+- 4-level O(1) DoF bokeh mip-pyramid, Telea inpainting behind cutouts, and LRU stage eviction (`<=2` live stages, `<140 MB` mobile RAM).
+
+---
+
+## Verified Dual-Path Nano Banana 3 Visual Engine (`core/nano_banana.py`)
+
+| Feature | Path A — Built-in DeepX Google Flow (**Default, $0**) | Path B — Direct Gemini API `v1beta` (**Optional**) |
+|---|---|---|
+| **Setup** | Google login in AntiGem browser (`deepx_check_login`) | `GEMINI_API_KEY` env var + `google-genai >= 3.8.0` |
+| **Model Cascade** | `Nano Banana 3` → `Nano Banana 2.1` → `Nano Banana 2 Lite` | `gemini-nano-banana-3` → `gemini-nano-banana-2.1` |
+| **Resolution & Ratios** | `1k`/`2k` native + `2K`/`4K`/`8K` upscale · 14 live aspect ratios | `1K`/`2K`/`4K` + direct `upscale` (`2K`/`4K`/`8K`) |
+| **Thinking & Refs** | `Low` / `Medium` / `High` · up to 14 refs + Character Studio `@handle` | `minimal` / `medium` / `high` · up to 14 refs (4 chars + 10 objects) |
+| **Cutouts & Layers** | Solid `#FF00FF` magenta → `core/key.py` unmixing alpha + inner holes + EDT contours | Native transparent RGBA PNG (`background="transparent"`), 3–6 layer `decompose_layers`, hard mask edits, editable `svg_layering`, `previous_interaction_id` |
+| **Batching** | Agent Mode (`<=24`/part) or Standard Mode (auto Agent fallback) | Direct async/batch API execution |
+
+---
+
+## 3-Tier Zero-Failure Voice Waterfall (`core/voice.py`)
+
+1. **Cartesia Sonic 3.6 (`--provider cartesia`):** Automatically selected when `CARTESIA_API_KEY` is set. Studio Hindi/English/multilingual voices with exact millisecond word timestamps (`VO.wav`, `VO.tsv`, `WORDS.tsv`). Free tier available at [play.cartesia.ai](https://play.cartesia.ai).
+2. **Free Microsoft Edge Neural TTS (`--provider edge`):** Automatic **$0 zero-key fallback** when `CARTESIA_API_KEY` is unset, emitting exact millisecond `WordBoundary` timestamps.
+3. **User-Recorded Audio (`--input-audio VO.wav`):** Converts WAV/MP3 to 48 kHz PCM and aligns to `LINES.tsv` via `faster-whisper` or silence-aware alignment.
+
+---
+
+## Quickstart & V4.0 CLI Command Reference
+
+```bash
+# 0. Pre-flight diagnostics (Python deps, FFmpeg, libass/HarfBuzz, bundled fonts & audio)
+python3 studio.py doctor
+
+# 1. Create a new project workspace & audit script retention (0-100 score)
+python3 studio.py new projects/my_video
+python3 studio.py script-audit --project projects/my_video
+
+# 2. Generate or align voiceover (Cartesia -> free Edge TTS -> custom audio)
+CARTESIA_API_KEY=... python3 studio.py voice --project projects/my_video --voice anuj --lang hi
+#   or free zero-key:  python3 studio.py voice --project projects/my_video --provider edge
+#   or own recording:  python3 studio.py voice --project projects/my_video --input-audio VO.wav
+
+# 3. Story-to-Scene Director (LINES.tsv -> SHOTS.json + EDIT.json)
+python3 studio.py direct --project projects/my_video --style finance --aspect 16:9
+
+# 4. Generate visuals & extract transparent cutouts with EDT contours + soft shadows
+python3 studio.py assets --project projects/my_video --mode agent    # or MCP studio_generate_assets
+python3 studio.py key --project projects/my_video
+
+# 5. Quantitative consistency, pacing & visual QC gates
+python3 studio.py consistency --project projects/my_video
+python3 studio.py pacing --project projects/my_video
+python3 studio.py qc --project projects/my_video
+
+# 6. 3-Bus Editorial Audio Master (-14 LUFS / -1.5 dBTP, vocal-pocket EQ, sidechain ducking)
+python3 studio.py mix --project projects/my_video
+
+# 7. Render final video
+python3 studio.py render --project projects/my_video --fast     # 720p HD mobile default (<140 MB RAM)
+python3 studio.py render --project projects/my_video --turbo    # 540p ultrafast draft
+python3 studio.py render --project projects/my_video --1080p    # 1080p broadcast master
+```
+
+### Long-Form 5–30 Minute Continuous Single-Bed Rendering (`core/parts.py`)
+```bash
+python3 studio.py split --project projects/my_doc --part-sec 120
+# Render each part with flat RAM, then concat video losslessly (-c:v copy) over ONE continuous -14 LUFS audio master:
+python3 studio.py join --project projects/my_doc --out master.mp4
+```
+
+### Useful Inspection Commands
+- `python3 studio.py styles` / `studio.py styles --lint` / `studio.py styles --doc`
+- `python3 studio.py recipes <style> [recipe]`
+- `python3 studio.py sheet` (storyboard QC contact sheet → `_stills/sheet.jpg`)
+- `python3 studio.py selftest --quick`
+
+---
+
+## Cross-Platform & Mobile Engineering Guarantees
+
+- **HarfBuzz `libass` Typography:** Crisp Devanagari conjuncts + Latin headlines across macOS, Windows, Linux, and Android Termux using bundled static-bold fonts (`Anton`, `Manrope`, `Playfair Display`, `Montserrat`, `Khand`, `Baloo2`, `Noto Sans Devanagari`, `Kalam`).
+- **Anti-Offline Server & Anti-LMK Shield:** Direct RGB24 stdin FFmpeg piping, scheduled GC, LRU 2.5D stage cap, and 10-frame GIL micro-yields keep memory flat **< 140 MB** and prevent Termux WebSocket disconnects.
+- **Zero Hardcoded Secrets:** API keys (`CARTESIA_API_KEY`, `GEMINI_API_KEY`) are read strictly from environment variables.
+
+---
+
+## Directory Architecture
+
+```text
 2d-video-editing-studio/
-├── README.md               # Complete documentation and quickstart
-├── MOBILE_GUIDE.md         # Dedicated Android Termux optimization guide
-├── SETUP.md                # System packages and installation guide
-├── AGENT.md                # Full autonomous production director laws
-├── SKILL.md                # Agent skill manifest & tool reference
-├── ENGINE_V2.md            # Engine v2/v3 architecture documentation
-├── studio.py               # Master CLI entrypoint with presets & autopilot
-├── mobile_run.py           # Turnkey 1-command mobile video generator
-├── setup_mobile.sh         # Termux automated package installer
-├── core/                   # Core animation, typography, and sync engine
-│   ├── engine/render.py    # Direct in-memory streaming & anti-offline shield
-│   ├── strict_sync.py      # Sample-0 dead air trimming and speech alignment
-│   ├── motion_mix.py       # Pinned cards, gradients, and font resolver
-│   ├── kinetic_text.py     # Subtitle generator and baseline mask animator
-│   ├── mix.py              # Broadcast audio ducking and SFX mixer
-│   ├── key.py              # Magenta chroma-keying with alpha edge recovery
-│   └── trends.py           # Real-time multi-platform trend scanner
-├── fonts/                  # Curated static bold fonts (Anton, Khand, Baloo2, etc.)
-├── audio/                  # Curated zero-duplicate SFX (camera/click/pop/riser/ui/whoosh), CATALOG.tsv, and music beds
-├── templates/              # Starter project templates
-└── skills/                 # Comprehensive video directing skills
+├── SKILL.md                  # Master V4.0 autonomous director skill
+├── AGENTS.md / CLAUDE.md / GEMINI.md / AGENT.md  # Synchronized concise V4.0 rules (<7 KB)
+├── STYLES.md                 # Auto-generated 7 official style specs & recipes
+├── CREATIVE_DIRECTOR.md      # Editorial design variety budgets & anti-clutter laws
+├── requirements.txt          # Core & optional Python dependencies
+├── studio.py                 # Master V4.0 CLI entrypoint
+├── core/
+│   ├── story_director.py     # Semantic Story-to-Scene Director (7-act arc & metaphors)
+│   ├── nano_banana.py        # Verified Dual-Path Nano Banana 3 (Flow + Gemini API v1beta)
+│   ├── voice.py              # 3-Tier Voice Waterfall (Cartesia -> Edge TTS -> User Audio)
+│   ├── script_audit.py       # 0-100 viral hook, open-loop & WPM script auditor
+│   ├── consistency_audit.py  # Pure-PIL/NumPy histogram & split-panel consistency auditor
+│   ├── key.py                # Magenta unmixing alpha + inner-hole + EDT contour keyer
+│   ├── mix.py                # 3-bus -14 LUFS broadcast audio & deduped Foley SFX mixer
+│   ├── parts.py              # 5–30 min chapter splitter & continuous single-bed joiner
+│   └── engine/
+│       ├── depth25d.py       # 2.5D/3D pinhole parallax, DoF bokeh & Z-sandwiched text
+│       ├── render.py         # Direct stdin FFmpeg streaming renderer & Anti-Offline Shield
+│       ├── kit.py            # Shadows, EDT contours, cards, charts & HarfBuzz libass
+│       ├── styles.py         # 7 official style registry & spec linter
+│       └── variety.py        # Automatic design-variety & anti-repetition guardian
+├── styles/                   # finance_editorial.py, vox_documentary.py, stickman_hybrid.py, ...
+├── fonts/                    # Bundled static-bold Latin & Devanagari studio fonts
+├── audio/                    # Curated zero-duplicate SFX + CATALOG.tsv + music beds
+└── skills/                   # Modular style & directing skill references
 ```
 
 ---
 
-## 📄 License & Credits
-Built for high-retention video creators by Dipesh Kr Yadav. Free and open for personal and commercial production.
+## License & Credits
+Built by Dipesh Kr Yadav. Free for personal and commercial video production.

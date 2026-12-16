@@ -151,7 +151,7 @@ async function engineExecute(tool,args={}) {
     return awaitJobs(requests.map(enqueue),args.wait_seconds??45);
   }
   if(tool==='flow_get_job'){const ids=[...(args.job_ids||[]),...(args.job_id?[args.job_id]:[])];if(!ids.length)throw new Error('job_id or job_ids required');const selected=ids.map(id=>{const job=jobs.get(id);if(!job)throw new Error('Unknown job_id: '+id);return job;});return awaitJobs(selected,args.wait_seconds??45);}
-  if(tool==='flow_cancel'){let count=0;const selected=new Set(args.job_id?[args.job_id]:[...jobs.keys()]);for(const id of selected)for(const child of jobs.get(id)?.child_job_ids||[])selected.add(child);for(const job of jobs.values())if(!finished(job)&&selected.has(job.job_id)){job.status='cancelled';job.stage='cancelled';job.abort.abort();count++;}return{cancelled:count};}
+  if(tool==='flow_cancel'){let count=0;const selected=new Set(args.job_id?[args.job_id]:[...jobs.keys()]);for(const id of selected){const j=jobs.get(id);for(const child of j?.child_job_ids||[])selected.add(child);if(j?.fallback_job_id)selected.add(j.fallback_job_id);}for(const job of jobs.values())if(!finished(job)&&selected.has(job.job_id)){job.status='cancelled';job.stage='cancelled';job.abort.abort();count++;}return{cancelled:count};}
   if(['flow_edit_image','flow_edit_video','flow_extend_video','flow_upscale_image','flow_upscale_video'].includes(tool)){
     if(!args.media_id)throw new Error('media_id required');const video=tool.endsWith('video'),action=tool.includes('upscale')?'upscale_'+(video?'video':'image'):tool.includes('extend')?'extend':'edit';
     if(!tool.includes('upscale')&&!args.prompt?.trim())throw new Error('prompt required');
@@ -558,7 +558,7 @@ function runStandard(args, items, media) {
           }
         }).catch(() => {});
       });
-      parent.abort.signal.addEventListener('abort', () => { for (const c of children) if (c && !['done', 'failed', 'cancelled'].includes(c.status)) { c.abort.abort(); c.status = 'cancelled'; c.stage = 'cancelled'; } }, { once: true });
+      parent.abort.signal.addEventListener('abort', () => { for (const c of children) if (c && !['done', 'failed', 'cancelled'].includes(c.status)) { c.abort.abort(); c.status = 'cancelled'; c.stage = 'cancelled'; } const fb = parent.fallback_job_id && jobs.get(parent.fallback_job_id); if (fb && !['done', 'failed', 'cancelled'].includes(fb.status)) { fb.abort.abort(); fb.status = 'cancelled'; fb.stage = 'cancelled'; } }, { once: true });
       await Promise.all(donePromises);
       await sleep(300);
       children.forEach((c, i) => { parent.scenes[i].status = c.status; });
@@ -573,11 +573,18 @@ function runStandard(args, items, media) {
         const aj = agent.runAgentJob({ ...agentOptions({ ...args, download: true }, media), items: redo.map(i => items[i]), fallbackFrom: [parent.job_id], kind: 'auto_fallback', note: `Google Flow blocked standard mode (${blockReason.slice(0, 160)}). Re-sent ${redo.length} prompt(s) in Agent Mode.` });
         parent.fallback_job_id = aj.job_id; parent.child_job_ids.push(aj.job_id);
         parent.stage = `standard mode blocked → Agent Mode job ${aj.job_id} (${redo.length} prompt(s), ${aj.total_parts} part(s))`;
-        await aj.completion;
+        const onFallbackAbort = () => { if (!['done', 'failed', 'cancelled'].includes(aj.status)) { aj.abort.abort(); aj.status = 'cancelled'; aj.stage = 'cancelled'; } };
+        parent.abort.signal.addEventListener('abort', onFallbackAbort, { once: true });
+        if (parent.abort.signal.aborted) onFallbackAbort();
+        try {
+          await aj.completion;
+        } finally {
+          parent.abort.signal.removeEventListener('abort', onFallbackAbort);
+        }
         redo.forEach((i, k) => { const it = aj.items?.[k]; parent.scenes[i].status = aj.status === 'done' ? (it?.media_ids?.length ? 'done_in_agent_mode' : 'sent_in_agent_mode') : `agent_${aj.status}`; if (it) { parent.scenes[i].media_ids = it.media_ids; parent.scenes[i].files = it.files; } });
-        parent.status = aj.status === 'done' ? 'done' : 'failed';
-        parent.stage = `${parent.completed}/${items.length} done in standard mode; ${redo.length} re-sent in Agent Mode → ${aj.status}: ${aj.stage}`;
-        if (aj.error) parent.error = aj.error;
+        parent.status = parent.abort.signal.aborted ? 'cancelled' : (aj.status === 'done' ? 'done' : 'failed');
+        parent.stage = parent.abort.signal.aborted ? 'cancelled' : `${parent.completed}/${items.length} done in standard mode; ${redo.length} re-sent in Agent Mode → ${aj.status}: ${aj.stage}`;
+        if (aj.error && !parent.abort.signal.aborted) parent.error = aj.error;
         parent.media_ids.push(...(aj.media_ids || []));
         parent.files.push(...(aj.files || []));
         return;
@@ -753,8 +760,18 @@ async function execute(tool, args = {}) {
     }
     case 'deepx_cancel_job': case 'deepx_cancel': {
       const id = args.job_id || args.batch_id;
+      const related = new Set(id ? [id] : [...jobs.keys()]);
+      for (const jid of related) {
+        const rec = jobs.get(jid);
+        for (const cid of rec?.child_job_ids || []) related.add(cid);
+        if (rec?.fallback_job_id) related.add(rec.fallback_job_id);
+      }
       const res = await engineExecute('flow_cancel', id ? { job_id: id } : {});
-      for (const j of jobs.values()) if (j.mode === 'agent' && j.status === 'running' && (!id || j.job_id === id || j.fallback_from?.includes(id))) { j.abort.abort(); j.status = 'cancelled'; j.stage = 'cancelled'; res.cancelled = (res.cancelled || 0) + 1; }
+      for (const j of jobs.values()) {
+        if (j.mode === 'agent' && !['done', 'failed', 'cancelled'].includes(j.status) && (!id || related.has(j.job_id) || j.fallback_from?.some(fid => related.has(fid)))) {
+          j.abort.abort(); j.status = 'cancelled'; j.stage = 'cancelled'; res.cancelled = (res.cancelled || 0) + 1;
+        }
+      }
       return res;
     }
     case 'flow_agent_status': case 'deepx_flow_agent_status': return agent.status();

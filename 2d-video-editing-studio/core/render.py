@@ -359,7 +359,6 @@ def make_forensic_stamp(text, w, h, color=RED, angle=-11.0):
     else:
         candidates = [
             os.path.join(base_fonts, "english", "Anton-Regular.ttf"),
-            "/home/cat/.local/share/fonts/xdeep/Anton-Regular.ttf",
             os.path.join(base_fonts, "english", "LiberationSans-Bold.ttf"),
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
         ]

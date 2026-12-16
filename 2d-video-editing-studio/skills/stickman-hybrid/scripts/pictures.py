@@ -6,6 +6,8 @@
     python <skill>/scripts/pictures.py submit              # every shot in SHOTS.tsv, no --wait
     python <skill>/scripts/pictures.py submit 5-9 14 --new-project
     python <skill>/scripts/pictures.py submit --dry       # print the commands, generate nothing
+    python <skill>/scripts/pictures.py submit --noref     # only shots without a character (no sheet needed yet);
+                                                           # --withref = only character shots. Also for elements.
     python <skill>/scripts/pictures.py review [from to]    # labelled grid of the downloads -> review.jpg
     python <skill>/scripts/pictures.py pick                # downloads -> img/sNN.jpg (PICK.tsv fixes swaps)
     python <skill>/scripts/pictures.py qc                  # frames/ -> qc.jpg contact sheet after render
@@ -24,7 +26,7 @@ STYLE.txt  line 1 "look: <name>", then the style paragraph appended to every pro
 PICK.tsv   shot, file   only for shots whose picture came back under another number (Flow mispairs in
            batches; decide by LOOKING at review.jpg). file = the download's number.
 
-Downloads are found under ~/Downloads (any depth up to 3) in the folder stick_<project>, or set
+Downloads are found under ~/Downloads, or on Android /sdcard/Download (any depth up to 3) in the folder stick_<project>, or set
 FLOW_DOWNLOADS to that folder. Batch size: STICK_BATCH (default 4). Model: STICK_MODEL (default
 nano-banana-2, which Flow labels "Nano Banana 2.1"; do not use nano-banana-pro for this style).
 """
@@ -50,12 +52,14 @@ def downloads():
     d = os.environ.get("FLOW_DOWNLOADS")
     if d:
         return d
-    root = os.path.join(os.path.expanduser("~"), "Downloads")
-    for depth in range(4):
-        hit = glob.glob(os.path.join(root, *(["*"] * depth), folder()))
-        if hit:
-            return hit[0]
-    sys.exit(f"no folder named {folder()} under {root} yet. If Flow saves elsewhere, set FLOW_DOWNLOADS.")
+    # PC, then Android (Lemur saves into the phone's Download folder)
+    roots = [os.path.join(os.path.expanduser("~"), "Downloads"), "/sdcard/Download", "/storage/emulated/0/Download"]
+    for root in roots:
+        for depth in range(4):
+            hit = glob.glob(os.path.join(root, *(["*"] * depth), folder()))
+            if hit:
+                return hit[0]
+    sys.exit(f"no folder named {folder()} under {roots[0]} or {roots[1]} yet. If Flow saves elsewhere, set FLOW_DOWNLOADS.")
 
 
 def ids(args):
@@ -122,6 +126,8 @@ def submit(a):
         if want and i not in want:
             continue
         ref, prompt = r["ref"].strip(), r["prompt"].strip()
+        if ("--noref" in a and ref != "-") or ("--withref" in a and ref == "-"):
+            continue
         side = (r.get("space") or "").strip().lower()
         if side in ("left", "right"):             # leave room for stickers so they never cover the subject
             keep = "left" if side == "right" else "right"
@@ -238,6 +244,8 @@ def elements(a):
         if want and i not in want:
             continue
         ref = r["ref"].strip()
+        if ("--noref" in a and ref != "-") or ("--withref" in a and ref == "-"):
+            continue
         cmd = [exe, "generate", "create", "flow-text-to-image" if ref == "-" else "flow-image-to-image",
                "--model", MODEL, "--aspect-ratio", "1:1", "--outputs", "1",
                "--batch", os.environ.get("STICK_BATCH", "4"), "--index", str(i), "--folder", folder() + "_el"]

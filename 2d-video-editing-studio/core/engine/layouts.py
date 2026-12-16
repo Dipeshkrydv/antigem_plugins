@@ -86,6 +86,45 @@ L169 = {
         "tag": (0.06, 0.06, 0.50, 0.055), "label": (0.06, 0.125, 0.60, 0.065),
         "cast": (0.03, 0.20, 0.94, 0.565),
     },
+    # ---- V4.0 finance & editorial motion-graphics layouts (16:9)
+    # finance_split: headline + KPI/calc on left, spline chart / hero illustration on right
+    "finance_split": {
+        "back": (0.02, 0.04, 0.96, 0.72),
+        "tag": (0.05, 0.065, 0.42, 0.05), "title": (0.05, 0.125, 0.42, 0.20),
+        "left": (0.05, 0.345, 0.42, 0.40),
+        "right": (0.50, 0.09, 0.45, 0.655),
+    },
+    # chart_focus: top editorial banner + full-width chart / financial visualization stage
+    "chart_focus": {
+        "back": (0.03, 0.05, 0.94, 0.70),
+        "tag": (0.06, 0.06, 0.46, 0.048), "title": (0.06, 0.115, 0.62, 0.125),
+        "stamp": (0.70, 0.07, 0.24, 0.16),
+        "center": (0.06, 0.26, 0.88, 0.49),
+    },
+    # compare_cards: A vs B comparison with crisp dual cards and bottom summary verdict
+    "compare_cards": {
+        "tag": (0.06, 0.06, 0.88, 0.048), "title": (0.06, 0.115, 0.88, 0.115),
+        "left": (0.06, 0.25, 0.415, 0.44), "right": (0.525, 0.25, 0.415, 0.44),
+        "label": (0.20, 0.705, 0.60, 0.06),
+    },
+    # stat_grid: 3-column financial KPI / metric cards with headline
+    "stat_grid": {
+        "tag": (0.06, 0.06, 0.88, 0.048), "title": (0.06, 0.115, 0.88, 0.12),
+        "a": (0.05, 0.26, 0.285, 0.47), "b": (0.3575, 0.26, 0.285, 0.47), "c": (0.665, 0.26, 0.285, 0.47),
+    },
+    # map_story: full documentary map canvas with top-left title & right-side inset dossier
+    "map_story": {
+        "back": (0.0, 0.0, 1.0, 0.77),
+        "tag": (0.05, 0.06, 0.56, 0.048), "title": (0.05, 0.115, 0.56, 0.13),
+        "center": (0.05, 0.26, 0.58, 0.49),
+        "r2": (0.66, 0.18, 0.29, 0.54),
+    },
+    # free: full safe canvas for face-safe saliency auto-placement / hybrid scenes
+    "free": {
+        "back": (0.0, 0.0, 1.0, 0.77),
+        "tag": (0.05, 0.06, 0.50, 0.048), "title": (0.05, 0.115, 0.88, 0.125),
+        "center": (0.06, 0.255, 0.88, 0.495),
+    },
 }
 CAPTION_169 = (0.10, 0.775, 0.80, 0.135)
 
@@ -132,6 +171,35 @@ L916["presenter_l"] = {
     "right": (0.06, 0.225, 0.88, 0.22), "cast": (0.08, 0.455, 0.84, 0.235),
 }
 L916["stage"] = {"tag": (0.07, 0.07, 0.86, 0.03), "label": (0.07, 0.105, 0.86, 0.05), "cast": (0.03, 0.165, 0.94, 0.525)}
+L916["finance_split"] = {
+    "back": (0.02, 0.05, 0.96, 0.64),
+    "tag": (0.07, 0.065, 0.86, 0.032), "title": (0.07, 0.105, 0.86, 0.115),
+    "left": (0.06, 0.23, 0.88, 0.21), "right": (0.06, 0.455, 0.88, 0.23),
+}
+L916["chart_focus"] = {
+    "back": (0.02, 0.05, 0.96, 0.64),
+    "tag": (0.07, 0.065, 0.56, 0.032), "title": (0.07, 0.105, 0.56, 0.115),
+    "stamp": (0.65, 0.065, 0.29, 0.145), "center": (0.05, 0.235, 0.90, 0.445),
+}
+L916["compare_cards"] = {
+    "tag": (0.07, 0.065, 0.86, 0.032), "title": (0.07, 0.105, 0.86, 0.105),
+    "left": (0.04, 0.225, 0.445, 0.385), "right": (0.515, 0.225, 0.445, 0.385),
+    "label": (0.07, 0.625, 0.86, 0.055),
+}
+L916["stat_grid"] = {
+    "tag": (0.07, 0.065, 0.86, 0.032), "title": (0.07, 0.105, 0.86, 0.10),
+    "a": (0.06, 0.22, 0.88, 0.145), "b": (0.06, 0.38, 0.88, 0.145), "c": (0.06, 0.54, 0.88, 0.145),
+}
+L916["map_story"] = {
+    "back": (0.0, 0.0, 1.0, 0.69),
+    "tag": (0.07, 0.065, 0.86, 0.032), "title": (0.07, 0.105, 0.86, 0.115),
+    "center": (0.04, 0.235, 0.92, 0.36), "r2": (0.08, 0.605, 0.84, 0.08),
+}
+L916["free"] = {
+    "back": (0.0, 0.0, 1.0, 0.69),
+    "tag": (0.07, 0.065, 0.86, 0.032), "title": (0.07, 0.105, 0.86, 0.12),
+    "center": (0.05, 0.235, 0.90, 0.445),
+}
 L916["hero_r"] = L916["hero"]
 CAPTION_916 = (0.07, 0.70, 0.86, 0.10)   # stays above the Reels/TikTok bottom UI
 
@@ -150,10 +218,22 @@ PREFER = {
     "speech_bubble": ["bubble", "l1", "r1", "label", "title", "right", "left"],
     "thought_bubble": ["bubble", "l1", "r1", "label", "title", "right", "left"],
     "highlight_sweep": ["title", "center", "main", "right", "left"],
+    # V4.0 finance, stickman & documentary motion-graphics items
+    "spline_chart": ["center", "right", "left", "band", "main"],
+    "kpi_ring": ["right", "left", "center", "a", "b", "c"],
+    "calc_card": ["left", "right", "center", "main"],
+    "metric_bar": ["label", "lower", "left", "right", "center", "band"],
+    "hp_bar": ["label", "lower", "title", "center", "band"],
+    "clock": ["right", "left", "center", "a", "b", "c"],
+    "clocks": ["center", "band", "right", "left"],
+    "pie": ["right", "left", "center", "a", "b", "c"],
+    "cross": ["right", "left", "center", "stamp"],
+    "tiles": ["center", "right", "left", "band"],
+    "comic_burst": ["stamp", "r1", "l1", "label", "center"],
 }
 
 # layouts whose text is centred rather than left-aligned (style files add theirs via CENTERED = {...})
-CENTERED = {"duo", "trio", "quote", "timeline"}
+CENTERED = {"duo", "trio", "quote", "timeline", "compare_cards", "stat_grid"}
 
 # Slots named back / back2 / ... are BACKDROP layers (giant numerals, colour blocks, circles): they sit
 # behind the cut-outs on purpose, so they are allowed to overlap other slots.

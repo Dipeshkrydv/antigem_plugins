@@ -43,7 +43,7 @@ import flow_guard as fg  # noqa: E402
 import flow_harvest as fh  # noqa: E402
 
 FLOW_MCP_URL = os.environ.get("FLOW_MCP_URL")
-FLOW_DEVICE_ID = os.environ.get("FLOW_DEVICE_ID", "78668db31e6bec3a")
+FLOW_DEVICE_ID = os.environ.get("FLOW_DEVICE_ID", "")
 DEEPX_API_URL = os.environ.get("DEEPX_API_URL", "http://127.0.0.1:8792/api/command")
 DEEPX_STATUS_URL = os.environ.get("DEEPX_STATUS_URL", "http://127.0.0.1:8792/status")
 RAW_DIR = "elements/raw"

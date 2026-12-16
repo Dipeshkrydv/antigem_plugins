@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "2d-video-editing-studio",
   "name": "2D Video Editing Studio",
-  "version": "3.6.1",
-  "description": "Senior Video Editor & Autonomous 2D Production Engine (v3.6.1): 6 Official Styles (Vox/Box Paper, Stickman, Sticker, Noir, Hand-Drawn Doodle, Retro Arcade), Recipe-Driven Autopilot Edits, Voice-Synced Asset Placement, curated zero-duplicate SFX library + CATALOG.tsv, built-in DeepX Google Flow asset engine (login check → one Agent/Standard question, reliable Agent <-> Standard switching → autopilot; Agent Mode ≤24 prompts per part back-to-back; automatic Agent fallback on unusual-activity blocks), Anti-Offline Server Shield, high-speed render presets and 15-minute timeline scaling.",
+  "version": "4.0.0",
+  "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.0.0): 6 Official Trained Styles (Finance Cartoon+3D Widgets, Vox 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1 Broadcast Cinema, Retro Arcade · 106 recipes), real-time trend & deep article reader for 11-15 friendly scripts, Nano Banana 3 dual-path generation (free DeepX Google Flow v1.3.1 MCP + Anti-Gravity Agent Loop + Smart Hybrid + optional Gemini API), multi-ref Character+Scene+Location lock, optional BGM/SFX toggles, 3-tier voice waterfall, 0ms sync, -14 LUFS mastering, Anti-Offline Server Shield, and resumable 10-20+ min single-bed rendering.",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {

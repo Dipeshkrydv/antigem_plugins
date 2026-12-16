@@ -99,14 +99,12 @@ def resolve_font(style="bold", size=48, text=""):
     elif style in ("display", "anton", "headline", "impact"):
         candidates += [
             os.path.join(fonts_dir, "english", "Anton-Regular.ttf"),
-            "/home/cat/.local/share/fonts/xdeep/Anton-Regular.ttf",
             os.path.join(fonts_dir, "hindi", "Khand-Bold.ttf"),
             os.path.join(fonts_dir, "english", "Aquawax-Black.ttf")
         ]
     else:  # bold display sans default
         candidates += [
             os.path.join(fonts_dir, "english", "Anton-Regular.ttf"),
-            "/home/cat/.local/share/fonts/xdeep/Anton-Regular.ttf",
             os.path.join(fonts_dir, "english", "LiberationSans-Bold.ttf"),
             os.path.join(fonts_dir, "hindi", "Khand-Bold.ttf"),
             os.path.join(fonts_dir, "hindi", "Baloo2-ExtraBold.ttf"),

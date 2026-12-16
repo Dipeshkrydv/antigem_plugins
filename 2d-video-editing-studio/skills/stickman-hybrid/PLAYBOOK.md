@@ -289,7 +289,9 @@ sentence to every prompt; the look differs per topic.
      of RAM or less. Whisper alignment died with `mkl_malloc: failed to allocate memory` when
      both ran together. Stop the watcher first (`delama.py` without --watch finishes the rest),
      and always check that WORDS.tsv was actually written.
-   - If LaMa was skipped at setup, render.py's smooth fill is used instead.
+   - LaMa installed (the model file exists): render.py stops if any scene picture was not
+     cleaned by delama.py. Run delama.py; never work around it. Only when LaMa was skipped at
+     setup (no model file) does render.py use its smooth fill.
 
 ### §7 Sound
 Use the vox-doc-sound skill: write `cues.tsv` on words, then `mix.py`. Keep it light:
