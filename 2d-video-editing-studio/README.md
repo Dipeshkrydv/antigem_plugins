@@ -60,11 +60,17 @@ Run `python3 studio.py styles` or inspect [`STYLES.md`](./STYLES.md) for palette
 
 ---
 
-## 3-Tier Zero-Failure Voice Waterfall (`core/voice.py`)
+## Anti-Robot Humanized Voice, Silence Remover & 3-Bus Studio Audio (`core/voice.py`, `skills/voice-polish-silence/`)
 
-1. **Cartesia Sonic 3.6 (`--provider cartesia`):** Automatically selected when `CARTESIA_API_KEY` is set. Studio Hindi/English/multilingual voices with exact millisecond word timestamps (`VO.wav`, `VO.tsv`, `WORDS.tsv`). Free tier available at [play.cartesia.ai](https://play.cartesia.ai).
-2. **Free Microsoft Edge Neural TTS (`--provider edge`):** Automatic **$0 zero-key fallback** when `CARTESIA_API_KEY` is unset, emitting exact millisecond `WordBoundary` timestamps.
-3. **User-Recorded Audio (`--input-audio VO.wav`):** Converts WAV/MP3 to 48 kHz PCM and aligns to `LINES.tsv` via `faster-whisper` or silence-aware alignment.
+1. **Cartesia Sonic 3.6 (`--provider cartesia`, `API_VERSION 2026-08-14`):** Native `generation_config` (`emotion`, `speed`, `volume`, `pronunciation_dict_id`) with **58 emotions** and **31 curated Emotive/Hindi voices** (`kyle`, `leo`, `maya`, `tessa`, `monica`, `gavin`, `jace`, `brandon`, `finn`, `ariana`, `anuj`, `dev`, `siya`, `rohan`, `kabir`). Free tier at [play.cartesia.ai](https://play.cartesia.ai).
+2. **Free Microsoft Edge Neural TTS (`--provider edge`):** Automatic **$0 zero-key fallback** with expressive prosody and exact millisecond `WordBoundary` timestamps.
+3. **User-Recorded Audio (`--input-audio VO.wav`):** Automatically strips dead air (`remove-silence`), masters with `human-warm` (`-14 LUFS`), and aligns to `LINES.tsv` via `faster-whisper` + 2 ms acoustic onset lock.
+4. **Zero-Robot Human Realism Built In:** Creative 3-act auto-direction (`--emotion auto`), smart mid-speech breath-aware silence tightening (`--pace tight|reel|youtube|podcast|documentary`), per-line RMS continuity leveling, 12 ms cosine edge fades, `-60 dBFS` studio room-tone bridging, and **`human-warm` true 2-pass `-14 LUFS` mastering**.
+5. **Stacked Studio Audio CLI:**
+   - `python3 studio.py remove-silence raw.wav --out clean.wav --keep-silence 0.05 --enhance --preset human-warm` *(NeuralFalcon PyDub / Librosa / zero-dep NumPy)*
+   - `python3 studio.py voice-polish polish raw.wav --out VO.wav --clean --mic phone-bedroom --cut-fillers --preset human-warm`
+   - `python3 studio.py voice-director --script-file script.txt --out VO.wav --voice kyle --pace reel`
+   - `python3 studio.py sfx-spot VO.wav --out-dir audio_mix --style hookrex-explainer` · `studio.py ref-audio extract <URL> --name creator`
 
 ---
 

@@ -742,17 +742,20 @@ def build(cues: List[Dict[str, Any]], vo: Optional[str], out: str, dur: float, d
         if not has_bed and not has_sfx and not has_vo:
             return build([], None, out, dur, None)
 
-        # 3. VO Bus (Broadcast vocal chain -> pre-leveled -19 LUFS)
+        # 3. VO Bus (Velvety anti-robot broadcast vocal bus -> pre-leveled -18 LUFS, preserves human warmth & dynamics)
         if has_vo:
             cmd.extend(["-i", str(vo)])
             vo_chain = (
                 f"[{in_idx}:a]"
                 "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"
-                "highpass=f=75,"
-                "equalizer=f=240:t=q:w=1.2:g=1.4,"
-                "equalizer=f=3400:t=q:w=1.4:g=2.0,"
-                "acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,"
-                "loudnorm=I=-19:TP=-2:LRA=6,"
+                "highpass=f=72:poles=2,"
+                "equalizer=f=125:t=q:w=1.05:g=0.8,"
+                "equalizer=f=260:t=q:w=1.35:g=-0.8,"
+                "equalizer=f=3000:t=q:w=1.4:g=0.9,"
+                "equalizer=f=6800:t=q:w=1.15:g=-0.6,"
+                "deesser=i=0.22:m=0.42:f=0.52:s=o,"
+                "acompressor=threshold=-21dB:ratio=1.8:attack=10:release=130:makeup=1.0,"
+                "loudnorm=I=-18:TP=-1.8:LRA=7.5,"
                 "aresample=48000,"
                 f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f}"
             )

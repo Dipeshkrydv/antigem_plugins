@@ -13,6 +13,7 @@ Run every step from inside a PROJECT folder OR pass `--project <dir>` to any com
   python studio.py voice   [--voice anuj]          LINES.tsv  -> VO.wav, VO.tsv, WORDS.tsv   (Cartesia / Edge-TTS)
   python studio.py sync    [--lang hi] [--whisper-model auto]  0ms Whisper + 2ms acoustic onset lock (VO.wav <-> WORDS.tsv <-> EDIT.json)
   python studio.py voice-polish <cmd> [args]       voice cleanup, silence trim, filler surgery, audit & -14 LUFS mastering
+  python studio.py remove-silence <in> [--out X]   NeuralFalcon PyDub / Librosa / NumPy silence remover + optional --enhance
   python studio.py voice-director [args]           expressive beat-by-beat Cartesia Sonic 3.6 humanized voiceover director
   python studio.py sfx-spot <vo.wav|vid.mp4> ...   precision voice/cut-driven multi-layer SFX spotting + ducked BGM mixer
   python studio.py sfx-index [--sfx-dir DIR]       build acoustic transient/peak/RMS index for audio/sfx/
@@ -61,6 +62,7 @@ PY = sys.executable
 META_CMDS = frozenset({
     "new", "trends", "read-topic", "read_topic", "styles", "recipes", "doctor", "guard", "script-audit", "script_audit",
     "voice-polish", "voice_polish", "enhance-voice", "enhance_voice",
+    "remove-silence", "remove_silence", "trim-silence", "trim_silence",
     "voice-director", "voice_director", "humanize-voice", "humanize_voice",
     "sfx-spot", "sfx_spot", "sfx-index", "sfx_index", "ref-audio", "ref_audio",
     "help", "-h", "--help",
@@ -70,6 +72,7 @@ NO_POS_CHDIR = frozenset({
     "new", "trends", "read-topic", "read_topic", "harvest", "collect", "styles", "recipes", "doctor", "selftest",
     "index-audio", "index_audio",
     "voice-polish", "voice_polish", "enhance-voice", "enhance_voice",
+    "remove-silence", "remove_silence", "trim-silence", "trim_silence",
     "voice-director", "voice_director", "humanize-voice", "humanize_voice",
     "sfx-spot", "sfx_spot", "sfx-index", "sfx_index", "ref-audio", "ref_audio",
 })
@@ -884,6 +887,8 @@ def main() -> None:
         run(os.path.join(CORE, "voice.py"), *rest)
     elif cmd in ("voice-polish", "voice_polish", "enhance-voice", "enhance_voice"):
         run(os.path.join(ROOT, "skills", "voice-polish-silence", "scripts", "voice-polish.py"), *rest)
+    elif cmd in ("remove-silence", "remove_silence", "trim-silence", "trim_silence"):
+        run(os.path.join(ROOT, "skills", "voice-polish-silence", "scripts", "remove-silence.py"), *rest)
     elif cmd in ("voice-director", "voice_director", "humanize-voice", "humanize_voice"):
         run(os.path.join(ROOT, "skills", "humanized-voice", "scripts", "voice-director.py"), *rest)
     elif cmd in ("sfx-spot", "sfx_spot"):

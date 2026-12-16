@@ -201,6 +201,110 @@ def auto_direct_line(
     return emotion, round(max(0.75, min(1.25, speed)), 3), round(max(0.75, min(1.30, vol)), 3), gap
 
 
+_PACE_SILENCE_CFG: Dict[str, Tuple[float, float]] = {
+    # pace: (min_internal_silence_sec, target_breath_pause_sec)
+    "tight": (0.18, 0.09),
+    "reel": (0.24, 0.12),
+    "youtube": (0.34, 0.17),
+    "podcast": (0.45, 0.24),
+    "documentary": (0.56, 0.32),
+}
+
+
+def _tighten_internal_silences_chunk(
+    x: np.ndarray,
+    sr: int,
+    timed: List[Tuple[str, float, float]],
+    off_s: float,
+    pace: str = "youtube",
+) -> Tuple[np.ndarray, List[Tuple[str, float, float]], float]:
+    """Compress awkward mid-utterance dead air smoothly (12ms cosine crossfade) & remap word timestamps 1:1."""
+    if x.size < int(sr * 0.45):
+        return x, timed, 0.0
+    min_sil_s, target_s = _PACE_SILENCE_CFG.get(pace, _PACE_SILENCE_CFG["youtube"])
+    hop = max(128, int(sr * 0.010))
+    win = max(384, int(sr * 0.025))
+    n_frames = max(1, (x.size - win) // hop + 1)
+    rms = np.empty(n_frames, dtype=np.float32)
+    for i in range(n_frames):
+        seg = x[i * hop : i * hop + win]
+        rms[i] = float(np.sqrt(np.mean(seg * seg)) + 1e-9)
+    rms_db = 20.0 * np.log10(rms)
+    speech_db = float(np.percentile(rms_db, 85))
+    thr_db = max(-52.0, speech_db - 28.0)
+
+    silent = rms_db < thr_db
+    min_f = max(4, int(round(min_sil_s / 0.010)))
+    tgt_n = max(int(sr * 0.06), int(round(target_s * sr)))
+
+    # Identify internal silence spans >= min_sil_s (skip start/end edges which trim_bounds already handles)
+    cuts: List[Tuple[int, int, int]] = []  # (cut_start_sample, cut_end_sample, removed_samples)
+    i = 2
+    while i < n_frames - 2:
+        if silent[i]:
+            j = i
+            while j < n_frames - 2 and silent[j]:
+                j += 1
+            if (j - i) >= min_f:
+                s0 = i * hop
+                s1 = min(x.size, j * hop)
+                span_n = s1 - s0
+                if span_n > tgt_n + int(sr * 0.04):
+                    keep_half = tgt_n // 2
+                    cut_a = s0 + keep_half
+                    cut_b = s1 - (tgt_n - keep_half)
+                    if cut_b > cut_a:
+                        cuts.append((cut_a, cut_b, cut_b - cut_a))
+            i = j
+        else:
+            i += 1
+
+    if not cuts:
+        return x, timed, 0.0
+
+    # Rebuild waveform with 12ms raised-cosine crossfade across every removed dead-air span
+    xf = max(16, int(sr * 0.012))
+    pieces: List[np.ndarray] = []
+    cur = 0
+    for cut_a, cut_b, _ in cuts:
+        pieces.append(x[cur:cut_a])
+        cur = cut_b
+    pieces.append(x[cur:])
+
+    out = pieces[0].copy()
+    for p in pieces[1:]:
+        if p.size == 0:
+            continue
+        ol = min(xf, out.size // 3, p.size // 3)
+        if ol > 8:
+            ramp = (0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, ol, dtype=np.float32))).astype(np.float32)
+            blended = out[-ol:] * (1.0 - ramp) + p[:ol] * ramp
+            out = np.concatenate([out[:-ol], blended, p[ol:]])
+        else:
+            out = np.concatenate([out, p])
+
+    # Remap word timestamps accurately accounting for removed samples
+    def _remap_t(t_raw: float) -> float:
+        rel_s = t_raw - off_s
+        if rel_s <= 0.0:
+            return t_raw
+        samp = rel_s * sr
+        removed = 0.0
+        for cut_a, cut_b, rem_n in cuts:
+            if samp >= cut_b:
+                removed += rem_n
+            elif samp > cut_a:
+                removed += (samp - cut_a)
+                break
+            else:
+                break
+        return max(off_s, t_raw - (removed / float(sr)))
+
+    remapped = [(str(w), _remap_t(float(ws)), _remap_t(float(we))) for w, ws, we in timed]
+    removed_sec = max(0.0, (x.size - out.size) / float(sr))
+    return out.astype(np.float32), remapped, removed_sec
+
+
 def _apply_edge_fade(x: np.ndarray, sr: int = SR, fade_ms: float = 12.0) -> np.ndarray:
     """Apply smooth raised-cosine fade-in/out to eliminate splice clicks and choppy edges."""
     n = x.size
@@ -1465,8 +1569,14 @@ def run_input_audio_mode(
     speed: float = 1.0,
     no_whisper: bool = False,
     whisper_model: str = "auto",
+    trim_silence: bool = True,
+    pace: str = "youtube",
+    keep_silence: float = 0.05,
+    silence_engine: str = "auto",
+    master_preset: str = "human-warm",
+    polish: bool = True,
 ) -> None:
-    """Convert user-recorded audio to 48kHz WAV and align LINES.tsv -> VO.wav + VO.tsv + WORDS.tsv."""
+    """Convert user-recorded audio to 48kHz WAV, optionally strip dead air & studio-master, and align LINES.tsv."""
     if not os.path.exists(input_path):
         sys.exit(f"Input audio file not found: {input_path}")
 
@@ -1493,6 +1603,30 @@ def run_input_audio_mode(
     )
     if same_file:
         os.replace(target_tmp, out_wav)
+
+    sil_note = ""
+    if trim_silence:
+        rs_script = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "skills", "voice-polish-silence", "scripts", "remove-silence.py",
+        )
+        if os.path.isfile(rs_script):
+            tmp_nosil = "_vo_nosil_48k.wav"
+            r_sil = subprocess.run(
+                [
+                    sys.executable, rs_script, out_wav,
+                    "--out", tmp_nosil,
+                    "--engine", silence_engine,
+                    "--pace", pace,
+                    "--keep-silence", str(keep_silence),
+                ],
+                capture_output=True, text=True,
+            )
+            if r_sil.returncode == 0 and os.path.exists(tmp_nosil) and os.path.getsize(tmp_nosil) > 1000:
+                os.replace(tmp_nosil, out_wav)
+                sil_note = " + silence-removed"
+            elif os.path.exists(tmp_nosil):
+                os.remove(tmp_nosil)
 
     audio, sr = read_wav_float32(out_wav)
     dur = len(audio) / float(sr) if sr else 0.0
@@ -1534,8 +1668,12 @@ def run_input_audio_mode(
             mode_note = "single-span fallback"
 
     vo, words, dur = _apply_speed_to_wav(out_wav, speed, vo, words, dur, INPUT_AUDIO_SR)
+    polish_note = ""
+    if polish and master_preset != "none":
+        if _apply_human_studio_master(out_wav, preset=master_preset, sr=INPUT_AUDIO_SR):
+            polish_note = f" · mastered:{master_preset} (-14 LUFS)"
     _write_tsvs(vo, words)
-    print(f"✓ VO.wav {dur:.2f}s (48kHz) · {len(vo)} lines · {len(words)} words · input-audio ({mode_note})")
+    print(f"✓ VO.wav {dur:.2f}s (48kHz) · {len(vo)} lines · {len(words)} words · input-audio ({mode_note}{sil_note}{polish_note})")
 
 
 def sync_existing_voice(
@@ -1679,6 +1817,14 @@ def main() -> None:
                     choices=["human-warm", "sm7b-podcast", "narrator", "warm-doc", "punchy-reel", "none"],
                     help="warm studio mastering preset applied to VO.wav (default: human-warm)")
     ap.add_argument("--no-polish", action="store_true", help="skip warm studio mastering on VO.wav")
+    ap.add_argument("--pace", choices=["tight", "reel", "youtube", "podcast", "documentary"], default="youtube",
+                    help="breath-aware silence removal pace preset (default: youtube)")
+    ap.add_argument("--keep-silence", type=float, default=0.05,
+                    help="silence margin kept per chunk edge in --input-audio mode (default: 0.05s)")
+    ap.add_argument("--silence-engine", choices=["auto", "pydub", "librosa", "numpy"], default="auto",
+                    help="silence removal engine for --input-audio mode (default: auto)")
+    ap.add_argument("--no-trim-silence", action="store_true",
+                    help="disable automatic breath-aware mid-speech silence removal")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--jobs", type=int, default=2, help="parallel requests (2 is safe on free tiers)")
     ap.add_argument("--input-audio", default=None, help="user-recorded VO.wav/VO.mp3 to convert to 48kHz & align")
@@ -1714,6 +1860,12 @@ def main() -> None:
             speed=a.speed,
             no_whisper=a.no_whisper,
             whisper_model=a.whisper_model,
+            trim_silence=not a.no_trim_silence,
+            pace=a.pace,
+            keep_silence=a.keep_silence,
+            silence_engine=a.silence_engine,
+            master_preset=a.master_preset,
+            polish=not a.no_polish,
         )
 
     api_key = (a.key or os.environ.get("CARTESIA_API_KEY") or "").strip()
@@ -1840,9 +1992,10 @@ def main() -> None:
             f"line(s) {', '.join(failed)} failed -- check credentials / network, then re-run (finished lines are cached)"
         )
 
-    # First pass: load & trim each line cleanly, then RMS-level across all lines so multi-line VO sounds like ONE human take
+    # First pass: load, trim edges & compress awkward internal dead air, then RMS-level across all lines
     trimmed_chunks: List[np.ndarray] = []
-    line_records: List[Tuple[Dict[str, str], Dict[str, Any], int, float]] = []
+    line_records: List[Tuple[Dict[str, str], Dict[str, Any], int, float, Optional[List[Tuple[str, float, float]]]]] = []
+    total_sil_removed = 0.0
     for _, r, _, _, _, gap_s in directed:
         lid = r["id"]
         safe_id = _safe_part_id(lid)
@@ -1855,9 +2008,17 @@ def main() -> None:
         with open(pj, "r", encoding="utf-8") as f:
             meta = json.load(f)
         s, e = trim_bounds(x)
-        x = _apply_edge_fade(x[s:e], sr=SR, fade_ms=12.0)
+        x = x[s:e]
+        remapped_words: Optional[List[Tuple[str, float, float]]] = None
+        if not a.no_trim_silence and x.size > int(0.45 * SR):
+            raw_timed = meta.get("words") or []
+            x, remapped_words, sil_rm = _tighten_internal_silences_chunk(
+                x, SR, raw_timed, off_s=(s / float(SR)), pace=a.pace,
+            )
+            total_sil_removed += sil_rm
+        x = _apply_edge_fade(x, sr=SR, fade_ms=12.0)
         trimmed_chunks.append(x)
-        line_records.append((r, meta, s, gap_s))
+        line_records.append((r, meta, s, gap_s, remapped_words))
 
     leveled_chunks = _level_chunks_continuity(trimmed_chunks)
 
@@ -1868,14 +2029,14 @@ def main() -> None:
     est_lines: List[str] = []
     srcs_used = set()
 
-    for x, (r, meta, s, gap) in zip(leveled_chunks, line_records):
+    for x, (r, meta, s, gap, remapped_words) in zip(leveled_chunks, line_records):
         lid = r["id"]
         text = r["text"]
         # Exact sample-accurate cursor -> 0.000ms cumulative rounding drift across 100+ lines
         t = total_samples / float(SR)
         off = s / float(SR)
         d = len(x) / float(SR)
-        timed = meta.get("words") or []
+        timed = remapped_words if (remapped_words is not None and len(remapped_words) > 0) else (meta.get("words") or [])
         src = str(meta.get("src") or provider)
         if not timed or meta.get("text") != text:
             timed, src = estimate(text, d), "estimate"

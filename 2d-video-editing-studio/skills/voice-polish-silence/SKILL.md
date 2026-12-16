@@ -33,6 +33,9 @@ python3 skills/voice-polish-silence/scripts/voice-polish.py \
 python3 skills/voice-polish-silence/scripts/voice-polish.py \
   trim input.wav --out clean.wav --engine pydub --keep-silence 0.05
 
+# All-in-one Silence Remover + Anti-Robot Broadcast Enhancer (PyDub / Librosa / Zero-Dep NumPy + 2-pass human-warm master):
+python3 studio.py remove-silence input.wav --out clean.wav --keep-silence 0.05 --enhance --preset human-warm
+
 # Standalone PyDub silence remover directly:
 python3 skills/voice-polish-silence/scripts/remove-silence-pydub.py \
   input.wav --out clean.wav --keep-silence 0.05
@@ -94,7 +97,8 @@ python3 skills/voice-polish-silence/scripts/voice-polish.py \
 ```
 
 Mastering presets (`--preset`):
-- `narrator` *(default)*: crisp studio voiceover (`-14 LUFS`, de-mud 180Hz, presence 3.2kHz, de-ess, gentle 2.4:1 compression)
+- `human-warm` *(anti-robot default)*: velvety warm studio tone (`+1.8dB @ 125Hz`, `-1.4dB @ 280Hz` mud relief, `+1.4dB @ 2.9kHz` presence, `-1.0dB @ 6.8kHz` anti-metallic smoothing, soft `2.1:1` glue, true 2-pass `-14 LUFS`)
+- `narrator`: crisp studio voiceover (`-14 LUFS`, de-mud 180Hz, presence 3.2kHz, de-ess, gentle 2.4:1 compression)
 - `sm7b-podcast`: classic Shure SM7B broadcast warmth (`120Hz` body, `-2.2dB` 290Hz mud carve, `3.1kHz` presence, de-ess)
 - `hookrex-mentor`: warm close-mic mentor calibrated to HookRex DNA
 - `punchy-reel`: energetic forward short-form voice (`-13.5 LUFS`, tight 3:1 compression, crisp 3.4kHz presence)
