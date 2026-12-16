@@ -165,3 +165,6 @@ python3 engine.py finalize --project "<project_dir>" --downloads-dir "<downloads
   --preset 1080p --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema --preserve-palette
 # -> Visually inspect plans/consistency_contact_sheet.jpg AND output/qa_frames_strip.jpg via read_file!
 ```
+
+## Compulsory Anti-Robot Humanized Voice, Silence Remover & Studio Mastering Law
+- **NEVER ship flat, monotone, or robotic voiceovers!** Every narration runs automatically through **Cartesia Sonic 3.6** (`2026-08-14` native `generation_config`, 58 emotions, 28 Emotive/Hindi voices including `kyle`, `leo`, `maya`, `tessa`, `monica`, `gavin`, `anuj`, `dev`, `siya`), ElevenLabs, Gemini Expressive TTS, or Edge Neural TTS with **compulsory leading/trailing dead-air trimming + internal pause tightening (`--max-pause-sec`) + `human-warm` anti-robot `-14 LUFS` studio mastering** (zero numpy, pure FFmpeg, 0ms timing shift).

@@ -90,3 +90,5 @@ python3 "$STUDIO" selftest
 - **Calm, Silky Cutaway Pacing (`cutaway_3d`):** Default `calm_cinematic` (`≥45f` `smootherstep` glides, `≥12f` smoothstep drops, zero frantic shake, exact Frame-0 loop-back, zero hardcoded scenes).
 - **Stage Real Physical Story Action & Zero Empty Space:** Visually inspect `build/preview/sheet.jpg` / `studio.py sheet` AND pass **15-Gate Critique QA** + **`studio.py qc --fix`** before delivering.
 - **Zero Flat Box Style & Zero API Key Leaks:** Never use flat box style (`box_3d` is permanently removed) and never hardcode or log API keys.
+
+- **COMPULSORY Anti-Robot Humanized Voice & Silence Remover Law (NON-NEGOTIABLE):** NEVER ship flat, monotone, or robotic audio! Every voiceover MUST run through native Cartesia Sonic 3.6 (`2026-08-14` `generation_config`, `--emotion auto` 3-act acting arc, 31 Emotive/Hindi voices) or Edge Neural TTS with **compulsory dead-air trimming, 12ms cosine fades, and `human-warm` `-14 LUFS` studio mastering**.

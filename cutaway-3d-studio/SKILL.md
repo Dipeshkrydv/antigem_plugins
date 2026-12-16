@@ -75,3 +75,6 @@ python3 "$CLI" self-test
 - `characters`: `0..N` rigged 7-head characters (`skin_mat`, `shirt_mat`, `pants_mat`, `boots_mat`, `headgear`, `actions` with `pose`, `tool`, `loc`, `loc_end`, `rot_z`, `cycle_frames`).
 - `camera`: `fov_vertical_deg`, `use_dof`, `loop_to_frame0`, `stations` (`[{frame, loc, target, ease}]`).
 - `weather_events`, `stat_labels`, `captions`, `sfx` (supports `"cue:<spoken phrase>"` audio-anchored timestamps).
+
+## Compulsory Anti-Robot Humanized Voice & Silence Remover Standard
+- **NEVER ship flat, monotone, or robotic voiceovers!** Always narrate with expressive 3-act pacing via Cartesia Sonic 3.6 (`2026-08-14` native `generation_config`, 31 Emotive/Hindi voices: `kyle`, `leo`, `maya`, `tessa`, `monica`, `gavin`, `anuj`, `dev`, `siya`) or warm human recordings, **compulsorily strip awkward dead air** (`remove-silence` / breath-aware trimming), and finish with warm **`human-warm` `-14 LUFS` studio mastering** before syncing `"cue:<spoken phrase>"` SFX and captions.

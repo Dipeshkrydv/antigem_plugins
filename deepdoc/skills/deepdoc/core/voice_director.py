@@ -203,20 +203,58 @@ def format_google_ai_studio_script(
     }
 
 CARTESIA_VOICES: Dict[str, Dict[str, str]] = {
+    # Expressive Hindi / Hinglish Storytellers
     "anuj": {"id": "7e8cb11d-37af-476b-ab8f-25da99b18644", "lang": "hi", "desc": "Hindi/Hinglish documentary narrator"},
     "rohan": {"id": "4877b818-c7fe-4c89-b1cf-eadf8e23da72", "lang": "hi", "desc": "Hindi steady communicator"},
     "dev": {"id": "910fb75e-1d20-4840-ac63-ac6b26a71bdc", "lang": "hi", "desc": "Hindi friendly host"},
+    "kabir": {"id": "cb9c954d-bcaa-43ed-82bf-aeb5e88a3cb5", "lang": "hi", "desc": "Hindi composed structured narrator"},
     "neha": {"id": "47f3bbb1-e98f-4e0c-92c5-5f0325e1e206", "lang": "hi", "desc": "Hindi clear female narrator"},
     "siya": {"id": "4459a9a5-69d6-4680-b970-e13dc51845b6", "lang": "hi", "desc": "Bright conversationalist"},
     "sana": {"id": "e6b71342-48f1-4c70-a13a-d197b176ff24", "lang": "hi", "desc": "Warm explainer voice"},
     "varun": {"id": "4cd9f881-58f7-4969-876a-00983214c362", "lang": "hi", "desc": "Investigative narrator"},
     "sneha": {"id": "6b02ffe5-e3cb-48c0-a023-c72f85953375", "lang": "hi", "desc": "Empathetic storyteller"},
     "kavya": {"id": "ce45ddca-5f4b-4047-ada3-3fce2bc78acd", "lang": "hi", "desc": "Clear documentary briefing"},
+    # Cartesia Sonic 3.6 Emotive English Storytellers
+    "kyle": {"id": "c961b81c-a935-4c17-bfb3-ba2239de8c2f", "lang": "en", "desc": "Emotive warm conversational male storyteller"},
+    "leo": {"id": "0834f3df-e650-4766-a20c-5a93a43aa6e3", "lang": "en", "desc": "Emotive high-range expressive male"},
+    "jace": {"id": "6776173b-fd72-460d-89b3-d85812ee518d", "lang": "en", "desc": "Emotive dynamic male narrator"},
+    "gavin": {"id": "f4a3a8e4-694c-4c45-9ca0-27caf97901b5", "lang": "en", "desc": "Emotive grounded documentary male"},
+    "maya": {"id": "cbaf8084-f009-4838-a096-07ee2e6612b1", "lang": "en", "desc": "Emotive lively expressive female"},
+    "tessa": {"id": "6ccbfb76-1fc6-48f7-b71d-91ac6298247b", "lang": "en", "desc": "Emotive bright engaging female"},
+    "dana": {"id": "cc00e582-ed66-4004-8336-0175b85c85f6", "lang": "en", "desc": "Emotive crisp expressive female"},
+    "marian": {"id": "26403c37-80c1-4a1a-8692-540551ca2ae5", "lang": "en", "desc": "Emotive calm authority female narrator"},
+    "monica": {"id": "1b4ea5fb-b1c0-43ee-a7be-4e315878c2b1", "lang": "en", "desc": "Rich emotional range female narrator"},
+    "brandon": {"id": "5cad89c9-d88a-4832-89fb-55f2f16d13d3", "lang": "en", "desc": "Confident persuasive male presenter"},
+    "kiefer": {"id": "228fca29-3a0a-435c-8728-5cb483251068", "lang": "en", "desc": "Confident multilingual presenter"},
+    "ariana": {"id": "ec1e269e-9ca0-402f-8a18-58e0e022355a", "lang": "en", "desc": "Warm approachable female host"},
+    "finn": {"id": "15070120-82ab-48e5-87e5-c4bf28fa4bf9", "lang": "en", "desc": "Upbeat energetic male presenter"},
+    "nolan": {"id": "65209f8e-6140-4a20-b819-3cc2e21da19b", "lang": "en", "desc": "Warm conversational male narrator"},
     "skylar": {"id": "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4", "lang": "en", "desc": "English friendly documentary guide"},
     "mariana": {"id": "ae823354-f9be-4aef-8543-f569644136b4", "lang": "en", "desc": "Multilingual nurturing narrator"},
     "barbershop": {"id": "a0e99841-438c-4a64-b679-ae501e7d6091", "lang": "en", "desc": "English authoritative baritone"},
     "british": {"id": "79a125e8-cd45-4c13-8a67-188112f4dd22", "lang": "en", "desc": "British documentary narrator"},
 }
+
+SONIC3_EMOTION_ALIASES: Dict[str, str] = {
+    "warm": "affectionate", "friendly": "happy", "dramatic": "anticipation",
+    "suspense": "mysterious", "suspenseful": "mysterious", "tension": "anxious",
+    "urgent": "determined", "serious": "contemplative", "story": "curious",
+    "hook": "excited", "energetic": "enthusiastic", "bold": "confident",
+    "shock": "surprised", "wow": "amazed", "empathy": "sympathetic",
+    "inspiring": "proud", "epic": "triumphant", "doubt": "skeptical", "chill": "calm",
+}
+
+HUMAN_WARM_VO_AF = (
+    "highpass=f=72:poles=2,"
+    "equalizer=f=125:t=q:w=1.05:g=1.8,"
+    "equalizer=f=280:t=q:w=1.35:g=-1.4,"
+    "equalizer=f=2900:t=q:w=1.35:g=1.4,"
+    "equalizer=f=6800:t=q:w=1.15:g=-1.0,"
+    "equalizer=f=11200:t=q:w=0.85:g=0.7,"
+    "deesser=i=0.25:m=0.45:f=0.52:s=o,"
+    "acompressor=threshold=-21dB:ratio=2.1:attack=10:release=125:makeup=1.3,"
+    "loudnorm=I=-14.0:TP=-1.0:LRA=7.5"
+)
 
 EMOTION_MAP: Dict[str, List[str]] = {
     "neutral": [],
@@ -1666,26 +1704,35 @@ def _synthesize_cartesia(
     if not ffmpeg_bin:
         return False, "", None
     voice_id = _resolve_cartesia_voice_id(voice, api_key)
-    voice_dict: Dict[str, Any] = {"mode": "id", "id": voice_id}
-    em_tags = EMOTION_MAP.get(emotion.strip().lower(), [])
-    if em_tags:
-        voice_dict["__experimental_controls"] = {"emotion": em_tags}
+    em_clean = (emotion or "curious").strip().lower()
+    s3_em = SONIC3_EMOTION_ALIASES.get(em_clean, em_clean)
+    if s3_em in ("neutral", "auto", "default", ""):
+        s3_em = "curious"
+    em_tags = EMOTION_MAP.get(em_clean, [])
 
-    # Path 1: /tts/sse with add_timestamps=True -> returns audio + exact native millisecond word timestamps!
+    # Path 1: /tts/sse with add_timestamps=True + native Sonic 3.6 generation_config!
     for model_id in ("sonic-3.6", "sonic-3", "sonic-2"):
-        sse_payload = {
+        vdict: Dict[str, Any] = {"mode": "id", "id": voice_id}
+        sse_payload: Dict[str, Any] = {
             "model_id": model_id,
             "transcript": script_text,
-            "voice": voice_dict,
+            "voice": vdict,
             "output_format": {"container": "raw", "encoding": "pcm_s16le", "sample_rate": 44100},
             "language": lang_code,
             "add_timestamps": True,
         }
+        if model_id.startswith("sonic-3"):
+            sse_payload["generation_config"] = {"emotion": s3_em, "speed": 1.01, "volume": 1.03}
+            api_ver = "2026-08-14"
+        else:
+            if em_tags:
+                vdict["__experimental_controls"] = {"emotion": em_tags}
+            api_ver = "2025-04-16"
         req_sse = urllib.request.Request(
             "https://api.cartesia.ai/tts/sse",
             data=json.dumps(sse_payload).encode("utf-8"),
             headers={
-                "Cartesia-Version": "2025-04-16",
+                "Cartesia-Version": api_ver,
                 "X-API-Key": api_key,
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
@@ -1718,17 +1765,25 @@ def _synthesize_cartesia(
 
     # Path 2: Standard /tts/bytes fallback
     for model_id in ("sonic-3.6", "sonic-3", "sonic-2"):
-        payload = {
+        vdict2: Dict[str, Any] = {"mode": "id", "id": voice_id}
+        payload: Dict[str, Any] = {
             "model_id": model_id,
             "transcript": script_text,
-            "voice": voice_dict,
+            "voice": vdict2,
             "output_format": {"container": "wav", "encoding": "pcm_s16le", "sample_rate": 44100},
             "language": lang_code,
         }
+        if model_id.startswith("sonic-3"):
+            payload["generation_config"] = {"emotion": s3_em, "speed": 1.01, "volume": 1.03}
+            api_ver2 = "2026-08-14"
+        else:
+            if em_tags:
+                vdict2["__experimental_controls"] = {"emotion": em_tags}
+            api_ver2 = "2024-06-10"
         req = urllib.request.Request(
             "https://api.cartesia.ai/tts/bytes",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Cartesia-Version": "2024-06-10", "X-API-Key": api_key, "Content-Type": "application/json"},
+            headers={"Cartesia-Version": api_ver2, "X-API-Key": api_key, "Content-Type": "application/json"},
             method="POST",
         )
         try:
@@ -2212,6 +2267,20 @@ def generate_voiceover(
             dur, removed_pauses = _tighten_internal_pauses_inplace(out_mp3, max_pause_sec=float(max_pause_sec))
     else:
         dur = probe_audio_duration(out_mp3)
+
+    # Compulsory Anti-Robot `human-warm` Studio Vocal Finishing (0ms timing shift, pure FFmpeg)
+    if used_provider != "timed_silence_placeholder":
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if ffmpeg_bin and out_mp3.exists():
+            warm_tmp = out_mp3.with_name(out_mp3.stem + "_warm.mp3")
+            r_w = subprocess.run(
+                [ffmpeg_bin, "-y", "-v", "error", "-i", str(out_mp3), "-af", HUMAN_WARM_VO_AF, "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "192k", str(warm_tmp)],
+                capture_output=True, text=True,
+            )
+            if r_w.returncode == 0 and warm_tmp.exists() and warm_tmp.stat().st_size > 1000:
+                warm_tmp.replace(out_mp3)
+            elif warm_tmp.exists():
+                warm_tmp.unlink()
 
     if (lead_trim > 0.0 or removed_pauses) and hint_spans:
         remapped_spans: List[Tuple[float, float]] = []

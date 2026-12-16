@@ -2113,12 +2113,36 @@ def main() -> None:
         polished = _apply_human_studio_master("VO.wav", preset=a.master_preset, sr=SR)
     _write_tsvs(vo, words_all)
 
+    # Compulsory Anti-Robot Human Expression Score check (runs silently if librosa unavailable on mobile)
+    expr_note = ""
+    try:
+        vp_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "skills", "voice-polish-silence", "scripts", "voice-polish.py",
+        )
+        if os.path.isfile(vp_path):
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("_vp_audit", vp_path)
+            if spec and spec.loader:
+                vp_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(vp_mod)
+                rep = vp_mod.audit_audio(os.path.abspath("VO.wav"))
+                sc = rep.get("expression_score")
+                vd = rep.get("verdict", "")
+                if sc is not None:
+                    expr_note = f" · HumanScore={sc}/100 ({vd})"
+                    if sc < 52:
+                        print(f"⚠ COMPULSORY VOICE GATE: Human Expression Score {sc}/100 ({vd}) — consider Cartesia Sonic 3.6 emotive voice (kyle/leo/maya/anuj) or punchier phrasing!", flush=True)
+    except Exception:
+        pass
+
     src_label = "/".join(sorted(srcs_used)) if srcs_used else provider
+    sil_note = f" · -{total_sil_removed:.2f}s dead-air" if total_sil_removed >= 0.05 else ""
     polish_note = f" · mastered:{a.master_preset} (-14 LUFS)" if polished else ""
     timing_msg = (
-        f"all word times exact ({src_label} + 2ms acoustic onset lock{polish_note})"
+        f"all word times exact ({src_label} + 2ms acoustic onset lock{sil_note}{polish_note}{expr_note})"
         if not est_lines
-        else f"⚠ estimated timing on lines {', '.join(est_lines)}{polish_note}"
+        else f"⚠ estimated timing on lines {', '.join(est_lines)}{sil_note}{polish_note}{expr_note}"
     )
     print(f"✓ VO.wav {t:.2f}s · {len(vo)} lines · {len(words_all)} words · {timing_msg}")
 

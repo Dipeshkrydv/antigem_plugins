@@ -75,3 +75,5 @@ python3 "$CLI" self-test
 - `characters`: `0..N` rigged 7-head characters (`skin_mat`, `shirt_mat`, `pants_mat`, `boots_mat`, `headgear`, `actions` with `pose`, `tool`, `loc`, `loc_end`, `rot_z`, `cycle_frames`).
 - `camera`: `fov_vertical_deg`, `use_dof`, `loop_to_frame0`, `stations` (`[{frame, loc, target, ease}]`).
 - `weather_events`, `stat_labels`, `captions`, `sfx` (supports `"cue:<spoken phrase>"` audio-anchored timestamps).
+
+- **COMPULSORY Anti-Robot Humanized Voice & Silence Remover Law:** NEVER ship flat or robotic narration. Always use expressive Cartesia Sonic 3.6 emotive voices (`kyle`/`leo`/`maya`/`anuj`) or warm human recordings with **compulsory dead-air silence removal and `human-warm` `-14 LUFS` studio mastering**.

@@ -90,6 +90,46 @@ def _trim_pcm_silence(pcm, sr, pad_lead_s=0.035, pad_tail_s=0.055):
     return pcm[s0:s1], s0 / float(sr)
 
 
+HUMAN_WARM_AF = (
+    "highpass=f=72:poles=2,"
+    "equalizer=f=125:t=q:w=1.05:g=1.8,"
+    "equalizer=f=280:t=q:w=1.35:g=-1.4,"
+    "equalizer=f=2900:t=q:w=1.35:g=1.4,"
+    "equalizer=f=6800:t=q:w=1.15:g=-1.0,"
+    "equalizer=f=11200:t=q:w=0.85:g=0.7,"
+    "deesser=i=0.25:m=0.45:f=0.52:s=o,"
+    "acompressor=threshold=-21dB:ratio=2.1:attack=10:release=125:makeup=1.3,"
+    "loudnorm=I=-14.0:TP=-1.0:LRA=7.5"
+)
+
+_T3D_PIVOT_RE = re.compile(r"\b(but|wait|however|actually|secret|truth|never|lekin|par|asal mein|raaz|ruko)\b", re.IGNORECASE)
+_T3D_BODY_CYCLE = [
+    ("confident", 1.00, 1.02),
+    ("curious", 1.02, 1.03),
+    ("anticipation", 1.03, 1.04),
+    ("contemplative", 0.95, 0.98),
+    ("enthusiastic", 1.04, 1.05),
+]
+
+
+def _auto_direct_line(text: str, idx: int, total: int, default_emotion: str = "auto"):
+    """Compulsory creative 3-act human performance director (never flat monotone)."""
+    t = (text or "").strip()
+    if default_emotion and default_emotion.strip().lower() not in ("auto", "neutral", "default"):
+        return default_emotion.strip().lower(), 1.0, 1.02
+    if idx == 0:
+        return ("curious" if "?" in t else "excited"), 1.03, 1.05
+    if "?" in t:
+        return "curious", 1.01, 1.03
+    if "..." in t or "—" in t or _T3D_PIVOT_RE.search(t):
+        return "mysterious", 0.94, 0.98
+    if "!" in t or re.search(r"\d+\s*(%|million|billion|crore|lakh)", t, re.I):
+        return "amazed", 1.04, 1.06
+    if total > 1 and idx >= int(total * 0.85):
+        return ("confident" if idx == total - 1 else "determined"), 0.96, 1.04
+    return _T3D_BODY_CYCLE[idx % len(_T3D_BODY_CYCLE)]
+
+
 def _write_pcm_mp3_or_wav(pcm, sr, mp3_out=None, wav_out=None):
     pcm16 = array("h", (int(max(-1.0, min(1.0, v)) * 32767.0) for v in pcm))
     if sys.byteorder != "little":
@@ -102,7 +142,12 @@ def _write_pcm_mp3_or_wav(pcm, sr, mp3_out=None, wav_out=None):
         wf.writeframes(pcm16.tobytes())
     if mp3_out:
         try:
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", target_wav, "-b:a", "192k", mp3_out], check=True)
+            r = subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-i", target_wav, "-af", HUMAN_WARM_AF, "-ar", "48000", "-b:a", "192k", mp3_out],
+                capture_output=True, text=True,
+            )
+            if r.returncode != 0 or not os.path.exists(mp3_out) or os.path.getsize(mp3_out) < 512:
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", target_wav, "-b:a", "192k", mp3_out], check=True)
         finally:
             if not wav_out and os.path.exists(target_wav):
                 try:
@@ -262,8 +307,8 @@ def synth_edge(proj, text: str = "", lang: str = "en", voice: str = None, speed:
     return mp3_out, word_json
 
 
-def synth_cartesia(proj, lang: str = "en", voice: str = "barbershop", emotion: str = "neutral", api_key: str = ""):
-    """Per-line sample-locked Cartesia Sonic synthesis with exact shot & word bounds."""
+def synth_cartesia(proj, lang: str = "en", voice: str = "kyle", emotion: str = "auto", api_key: str = ""):
+    """Per-line sample-locked Cartesia Sonic 3.6 humanized synthesis with exact shot & word bounds."""
     st = align.load_story(proj)
     L = align.lines_of(st)
     vid = cartesia_tts.resolve_voice_id(voice, api_key)
@@ -274,6 +319,7 @@ def synth_cartesia(proj, lang: str = "en", voice: str = "barbershop", emotion: s
     shot_bounds = []
     cursor = 0.0
     story_shots = st.get("shots", [])
+    total_lines = len(L)
 
     for si, sh in enumerate(story_shots):
         s_lines = [(li, l) for li, l in enumerate(L) if l["shot"] == si]
@@ -283,8 +329,16 @@ def synth_cartesia(proj, lang: str = "en", voice: str = "barbershop", emotion: s
             if not txt:
                 all_lines[li] = {"text": l.get("text", ""), "start": round(cursor, 3), "end": round(cursor + 0.05, 3)}
                 continue
-            raw_aud, wds = cartesia_tts.synth_cartesia_sse(txt, vid, lang, emotion, api_key, sr=sr)
-            aud, trim_s = _trim_pcm_silence(raw_aud, sr, pad_lead_s=0.025, pad_tail_s=0.04)
+            em, sp, vol = _auto_direct_line(txt, li, total_lines, default_emotion=(l.get("emotion") or emotion))
+            raw_aud, wds = cartesia_tts.synth_cartesia_sse(txt, vid, lang, em, api_key, sr=sr, speed=sp, volume=vol)
+            aud, trim_s = _trim_pcm_silence(raw_aud, sr, pad_lead_s=0.025, pad_tail_s=0.055)
+            # 12ms raised-cosine edge fade (zero clicks or choppy transitions)
+            f = min(int(0.012 * sr), len(aud) // 4)
+            if f > 4:
+                for k in range(f):
+                    g = 0.5 - 0.5 * math.cos(math.pi * k / float(f - 1))
+                    aud[k] *= g
+                    aud[len(aud) - 1 - k] *= g
             all_pcm.extend(aud)
             wbounds = [{"w": w, "start": float(a), "end": float(b)} for w, a, b in wds]
             clip_words, clip_lines = _align_clip_words([(li, l)], aud, sr, raw_word_bounds=wbounds, lead_trim_s=trim_s)
@@ -473,7 +527,7 @@ def synth_silent_timed(proj, speed: float = 1.0):
     return wav_out
 
 
-def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral", speed=1.0):
+def synth_project(proj, provider="auto", lang="en", voice=None, emotion="auto", speed=1.0):
     plain_txt, _ = extract_script(proj)
     if not plain_txt.strip():
         raise SystemExit("story.json has no spoken lines")
@@ -484,7 +538,7 @@ def synth_project(proj, provider="auto", lang="en", voice=None, emotion="neutral
         if not key:
             raise SystemExit("Set CARTESIA_API_KEY or use --provider auto/edge/offline")
         try:
-            mp3_out, wjson = synth_cartesia(proj, lang=lang, voice=voice or ("anuj" if lang.startswith("hi") else "barbershop"), emotion=emotion, api_key=key)
+            mp3_out, wjson = synth_cartesia(proj, lang=lang, voice=voice or ("anuj" if lang.startswith("hi") else "kyle"), emotion=emotion, api_key=key)
             align.align_project(proj, audio=mp3_out, alignment=wjson)
             return mp3_out
         except Exception as e:
@@ -524,7 +578,7 @@ def main():
     ap.add_argument("--provider", default="auto", choices=["auto", "edge", "cartesia", "offline", "silent"])
     ap.add_argument("--lang", default="en")
     ap.add_argument("--voice", default=None)
-    ap.add_argument("--emotion", default="neutral")
+    ap.add_argument("--emotion", default="auto")
     ap.add_argument("--speed", type=float, default=1.0)
     a = ap.parse_args()
     out = synth_project(os.path.abspath(a.project), provider=a.provider, lang=a.lang, voice=a.voice, emotion=a.emotion, speed=a.speed)
