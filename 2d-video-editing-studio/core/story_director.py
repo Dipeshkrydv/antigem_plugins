@@ -38,6 +38,11 @@ try:
 except Exception:
     _nb = None
 
+try:
+    import character_designer as _cd  # noqa: E402
+except Exception:
+    _cd = None
+
 # ---------------------------------------------------------------------------
 # Style Profiles & Nano Banana 3 DNA Locks (V4.1)
 # ---------------------------------------------------------------------------
@@ -2304,6 +2309,13 @@ def _describe_vox_landmark(
     )
 
 
+_VOX_CHAR_PROMPT_RULE = (
+    "full waist-up editorial documentary portrait, BOTH shoulders and upper arms fully inside frame "
+    "with generous empty margin on left, right, and top (ZERO cropped edges), isolated on pure flat "
+    "#FF00FF chroma magenta background, cinematic lighting, ZERO white halo, ZERO rembg cutout look"
+)
+
+
 def _describe_vox_hero(
     sc: Dict[str, Any],
     idx: int,
@@ -2344,29 +2356,35 @@ def _describe_vox_hero(
         return (
             f"Photorealistic {era_tag}{v_desc}",
             f"{v_mat} under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
-            f"clean low-angle side three-quarter moving vehicle profile facing right (beat #{idx + 1})",
+            f"clean low-angle side three-quarter moving vehicle profile facing right with generous empty margin on all sides (beat #{idx + 1})",
             f"hero_vehicle_{idx}",
             True,
         )
     if re.search(r"steel|स्टील|furnace|worker|shop\s*floor|कारखाना|इंजीनियर|engineer|builder|factory|scientist|वैज्ञानिक", text, re.I):
         return (
-            f"Photorealistic {era_tag}focused young industrial engineer standing composed in rolled-sleeve cotton work shirt and dark trousers holding a rolled architectural blueprint cylinder",
-            f"natural woven cotton fabric, worn paper blueprint roll, and realistic editorial documentary photography under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
-            f"full-length grounded three-quarter editorial portrait #{idx + 1} standing upright facing slightly right",
+            f"Photorealistic {era_tag}focused young industrial engineer in rolled-sleeve cotton work shirt holding a rolled architectural blueprint cylinder; {_VOX_CHAR_PROMPT_RULE}",
+            f"natural woven cotton fabric, worn paper blueprint roll, and realistic editorial documentary photography under {lit_tag}, isolated on pure flat #FF00FF chroma magenta background, ZERO white halo, ZERO rembg cutout look",
+            f"full waist-up editorial documentary portrait #{idx + 1} facing slightly right, BOTH shoulders and upper arms fully inside frame with generous empty margin on left, right, and top",
             f"hero_engineer_{idx}",
             False,
         )
-    if re.search(r"chairman|चेयरमैन|leader|founder|ceo|executive|president|king|minister|visionary|नेता|संस्थापक|अध्यक्ष|आदमी|शख्स|कहानी", text, re.I):
+    if re.search(
+        r"chairman|चेयरमैन|leader|founder|ceo|executive|president|king|minister|visionary|industrialist|tycoon|"
+        r"entrepreneur|inventor|pioneer|billionaire|millionaire|architect|director|mentor|professor|doctor|author|"
+        r"man|woman|person|hero|legend|नेता|संस्थापक|अध्यक्ष|आदमी|शख्स|कहानी|व्यक्ति|महिला|उद्योगपति|दिग्गज",
+        text,
+        re.I,
+    ):
         pose_variants = [
-            "distinguished senior leader in tailored charcoal wool suit, crisp white shirt, and subtle spectacles standing in calm dignified posture",
-            "composed visionary executive in classic dark navy tailored blazer holding a leather portfolio briefcase, resolute calm expression",
-            "dignified statesman figure in crisp double-breasted slate suit standing poised in profile looking forward with quiet determination",
+            "distinguished senior leader in tailored charcoal wool suit, crisp white shirt, and subtle spectacles in calm dignified posture",
+            "composed visionary executive in classic dark navy tailored blazer holding a leather portfolio folder, resolute calm expression",
+            "dignified statesman figure in crisp double-breasted slate suit poised at three-quarter angle looking forward with quiet determination",
         ]
         p_desc = pose_variants[idx % len(pose_variants)]
         return (
-            f"Photorealistic {era_tag}{p_desc}",
-            f"authentic medium-format editorial portrait photography, fine wool tailoring texture, and realistic natural lighting under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
-            f"full-figure grounded documentary portrait #{idx + 1} standing cleanly on invisible floor line",
+            f"Photorealistic {era_tag}{p_desc}; {_VOX_CHAR_PROMPT_RULE}",
+            f"authentic medium-format editorial portrait photography, fine wool tailoring texture, and realistic natural lighting under {lit_tag}, isolated on pure flat #FF00FF chroma magenta background, ZERO white halo, ZERO rembg cutout look",
+            f"full waist-up editorial documentary portrait #{idx + 1}, BOTH shoulders and upper arms fully inside frame with generous empty margin on left, right, and top",
             f"hero_portrait_{idx}",
             False,
         )
@@ -2384,7 +2402,7 @@ def _describe_vox_hero(
     return (
         f"Photorealistic {era_tag}{h_subj} symbolizing '{clean_ctx}'",
         f"{h_mat} photographed in crisp museum editorial clarity under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
-        f"grounded three-quarter diorama foreground subject #{idx + 1} with crisp silhouette",
+        f"grounded three-quarter diorama foreground subject #{idx + 1} with crisp silhouette and generous empty margin",
         f"hero_artifact_{idx}",
         False,
     )
@@ -2399,15 +2417,18 @@ def _compile_vox_diorama_shots(
     profile: Dict[str, Any],
     _add_shot: Any,
 ) -> None:
-    """Compile 100% full-bleed multi-plane 3D diorama worlds for EVERY scene in a Vox / Box project.
+    """Compile 100% full-bleed multi-plane 3D diorama worlds for EVERY scene in a Vox / Box project (V4.6).
 
-    Each scene receives:
-      1. `procedural_clouds` (`z: 0.22`, `drift_vx: 0.022`)
-      2. Shared panoramic misted horizon/skyline (`z: 0.40`, `tile_x: True`, `ground_fade: True`)
-      3. Grounded iconic building/landmark (`z: 0.68`, `ground_shadow: True`, `y: 0.86`, `h: 0.62`, `grade: "match_mode"`)
-      4. Optional weathered place signboard (`z: 0.84`, `x: -0.34`, `ground_shadow: True`, `sway_deg: 0.7`) when place/year present
-      5. Grounded hero subject / vehicle (`z: 1.00`, `ground_shadow: True`, `y: 0.90`, `h: 0.42..0.52`, `bob_px: 1.8`, `bob_hz: 3.0` when vehicle)
-      6. Shared foreground optical bokeh framing (`z: 1.48`, `blur: 2.6`, `sway_deg: 1.5`)
+    Enforces Old-Class Cinema Psychological Real-World Scale & Ground Math (`ground_plane: "auto"`):
+      1. `procedural_clouds` (`z: 0.22`, `h: 0.30`, `drift_vx: 0.022`)
+      2. Shared panoramic misted horizon/skyline (`z: 0.40`, `y: 0.78`, `h: 0.60`, `tile_x: True`, `ground_fade: True`)
+      3. Towering monumental building/landmark (`z: 0.68`, `y: 0.90`, `h: 0.80-0.86`, `role: "monument"`, `ground_shadow: True`)
+      4. Optional weathered place signboard (`z: 0.84`, `x: -0.34`, `y: 0.91`, `h: 0.26`, `ground_shadow: True`, `sway_deg: 0.7`)
+      5. Grounded hero subject:
+           - Vehicle: `z: 0.96`, `y: 0.92`, `h: 0.30`, `role: "vehicle"`, `auto_wheel: True`, `move_x`, `bob_px: 1.8`
+           - Character portrait: `z: 1.00`, `y: 1.00`, `h: 0.60`, `x: ±0.24`, `role: "character"`, `hero: True`, `ground_shadow: True`
+           - Documentary artifact: `z: 0.98`, `y: 0.92`, `h: 0.36`, `x: ±0.22`, `role: "prop"`, `hero: True`, `ground_shadow: True`
+      6. Shared foreground optical bokeh framing (`z: 1.48`, `y: 0.99`, `h: 0.62`, `x: ±0.46`, `blur: 2.6`, `sway_deg: 1.5`)
     """
     scenes = analysis.get("scenes") or []
     if not scenes:
@@ -2612,9 +2633,15 @@ def _compile_vox_diorama_shots(
                 },
             })
 
-        # Layer 5: grounded hero subject / vehicle (`z: 1.00`)
+        # Layer 5: grounded hero subject / vehicle / character portrait (`z: 0.96..1.00`)
         hero_name = f"diorama_s{lid}_hero"
         h_subj, h_mat, h_view, h_arch, is_vehicle = _describe_vox_hero(sc, idx, clean_t, sc_mode)
+        is_character = (not is_vehicle) and h_arch.startswith(("hero_portrait_", "hero_engineer_"))
+        hero_cond = (
+            f"{_VOX_CHAR_PROMPT_RULE}; matching STYLE_REF ({sc_mode} mode)"
+            if is_character
+            else f"ultra-detailed photorealistic documentary foreground hero matching STYLE_REF ({sc_mode} mode)"
+        )
         _add_shot({
             "name": hero_name,
             "kind": "asset",
@@ -2622,7 +2649,7 @@ def _compile_vox_diorama_shots(
             "subject": h_subj,
             "material": h_mat,
             "view": h_view,
-            "condition": f"ultra-detailed photorealistic documentary foreground hero matching STYLE_REF ({sc_mode} mode)",
+            "condition": hero_cond,
             "archetype": h_arch,
             "diorama": True,
             "vox_mode": sc_mode,
@@ -2630,16 +2657,21 @@ def _compile_vox_diorama_shots(
             "cue": sc["cue"],
             "nano_banana": {
                 "model": "Nano Banana 3",
-                "thinking_level": "High" if (idx == 0 or is_vehicle or sc.get("signature_hero_beat")) else "Medium",
-                "resolution": "2k" if (idx == 0 or is_vehicle) else "1k",
+                "thinking_level": "High" if (idx == 0 or is_vehicle or is_character or sc.get("signature_hero_beat")) else "Medium",
+                "resolution": "2k" if (idx == 0 or is_vehicle or is_character) else "1k",
                 "aspect_ratio": "4:3" if is_vehicle else "3:4",
             },
         })
 
-        # Layer 6: shared foreground optical bokeh framing (`z: 1.48`)
+        # Layer 6: shared foreground optical bokeh framing (`z: 1.48`, `h: 0.62`, `y: 0.99`, `x: ±0.46`)
         fg_name = "diorama_fg_pillar" if (n_scenes >= 2 and idx % 2 == 1) else "diorama_fg_foliage"
-        fg_x = -0.44 if (idx % 2 == 1) else 0.44
-        lm_x = 0.14 if is_pan else (-0.05 if idx % 2 == 1 else 0.05)
+        char_x = 0.24 if (sign_name or idx % 2 == 0) else -0.24
+        fg_x = (-0.46 if char_x > 0 else 0.46) if is_character else (-0.46 if (idx % 2 == 1) else 0.46)
+        if is_character:
+            lm_x = -0.04 if char_x > 0 else 0.04
+        else:
+            lm_x = 0.12 if is_pan else (-0.04 if idx % 2 == 1 else 0.04)
+        monument_h = (0.84, 0.82, 0.86, 0.82)[idx % 4]
 
         layers: List[Dict[str, Any]] = [
             {"src": "procedural_clouds", "z": 0.22, "drift_vx": 0.022, "y": 0.22, "h": 0.30},
@@ -2647,8 +2679,8 @@ def _compile_vox_diorama_shots(
                 "src": horizon_name,
                 "z": 0.40,
                 "x": 0.0,
-                "y": 0.74,
-                "h": 0.48,
+                "y": 0.78,
+                "h": 0.60,
                 "tile_x": True,
                 "tile": True,
                 "ground_fade": True,
@@ -2658,8 +2690,9 @@ def _compile_vox_diorama_shots(
                 "src": landmark_name,
                 "z": 0.68,
                 "x": lm_x,
-                "y": 0.86,
-                "h": 0.62,
+                "y": 0.90,
+                "h": monument_h,
+                "role": "monument",
                 "ground_shadow": True,
                 "grade": "match_mode",
             },
@@ -2669,34 +2702,62 @@ def _compile_vox_diorama_shots(
                 "src": sign_name,
                 "z": 0.84,
                 "x": -0.34,
-                "y": 0.88,
+                "y": 0.91,
                 "h": 0.26,
                 "ground_shadow": True,
                 "sway_deg": 0.7,
                 "grade": "match_mode",
             })
 
-        hero_layer: Dict[str, Any] = {
-            "src": hero_name,
-            "z": 1.00,
-            "x": "track" if is_pan else (0.08 if sign_name else 0.0),
-            "y": 0.90,
-            "h": 0.44 if is_vehicle else 0.48,
-            "hero": True,
-            "ground_shadow": True,
-            "grade": "match_mode",
-        }
         if is_vehicle:
-            hero_layer["bob_px"] = 1.8
-            hero_layer["bob_hz"] = 3.0
+            hero_layer: Dict[str, Any] = {
+                "src": hero_name,
+                "z": 0.96,
+                "x": "track" if is_pan else (-0.08 if sign_name else -0.06),
+                "y": 0.92,
+                "h": 0.30,
+                "role": "vehicle",
+                "hero": True,
+                "ground_shadow": True,
+                "auto_wheel": True,
+                "move_x": 0.16 if is_pan else 0.12,
+                "bob_px": 1.8,
+                "bob_hz": 3.0,
+                "grade": "match_mode",
+            }
+        elif is_character:
+            hero_layer = {
+                "src": hero_name,
+                "z": 1.00,
+                "x": char_x,
+                "y": 1.00,
+                "h": 0.60,
+                "role": "character",
+                "hero": True,
+                "ground_shadow": True,
+                "grade": "match_mode",
+            }
+        else:
+            prop_x = 0.22 if (sign_name or idx % 2 == 0) else -0.22
+            hero_layer = {
+                "src": hero_name,
+                "z": 0.98,
+                "x": prop_x,
+                "y": 0.92,
+                "h": 0.36,
+                "role": "prop",
+                "hero": True,
+                "ground_shadow": True,
+                "grade": "match_mode",
+            }
         layers.append(hero_layer)
 
         layers.append({
             "src": fg_name,
             "z": 1.48,
             "x": fg_x,
-            "y": 0.98,
-            "h": 0.58,
+            "y": 0.99,
+            "h": 0.62,
             "blur": 2.6,
             "sway_deg": 1.5,
             "grade": "match_mode",
@@ -2706,6 +2767,8 @@ def _compile_vox_diorama_shots(
             "enabled": True,
             "diorama": True,
             "mode": sc_mode,
+            "ground_plane": "auto",
+            "horizon_y": 0.74,
             "camera_move": move_kind,
             "stops": stops,
             "layers": layers,
@@ -2786,6 +2849,9 @@ def compile_shots(
     aspect: str = "16:9",
     topic: str = "",
     mode: Optional[str] = None,
+    user_character: str = "",
+    archetype: str = "",
+    project_dir: Optional[Union[str, Path]] = None,
 ) -> Dict[str, Any]:
     """Compile STORY_ANALYSIS into a deduplicated, Nano Banana 3-ready SHOTS.json (zero UI leaks, zero cartoon finance)."""
     style_key = _normalize_style(style)
@@ -2855,6 +2921,7 @@ def compile_shots(
         _style_ref_shot["vox_mode"] = vox_mode
     _add_shot(_style_ref_shot)
 
+    designed_cast: List[Dict[str, Any]] = []
     if has_character_story:
         finance_protagonist = _extract_script_protagonist(analysis, clean_t)
         if style_key == "noir":
@@ -2870,6 +2937,7 @@ def compile_shots(
                 "dna": noir_dna,
                 "dna_fingerprint": hashlib.sha1(noir_dna.encode("utf-8")).hexdigest()[:12],
             }
+            designed_cast = [finance_protagonist]
             _add_shot({
                 "name": "CHAR_01",
                 "kind": "scene",
@@ -2899,43 +2967,66 @@ def compile_shots(
                 },
             })
         else:
-            char_dna_text = (
-                hero_info["dna_prompt"]
-                if (style_key == "stickman" and hero_info.get("dna_prompt"))
-                else finance_protagonist["dna"]
-            )
-            char_fp = (
-                hero_info["dna_fingerprint"]
-                if (style_key == "stickman" and hero_info.get("dna_fingerprint"))
-                else finance_protagonist["dna_fingerprint"]
-            )
-            _add_shot({
-                "name": "CHAR_01",
-                "kind": "asset",
-                "ref_type": "character",
-                "char_id": "CHAR_01",
-                "ref": "STYLE_REF",
-                "dna_fingerprint": char_fp,
-                "subject": (
-                    f"STRICT SINGLE-POSE CHARACTER MASTER PORTRAIT of {char_dna_text}. "
-                    "Front three-quarter view, calm expressive natural face, single isolated pose only "
-                    "(NEVER a multi-pose turnaround sheet or character lineup)"
-                ),
-                "pose": "calm front three-quarter portrait facing slightly right, single pose only",
-                "material": f"authentic {style_key} editorial craft matching STYLE_REF, crisp clean contours, zero magenta in clothing",
-                "view": "clean full-figure or waist-up three-quarter master portrait centered with generous margin",
-                "condition": "razor-sharp contours, consistent cel-shading, zero magenta inside clothing",
-                "archetype": "phase1 character master anchor",
-                "reusable": True,
-                "line": first_sc["line"],
-                "cue": first_sc["cue"],
-                "nano_banana": {
-                    "model": "Nano Banana 3",
-                    "thinking_level": "High",
-                    "resolution": "2k",
-                    "aspect_ratio": "1:1",
-                },
-            })
+            # Universal Multi-Archetype Character & Cast Designer (V4.5):
+            # NEVER forces one single stock stickman! Honors user `--character` / `CAST.json` first,
+            # then selects from 14 studio archetypes x 12 accent palettes + multi-character roles (`CHAR_01..CHAR_04`).
+            script_blob = " ".join(str(s.get("text") or "") for s in (analysis.get("scenes") or []))
+            if _cd is not None:
+                loaded_cast = (
+                    _cd.load_project_cast(str(project_dir))
+                    if (project_dir and not user_character and not archetype)
+                    else None
+                )
+                designed_cast = loaded_cast or _cd.design_cast(
+                    script_text=script_blob,
+                    topic=clean_t,
+                    style=style_key,
+                    user_character=user_character or None,
+                    archetype=archetype or None,
+                    max_chars=4,
+                )
+            if designed_cast:
+                finance_protagonist = designed_cast[0]
+                hero_info["dna_prompt"] = designed_cast[0]["dna"]
+                hero_info["dna_fingerprint"] = designed_cast[0]["dna_fingerprint"]
+                for anchor_sh in _cd.cast_to_anchor_shots(
+                    designed_cast,
+                    style=style_key,
+                    first_line=first_sc["line"],
+                    first_cue=first_sc["cue"],
+                ):
+                    _add_shot(anchor_sh)
+            else:
+                char_dna_text = finance_protagonist["dna"]
+                char_fp = finance_protagonist["dna_fingerprint"]
+                designed_cast = [finance_protagonist]
+                _add_shot({
+                    "name": "CHAR_01",
+                    "kind": "asset",
+                    "ref_type": "character",
+                    "char_id": "CHAR_01",
+                    "ref": "STYLE_REF",
+                    "dna_fingerprint": char_fp,
+                    "subject": (
+                        f"STRICT SINGLE-POSE CHARACTER MASTER PORTRAIT of {char_dna_text}. "
+                        "Front three-quarter view, calm expressive natural face, single isolated pose only "
+                        "(NEVER a multi-pose turnaround sheet or character lineup)"
+                    ),
+                    "pose": "calm front three-quarter portrait facing slightly right, single pose only",
+                    "material": f"authentic {style_key} editorial craft matching STYLE_REF, crisp clean contours, zero magenta in clothing",
+                    "view": "clean full-figure or waist-up three-quarter master portrait centered with generous margin",
+                    "condition": "razor-sharp contours, consistent cel-shading, zero magenta inside clothing",
+                    "archetype": "phase1 character master anchor",
+                    "reusable": True,
+                    "line": first_sc["line"],
+                    "cue": first_sc["cue"],
+                    "nano_banana": {
+                        "model": "Nano Banana 3",
+                        "thinking_level": "High",
+                        "resolution": "2k",
+                        "aspect_ratio": "1:1",
+                    },
+                })
 
     # 1. Hero Character Poses (STRICTLY stickman style ONLY — anchored to STYLE_REF + CHAR_01!)
     if hero_info.get("enabled") and style_key == "stickman":
@@ -3154,9 +3245,22 @@ def compile_shots(
             plate_shot["char_id"] = "CHAR_01"
             plate_shot["dna_fingerprint"] = finance_protagonist["dna_fingerprint"]
         elif has_character_story and (is_story_beat or style_key in ("stickman", "doodle", "arcade")) and finance_protagonist:
-            plate_shot["ref"] = "STYLE_REF,CHAR_01"
-            plate_shot["cast"] = ["CHAR_01"]
-            plate_shot["char_id"] = "CHAR_01"
+            scene_cast_ids = ["CHAR_01"]
+            # Attach secondary cast refs (`CHAR_02..CHAR_04`) whenever this beat mentions them or rotates ensemble scenes
+            sc_low = str(sc.get("text") or "").lower()
+            for sec_ch in designed_cast[1:]:
+                sec_name = str(sec_ch.get("name") or "").lower()
+                sec_role_toks = [t for t in re.findall(r"[a-z]+", str(sec_ch.get("role") or "").lower()) if len(t) >= 3]
+                if (sec_name and sec_name in sc_low) or any(tok in sc_low for tok in sec_role_toks):
+                    if sec_ch["id"] not in scene_cast_ids:
+                        scene_cast_ids.append(sec_ch["id"])
+            if len(designed_cast) >= 2 and len(scene_cast_ids) == 1 and (sc["index"] % 4 == 2):
+                # Keep ensemble casts alive on multi-character videos
+                sec_pick = designed_cast[1 + (sc["index"] // 4) % (len(designed_cast) - 1)]
+                scene_cast_ids.append(sec_pick["id"])
+            plate_shot["ref"] = ",".join(["STYLE_REF"] + scene_cast_ids)
+            plate_shot["cast"] = scene_cast_ids
+            plate_shot["char_id"] = scene_cast_ids[0]
             plate_shot["dna_fingerprint"] = finance_protagonist["dna_fingerprint"]
         if _is_vox_family(style_key):
             plate_shot["vox_mode"] = vox_mode
@@ -3253,18 +3357,26 @@ def compile_shots(
                 sc["scene_plate"] = sorted_rec[sc["index"] % len(sorted_rec)]
 
     chars_map: Dict[str, Any] = {}
-    if finance_protagonist:
+    if designed_cast:
+        for ch in designed_cast:
+            chars_map[ch["id"]] = {
+                "name": ch.get("name", ch["id"]),
+                "role": ch.get("role", "Character"),
+                "archetype": ch.get("archetype", "custom"),
+                "archetype_label": ch.get("archetype_label", ""),
+                "accent_palette": ch.get("accent_palette", ""),
+                "dna": ch["dna"],
+                "dna_fingerprint": ch["dna_fingerprint"],
+                "description": ch["dna"],
+                "prompt": ch["dna"],
+            }
+    elif finance_protagonist:
         chars_map["CHAR_01"] = {
             "name": finance_protagonist["name"],
             "dna": finance_protagonist["dna"],
             "dna_fingerprint": finance_protagonist["dna_fingerprint"],
             "description": finance_protagonist["dna"],
             "prompt": finance_protagonist["dna"],
-        }
-    elif hero_info.get("enabled") and style_key in ("stickman", "doodle", "arcade"):
-        chars_map["CHAR_HERO"] = {
-            "dna_fingerprint": hero_info["dna_fingerprint"],
-            "description": hero_info["dna_prompt"],
         }
 
     world_doc: Dict[str, Any] = {
@@ -3774,7 +3886,9 @@ def _build_vox_scene_items(
 
     # Alternate valid 16:9+9:16 layouts that all provide `back` (zero consecutive layout repeats!)
     layout = ("diorama_stage", "date_milestone", "free")[idx % 3]
-    text_color = "accent2" if sc_mode == "dark" else "ink"
+    # In dark AND mix mode scenes (background transitions daylight -> night mid-scene), ALWAYS use warm gold (`accent2`)
+    # so the Z-sandwiched year pops legibly across BOTH sunlit and night halves!
+    text_color = "accent2" if sc_mode in ("dark", "mix") else "ink"
 
     big_text = ""
     if ent.get("years"):
@@ -4010,13 +4124,37 @@ def _build_noir_scene_spec(
     since_highlight = int(noir_state.get("since_highlight", 0))
     highlight_n = int(noir_state.get("highlight_n", 0))
     chapter_n = int(noir_state.get("chapter_n", 1))
-    noir_cams = ["push_in", "drift", "pan_right", "pull_out", "push_in"]
-    noir_trans = ["film_burn", "smooth_zoom", "dip", "luma_wipe"]
+    noir_cams = [
+        "pan_right",        # smooth horizontal slide right
+        "parallax_drift",   # smooth 2.5D diagonal glide
+        "pan_left",         # smooth horizontal slide left
+        "rise",             # smooth vertical crane tilt up
+        "dolly_drift",      # smooth organic cinema float
+        "pull_out",         # smooth wide reveal (rare, never back-to-back!)
+    ]
+    noir_depth_presets = ["truck_right_dolly", "crane_reveal", "hero_orbit_3d", "truck_left_dolly", "archival_float"]
+    noir_trans = ["smooth_glide", "anamorphic_wipe", "film_burn", "swish_wipe", "luma_wipe", "dip"]
+    noir_fg_enters = ["slide", "depth_focus", "slide_l", "blur_focus", "ae_scale_blur"]
 
-    # 1. Beat 0: Theatrical Netflix Opening Title Card (ZERO captions!)
+    def _pick_non_repeat(pool: List[str], state_key: str, preferred: Optional[str] = None) -> str:
+        prev_v = str(noir_state.get(state_key) or "")
+        cursor_k = f"{state_key}_i"
+        ci = int(noir_state.get(cursor_k, 0))
+        if preferred and preferred != prev_v:
+            chosen = preferred
+        else:
+            chosen = pool[ci % len(pool)]
+            if chosen == prev_v and len(pool) > 1:
+                chosen = pool[(ci + 1) % len(pool)]
+            noir_state[cursor_k] = ci + 1
+        noir_state[state_key] = chosen
+        return chosen
+
+    # 1. Beat 0: Theatrical Netflix Opening Title Card (ZERO captions! Smooth horizontal slide, never static zoom)
     if idx == 0:
         era_main, era_sub = _noir_era_title(sc, topic, chapter_num=1)
-        noir_state.update({"last_kind": "intro", "since_highlight": 0, "chapter_n": 1})
+        cam_0 = _pick_non_repeat(noir_cams, "last_cam", preferred="pan_right")
+        noir_state.update({"last_kind": "intro", "since_highlight": 0, "chapter_n": 1, "last_tr": "cut"})
         items = [
             {
                 "type": "keyword",
@@ -4036,7 +4174,7 @@ def _build_noir_scene_spec(
             },
         ]
         meta = {
-            "camera": "push_in",
+            "camera": cam_0,
             "transition": "cut",
             "fx": ["iris_spotlight", "light_leak"],
             "atmosphere": "gold_dust",
@@ -4044,14 +4182,16 @@ def _build_noir_scene_spec(
         }
         return "era_card", items, meta
 
-    # 2. Final Beat (when >= 5 scenes): Theatrical Redacted Verdict Outro (ZERO captions!)
+    # 2. Final Beat (when >= 5 scenes): Theatrical Redacted Verdict Outro (ZERO captions! Smooth pull-out reveal)
     if idx == total_scenes - 1 and total_scenes >= 5:
         verdict_txt = _short_headline(text, max_words=6, emphasize=False).upper() or "THE FILE WAS NEVER CLOSED"
+        cam_v = _pick_non_repeat(noir_cams, "last_cam", preferred="pull_out")
+        tr_v = _pick_non_repeat(noir_trans, "last_tr", preferred="dip")
         noir_state.update({"last_kind": "verdict", "since_highlight": 0})
         items = [{"type": "redact", "text": verdict_txt, "slot": "title"}]
         meta = {
-            "camera": "still",
-            "transition": "dip",
+            "camera": cam_v,
+            "transition": tr_v,
             "bg_blur": 9.5,
             "fx": ["iris_spotlight", "light_leak"],
             "atmosphere": "gold_dust",
@@ -4063,6 +4203,8 @@ def _build_noir_scene_spec(
     if total_scenes >= 18 and idx >= 14 and idx % 14 == 0 and idx < total_scenes - 2:
         chapter_n += 1
         era_main, era_sub = _noir_era_title(sc, topic, chapter_num=chapter_n)
+        cam_c = _pick_non_repeat(noir_cams, "last_cam")
+        tr_c = _pick_non_repeat(noir_trans, "last_tr", preferred="anamorphic_wipe")
         noir_state.update({"last_kind": "chapter", "since_highlight": 0, "chapter_n": chapter_n})
         items = [
             {
@@ -4083,8 +4225,8 @@ def _build_noir_scene_spec(
             },
         ]
         meta = {
-            "camera": "push_in",
-            "transition": "film_burn",
+            "camera": cam_c,
+            "transition": tr_c,
             "fx": ["iris_spotlight", "light_leak"],
             "atmosphere": "gold_dust",
             "captions": False,
@@ -4100,23 +4242,31 @@ def _build_noir_scene_spec(
     is_twist = bool(sc.get("signature_hero_beat") or _NOIR_TWIST_RE.search(text))
     is_prop_hit = bool(has_quant or _NOIR_PROP_HIGHLIGHT_RE.search(text))
 
-    # 4. Surveillance / Archive Camcorder Beat (pure full-bleed footage + live viewfinder HUD, ZERO text clutter!)
+    # 4. Surveillance / Archive Camcorder Beat (pure full-bleed 3D truck/slide + live viewfinder HUD, ZERO text clutter!)
     if is_cctv and last_kind != "camcorder":
+        cam_s = _pick_non_repeat(noir_cams, "last_cam", preferred="pan_left")
+        tr_s = _pick_non_repeat(noir_trans, "last_tr", preferred="film_burn")
+        d3d_preset = _pick_non_repeat(noir_depth_presets, "last_d3d", preferred="truck_right_dolly")
         noir_state.update({"last_kind": "camcorder", "since_highlight": since_highlight + 1})
         meta = {
-            "camera": "push_in",
-            "transition": "film_burn",
+            "camera": cam_s,
+            "transition": tr_s,
             "fx": "camcorder_hud",
+            "depth25d": {"preset": d3d_preset},
             "captions": True,
         }
         return "cinematic_full", [], meta
 
-    # 5. 2.5D Multi-Layer Character / Plot Twist Reveal (anamorphic bokeh shader + commanding cinema_plate + alive 3D title + forensic prop!)
+    # 5. 2.5D Multi-Layer Character / Plot Twist Reveal (3D tilt_3d cinema_plate + alive 3D title + sliding prop, ZERO repeats!)
     if is_twist and last_kind != "twist" and (idx >= 3 or sc.get("signature_hero_beat")):
         reveal_src = "CHAR_01" if has_char_anchor else (sc.get("scene_plate") or "STYLE_REF")
-        cap_lbl = _short_headline(text, max_words=3, emphasize=False).upper() or "THE ARCHITECT"
         hl_twist = _short_headline(text, max_words=2, emphasize=True).upper().replace("~", "") or "*THE* ARCHITECT"
-        sub_clue = _truncate_words(_strip_ui_widget_terms(text), 30).upper()
+        hl_plain = hl_twist.replace("*", "").strip()
+        cap_lbl = "PRIME SUSPECT" if hl_plain in ("REAL ARCHITECT", "THE ARCHITECT") else "KEY FIGURE"
+        sub_clue = "VERIFIED · INSIDE ACCESS"
+        cam_t = _pick_non_repeat(noir_cams, "last_cam", preferred="rise")
+        tr_t = _pick_non_repeat(noir_trans, "last_tr", preferred="iris_wipe")
+        ent_prop = _pick_non_repeat(noir_fg_enters, "last_enter", preferred="slide")
         noir_state.update({"last_kind": "twist", "since_highlight": 0, "highlight_n": highlight_n + 1})
         items = [
             {
@@ -4127,6 +4277,7 @@ def _build_noir_scene_spec(
                 "material": "gold-3d",
                 "glow": 0.54,
                 "glow_color": "#F2A541",
+                "enter": "slide_l",
                 "light_sweep": True,
             },
             {
@@ -4142,21 +4293,23 @@ def _build_noir_scene_spec(
                 "src": reveal_src,
                 "slot": "center",
                 "frame": "cinema_plate",
-                "caption": cap_lbl[:22],
+                "caption": cap_lbl,
                 "enter": "depth_focus",
                 "match_bg": True,
+                "tilt_3d": {"yaw": -7.5, "pitch": 2.0, "enter_yaw": -19.0, "sheen": True, "reflection": 0.14, "rim_glow": True},
             },
             {
                 "type": "asset",
                 "name": primary_prop,
                 "slot": "r1",
-                "enter": "depth_focus",
+                "enter": ent_prop,
                 "match_bg": True,
+                "tilt_3d": {"yaw": 10.0, "pitch": 2.0, "enter_yaw": 22.0, "sheen": True, "rim_glow": False},
             },
         ]
         meta = {
-            "camera": "push_in",
-            "transition": "iris_wipe",
+            "camera": cam_t,
+            "transition": tr_t,
             "fx": ["iris_spotlight", "light_leak"],
             "bg_blur": 10.0,
             "atmosphere": "cinema_bokeh",
@@ -4164,11 +4317,17 @@ def _build_noir_scene_spec(
         }
         return "interrogation", items, meta
 
-    # 6. 2.5D Multi-Layer Prop & Alive Glowing Sculpted 3D Stat Highlight (anamorphic bokeh shader + 3D light_sweep + glass_card + prop!)
+    # 6. 2.5D Multi-Layer Prop & Alive Glowing Sculpted 3D Stat Highlight (3D tilt_3d + smooth slide + ZERO repeats!)
     if (is_prop_hit or since_highlight >= 3) and last_kind not in ("rack_prop", "twist") and idx >= 2:
         hl_text = _short_headline(text, max_words=3, emphasize=True).upper().replace("~", "")
         mat = "gold-3d" if (highlight_n % 2 == 1) else "silver-3d"
-        sub_fact = _truncate_words(_strip_ui_widget_terms(text), 38).upper()
+        prop_tag = str(primary_prop).replace("prop_", "").replace("_", " ").upper()
+        sub_fact = f"EXHIBIT · {prop_tag}" if prop_tag else "VERIFIED RECORD"
+        cam_p = _pick_non_repeat(noir_cams, "last_cam")
+        tr_p = _pick_non_repeat(noir_trans, "last_tr", preferred="smooth_glide" if highlight_n % 2 == 0 else "anamorphic_wipe")
+        ent_p = _pick_non_repeat(noir_fg_enters, "last_enter")
+        ent_t = "slide_l" if highlight_n % 2 == 0 else "ae_scale_blur"
+        yaw_sign = -1.0 if highlight_n % 2 == 0 else 1.0
         noir_state.update({"last_kind": "rack_prop", "since_highlight": 0, "highlight_n": highlight_n + 1})
         items = [
             {
@@ -4179,6 +4338,7 @@ def _build_noir_scene_spec(
                 "material": mat,
                 "glow": 0.55,
                 "glow_color": "#F2A541",
+                "enter": ent_t,
                 "light_sweep": True,
             },
             {
@@ -4193,13 +4353,14 @@ def _build_noir_scene_spec(
                 "type": "asset",
                 "name": primary_prop,
                 "slot": "right",
-                "enter": "depth_focus",
+                "enter": ent_p,
                 "match_bg": True,
+                "tilt_3d": {"yaw": 9.5 * yaw_sign, "pitch": 2.5, "enter_yaw": 21.0 * yaw_sign, "sheen": True, "reflection": 0.12, "rim_glow": False},
             },
         ]
         meta = {
-            "camera": "drift",
-            "transition": "smooth_zoom",
+            "camera": cam_p,
+            "transition": tr_p,
             "bg_blur": 9.5,
             "fx": ["iris_spotlight", "light_leak"],
             "atmosphere": "cinema_bokeh",
@@ -4207,13 +4368,20 @@ def _build_noir_scene_spec(
         }
         return "intel_brief", items, meta
 
-    # 7. Default (~55-60% of beats): Pure Full-Bleed Animated 35mm Film Storytelling (ZERO typography clutter!)
-    noir_state.update({"last_kind": "pure_film", "since_highlight": since_highlight + 1})
+    # 7. Default (~55-60% of beats): Pure Full-Bleed Animated 35mm Film Storytelling — alternates TRUE 3D `depth25d` parallax
+    #    (`truck_right_dolly`, `crane_reveal`, `hero_orbit_3d`, `truck_left_dolly`) with silky directional slides (`pan_right`/`pan_left`/`rise`),
+    #    ZERO consecutive camera/transition repeats and ZERO irritating mid-scene zoom-in/zoom-out pumping!
+    cam_f = _pick_non_repeat(noir_cams, "last_cam")
+    tr_f = _pick_non_repeat(noir_trans, "last_tr")
+    use_3d_stage = (last_kind != "pure_3d")
+    noir_state.update({"last_kind": "pure_3d" if use_3d_stage else "pure_slide", "since_highlight": since_highlight + 1})
     meta = {
-        "camera": noir_cams[idx % len(noir_cams)],
-        "transition": noir_trans[idx % len(noir_trans)],
+        "camera": cam_f,
+        "transition": tr_f,
         "captions": True,
     }
+    if use_3d_stage:
+        meta["depth25d"] = {"preset": _pick_non_repeat(noir_depth_presets, "last_d3d")}
     _ = dom_curr
     return "cinematic_full", [], meta
 
@@ -4810,7 +4978,7 @@ def compile_edit(
             "sfx": sc["sfx"],
             "items": paced_items,
         }
-        for _mk in ("bg_blur", "bg_dim", "fx", "atmosphere"):
+        for _mk in ("bg_blur", "bg_dim", "fx", "atmosphere", "depth25d"):
             if scene_meta.get(_mk) is not None:
                 scene_entry[_mk] = scene_meta[_mk]
         if "captions" in scene_meta:
@@ -4840,7 +5008,7 @@ def compile_edit(
                 scene_entry["atmosphere"] = "gold_dust"
             elif sc["metaphor"] in ("turning_point_paradox", "cashflow_trap", "closing_manifesto"):
                 scene_entry["atmosphere"] = "cinema_bokeh"
-        if extra_cuts and not sc.get("diorama_3d"):
+        if extra_cuts and not sc.get("diorama_3d") and not scene_meta.get("depth25d") and style_key != "noir":
             scene_entry["cuts"] = extra_cuts
         if sc.get("signature_hero_beat"):
             scene_entry["signature_hero_beat"] = True
@@ -4935,14 +5103,25 @@ def direct_project(
     write: bool = True,
     mode: str = "white",
     visual_mode: str = "auto",
+    user_character: str = "",
+    archetype: str = "",
 ) -> Dict[str, Any]:
-    """Run the complete Story-to-Scene Director pipeline and optionally write all 3 JSON blueprints."""
+    """Run the complete Story-to-Scene Director pipeline and optionally write all JSON blueprints."""
     proj = Path(project_dir).resolve()
     proj.mkdir(parents=True, exist_ok=True)
 
     src_lines = _resolve_lines_file(proj, lines_path)
     analysis = analyze_story(src_lines, style=style, aspect=aspect, topic=topic, mode=mode, visual_mode=visual_mode)
-    shots_doc = compile_shots(analysis, style=style, aspect=aspect, topic=topic, mode=mode)
+    shots_doc = compile_shots(
+        analysis,
+        style=style,
+        aspect=aspect,
+        topic=topic,
+        mode=mode,
+        user_character=user_character,
+        archetype=archetype,
+        project_dir=proj,
+    )
     edit_doc = compile_edit(analysis, shots_doc, style=style, aspect=aspect, mode=mode, prune_shots=True)
 
     paths: Dict[str, str] = {}
@@ -4958,6 +5137,23 @@ def direct_project(
             "shots": str(p_shots),
             "edit": str(p_edit),
         }
+        chars_out = (shots_doc.get("world") or {}).get("characters") or {}
+        if chars_out and not (proj / "CAST.json").exists():
+            p_cast = proj / "CAST.json"
+            p_cast.write_text(
+                json.dumps(
+                    {
+                        "generator": "character_designer_v4_5",
+                        "style": analysis["style"],
+                        "topic": shots_doc.get("topic", topic),
+                        "cast": [dict(id=cid, **cinfo) for cid, cinfo in chars_out.items()],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            paths["cast"] = str(p_cast)
 
     item_types = sorted({
         it["type"] for sc in edit_doc["scenes"] for it in sc.get("items", [])
@@ -5005,6 +5201,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     ap.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"], help="Aspect ratio (default: 16:9)")
     ap.add_argument("--topic", default="", help="Optional topic title override")
+    ap.add_argument("--character", default="", help="Custom user character description (overrides archetype auto-pick)")
+    ap.add_argument("--archetype", default="", help="Optional character archetype from `studio.py character --list`")
     ap.add_argument("--dry-run", action="store_true", help="Analyze and compile without writing files")
     ap.add_argument("--json", action="store_true", dest="as_json", help="Print JSON summary")
     args = ap.parse_args(argv)
@@ -5018,6 +5216,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         write=not args.dry_run,
         mode=args.mode,
         visual_mode=args.visual_mode,
+        user_character=args.character,
+        archetype=args.archetype,
     )
     if args.as_json:
         print(json.dumps(result["summary"], ensure_ascii=False, indent=2))

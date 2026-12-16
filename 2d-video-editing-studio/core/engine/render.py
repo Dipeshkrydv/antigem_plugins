@@ -792,14 +792,57 @@ class Item:
                 else:
                     ent_mode = "mask"
                 b.update(rows=rows, anchor="left" if align == "left" else "center", enter=ent_mode)
-        elif t == "bigtext":     # giant numeral / word BEHIND the cut-outs
+        elif t == "bigtext":     # giant numeral / word BEHIND the cut-outs (auto-fit inside 5% L/R margins)
             role = d.get("font") or look.get("big_font", "serif")
-            im, _ = kit.text_block(d["text"], role, min(h * 1.5, 1300 * S), self.col(d.get("color"), "accent2"),
-                                   w * 4, max_lines=1, align="center")
-            im = kit.trim(im)
+            col_big = self.col(d.get("color"), "accent2")
+            # Enforce strict 5% left & right editorial breathing margins: width never exceeds int(0.90 * W)
+            max_w_canvas = float(int(0.90 * e.W))
+            max_w_safe = min(float(w), max_w_canvas)
+            slot_cx = x + w * 0.5
+            margin_w = 2.0 * min(max(0.0, slot_cx - 0.05 * e.W), max(0.0, 0.95 * e.W - slot_cx))
+            if margin_w >= 0.35 * e.W:
+                max_w_safe = min(max_w_safe, float(int(margin_w)))
+            # Reserve zoom headroom when Z-sandwiched inside a zooming diorama_3d stage
+            depth_st = self.sc.get("_depth")
+            if depth_st is not None and getattr(depth_st, "_diorama_active", False):
+                stops_d = getattr(depth_st, "_diorama_stops", None) or []
+                max_cam_z = max((float(st.get("z", 1.0)) for st in stops_d), default=1.0)
+                if max_cam_z > 1.005:
+                    item_z = max(0.05, float(getattr(depth_st, "_diorama_landmark_z", 0.68)) - 0.05)
+                    zoom_peak = kit.clamp(
+                        1.0 + (max_cam_z - 1.0) * (0.25 + 0.75 * kit.clamp(item_z, 0.0, 1.85)),
+                        1.0,
+                        1.24,
+                    )
+                    max_w_safe = min(max_w_safe, float(int(max_w_canvas / zoom_peak)))
+            if d.get("scale") is not None:
+                try:
+                    sc_big = kit.clamp(float(d["scale"]), 0.25, 1.0)
+                    max_w_safe = min(max_w_safe, float(int(max_w_canvas * sc_big)))
+                except (TypeError, ValueError):
+                    pass
+            max_w_safe = max(16.0, float(int(max_w_safe)))
+            base_sz = float(d["size"]) * S if d.get("size") else min(h * 1.5, 1300 * S)
+            # Auto-scale font size down cleanly whenever measured width exceeds max_w_safe (<= 0.90 * W)
+            font_sz = base_sz
+            im = None
+            for _ in range(4):
+                im_try, _ = kit.text_block(
+                    d["text"], role, font_sz, col_big,
+                    max(max_w_safe * 4.0, float(e.W) * 4.0), max_lines=1, align="center",
+                )
+                im = kit.trim(im_try)
+                if im.width <= int(max_w_safe) or font_sz <= 18.0 * S:
+                    break
+                scale_down = (max_w_safe / float(max(1, im.width))) * 0.985
+                font_sz = max(18.0 * S, font_sz * scale_down)
+            if im.width > int(max_w_safe) or im.height > int(h):
+                im = kit.fit_into(im, max_w_safe, h)
+            elif not d.get("size") and im.width < int(max_w_safe) and im.height < int(h):
+                im = kit.fit_into(im, max_w_safe, h)
             if d.get("fill", "print") == "print":
                 im = collage.print_texture(im, seed=d["text"], speck=0.05, mottle=0.16)
-            b.update(sprite=kit.fit_into(im, w, h), anchor="center", enter=d.get("enter", "grow"))
+            b.update(sprite=im, anchor="center", enter=d.get("enter", "grow"))
         elif t == "block":       # solid colour block / circle / cone / stripe
             shape = d.get("shape", "rect")
             if shape in ("circle", "ring"):
@@ -2460,6 +2503,12 @@ class Item:
             sqx, sqy = kit.squash_stretch(kit.clamp(dt_ent / 0.54), intensity=float(self.d.get("squash", 0.065)))
             sx_sc *= sqx
             sy_sc *= sqy
+        if t_ == "bigtext" and sp.width > 0:
+            max_bt_w = float(int(0.90 * self.e.W))
+            if sp.width * sx_sc > max_bt_w:
+                cap_k = max_bt_w / float(sp.width * sx_sc)
+                sx_sc *= cap_k
+                sy_sc *= cap_k
         if sx_sc != 1.0 or sy_sc != 1.0 or rot:
             sp_resamp = Image.NEAREST if self.look.get("pixel") else Image.BICUBIC
             sp = sp.resize((max(1, int(sp.width * sx_sc)), max(1, int(sp.height * sy_sc))), sp_resamp)
@@ -2494,6 +2543,11 @@ class Item:
             jx += math.sin(t * 0.52) * 5.0 * self.e.S * (1.0 + p_z)
             jy += math.cos(t * 0.41) * 3.5 * self.e.S * (1.0 + p_z)
         px, py = px + jx, py + jy
+        if t_ == "bigtext" and sp.width <= int(0.90 * self.e.W):
+            min_px = float(int(0.05 * self.e.W))
+            max_px = float(int(0.95 * self.e.W) - sp.width)
+            if max_px >= min_px:
+                px = kit.clamp(px, min_px, max_px)
         cv.paste(sp, (int(px), int(py)), sp)
 
         # Optional comic impact burst rays ONLY when explicitly requested (`sparks: True`)
@@ -3365,9 +3419,27 @@ class Engine:
                     f"NOIR QUALITY VIOLATION: captions={raw_cap!r} is banned for Film-Level Cinema "
                     "-- use \"captions\": \"movie_sub\" (subtle movie subtitles) or \"off\""
                 )
+            prev_ncam = None
+            prev_ntr = None
             for sc in self.scenes:
                 sid = sc.get("id", sc.get("i", "?"))
                 lay = str(sc.get("layout") or "")
+                ncam = str(sc.get("camera") or "")
+                ntr = str(sc.get("transition") or "")
+                if prev_ncam and ncam == prev_ncam and not sc.get("_is_depth25d"):
+                    self.warnings.append(
+                        f"NOIR QUALITY VIOLATION [scene {sid}]: consecutive repeated camera={ncam!r} -- rotate slides, 3D depth25d, rise, parallax_drift!"
+                    )
+                if prev_ntr and ntr == prev_ntr and ntr != "cut":
+                    self.warnings.append(
+                        f"NOIR QUALITY VIOLATION [scene {sid}]: consecutive repeated transition={ntr!r} -- rotate smooth_glide/anamorphic_wipe/film_burn/iris_wipe/swish_wipe/dip!"
+                    )
+                if sc.get("raw_cuts"):
+                    self.warnings.append(
+                        f"NOIR QUALITY VIOLATION [scene {sid}]: mid-scene zoom-pumping cuts={len(sc['raw_cuts'])} banned -- use ONE smooth 3D/slide motion per scene!"
+                    )
+                prev_ncam = ncam
+                prev_ntr = ntr
                 if lay in ("era_card", "redacted_statement", "cold_open") and sc.get("captions", True):
                     self.warnings.append(
                         f"NOIR QUALITY VIOLATION [scene {sid}]: captions must be false on {lay!r} theatrical cards"
@@ -3666,7 +3738,7 @@ class Engine:
                 dim_max = 0.22
                 cinema_shader = True
             fg_t0 = min((it.t_in for it in sc["items"] if it.type in ("asset", "photo", "title", "redact")), default=sc["t0"])
-            bp = kit.ease_in_out_cubic(kit.clamp((tq - fg_t0 + 0.18) / 0.58))
+            bp = kit.ease_in_out_quint(kit.clamp((tq - fg_t0 + 0.18) / 0.58))
             cur_r = max_r * self.S * bp
             if cur_r >= 0.8:
                 if cinema_shader:

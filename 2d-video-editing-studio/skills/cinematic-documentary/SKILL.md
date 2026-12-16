@@ -46,8 +46,15 @@ NEVER turn a cinematic documentary into a cluttered slideshow or sticker collage
    - Every crime/suspense highlight MUST use alive, sculpted glowing 3D serif typography (`noir_serif` + `silver-3d`/`gold-3d` + `glow: 0.52–0.55` + `light_sweep: true`) paired with multi-layer foreground composition (`glass_card` forensic proof + `depth_focus` cutout / commanding `cinema_plate` portrait). Visual richness + silky **30fps** smoothness (`fps: 30`, `CAM_FPS = 30`) drive 100% of audience retention!
 3. **ZERO White Sticker / Polaroid Boxes:**
    - NEVER use `frame: "polaroid"` in `noir` (auto-flagged by `NOIR QUALITY VIOLATION`!). ALWAYS use dark-velvet **`frame: "cinema_plate"`** + **`match_bg: true`**.
-4. **ZERO AI Typography Slop & Light `movie_sub` Discipline:**
-   - ZERO decorative lines, ZERO `~...~` AI underlines, ZERO `//` slashes (use clean `·` middots), and **STRICTLY `"captions": false`** on Intro (`era_card`), Chapter Openers, Quotes, and Verdict (`redacted_statement`). All features are verified automatically by the `NOIR QUALITY GATE` in `studio.py qc` so nothing can ever be missed!
+4. **ZERO Consecutive Animation Repeats & ZERO Zoom-In/Zoom-Out Pumping (Silky 3D + Slide Motion Law):**
+   - **HARD BAN** on irritating mid-scene `medium -> close -> wide` zoom-pumping `cuts` AND consecutive repeated camera moves, transitions, or entrances!
+   - Every scene glides with **ONE smooth, uninterrupted 30fps motion** rotating strictly without back-to-back repeats across:
+     - **True 3D Pinhole Parallax (`depth25d`):** `truck_right_dolly`, `crane_reveal`, `hero_orbit_3d`, `truck_left_dolly`, `archival_float` on full-bleed cinema scenes!
+     - **Silky Directional Slides & Crane Moves:** `pan_right`, `parallax_drift`, `pan_left`, `rise`, `dolly_drift`, `pull_out` (never two zooms in a row!).
+     - **Real 3D Perspective Card Glide (`tilt_3d`):** Live 3D yaw/pitch perspective rotation + specular glass sheen + subtle mirror reflection on `cinema_plate` portraits & alternating forensic props, paired with non-repeating entrances (`slide`, `depth_focus`, `slide_l`, `blur_focus`, `ae_scale_blur`).
+     - **Non-Repeating Transitions:** `smooth_glide` → `anamorphic_wipe` → `film_burn` → `iris_wipe` → `swish_wipe` → `luma_wipe` → `dip`.
+5. **ZERO AI Typography Slop & Light `movie_sub` Discipline:**
+   - ZERO decorative lines, ZERO `~...~` AI underlines, ZERO `//` slashes (use clean `·` middots), and **STRICTLY `"captions": false`** on Intro (`era_card`), Chapter Openers, Quotes, and Verdict (`redacted_statement`). All features (including zero consecutive camera/transition repeats and zero zoom-pumping cuts) are verified automatically by the `NOIR QUALITY GATE` in `studio.py qc` so nothing can ever be missed!
 
 ---
 
