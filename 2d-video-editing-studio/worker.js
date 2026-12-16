@@ -1,14 +1,25 @@
-// 2D Video Editing Studio — AntiGem worker (v4.4.0).
+// 2D Video Editing Studio — AntiGem worker (v4.6.0).
 // Google Flow asset generation uses the built-in DeepX engine (deepx-core.js): login check,
 // Agent Mode / Standard mode choice, Nano Banana 3 dual-path support, bidirectional Agent <-> Standard switching,
 // ≤24-per-part Agent queue and automatic Agent fallback ($0 Free-Plan ready).
 import { configureDeepX, deepxExecute, deepxGenerate, loginCheck, jobs, snapshot, sleep, mcpListener } from './deepx-core.js';
+import { PLUGIN_VERSION as CONST_PLUGIN_VERSION } from './constants.js';
 
 const PLUGIN_ID = "2d-video-editing-studio";
-const PLUGIN_VERSION = "4.4.0";
-configureDeepX({ pluginId: PLUGIN_ID, version: PLUGIN_VERSION });
+const PLUGIN_VERSION = "4.6.0";
+configureDeepX({ pluginId: PLUGIN_ID, version: CONST_PLUGIN_VERSION || PLUGIN_VERSION });
 
-// 6 Official V4.4 Trained Styles (synced 1:1 with styles/*.py & core/engine/styles.py)
+const ANTI_REPETITION_LAW = {
+  gate: "ANTI-REPETITION VIOLATION (enforced across variety.py, story_director.py, auto_edit.py, render.py)",
+  rules: [
+    "ZERO back-to-back repeated transitions (and ZERO A->B->A ping-pong)",
+    "ZERO back-to-back repeated 2D camera moves or 3D diorama camera trajectories",
+    "ZERO back-to-back repeated layouts, hero placement sides (left <-> right), or item entrance animations"
+  ],
+  diorama_3d_camera_moves: ["dolly_in", "yaw_orbit", "road_pan", "pull_reveal", "low_sweep", "horizon_drift"]
+};
+
+// 6 Official V4.6 Trained Styles (exact 1:1 92 lint-verified recipes synced with styles/*.py)
 const STYLES = {
   finance: {
     name: "High-Detail 2D Cartoon Finance & Mixed Cinema MG",
@@ -30,15 +41,14 @@ const STYLES = {
     }
   },
   vox: {
-    name: "Vox 3D Cinema Diorama",
+    name: "Vox 3D Cinema Diorama (V4.6/V5.1 — Full-World Ground Plane, Real-World Scale & 6-Path 3D Camera)",
     modes: ["white", "dark", "mix"],
-    compositing: "cinema_blend (VFX optical light-wrap + grounded contact shadows — zero white cutout sticker halos)",
+    compositing: "cinema_blend + ground_plane=auto + towering monuments (h=0.82-0.86) + grounded real-scale vehicles (h=0.28-0.32, auto_wheel, tire-contact occlusion shadows, smoky window keying) + flush Rule-of-Thirds Nano Banana 3 portraits (y=1.00, x=+-0.24) + auto-fit non-clipping gold Z-sandwiched years + vox_pill captions + cue_lead=0.0 (zero white sticker halos)",
+    quality_gate: "VOX QUALITY VIOLATION (zero lone floating cutouts, zero toy monuments, zero arch_orb/light_cone/paper_fade/torn strips, zero Apple Vision/rembg cropped portraits)",
+    diorama_camera_moves: ["dolly_in", "yaw_orbit", "road_pan", "pull_reveal", "low_sweep", "horizon_drift"],
     recipes: [
-      "diorama_journey_white", "diorama_journey_dark", "diorama_mix_reveal", "monument_parallax",
-      "date_milestone_minimal", "color_wipe_archive", "hook_strip_hero", "archive_board",
-      "map_assembly", "diorama_pan", "polaroid_stack", "manifesto_finale",
-      "bar_chart", "spline_data", "light_cone", "arch_orb",
-      "seesaw_compare", "highlight_sweep", "blueprint_breakdown", "framed_portrait"
+      "diorama_journey_white", "diorama_journey_dark", "diorama_mix_reveal", "diorama_portrait_world",
+      "diorama_vehicle_drive", "diorama_industry_scale", "diorama_compare_pan", "diorama_finale_orbit"
     ],
     palette: ["#F4ECD8", "#0E1117", "#EAE2D3", "#181614", "#D9483B", "#E8B84B", "#2E6F7E"],
     fonts: {
@@ -72,12 +82,13 @@ const STYLES = {
     }
   },
   noir: {
-    name: "Cinematic & Documentary / Crime",
+    name: "Cinematic & Documentary / Crime (V4.2 Pure Image-First 35mm)",
+    framing: "100% edge-to-edge full-bleed (letterbox=0.0), 80-85% pure 35mm imagery, start/middle/end-only clean typography, depth25d/tilt_3d non-repeating parallax (zero zoom-pumping), gentle bg_blur=7.5, ZERO black redaction bars",
     recipes: [
-      "cold_open", "evidence_board", "crime_dossier", "crime_blueprint",
-      "prime_suspect", "witness_quote", "cinematic_scene", "cctv_grid",
-      "two_suspects", "case_number", "verdict", "era_opener",
-      "dossier_glass", "camcorder_tape", "breaking_intel", "twist_reveal"
+      "era_opener", "cinematic_scene", "camcorder_tape", "dossier_glass",
+      "breaking_intel", "twist_reveal", "cold_open", "prime_suspect",
+      "witness_quote", "two_suspects", "evidence_board", "cctv_grid",
+      "case_number", "verdict"
     ],
     palette: ["#0A0B0E", "#ECE8DE", "#E63946", "#F2A541", "#78AAD2", "#D62839"],
     fonts: {
@@ -91,9 +102,11 @@ const STYLES = {
   doodle: {
     name: "Hand-Drawn Doodle V5.1 Broadcast Cinema",
     recipes: [
-      "hook_metaphor", "cause_effect", "margin_point", "notebook_person",
-      "time_sketch", "pie_breakdown", "count_row", "big_number",
-      "two_ways", "aha_outro", "steps_timeline"
+      "scene_illustrated_hook", "scene_illustrated_story", "hook_metaphor", "chalk_hook_secret",
+      "cause_effect", "before_after_flip", "character_thought", "mind_map_web",
+      "myth_vs_truth_scale", "growth_curve_sketch", "bar_sketch_compare", "margin_point",
+      "notebook_person", "time_sketch", "pie_breakdown", "count_row",
+      "big_number", "two_ways", "steps_timeline", "aha_outro"
     ],
     palette: ["#F8F6EF", "#1F1C18", "#C8321B", "#F6BE1A", "#224DC2"],
     fonts: {
@@ -441,10 +454,15 @@ async function execute(tool, args = {}) {
       flow_connected: !!login.logged_in, flow_account: login.account || null,
       ...(login.logged_in ? {} : { action_required: 'LOGIN_REQUIRED', message: login.message }),
       supported_styles: Object.keys(STYLES),
+      recipe_count: Object.values(STYLES).reduce((n, s) => n + (s.recipes?.length || 0), 0),
       character_archetypes: STYLES.stickman.character_archetypes,
       character_designer: "python3 studio.py character --list | --project <dir> [--prompt '<user character>'] [--archetype <key>] [--count 1-5]",
-      style_aliases: { documentary: "vox", box: "vox", box_paper: "vox", money: "finance", wealth: "finance", investing: "finance" },
-      free_plan_stack: "100% $0 Free-Plan Ready: Edge Neural TTS + DeepX Google Flow (Nano Banana 3 -> Pro -> 2.1 -> Anti-Gravity Loop cascade) + Smart Hybrid Parallel Workers + Seamless VFX cinema_blend + Fast -14 LUFS Render",
+      install_skill_command: "python3 studio.py install-skill [--check|--sync-plugin]",
+      cutout_quality_gate: "python3 studio.py consistency (V4.6 Nano Banana 3 Transparent Portrait Law + scanner: flags BOXY_CHOPPED_CUTOUT, MAGENTA_BLEED, JAGGED_HALO_CUTOUT -> Google Flow Nano Banana 3 #FF00FF regen; NEVER Apple Vision/rembg on cropped photos)",
+      anti_repetition_law: ANTI_REPETITION_LAW,
+      sync_commands: "python3 studio.py sync --project <dir> && python3 studio.py sync-audit --project <dir> (0.0ms Whisper + 2ms acoustic onset lock)",
+      style_aliases: { documentary: "vox", box: "vox", box_paper: "vox", money: "finance", wealth: "finance", investing: "finance", crime: "noir", thriller: "noir", hand_drawn: "doodle", retro: "arcade" },
+      free_plan_stack: "100% $0 Free-Plan Ready: Edge Neural TTS + DeepX Google Flow (Nano Banana 3 -> Pro -> 2.1 -> Anti-Gravity Loop cascade) + Smart Hybrid Parallel Workers + Global Zero-Repetition Anti-Boring Engine + Seamless VFX cinema_blend + Vox V4.6/V5.1 3D Ground Plane/Auto-Wheel + Fast -14 LUFS Render + 5-20+ min Split/Join",
       asset_engine: 'DeepX Google Flow engine (built in, Nano Banana 3 default): Agent Mode or Standard mode, auto Agent fallback on unusual-activity blocks'
     };
   }
@@ -453,12 +471,21 @@ async function execute(tool, args = {}) {
     if (args.style) {
       const resolved = resolveStyle(args.style);
       return {
+        version: PLUGIN_VERSION,
         style: resolved,
         ...(String(args.style).toLowerCase() !== resolved ? { requested: args.style, alias_of: resolved } : {}),
+        anti_repetition_law: ANTI_REPETITION_LAW,
         details: STYLES[resolved]
       };
     }
-    return { styles: STYLES, aliases: { documentary: "vox" } };
+    return {
+      version: PLUGIN_VERSION,
+      official_style_count: Object.keys(STYLES).length,
+      recipe_count: Object.values(STYLES).reduce((n, s) => n + (s.recipes?.length || 0), 0),
+      anti_repetition_law: ANTI_REPETITION_LAW,
+      styles: STYLES,
+      aliases: { documentary: "vox", box: "vox", box_paper: "vox", crime: "noir", hand_drawn: "doodle", retro: "arcade" }
+    };
   }
 
   if (tool === "studio_plan_project") {
@@ -467,21 +494,41 @@ async function execute(tool, args = {}) {
     const aspect = args.aspect || "9:16";
     const lines = args.lines || ["Hook: The untold secret.", "Development: How the system works.", "Climax: The truth revealed."];
     const styleInfo = STYLES[style] || STYLES.vox;
+    const layoutPool = style === "vox"
+      ? ["diorama_stage", "diorama_portrait", "diorama_vehicle", "diorama_compare"]
+      : ["hero", "split", "focus", "duo", "timeline"];
+    const transitionPool = style === "noir"
+      ? ["film_burn", "dip", "iris", "fade", "smooth_zoom", "luma_wipe"]
+      : style === "arcade"
+        ? ["pixel_dissolve", "iris", "slide", "whip", "flash"]
+        : ["whip_paper", "smooth_zoom", "smooth_glide", "luma_wipe", "iris_reveal", "fade"];
+    const cameraPool = style === "vox"
+      ? ANTI_REPETITION_LAW.diorama_3d_camera_moves
+      : style === "noir"
+        ? ["depth25d", "tilt_3d", "drift", "push_in", "dolly_drift"]
+        : ["dolly_drift", "breath", "push_in", "punch_react", "drift"];
+    const entrancePool = ["blur_focus", "rise", "slide", "pop", "drop", "slide_l", "snap", "fade"];
 
     const beats = lines.map((text, idx) => ({
       index: idx + 1,
       line: text,
       suggested_recipe: styleInfo.recipes[idx % styleInfo.recipes.length] || "hero",
-      layout: idx % 2 === 0 ? "hero" : "duo"
+      layout: layoutPool[idx % layoutPool.length],
+      transition: idx === 0 ? "cut" : transitionPool[(idx - 1) % transitionPool.length],
+      camera_move: cameraPool[idx % cameraPool.length],
+      hero_side: idx % 2 === 0 ? "right" : "left",
+      entrance: entrancePool[idx % entrancePool.length]
     }));
 
     return {
+      version: PLUGIN_VERSION,
       project: topic.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
       style,
       aspect,
       line_count: lines.length,
+      anti_repetition_enforced: true,
       visual_beats: beats,
-      next_step: "Run python3 studio.py voice followed by python3 studio.py direct (or plan) on device."
+      next_step: "Run python3 studio.py character (if multi-character), voice, sync, direct, lint, studio_generate_assets, key, consistency, sync-audit, pacing, qc, mix, then render (or split + join for >=5m)."
     };
   }
 
@@ -490,14 +537,21 @@ async function execute(tool, args = {}) {
     const isPreview = Boolean(args.preview_only);
 
     return {
+      version: PLUGIN_VERSION,
       project_dir: projectDir,
+      install_skill_command: `python3 studio.py install-skill --sync-plugin`,
+      trends_command: `python3 studio.py trends --read --project "${projectDir}"`,
       character_command: `python3 studio.py character --project "${projectDir}"`,
       sync_command: `python3 studio.py sync --project "${projectDir}"`,
+      sync_audit_command: `python3 studio.py sync-audit --project "${projectDir}"`,
       direct_command: `python3 studio.py direct --project "${projectDir}"`,
+      lint_command: `python3 studio.py lint --project "${projectDir}"`,
+      consistency_command: `python3 studio.py consistency --project "${projectDir}"`,
+      check_command: `python3 studio.py check --project "${projectDir}"`,
       qc_command: `python3 studio.py qc --project "${projectDir}"`,
       pacing_command: `python3 studio.py pacing --project "${projectDir}"`,
-      split_command: `python3 studio.py split --project "${projectDir}"`,
-      join_command: `python3 studio.py join --project "${projectDir}"`,
+      split_command: `python3 studio.py split --project "${projectDir}" --part-sec 120 --render`,
+      join_command: `python3 studio.py join --project "${projectDir}" --out master.mp4`,
       fast_command: `python3 studio.py render --fast --project "${projectDir}"`,
       turbo_command: `python3 studio.py render --turbo --project "${projectDir}"`,
       full_hd_command: `python3 studio.py render --1080p --project "${projectDir}"`,
@@ -507,13 +561,19 @@ async function execute(tool, args = {}) {
         ? `python3 studio.py preview --project "${projectDir}"`
         : `python3 studio.py render --fast --project "${projectDir}"`,
       hints: {
+        install_skill: `python3 studio.py install-skill --sync-plugin`,
+        trends: `python3 studio.py trends --read --project "${projectDir}"`,
         character: `python3 studio.py character --project "${projectDir}"`,
         sync: `python3 studio.py sync --project "${projectDir}"`,
+        sync_audit: `python3 studio.py sync-audit --project "${projectDir}"`,
         direct: `python3 studio.py direct --project "${projectDir}"`,
+        lint: `python3 studio.py lint --project "${projectDir}"`,
+        consistency: `python3 studio.py consistency --project "${projectDir}"`,
+        check: `python3 studio.py check --project "${projectDir}"`,
         qc: `python3 studio.py qc --project "${projectDir}"`,
         pacing: `python3 studio.py pacing --project "${projectDir}"`,
-        split: `python3 studio.py split --project "${projectDir}"`,
-        join: `python3 studio.py join --project "${projectDir}"`
+        split: `python3 studio.py split --project "${projectDir}" --part-sec 120 --render`,
+        join: `python3 studio.py join --project "${projectDir}" --out master.mp4`
       }
     };
   }

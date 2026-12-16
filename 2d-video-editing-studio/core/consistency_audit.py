@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""consistency_audit.py: Pure-PIL + NumPy Quantitative Visual Consistency Proof Auditor (V4.0).
+"""consistency_audit.py: Pure-PIL + NumPy Quantitative Visual Consistency & Cutout Quality Auditor (V4.6).
 
 Inspired by DeepDoc v3.1.1 Lock-4 quantitative consistency gating, built with zero external
 ML dependencies (pure Python 3.9 + Pillow + NumPy):
@@ -14,6 +14,10 @@ ML dependencies (pure Python 3.9 + Pillow + NumPy):
   - Runs a split-panel collage seam detector (catches accidental 2x2 / 4-panel turnaround grids
     via center vertical & horizontal edge-gradient ratio > 3.6 and absolute gradient > 0.14,
     capping score at 52 and flagging `split_panel_collage_suspect`).
+  - Runs the V4.6 Automated Cutout & Character Edge Quality Scanner (`audit_cutout_quality`) on
+    `elements/cut/*.png` to catch ugly raw web-photo / Apple Vision / rembg boxy chops
+    (`BOXY_CHOPPED_CUTOUT`), pink/magenta chroma bleed (`MAGENTA_BLEED`), and jagged sticker
+    halos (`JAGGED_HALO_CUTOUT`) — directing flagged portraits to Nano Banana 3 ref-regen.
   - Scores each image 0-100 against baseline (`0.45 * style_ref + 0.55 * median` if `style_ref`
     is provided, else pure `median`):
       50% histogram intersection + 22% warmth + 16% luma + 12% saturation.
@@ -60,6 +64,28 @@ BG_NAME_RE = re.compile(
 CHAR_NAME_RE = re.compile(
     r"(?:^|_)(?:char|hero|stickman|protagonist|actor|host|avatar|portrait|silhouette|pose)(?:_|$)",
     re.I,
+)
+
+# V4.6 Cutout Quality & Edge Scanner constants
+CUTOUT_WIDE_EXEMPT_RE = re.compile(
+    r"(?:^(?:bg|horizon|loc|fg|backdrop|scene|sky|plate|env|world)_|"
+    r"(?:^|_)horizon(?:_|$)|(?:^|_)skyline(?:_|$)|"
+    r"(?:^|_)fg_(?:foliage|tree|palm|leaf|leaves|branch|bush|cloud|pillar|whip|transition))",
+    re.I,
+)
+CUTOUT_NON_CHAR_HERO_RE = re.compile(
+    r"(?:^|_)(?:vehicle|wheel|car|truck|ship|plane|train|artifact|monument|landmark|building|part)(?:_|$)",
+    re.I,
+)
+CUTOUT_BOXY_SIDE_LIMIT = 0.28
+CUTOUT_BOXY_TOP_LIMIT = 0.25
+CUTOUT_MAGENTA_BLEED_PCT_LIMIT = 0.35
+CUTOUT_BINARY_PERIM_LIMIT = 0.85
+NANOBANANA_REGEN_INSTRUCTION = (
+    "DO NOT use Apple Silicon / rembg background removal on raw cropped photos! "
+    "Pass the reference photo into Nano Banana 3 (Google Flow / image-generator) "
+    "with a full-torso uncropped framing prompt on solid #FF00FF chroma magenta, "
+    "then key with V4.5 core/key.py."
 )
 
 # Default editorial studio palette anchors (RGB 0..255) used when project SHOTS.json has no explicit palette_hex
@@ -538,8 +564,17 @@ def _render_contact_sheet(
         draw.rectangle([bx0, by0, bx0 + bw, by0 + bh], fill=badge_bg)
         draw.text((bx0 + (16 if passed else 10), by0 + 5), badge_txt, fill=(255, 255, 255), font=f_badge)
 
-        # Split-panel warning ribbon (top-left of thumbnail)
-        if "split_panel_collage_suspect" in rec["flags"]:
+        # Warning ribbons (top-left of thumbnail)
+        if "BOXY_CHOPPED_CUTOUT" in rec["flags"]:
+            draw.rectangle([tx0 + 6, ty0 + 6, tx0 + 206, ty0 + 30], fill=(220, 38, 38))
+            draw.text((tx0 + 12, ty0 + 11), "BOXY CUT -> NANOBANANA", fill=(255, 255, 255), font=f_small)
+        elif "MAGENTA_BLEED" in rec["flags"]:
+            draw.rectangle([tx0 + 6, ty0 + 6, tx0 + 164, ty0 + 30], fill=(192, 38, 211))
+            draw.text((tx0 + 12, ty0 + 11), "MAGENTA BLEED", fill=(255, 255, 255), font=f_small)
+        elif "JAGGED_HALO_CUTOUT" in rec["flags"]:
+            draw.rectangle([tx0 + 6, ty0 + 6, tx0 + 164, ty0 + 30], fill=(217, 119, 6))
+            draw.text((tx0 + 12, ty0 + 11), "JAGGED HALO CUT", fill=(255, 255, 255), font=f_small)
+        elif "split_panel_collage_suspect" in rec["flags"]:
             draw.rectangle([tx0 + 6, ty0 + 6, tx0 + 188, ty0 + 30], fill=(217, 119, 6))
             draw.text((tx0 + 12, ty0 + 11), "SPLIT-PANEL SUSPECT", fill=(255, 255, 255), font=f_small)
 
@@ -706,6 +741,297 @@ def _score_against_palette_anchors(
 
 
 # ---------------------------------------------------------------------------
+# V4.6 Automated Cutout & Character Edge Quality Scanner (Pure PIL + NumPy)
+# ---------------------------------------------------------------------------
+
+def _max_contiguous_run(mask_1d: np.ndarray, max_gap: int = 2) -> int:
+    """Return longest contiguous True span in a 1D boolean mask (bridging tiny <= max_gap aliasing gaps)."""
+    if len(mask_1d) == 0 or not bool(mask_1d.any()):
+        return 0
+    best = 0
+    cur = 0
+    gap = 0
+    for hit in mask_1d.tolist():
+        if hit:
+            if cur > 0 and gap > 0:
+                cur += gap
+            cur += 1
+            gap = 0
+            if cur > best:
+                best = cur
+        else:
+            if cur > 0:
+                gap += 1
+                if gap > max_gap:
+                    cur = 0
+                    gap = 0
+    return best
+
+
+def _box_sum_2d(mat: np.ndarray, radius: int) -> np.ndarray:
+    """Fast exact (2*radius+1)x(2*radius+1) 2D box sum using a padded integral image."""
+    p = np.pad(mat, ((radius + 1, radius), (radius + 1, radius)), mode="constant", constant_values=0.0)
+    cs = p.cumsum(axis=0).cumsum(axis=1)
+    d = 2 * radius + 1
+    return cs[d:, d:] - cs[:-d, d:] - cs[d:, :-d] + cs[:-d, :-d]
+
+
+def _classify_cutout_target(stem: str) -> Tuple[str, bool, bool]:
+    """Return `(category, is_character, wide_fullbleed_exempt)` for an `elements/cut/*.png` stem."""
+    low = stem.lower()
+    if CUTOUT_WIDE_EXEMPT_RE.search(low):
+        return "wide_exempt", False, True
+    if CHAR_NAME_RE.search(low) and not CUTOUT_NON_CHAR_HERO_RE.search(low):
+        return "character", True, False
+    return "prop_or_vehicle", False, False
+
+
+def inspect_cutout_file(path: Union[str, Path], rel_path: Optional[str] = None) -> Dict[str, Any]:
+    """Inspect a single transparent PNG cutout for boxy edge chops, magenta bleed, and jagged halos."""
+    p = Path(path)
+    rel = rel_path or f"elements/cut/{p.name}"
+    category, is_character, wide_exempt = _classify_cutout_target(p.stem)
+
+    with Image.open(p) as im:
+        rgba = im.convert("RGBA")
+        arr = np.asarray(rgba, dtype=np.uint8)
+
+    h, w = arr.shape[:2]
+    alpha = arr[:, :, 3]
+    nz_mask = alpha > 20
+    if not bool(nz_mask.any()):
+        return {
+            "name": p.name,
+            "rel_path": rel,
+            "path": str(p),
+            "category": category,
+            "is_character": is_character,
+            "wide_fullbleed_exempt": wide_exempt,
+            "passed": False,
+            "status": "REGEN_NANOBANANA" if is_character else "REKEY_OR_REGEN",
+            "flags": ["EMPTY_CUTOUT"],
+            "metrics": {
+                "width": w,
+                "height": h,
+                "bbox_w": 0,
+                "bbox_h": 0,
+                "left_edge_frac": 0.0,
+                "right_edge_frac": 0.0,
+                "top_edge_frac": 0.0,
+                "left_run_frac": 0.0,
+                "right_run_frac": 0.0,
+                "top_run_frac": 0.0,
+                "magenta_bleed_pct": 0.0,
+                "binary_jump_frac": 0.0,
+                "white_halo_frac": 0.0,
+                "halo_contrast_frac": 0.0,
+            },
+            "instruction": NANOBANANA_REGEN_INSTRUCTION if is_character else "Empty cutout PNG — regenerate asset and re-key.",
+        }
+
+    ys, xs = np.nonzero(nz_mask)
+    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    x0, x1 = int(xs.min()), int(xs.max()) + 1
+    sub = arr[y0:y1, x0:x1]
+    bh, bw = sub.shape[:2]
+    sub_a = sub[:, :, 3]
+
+    flags: List[str] = []
+
+    # ---- Check 1: Boxy / Chopped Edge Detection (left x=0..2, right x=w-3..w-1, top y=0..2 of non-empty bbox)
+    # Bottom edge (y == bh-1) is intentionally NOT flagged (normal for waist-up portraits & grounded buildings).
+    edge_cols = min(3, bw)
+    edge_rows = min(3, bh)
+    outer_cols = min(2, bw)
+    outer_rows = min(2, bh)
+
+    left_hit = np.any(sub_a[:, :edge_cols] > 180, axis=1)
+    right_hit = np.any(sub_a[:, bw - edge_cols:] > 180, axis=1)
+    top_hit = np.any(sub_a[:edge_rows, :] > 180, axis=0)
+
+    left_outer_hit = np.any(sub_a[:, :outer_cols] > 180, axis=1)
+    right_outer_hit = np.any(sub_a[:, bw - outer_cols:] > 180, axis=1)
+    top_outer_hit = np.any(sub_a[:outer_rows, :] > 180, axis=0)
+
+    left_frac = float(left_hit.mean()) if bh > 0 else 0.0
+    right_frac = float(right_hit.mean()) if bh > 0 else 0.0
+    top_frac = float(top_hit.mean()) if bw > 0 else 0.0
+
+    left_run_frac = float(_max_contiguous_run(left_hit, max_gap=2)) / float(max(1, bh))
+    right_run_frac = float(_max_contiguous_run(right_hit, max_gap=2)) / float(max(1, bh))
+    top_run_frac = float(_max_contiguous_run(top_hit, max_gap=2)) / float(max(1, bw))
+
+    left_outer_frac = float(left_outer_hit.mean()) if bh > 0 else 0.0
+    right_outer_frac = float(right_outer_hit.mean()) if bh > 0 else 0.0
+    top_outer_frac = float(top_outer_hit.mean()) if bw > 0 else 0.0
+
+    if not wide_exempt and bh >= 16 and bw >= 16:
+        boxy_left = (left_frac > CUTOUT_BOXY_SIDE_LIMIT) and (left_run_frac > 0.22) and (left_outer_frac > 0.20)
+        boxy_right = (right_frac > CUTOUT_BOXY_SIDE_LIMIT) and (right_run_frac > 0.22) and (right_outer_frac > 0.20)
+        boxy_top = (top_frac > CUTOUT_BOXY_TOP_LIMIT) and (top_run_frac > 0.18) and (top_outer_frac > 0.18)
+        if boxy_left or boxy_right or boxy_top:
+            flags.append("BOXY_CHOPPED_CUTOUT")
+
+    # ---- Check 2: Magenta / Pink Bleed Detection
+    fg_mask = sub_a > 40
+    fg_count = int(fg_mask.sum())
+    r_i16 = sub[:, :, 0].astype(np.int16)
+    g_i16 = sub[:, :, 1].astype(np.int16)
+    b_i16 = sub[:, :, 2].astype(np.int16)
+    if fg_count > 0:
+        mag_mask = ((r_i16 - g_i16) > 55) & ((b_i16 - g_i16) > 55) & fg_mask
+        magenta_pct = (float(mag_mask.sum()) / float(fg_count)) * 100.0
+    else:
+        magenta_pct = 0.0
+    if magenta_pct > CUTOUT_MAGENTA_BLEED_PCT_LIMIT:
+        flags.append("MAGENTA_BLEED")
+
+    # ---- Check 3: Jagged Halo / Dirty Cutout Matte Detection (1-2px boundary + binary staircase spike)
+    white_halo_frac = 0.0
+    binary_jump_frac = 0.0
+    halo_contrast_frac = 0.0
+    if bh >= 16 and bw >= 16 and fg_count >= 64:
+        # Pad 2px transparent border around bbox so subject contours at bbox sides have clean neighbor masks
+        pa = np.pad(sub_a, 2, mode="constant", constant_values=0)
+        prgb = np.pad(sub[:, :, :3].astype(np.float32), ((2, 2), (2, 2), (0, 0)), mode="constant", constant_values=0.0)
+        is_trans = pa == 0
+        # 1px & 2px adjacency to transparent pixels (4-connected)
+        t_pad = np.pad(is_trans, 1, mode="constant", constant_values=True)
+        adj1 = t_pad[:-2, 1:-1] | t_pad[2:, 1:-1] | t_pad[1:-1, :-2] | t_pad[1:-1, 2:]
+        a1_pad = np.pad(is_trans | adj1, 1, mode="constant", constant_values=True)
+        adj2 = a1_pad[:-2, 1:-1] | a1_pad[2:, 1:-1] | a1_pad[1:-1, :-2] | a1_pad[1:-1, 2:]
+
+        perim = (pa > 0) & adj1
+        semi_rim = (pa > 0) & (pa < 235) & adj2
+        # Mask bottom 2 rows of subject so clean grounded bottom waistlines are never penalized
+        perim[-4:, :] = False
+        semi_rim[-4:, :] = False
+        interior = (pa >= 235) & (~adj2)
+
+        luma = 0.299 * prgb[:, :, 0] + 0.587 * prgb[:, :, 1] + 0.114 * prgb[:, :, 2]
+        cmax = np.maximum(np.maximum(prgb[:, :, 0], prgb[:, :, 1]), prgb[:, :, 2])
+        cmin = np.minimum(np.minimum(prgb[:, :, 0], prgb[:, :, 1]), prgb[:, :, 2])
+        sat = np.where(cmax > 1e-5, (cmax - cmin) / np.maximum(cmax, 1e-5), 0.0)
+
+        int_f = interior.astype(np.float32)
+        local_int_cnt = _box_sum_2d(int_f, radius=4)
+        local_int_luma = _box_sum_2d(luma * int_f, radius=4) / np.maximum(local_int_cnt, 1.0)
+
+        semi_valid = semi_rim & (local_int_cnt >= 6.0)
+        semi_n = int(semi_valid.sum())
+        if semi_n >= 24:
+            white_halo_px = semi_valid & (luma > 210.0) & (sat < 0.20) & ((luma - local_int_luma) > 45.0)
+            white_halo_frac = float(white_halo_px.sum()) / float(semi_n)
+
+        perim_valid = perim & (local_int_cnt >= 6.0)
+        perim_n = int(perim_valid.sum())
+        if perim_n >= 32:
+            binary_jump_frac = float(np.mean(pa[perim_valid] == 255))
+            dark_perim = perim_valid & (local_int_luma < 145.0)
+            dark_n = int(dark_perim.sum())
+            if dark_n >= 24:
+                fringe_px = dark_perim & ((luma - local_int_luma) > 55.0) & (luma > 165.0)
+                halo_contrast_frac = float(fringe_px.sum()) / float(dark_n)
+
+        has_white_halo = white_halo_frac > 0.30
+        has_binary_halo = (binary_jump_frac > CUTOUT_BINARY_PERIM_LIMIT) and (halo_contrast_frac > 0.22)
+        if has_white_halo or has_binary_halo:
+            flags.append("JAGGED_HALO_CUTOUT")
+
+    if "BOXY_CHOPPED_CUTOUT" in flags:
+        status = "REGEN_NANOBANANA"
+    elif flags:
+        status = "REKEY_OR_REGEN"
+    else:
+        status = "PASS"
+
+    instruction = ""
+    if flags:
+        if is_character or "BOXY_CHOPPED_CUTOUT" in flags:
+            instruction = NANOBANANA_REGEN_INSTRUCTION
+        elif "MAGENTA_BLEED" in flags:
+            instruction = "Re-key from raw asset with V4.5 core/key.py (or regenerate on flat #FF00FF chroma magenta without pink spill)."
+        else:
+            instruction = "Dirty/jagged matte detected — re-key from clean #FF00FF chroma magenta with V4.5 core/key.py (avoid rembg / binary masks)."
+
+    return {
+        "name": p.name,
+        "rel_path": rel,
+        "path": str(p),
+        "category": category,
+        "is_character": is_character,
+        "wide_fullbleed_exempt": wide_exempt,
+        "passed": len(flags) == 0,
+        "status": status,
+        "flags": flags,
+        "metrics": {
+            "width": w,
+            "height": h,
+            "bbox_w": bw,
+            "bbox_h": bh,
+            "left_edge_frac": round(left_frac, 4),
+            "right_edge_frac": round(right_frac, 4),
+            "top_edge_frac": round(top_frac, 4),
+            "left_run_frac": round(left_run_frac, 4),
+            "right_run_frac": round(right_run_frac, 4),
+            "top_run_frac": round(top_run_frac, 4),
+            "magenta_bleed_pct": round(magenta_pct, 4),
+            "binary_jump_frac": round(binary_jump_frac, 4),
+            "white_halo_frac": round(white_halo_frac, 4),
+            "halo_contrast_frac": round(halo_contrast_frac, 4),
+        },
+        "instruction": instruction,
+    }
+
+
+def audit_cutout_quality(project_dir: Union[str, Path]) -> Dict[str, Any]:
+    """Scan every transparent PNG cutout in `elements/cut/` for boxy chops, magenta bleed, and jagged halos."""
+    proj = Path(project_dir).resolve()
+    cut_dir = proj / "elements" / "cut"
+    cutouts: List[Dict[str, Any]] = []
+    regen_nanobanana: List[str] = []
+    rekey_or_regen: List[str] = []
+    boxy_chopped: List[str] = []
+    magenta_bleed: List[str] = []
+    jagged_halo: List[str] = []
+
+    if cut_dir.is_dir():
+        for p in sorted(cut_dir.iterdir()):
+            if not p.is_file() or p.suffix.lower() != ".png":
+                continue
+            rec = inspect_cutout_file(p, rel_path=f"elements/cut/{p.name}")
+            cutouts.append(rec)
+            if rec["status"] == "REGEN_NANOBANANA":
+                regen_nanobanana.append(rec["rel_path"])
+            elif rec["status"] == "REKEY_OR_REGEN":
+                rekey_or_regen.append(rec["rel_path"])
+            if "BOXY_CHOPPED_CUTOUT" in rec["flags"]:
+                boxy_chopped.append(rec["rel_path"])
+            if "MAGENTA_BLEED" in rec["flags"]:
+                magenta_bleed.append(rec["rel_path"])
+            if "JAGGED_HALO_CUTOUT" in rec["flags"]:
+                jagged_halo.append(rec["rel_path"])
+
+    total = len(cutouts)
+    passed_count = sum(1 for c in cutouts if c["passed"])
+    flagged_count = total - passed_count
+    return {
+        "project_dir": str(proj),
+        "cut_dir": str(cut_dir),
+        "total_cutouts": total,
+        "passed_count": passed_count,
+        "flagged_count": flagged_count,
+        "all_passed": flagged_count == 0,
+        "regen_nanobanana": regen_nanobanana,
+        "rekey_or_regen": rekey_or_regen,
+        "boxy_chopped": boxy_chopped,
+        "magenta_bleed": magenta_bleed,
+        "jagged_halo": jagged_halo,
+        "cutouts": cutouts,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Main Auditor
 # ---------------------------------------------------------------------------
 
@@ -759,6 +1085,8 @@ def audit_consistency(
 
     shot_groups, palette_anchors = _load_project_metadata(proj)
     images = _discover_images(proj, style_ref_path, shot_groups=shot_groups)
+    cutout_quality = audit_cutout_quality(proj)
+    cutout_by_rel = {c["rel_path"]: c for c in cutout_quality["cutouts"]}
     report_path = proj / "consistency_report.json"
     sheet_path = Path(out_sheet)
     if not sheet_path.is_absolute():
@@ -778,6 +1106,7 @@ def audit_consistency(
             "all_passed": False,
             "regen_list": [],
             "split_panel_suspects": [],
+            "cutout_quality": cutout_quality,
             "contact_sheet": None,
             "report_path": str(report_path),
             "images": [],
@@ -863,13 +1192,21 @@ def audit_consistency(
             score = min(score, SEAM_SCORE_CAP)
             split_suspects.append(rel_path)
 
+        cq_rec = cutout_by_rel.get(rel_path)
+        cq_failed = False
+        if cq_rec is not None and not cq_rec["passed"]:
+            cq_failed = True
+            for cf in cq_rec["flags"]:
+                if cf not in flags:
+                    flags.append(cf)
+
         is_dark = bool(DARK_SCENE_RE.search(img_path.stem)) or (grp == "background" and sig["mean_luma"] < 58.0)
         threshold = DARK_THRESHOLD if is_dark else STD_THRESHOLD
-        passed = (score >= threshold) and ("split_panel_collage_suspect" not in flags)
+        passed = (score >= threshold) and ("split_panel_collage_suspect" not in flags) and (not cq_failed)
         if not passed:
             regen_list.append(rel_path)
 
-        records.append({
+        rec_doc: Dict[str, Any] = {
             "name": img_path.name,
             "rel_path": rel_path,
             "path": str(img_path),
@@ -879,7 +1216,7 @@ def audit_consistency(
             "threshold": threshold,
             "is_dark_scene": is_dark,
             "passed": passed,
-            "verdict": "PASS" if passed else "REGEN",
+            "verdict": "PASS" if passed else (cq_rec["status"] if (cq_rec is not None and cq_failed) else "REGEN"),
             "flags": flags,
             "breakdown": breakdown,
             "signature": {
@@ -891,7 +1228,16 @@ def audit_consistency(
                 "height": sig["height"],
             },
             "seam": seam,
-        })
+        }
+        if cq_rec is not None:
+            rec_doc["cutout_quality"] = {
+                "status": cq_rec["status"],
+                "category": cq_rec["category"],
+                "flags": cq_rec["flags"],
+                "metrics": cq_rec["metrics"],
+                "instruction": cq_rec["instruction"],
+            }
+        records.append(rec_doc)
 
     total = len(records)
     passed_count = sum(1 for r in records if r["passed"])
@@ -925,6 +1271,7 @@ def audit_consistency(
         "all_passed": regen_count == 0,
         "regen_list": regen_list,
         "split_panel_suspects": split_suspects,
+        "cutout_quality": cutout_quality,
         "contact_sheet": str(sheet_path),
         "report_path": str(report_path),
         "images": records,
@@ -957,6 +1304,35 @@ def _print_summary(rep: Dict[str, Any]) -> None:
         print(f"REGEN REQUIRED ({len(rep['regen_list'])}): {', '.join(rep['regen_list'])}")
     else:
         print("ALL IMAGES PASSED CONSISTENCY GATE.")
+
+    cq = rep.get("cutout_quality") or {}
+    if cq.get("total_cutouts", 0) > 0:
+        print("-" * 72)
+        print(
+            f"CUTOUT QUALITY & EDGE AUDIT  |  PASS: {cq['passed_count']}/{cq['total_cutouts']}  |  "
+            f"REGEN_NANOBANANA: {len(cq.get('regen_nanobanana') or [])}  |  "
+            f"REKEY_OR_REGEN: {len(cq.get('rekey_or_regen') or [])}"
+        )
+        print(f"  {'STATUS':<18s} {'CUTOUT':<28s} {'L/R/T EDGE%':<16s} {'MAG%':<7s} FLAGS")
+        flagged_instructions: List[Tuple[str, str]] = []
+        for c in cq.get("cutouts") or []:
+            m = c.get("metrics") or {}
+            lrt = (
+                f"{m.get('left_edge_frac', 0.0) * 100:2.0f}/"
+                f"{m.get('right_edge_frac', 0.0) * 100:2.0f}/"
+                f"{m.get('top_edge_frac', 0.0) * 100:2.0f}%"
+            )
+            mag_s = f"{m.get('magenta_bleed_pct', 0.0):.2f}%"
+            fl_s = ", ".join(c.get("flags") or []) or ("EXEMPT_WIDE" if c.get("wide_fullbleed_exempt") else "OK")
+            nm_disp = c["name"] if len(c["name"]) <= 27 else (c["name"][:24] + "...")
+            print(f"  [{c['status']:<16s}] {nm_disp:<28s} {lrt:<16s} {mag_s:<7s} {fl_s}")
+            if not c["passed"] and c.get("instruction"):
+                flagged_instructions.append((c["name"], c["instruction"]))
+        if flagged_instructions:
+            print("-" * 72)
+            for fname, instr in flagged_instructions:
+                print(f"  ACTION [{fname}]: {instr}")
+
     print(f"Contact Sheet -> {rep['contact_sheet']}")
     print(f"JSON Report   -> {rep['report_path']}")
     print("=" * 72)

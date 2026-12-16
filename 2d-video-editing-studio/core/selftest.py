@@ -427,6 +427,53 @@ def main():
             return f"14 archetypes x 12 palettes; 5 distinct casts + custom user override + {len(multi)}-char ensemble ok"
         check("v4.5: universal character designer", v45_universal_character_designer)
 
+        def v46_cutout_diorama_and_install_skill():
+            import numpy as np
+            from PIL import Image, ImageDraw
+            import consistency_audit as ca
+            import depth25d
+            import styles as st_mod
+
+            # 1. V4.6 Cutout Quality Scanner catches boxy chopped cutouts & magenta bleed, passes clean cutouts
+            cq_dir = os.path.join(tmp, "v46_cq")
+            cut_dir = os.path.join(cq_dir, "elements", "cut")
+            os.makedirs(cut_dir, exist_ok=True)
+            # Clean uncropped portrait silhouette (centered head + sloped shoulders + torso, zero magenta)
+            clean_im = Image.new("RGBA", (220, 260), (0, 0, 0, 0))
+            d_clean = ImageDraw.Draw(clean_im)
+            d_clean.ellipse([85, 24, 135, 78], fill=(210, 170, 140, 255))
+            d_clean.polygon([(98, 78), (122, 78), (168, 124), (178, 228), (42, 228), (52, 124)], fill=(60, 110, 180, 255))
+            clean_p = os.path.join(cut_dir, "char_clean_hero.png")
+            clean_im.save(clean_p)
+            # Boxy chopped photo (fills flush left border y=20..220 + magenta fringe)
+            boxy_im = Image.new("RGBA", (200, 240), (0, 0, 0, 0))
+            d_boxy = ImageDraw.Draw(boxy_im)
+            d_boxy.rectangle([0, 20, 140, 220], fill=(80, 100, 130, 255))
+            d_boxy.rectangle([136, 20, 142, 220], fill=(255, 0, 255, 255))
+            boxy_p = os.path.join(cut_dir, "char_boxy_bad.png")
+            boxy_im.save(boxy_p)
+            rep = ca.audit_cutout_quality(cq_dir)
+            by_name = {os.path.basename(r["rel_path"]): r for r in rep["cutouts"]}
+            assert "BOXY_CHOPPED_CUTOUT" in by_name["char_boxy_bad.png"]["flags"], by_name["char_boxy_bad.png"]
+            assert "MAGENTA_BLEED" in by_name["char_boxy_bad.png"]["flags"], by_name["char_boxy_bad.png"]
+            assert "BOXY_CHOPPED_CUTOUT" not in by_name["char_clean_hero.png"]["flags"], by_name["char_clean_hero.png"]
+
+            # 2. Vox V5.1 automatic 3D perspective ground plane + dual contact shadow + all 8 diorama recipes
+            gp = depth25d._build_diorama_ground_plane(640, 360, kind="auto", dark_mode=False, horizon_y=0.74)
+            assert isinstance(gp, dict) and gp.get("strip") is not None
+            alpha_u8 = np.asarray(clean_im)[..., 3]
+            sh_info = depth25d._build_dual_contact_shadow(alpha_u8, 0.5, role="vehicle")
+            assert isinstance(sh_info, dict) and sh_info, sh_info
+            vox_recs = st_mod.RECIPES.get("vox", {})
+            assert len(vox_recs) == 8 and all((r.get("diorama_3d") or {}).get("ground_plane") == "auto" for r in vox_recs.values())
+
+            # 3. `studio.py install-skill --check` runs cleanly
+            res = sh([STUDIO, "install-skill", "--check"], ROOT)
+            out_txt = getattr(res, "stdout", str(res)) or ""
+            assert "SKILL & PLUGIN SYNC STATUS" in out_txt, out_txt[:200]
+            return "V4.6 cutout scanner (boxy+magenta caught) + Vox V5.1 ground_plane/shadow (8/8 recipes) + install-skill CLI ok"
+        check("v4.6: cutout gate + vox V5.1 + install-skill", v46_cutout_diorama_and_install_skill)
+
         # ---------------------------------------------------------------- workflow
         def newproj():
             sh([STUDIO, "new", p], tmp)
@@ -500,7 +547,7 @@ def main():
 
             # 2. studio.py doctor
             r_doc = sh([STUDIO, "doctor"], tmp)
-            assert "DEEPESH STUDIO V4.0" in r_doc.stdout and "Official Styles" in r_doc.stdout, r_doc.stdout[-300:]
+            assert "DEEPESH STUDIO V4." in r_doc.stdout and "DOCTOR PASS" in r_doc.stdout, r_doc.stdout[-300:]
 
             # 3. Universal --project <dir> (both before AND after subcommand, from OUTSIDE project dir!)
             write_json(p, "E_proj_cli.json", EDITS["vox"])

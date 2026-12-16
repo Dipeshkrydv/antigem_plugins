@@ -362,53 +362,54 @@ AVOID
 ## Cinematic & Documentary / Crime  (`noir`)
 
 ```text
-Cinematic Documentary & Crime Noir — Film-Level 35mm Cinema Engine (V4.1).
+Cinematic Documentary & Crime Noir — Pure Image-First 35mm Cinema Engine (V4.2).
 
 IDENTITY
-  A feature-film / Netflix Original documentary & true-crime thriller. 80% pure full-bleed animated 35mm
-  chiaroscuro footage carries the story with relentless dolly push-ins and light theatrical movie subtitles
-  (`movie_sub`, strictly OFF on Intro, Chapter Openers, Quotes, and Verdict). Highlighted proof beats pull
-  the background into creamy shallow-DoF anamorphic bokeh (`bg_blur: 13.0–14.0`), harmonize foreground
-  evidence/portraits to the exact scene lighting (`match_bg: True`), float dark-velvet `cinema_plate` frames
-  in 2.5D parallax (`depth_focus`), and finish rare theatrical titles with sculpted 3D metallic glow +
-  diagonal `light_sweep` + 35mm `light_leak` (`mg_text_fx`). ZERO white Polaroid sticker boxes, ZERO AI
-  underlines, ZERO `//` slashes, ZERO text walls.
+  A feature-film / Netflix Original documentary & true-crime thriller. 80-85% pure full-bleed animated 35mm
+  chiaroscuro footage carries the story with silky 3D pinhole parallax (`depth25d`), directional slides
+  (`pan_right`/`pan_left`/`rise`/`parallax_drift`, zero zoom-pumping cuts), 100% edge-to-edge framing
+  (`letterbox: 0.0`), and light theatrical movie subtitles (`movie_sub`, strictly OFF on Intro, Chapter
+  Openers, Quotes, and Verdict). Typography appears ONLY at 3 purposeful moments (Start/Chapters, rare
+  middle highlights spaced >=5 scenes apart over gentle optical bokeh `bg_blur: 7.5`, and clean closing
+  `era_title` verdict over `bg_blur: 6.5`) with scene lighting harmonization (`match_bg: True`), dark-velvet
+  `cinema_plate` frames, and warm-ivory/champagne-gold sculpted titles + diagonal `light_sweep`. ZERO white
+  Polaroid sticker boxes, ZERO black redaction bar rectangles, ZERO cluttered sub-boxes, ZERO AI underlines.
 
 WHAT MAKES IT WORK
   * 100% full-bleed edge-to-edge 16:9 / 9:16 cinema framing (`letterbox: 0.0` — ZERO black top/bottom gaps!)
   * cold cyan shadows + warm amber highlights, with blood-red (#E63946) ONLY on rare reveals/REC dots
   * Netflix opening & chapter titles (`era_card`): `era_title` (`ae_glow_reveal` + `light_sweep: True`) +
-    `float_name` (`ae_slide_up` + `glow: 0.35`) + `fx: ["iris_spotlight", "light_leak"]` + `captions: False`
-  * 2.5D rack-focus motion graphic highlights (`intel_brief` / `interrogation`): `bg_blur: 13.0–14.0` +
-    `match_bg: True` + dark-velvet `cinema_plate` + `depth_focus` parallax (ZERO white sticker Polaroids!)
+    `float_name` (`fade`) + `gold_dust` + `captions: False`
+  * rare 2.5D rack-focus highlights (`intel_brief` / `interrogation`): gentle `bg_blur: 7.5` + `match_bg: True`
+    + dark-velvet `cinema_plate` + `depth_focus` parallax (ZERO white sticker Polaroids, ZERO clutter boxes!)
   * light theatrical movie subtitles (`movie_sub`): warm off-white, zero loud karaoke, OFF on Intro/Chapters/Outro
-  * redactions (`redact` item type) slide away on the exact spoken reveal word
+  * non-repeating 3D parallax (`depth25d`) & directional slides — ZERO consecutive camera/transition repeats
   * rubber stamps strictly capped at MAX 2x per video (>= 3 scenes apart); other emphasis rotates cleanly
 
 ESSENTIAL ELEMENTS
-  era_title     massive theatrical serif (`PlayfairDisplay-Bold`) + sculpted sheen + `light_sweep` (ZERO lines)
+  era_title     clean theatrical serif (`PlayfairDisplay-Bold`) + subtle glow + `light_sweep` (ZERO boxes/lines)
   float_name    wide-tracked Netflix whisper subtitle under opening/chapter titles
   cinema_plate  dark-velvet film frame with inner lens vignette & 1px rim (replaces white Polaroids!)
-  redact        sliding reveal bar that uncovers hidden truth on a named word cue
   stamp         CLASSIFIED / COLD CASE / EXPOSED -- max 2 rubber stamps per video
   lower_third   witness statement with role under the name
   camcorder_hud live ticking surveillance viewfinder inside full-bleed 16:9 / 9:16 safe zone
 
 LAYOUTS unique to this style (100% 16:9 and 9:16 parity)
-  era_card           box-free theatrical Netflix intro / chapter opener (`captions: False`)
-  cinematic_full     pure full-bleed 35mm animated footage (ZERO text clutter!)
-  intel_brief        2.5D rack-focus bokeh (`bg_blur: 13.0`) + sculpted 3D highlight + color-matched prop
-  interrogation      2.5D rack-focus bokeh (`bg_blur: 14.0`) + dark-velvet `cinema_plate` portrait reveal
-  redacted_statement full-screen theatrical verdict / redaction reveal (`captions: False`)
+  era_card           box-free theatrical Netflix intro / chapter / closing title (`captions: False`)
+  cinematic_full     pure full-bleed 35mm animated footage (`items: []` — ZERO text clutter!)
+  intel_brief        gentle 2.5D rack-focus bokeh (`bg_blur: 7.5`) + clean sculpted highlight + color-matched prop
+  interrogation      gentle 2.5D rack-focus bokeh (`bg_blur: 7.5`) + dark-velvet `cinema_plate` portrait reveal
+  redacted_statement full-screen theatrical statement layout (`captions: False`)
   evidence_board     dark-velvet cinema_plate evidence wall + red yarn strings
   cctv_grid          four surveillance frames with clean timestamps
   dossier            open investigative spread on dark studio chamber
-  cold_open          giant redacted hook + clean eyebrow (`captions: False`)
+  cold_open          clean theatrical cold-open hook (`captions: False`)
 
 AVOID
-  * white Polaroid sticker boxes over dark cinema scenes, cartoon illustrations, AI underlines (`~...~`),
-    decorative lines above/below titles, `//` slashes, SaaS pills, chunky karaoke captions on intros
-  * fast bouncy pops or cartoon whips (use `film_burn`, `smooth_zoom`, `iris_wipe`, `dip`, `luma_wipe`)
+  * white Polaroid sticker boxes, ugly black redaction rectangles, cluttered `glass_card` boxes, cartoon
+    illustrations, AI underlines (`~...~`), decorative lines above/below titles, `//` slashes, SaaS pills
+  * mid-scene zoom-pumping cuts, consecutive repeated camera/transitions, bouncy cartoon pops
+    (use `smooth_glide`, `anamorphic_wipe`, `film_burn`, `luma_wipe`, `fade`, `dip`)
 
 IMAGE PROMPTS (Nano Banana 3 35mm chiaroscuro lock)
   35mm anamorphic film still, low-key chiaroscuro from a single hard practical light source (desk lamp,

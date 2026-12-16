@@ -24,4 +24,5 @@ export const RPC = {
   "EXTEND_VIDEO": "fZytfe",
   "UPSCALE_VIDEO": "p0UkFb"
 };
+export const PLUGIN_VERSION = "4.6.0";
 export const HELPER_VERSION = 37;

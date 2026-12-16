@@ -1,16 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Vox / Box Pure 3-Mode 3D Camera Diorama Engine (V5.0).
+"""Vox / Box Pure 3-Mode 3D Camera Diorama Engine (V5.1 — Psychological Real-World Scale Math).
 
 IDENTITY
   A pure, full-bleed 3D camera parallax diorama documentary engine for `vox` (and its `box` alias).
   Every single 3-4s scene is a living, multi-plane 3D camera world ("making images feel like a real
   cinematic video"): sunlit warm cream-to-teal-gold sky (`white`), obsidian amber-glow night (`dark`),
-  or seamless daylight-to-night crossfade (`mix`), layered with drifting volumetric clouds (`z: 0.22`),
-  mirror-seamless tiled panoramic mountain/city horizons (`z: 0.40`, `tile_x: True`, soft mist ground fade),
-  grounded architectural landmarks (`z: 0.68`, `ground_shadow: True`), swaying road signboards (`z: 0.84`),
-  rolling/grounded hero vehicles or full-world hero portraits (`z: 1.00`, `auto_wheel` spinning wheels +
-  suspension bob), bokeh foreground foliage framing (`z: 1.48`, `blur: 2.5+`), and restrained Z-sandwiched
-  editorial years/stats (`bigtext`, `z_plane: "behind"`) rising behind the monuments.
+  or seamless daylight-to-night crossfade (`mix`), anchored onto an automatic perspective land/road
+  plane (`ground_plane: "auto"`), layered with drifting volumetric clouds (`z: 0.22`, `h: 0.30`),
+  mirror-seamless tiled panoramic mountain/city horizons (`z: 0.40`, `tile_x: True`, `y: 0.78`, `h: 0.60`,
+  soft mist ground fade), towering epic architectural monuments (`z: 0.68`, `h: 0.80-0.86`, `y: 0.90`,
+  `role: "monument"`, `ground_shadow: True`), swaying road signboards (`z: 0.84`), real-world-scale
+  rolling vehicles (`z: 0.96-0.98`, `h: 0.28-0.32`, `y: 0.92`, `role: "vehicle"`, `auto_wheel: True`,
+  smooth `move_x`, `bob_px: 1.8`) or off-center Rule-of-Thirds full-waist studio portraits (`z: 1.00`,
+  `h: 0.58-0.62`, `y: 1.00`, `x: ±0.24`, `role: "character"`), bokeh foreground foliage framing
+  (`z: 1.48`, `h: 0.62`, `y: 0.99`, `blur: 2.6`, `sway_deg: 1.5`), and restrained Z-sandwiched editorial
+  years/stats (`bigtext`, `z_plane: "behind"`, `"accent2"` warm gold on dark/mix scenes).
 
 THREE OFFICIAL VOX/BOX 3D DIORAMA MODES (`LOOK_PRESETS`)
   1. `vox_white` (Pure White / Sunlit Daylight — Flagship Reference Look):
@@ -353,7 +357,9 @@ LAYOUTS_9_16 = {
     },
 }
 
-# 8 PURE FULL-BLEED 3D CAMERA DIORAMA RECIPES (EVERY SINGLE ONE uses real `diorama_3d` with `mode`, `stops`, `layers`)
+# 8 PURE FULL-BLEED 3D CAMERA DIORAMA RECIPES (EVERY SINGLE ONE uses real `diorama_3d` with `ground_plane: "auto"`, `mode`, `stops`, `layers`)
+# Psychological Real-World Scale Hierarchy: towering monuments (h 0.80-0.86), realistic grounded vehicles (h 0.28-0.32),
+# flush off-center Rule-of-Thirds portraits (y 1.00, h 0.58-0.62, x ±0.24), wide panoramic horizons (y 0.78, h 0.60).
 # Covers ALL 10 USE_FOR_TAGS: hook, number, compare, list, person, place, object, reveal, quote, outro
 RECIPES = {
     # 1. Sunlit White-Mode 3-Stop Horizontal AE S-Curve Road Journey (Agra / Himalayas / 2026 Gold Standard)
@@ -365,6 +371,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "white",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "stops": [
                 {"at": "WORD_1", "x": 0.00, "z": 0.98, "hold_s": 0.50, "ease": "ae_ease"},
@@ -373,26 +380,29 @@ RECIPES = {
             ],
             "layers": [
                 {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.024},
-                {"src": "DIORAMA_HORIZON", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True},
-                {"src": "DIORAMA_LANDMARK_1", "z": 0.68, "x": 0.12, "y": 0.85, "h": 0.52, "ground_shadow": True},
-                {"src": "DIORAMA_LANDMARK_2", "z": 0.68, "x": 1.24, "y": 0.85, "h": 0.52, "ground_shadow": True},
-                {"src": "DIORAMA_SIGN", "z": 0.84, "x": 0.66, "y": 0.87, "h": 0.30, "ground_shadow": True, "sway_deg": 0.8},
+                {"src": "DIORAMA_HORIZON", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True},
+                {"src": "DIORAMA_LANDMARK_1", "z": 0.68, "x": 0.12, "y": 0.90, "h": 0.82, "role": "monument", "ground_shadow": True},
+                {"src": "DIORAMA_LANDMARK_2", "z": 0.68, "x": 1.24, "y": 0.90, "h": 0.84, "role": "monument", "ground_shadow": True},
+                {"src": "DIORAMA_SIGN", "z": 0.84, "x": 0.66, "y": 0.91, "h": 0.26, "ground_shadow": True, "sway_deg": 0.8},
                 {
                     "src": "HERO_VEHICLE",
-                    "z": 1.00,
+                    "z": 0.98,
                     "x": "track",
-                    "y": 0.89,
-                    "h": 0.38,
+                    "y": 0.92,
+                    "h": 0.30,
+                    "role": "vehicle",
                     "hero": True,
                     "ground_shadow": True,
-                    "bob_px": 2.0,
+                    "auto_wheel": True,
+                    "move_x": 0.14,
+                    "bob_px": 1.8,
                     "bob_hz": 3.2,
                     "children": [
                         {"src": "HERO_WHEEL", "rx": -0.27, "ry": 0.34, "h_rel": 0.28, "spin_dps": "auto_wheel"},
                         {"src": "HERO_WHEEL", "rx": 0.27, "ry": 0.34, "h_rel": 0.28, "spin_dps": "auto_wheel"},
                     ],
                 },
-                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.96, "y": 1.02, "h": 0.66, "sway_deg": 1.8, "blur": 2.5},
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.96, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6},
             ],
         },
         "items": [
@@ -409,6 +419,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "dark",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "match_mode": True,
             "stops": [
@@ -417,11 +428,25 @@ RECIPES = {
                 {"at": "WORD_3", "x": 1.12, "z": 1.12, "yaw": 1.8, "hold_s": 0.50, "ease": "ae_ease"},
             ],
             "layers": [
-                {"src": "procedural_clouds", "z": 0.20, "y": 0.22, "h": 0.30, "drift_vx": 0.020},
-                {"src": "DIORAMA_NIGHT_HORIZON", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True, "grade": "match_mode"},
-                {"src": "DIORAMA_DARK_LANDMARK", "z": 0.68, "x": 0.60, "y": 0.85, "h": 0.54, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "HERO_DARK_SUBJECT", "z": 1.00, "x": "track", "y": 0.89, "h": 0.42, "hero": True, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.92, "y": 1.02, "h": 0.66, "sway_deg": 1.5, "blur": 2.8, "grade": "match_mode"},
+                {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.020},
+                {"src": "DIORAMA_NIGHT_HORIZON", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True, "grade": "match_mode"},
+                {"src": "DIORAMA_DARK_LANDMARK", "z": 0.68, "x": 0.60, "y": 0.90, "h": 0.84, "role": "monument", "ground_shadow": True, "grade": "match_mode"},
+                {
+                    "src": "HERO_DARK_SUBJECT",
+                    "z": 0.96,
+                    "x": "track",
+                    "y": 0.92,
+                    "h": 0.30,
+                    "role": "vehicle",
+                    "hero": True,
+                    "ground_shadow": True,
+                    "auto_wheel": True,
+                    "move_x": 0.14,
+                    "bob_px": 1.8,
+                    "bob_hz": 3.0,
+                    "grade": "match_mode",
+                },
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.92, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6, "grade": "match_mode"},
             ],
         },
         "items": [
@@ -439,6 +464,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "mix",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "match_mode": True,
             "mix_stops": [
@@ -453,11 +479,25 @@ RECIPES = {
             ],
             "layers": [
                 {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.026},
-                {"src": "DIORAMA_HORIZON", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True, "grade": "match_mode"},
-                {"src": "DIORAMA_LANDMARK_DAY", "z": 0.68, "x": 0.06, "y": 0.85, "h": 0.52, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "DIORAMA_LANDMARK_NIGHT", "z": 0.68, "x": 1.26, "y": 0.85, "h": 0.54, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "HERO_SUBJECT", "z": 1.00, "x": "track", "y": 0.89, "h": 0.40, "hero": True, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "FG_WHIP_TREE", "z": 1.52, "x": 0.66, "y": 1.04, "h": 0.72, "sway_deg": 1.6, "blur": 3.4, "grade": "match_mode"},
+                {"src": "DIORAMA_HORIZON", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True, "grade": "match_mode"},
+                {"src": "DIORAMA_LANDMARK_DAY", "z": 0.68, "x": 0.06, "y": 0.90, "h": 0.82, "role": "monument", "ground_shadow": True, "grade": "match_mode"},
+                {"src": "DIORAMA_LANDMARK_NIGHT", "z": 0.68, "x": 1.26, "y": 0.90, "h": 0.85, "role": "monument", "ground_shadow": True, "grade": "match_mode"},
+                {
+                    "src": "HERO_SUBJECT",
+                    "z": 0.98,
+                    "x": "track",
+                    "y": 0.92,
+                    "h": 0.30,
+                    "role": "vehicle",
+                    "hero": True,
+                    "ground_shadow": True,
+                    "auto_wheel": True,
+                    "move_x": 0.14,
+                    "bob_px": 1.8,
+                    "bob_hz": 3.0,
+                    "grade": "match_mode",
+                },
+                {"src": "FG_WHIP_TREE", "z": 1.48, "x": 0.66, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6, "grade": "match_mode"},
             ],
         },
         "items": [
@@ -465,7 +505,7 @@ RECIPES = {
         ],
     },
 
-    # 4. Biographical Full-World 3D Diorama (Grounded Hero before Iconic Building & Skyline — NEVER a Floating Head!)
+    # 4. Biographical Full-World 3D Diorama (Off-Center Rule-of-Thirds Flush Portrait before Towering Monument!)
     "diorama_portrait_world": {
         "use_for": ["person", "quote"],
         "layout": "diorama_stage",
@@ -474,6 +514,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "white",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "stops": [
                 {"t": 0.0, "x": -0.05, "z": 0.97, "yaw": -1.8, "ease": "in_out_cubic"},
@@ -481,10 +522,10 @@ RECIPES = {
             ],
             "layers": [
                 {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.018},
-                {"src": "DIORAMA_SKYLINE", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True},
-                {"src": "DIORAMA_ICONIC_BUILDING", "z": 0.68, "x": -0.14, "y": 0.85, "h": 0.56, "ground_shadow": True},
-                {"src": "HERO_PORTRAIT_FULL", "z": 1.00, "x": 0.16, "y": 0.91, "h": 0.58, "hero": True, "ground_shadow": True},
-                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": -0.48, "y": 1.02, "h": 0.64, "sway_deg": 1.4, "blur": 2.6},
+                {"src": "DIORAMA_SKYLINE", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True},
+                {"src": "DIORAMA_ICONIC_BUILDING", "z": 0.68, "x": -0.06, "y": 0.90, "h": 0.84, "role": "monument", "ground_shadow": True},
+                {"src": "HERO_PORTRAIT_FULL", "z": 1.00, "x": 0.24, "y": 1.00, "h": 0.60, "role": "character", "hero": True, "ground_shadow": True, "grade": "match_mode"},
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": -0.46, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6},
             ],
         },
         "items": [
@@ -492,7 +533,7 @@ RECIPES = {
         ],
     },
 
-    # 5. Innovation / Vehicle Full-Road 3D Camera Tracking Shot (Spinning Wheels + Suspension Bob + Passing Landmarks)
+    # 5. Innovation / Vehicle Full-Road 3D Camera Tracking Shot (Real-World Scale Vehicle + Spinning Wheels + Towering Landmarks)
     "diorama_vehicle_drive": {
         "use_for": ["object", "list"],
         "layout": "diorama_stage",
@@ -501,6 +542,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "white",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "stops": [
                 {"at": "WORD_1", "x": 0.00, "z": 0.99, "hold_s": 0.30, "ease": "ae_ease"},
@@ -508,28 +550,31 @@ RECIPES = {
                 {"at": "WORD_3", "x": 1.44, "z": 1.08, "hold_s": 0.35, "ease": "ae_ease"},
             ],
             "layers": [
-                {"src": "procedural_clouds", "z": 0.22, "y": 0.21, "h": 0.30, "drift_vx": 0.030},
-                {"src": "DIORAMA_HORIZON", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True},
-                {"src": "DIORAMA_FACTORY_LANDMARK", "z": 0.68, "x": 0.30, "y": 0.85, "h": 0.50, "ground_shadow": True},
-                {"src": "DIORAMA_CITY_LANDMARK", "z": 0.68, "x": 1.38, "y": 0.85, "h": 0.52, "ground_shadow": True},
-                {"src": "DIORAMA_SIGN", "z": 0.84, "x": 0.82, "y": 0.87, "h": 0.28, "ground_shadow": True, "sway_deg": 0.7},
+                {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.030},
+                {"src": "DIORAMA_HORIZON", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True},
+                {"src": "DIORAMA_FACTORY_LANDMARK", "z": 0.68, "x": 0.30, "y": 0.90, "h": 0.82, "role": "monument", "ground_shadow": True},
+                {"src": "DIORAMA_CITY_LANDMARK", "z": 0.68, "x": 1.38, "y": 0.90, "h": 0.85, "role": "monument", "ground_shadow": True},
+                {"src": "DIORAMA_SIGN", "z": 0.84, "x": 0.82, "y": 0.91, "h": 0.26, "ground_shadow": True, "sway_deg": 0.7},
                 {
                     "src": "HERO_VEHICLE",
-                    "z": 1.00,
+                    "z": 0.98,
                     "x": "track",
-                    "y": 0.89,
-                    "h": 0.38,
+                    "y": 0.92,
+                    "h": 0.30,
+                    "role": "vehicle",
                     "hero": True,
                     "ground_shadow": True,
-                    "bob_px": 2.0,
-                    "bob_hz": 3.4,
+                    "auto_wheel": True,
+                    "move_x": 0.16,
+                    "bob_px": 1.8,
+                    "bob_hz": 3.2,
                     "children": [
                         {"src": "HERO_WHEEL", "rx": -0.28, "ry": 0.34, "h_rel": 0.28, "spin_dps": "auto_wheel"},
                         {"src": "HERO_WHEEL", "rx": 0.28, "ry": 0.34, "h_rel": 0.28, "spin_dps": "auto_wheel"},
                     ],
                 },
-                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.55, "y": 1.02, "h": 0.68, "sway_deg": 2.0, "blur": 2.8},
-                {"src": "FG_TREE_FOLIAGE", "z": 1.50, "x": 1.18, "y": 1.02, "h": 0.66, "sway_deg": 1.8, "blur": 3.0},
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.46, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6},
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 1.18, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6},
             ],
         },
         "items": [
@@ -537,7 +582,7 @@ RECIPES = {
         ],
     },
 
-    # 6. Milestone / Industry Scale 3D Diorama (Giant Z-Sandwiched Year/Stat Towering Behind Grounded Architecture)
+    # 6. Milestone / Industry Scale 3D Diorama (Giant Z-Sandwiched Year/Stat Towering Behind Grounded Monumental Architecture)
     "diorama_industry_scale": {
         "use_for": ["number"],
         "layout": "diorama_stage",
@@ -546,16 +591,17 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "white",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "stops": [
                 {"t": 0.0, "x": -0.06, "z": 0.96, "yaw": -2.0, "ease": "in_out_cubic"},
                 {"t": 1.0, "x": 0.06, "z": 1.10, "yaw": 1.6, "ease": "in_out_cubic"},
             ],
             "layers": [
-                {"src": "procedural_clouds", "z": 0.22, "y": 0.20, "h": 0.30, "drift_vx": 0.022},
-                {"src": "DIORAMA_SKYLINE", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.38, "tile_x": True, "ground_fade": True},
-                {"src": "DIORAMA_INDUSTRY_LANDMARK", "z": 0.72, "x": 0.02, "y": 0.87, "h": 0.56, "hero": True, "ground_shadow": True},
-                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.48, "y": 1.02, "h": 0.64, "sway_deg": 1.5, "blur": 2.6},
+                {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.022},
+                {"src": "DIORAMA_SKYLINE", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True},
+                {"src": "DIORAMA_INDUSTRY_LANDMARK", "z": 0.68, "x": 0.00, "y": 0.90, "h": 0.86, "role": "monument", "hero": True, "ground_shadow": True},
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": 0.46, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6},
             ],
         },
         "items": [
@@ -572,6 +618,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "white",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "stops": [
                 {"at": "WORD_1", "x": 0.00, "z": 1.00, "hold_s": 0.65, "ease": "ae_ease"},
@@ -579,12 +626,12 @@ RECIPES = {
             ],
             "layers": [
                 {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.024},
-                {"src": "DIORAMA_UNIFIED_HORIZON", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True},
-                {"src": "DIORAMA_WORLD_A", "z": 0.70, "x": 0.00, "y": 0.86, "h": 0.54, "ground_shadow": True},
-                {"src": "DIORAMA_SIGN_A", "z": 0.84, "x": -0.26, "y": 0.88, "h": 0.28, "ground_shadow": True, "sway_deg": 0.7},
-                {"src": "DIORAMA_WORLD_B", "z": 0.70, "x": 1.30, "y": 0.86, "h": 0.54, "ground_shadow": True},
-                {"src": "DIORAMA_SIGN_B", "z": 0.84, "x": 1.04, "y": 0.88, "h": 0.28, "ground_shadow": True, "sway_deg": 0.7},
-                {"src": "FG_TRANSITION_TREE", "z": 1.54, "x": 0.65, "y": 1.04, "h": 0.78, "sway_deg": 1.9, "blur": 3.8},
+                {"src": "DIORAMA_UNIFIED_HORIZON", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True},
+                {"src": "DIORAMA_WORLD_A", "z": 0.68, "x": 0.00, "y": 0.90, "h": 0.82, "role": "monument", "ground_shadow": True},
+                {"src": "DIORAMA_SIGN_A", "z": 0.84, "x": -0.26, "y": 0.91, "h": 0.26, "ground_shadow": True, "sway_deg": 0.7},
+                {"src": "DIORAMA_WORLD_B", "z": 0.68, "x": 1.30, "y": 0.90, "h": 0.84, "role": "monument", "ground_shadow": True},
+                {"src": "DIORAMA_SIGN_B", "z": 0.84, "x": 1.04, "y": 0.91, "h": 0.26, "ground_shadow": True, "sway_deg": 0.7},
+                {"src": "FG_TRANSITION_TREE", "z": 1.48, "x": 0.65, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6},
             ],
         },
         "items": [
@@ -592,7 +639,7 @@ RECIPES = {
         ],
     },
 
-    # 8. Finale 3D Yaw Orbit + Dolly-In (yaw -4.0 -> +3.8, z 0.96 -> 1.14) over Monument, Legacy Hero & Luminous Year
+    # 8. Finale 3D Yaw Orbit + Dolly-In (yaw -4.0 -> +3.8, z 0.96 -> 1.14) over Towering Monument, Flush Legacy Portrait & Luminous Year
     "diorama_finale_orbit": {
         "use_for": ["outro"],
         "layout": "diorama_stage",
@@ -601,6 +648,7 @@ RECIPES = {
         "camera": "diorama_3d",
         "diorama_3d": {
             "mode": "dark",
+            "ground_plane": "auto",
             "horizon_y": 0.74,
             "match_mode": True,
             "stops": [
@@ -608,11 +656,11 @@ RECIPES = {
                 {"t": 1.0, "x": 0.04, "z": 1.14, "yaw": 3.8, "pitch": -0.6, "ease": "in_out_cubic"},
             ],
             "layers": [
-                {"src": "procedural_clouds", "z": 0.20, "y": 0.22, "h": 0.30, "drift_vx": 0.018},
-                {"src": "DIORAMA_FINALE_HORIZON", "z": 0.40, "x": 0.0, "y": 0.76, "h": 0.36, "tile_x": True, "ground_fade": True, "grade": "match_mode"},
-                {"src": "DIORAMA_MONUMENT_HERO", "z": 0.68, "x": -0.06, "y": 0.86, "h": 0.56, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "HERO_LEGACY_SUBJECT", "z": 1.00, "x": 0.14, "y": 0.90, "h": 0.46, "hero": True, "ground_shadow": True, "grade": "match_mode"},
-                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": -0.46, "y": 1.02, "h": 0.64, "sway_deg": 1.4, "blur": 2.8, "grade": "match_mode"},
+                {"src": "procedural_clouds", "z": 0.22, "y": 0.22, "h": 0.30, "drift_vx": 0.018},
+                {"src": "DIORAMA_FINALE_HORIZON", "z": 0.40, "x": 0.0, "y": 0.78, "h": 0.60, "tile_x": True, "ground_fade": True, "grade": "match_mode"},
+                {"src": "DIORAMA_MONUMENT_HERO", "z": 0.68, "x": -0.04, "y": 0.90, "h": 0.85, "role": "monument", "ground_shadow": True, "grade": "match_mode"},
+                {"src": "HERO_LEGACY_SUBJECT", "z": 1.00, "x": 0.24, "y": 1.00, "h": 0.60, "role": "character", "hero": True, "ground_shadow": True, "grade": "match_mode"},
+                {"src": "FG_TREE_FOLIAGE", "z": 1.48, "x": -0.46, "y": 0.99, "h": 0.62, "sway_deg": 1.5, "blur": 2.6, "grade": "match_mode"},
             ],
         },
         "items": [

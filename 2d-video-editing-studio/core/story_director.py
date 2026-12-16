@@ -71,7 +71,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "clean 2D cel-shaded lighting for explainers; motivated day/night emotional narrative lighting for story beats",
         "music_bed": "music/tech_and_corporate/tech_modern.mp3",
-        "transitions": ["anamorphic_wipe", "zoom_blur", "rack_dissolve"],
+        "transitions": ["smooth_glide", "smooth_zoom", "anamorphic_wipe", "whip_pan_blur", "luma_wipe", "smooth_morph", "swish_wipe", "iris_reveal"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -97,7 +97,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "sunlit warm museum editorial daylight with luminous teal-gold sky fill",
         "music_bed": "music/documentary_and_history/history_serious.mp3",
-        "transitions": ["rack_dissolve", "whip_paper", "smooth_zoom"],
+        "transitions": ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -123,7 +123,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "even sunlit museum editorial daylight with tactile physical paper and stone detail",
         "music_bed": "music/documentary_and_history/history_serious.mp3",
-        "transitions": ["rack_dissolve", "whip_paper", "smooth_zoom"],
+        "transitions": ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -148,7 +148,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "sunlit warm museum editorial daylight with grounded soft contact shadows",
         "music_bed": "music/documentary_and_history/history_serious.mp3",
-        "transitions": ["rack_dissolve", "whip_paper", "smooth_zoom"],
+        "transitions": ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -174,7 +174,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "balanced neutral daylight flat cartoon shading (not sepia/brown in bright default look)",
         "music_bed": "music/tech_and_corporate/tech_modern.mp3",
-        "transitions": ["smooth_glide", "cut", "smooth_zoom", "whip_pan_blur", "iris_reveal", "smooth_morph"],
+        "transitions": ["smooth_glide", "smooth_zoom", "whip_pan_blur", "iris_reveal", "smooth_morph", "swish_wipe", "paper_slide"],
         "camera": "breath",
         "use_character": True,
         "paradox_mode": "collage_card",
@@ -193,7 +193,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         "medium": "cinematic low-key chiaroscuro investigative film still with matte-painting detail and 35mm grain",
         "lighting": "hard practical chiaroscuro lighting with deep crushed shadows and rim illumination",
         "music_bed": "music/crime_and_suspense/mystery_ambient.mp3",
-        "transitions": ["film_burn", "smooth_zoom", "iris_wipe", "dip", "luma_wipe"],
+        "transitions": ["film_burn", "smooth_zoom", "dip", "luma_wipe", "iris_reveal", "smooth_morph", "fade"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -219,7 +219,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "flat natural sketchbook page illumination with hand-inked hatching depth, zero glossy CGI shadows",
         "music_bed": "music/tech_and_corporate/tech_modern.mp3",
-        "transitions": ["whip_paper", "paper_slide", "smooth_glide", "smooth_zoom"],
+        "transitions": ["whip_paper", "smooth_glide", "swish_wipe", "smooth_zoom", "paper_slide", "fade"],
         "camera": "breath",
         "use_character": True,
         "paradox_mode": "sketch_flip",
@@ -238,7 +238,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         "medium": "authentic 16-bit retro arcade pixel-art game scene with crisp unblurred integer pixels",
         "lighting": "crisp pixel-art CRT neon highlights with authentic limited 16-bit palette",
         "music_bed": "music/tech_and_corporate/No_Copyright_Music_Dark_Synthwave_Stranger_Things_Type_Music_by.mp3",
-        "transitions": ["cut", "smooth_zoom", "luma_wipe"],
+        "transitions": ["crt_power", "vhs_glitch", "pixel_dissolve", "whip_pan_blur", "iris_reveal", "flash", "slide"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -2208,10 +2208,26 @@ def _vox_scene_mid_cue(text: str) -> Optional[str]:
     return _format_cue_token(words[best_i], for_edit=True)
 
 
-def _build_vox_diorama_stops(sc: Dict[str, Any], idx: int) -> Tuple[str, List[Dict[str, Any]]]:
-    """Build voice-locked 3D camera choreography rotating across dolly-in, 3D yaw orbit, and 2-stop pan."""
-    mid_cue = _vox_scene_mid_cue(str(sc.get("text") or ""))
-    move_kind = ("dolly_in", "yaw_orbit", "pan_2stop")[idx % 3]
+_VOX_DIORAMA_MOVES: Tuple[str, ...] = (
+    "dolly_in",
+    "yaw_orbit",
+    "road_pan",
+    "pull_reveal",
+    "low_sweep",
+    "horizon_drift",
+)
+
+
+def _build_vox_diorama_stops(
+    sc: Dict[str, Any],
+    idx: int,
+    move_override: Optional[str] = None,
+    mid_cue_override: Optional[str] = None,
+) -> Tuple[str, List[Dict[str, Any]]]:
+    """Build voice-locked 3D camera choreography rotating across 6 distinct cinematic 3D moves:
+    dolly_in, yaw_orbit, road_pan, pull_reveal, low_sweep, horizon_drift."""
+    mid_cue = mid_cue_override if mid_cue_override is not None else _vox_scene_mid_cue(str(sc.get("text") or ""))
+    move_kind = move_override or _VOX_DIORAMA_MOVES[idx % len(_VOX_DIORAMA_MOVES)]
 
     if move_kind == "dolly_in":
         mid_stop: Dict[str, Any] = {
@@ -2219,29 +2235,61 @@ def _build_vox_diorama_stops(sc: Dict[str, Any], idx: int) -> Tuple[str, List[Di
             "hold": 0.06, "ease": "ae_ease",
         }
         stops = [
-            {"t": 0.0, "x": -0.04, "y": 0.01, "z": 0.98, "yaw": -1.2, "pitch": 0.4, "ease": "ae_ease"},
+            {"t": 0.0, "x": -0.05, "y": 0.01, "z": 0.98, "yaw": -1.3, "pitch": 0.4, "ease": "ae_ease"},
             mid_stop,
-            {"t": 1.0, "x": 0.04, "y": -0.01, "z": 1.13, "yaw": 1.4, "pitch": -0.3, "ease": "ae_ease"},
+            {"t": 1.0, "x": 0.05, "y": -0.01, "z": 1.13, "yaw": 1.5, "pitch": -0.3, "ease": "ae_ease"},
         ]
     elif move_kind == "yaw_orbit":
         mid_stop = {
-            "x": 0.0, "y": -0.01, "z": 1.07, "yaw": 0.2, "pitch": 0.0,
+            "x": 0.0, "y": -0.01, "z": 1.07, "yaw": 0.1, "pitch": 0.0,
             "hold": 0.06, "ease": "ae_ease",
         }
         stops = [
-            {"t": 0.0, "x": 0.06, "y": 0.0, "z": 1.02, "yaw": -3.2, "pitch": 0.5, "ease": "ae_ease"},
+            {"t": 0.0, "x": 0.06, "y": 0.0, "z": 1.02, "yaw": -3.0, "pitch": 0.4, "ease": "ae_ease"},
             mid_stop,
-            {"t": 1.0, "x": -0.06, "y": 0.0, "z": 1.11, "yaw": 3.4, "pitch": -0.4, "ease": "ae_ease"},
+            {"t": 1.0, "x": -0.06, "y": 0.0, "z": 1.11, "yaw": 3.0, "pitch": -0.4, "ease": "ae_ease"},
         ]
-    else:
+    elif move_kind in ("road_pan", "pan_2stop"):
+        move_kind = "road_pan"
         mid_stop = {
-            "x": 0.04, "y": -0.01, "z": 1.06, "yaw": 0.6, "pitch": 0.0,
+            "x": 0.02, "y": -0.01, "z": 1.06, "yaw": 0.4, "pitch": 0.0,
             "hold": 0.08, "ease": "ae_ease",
         }
         stops = [
-            {"t": 0.0, "x": -0.22, "y": 0.0, "z": 1.02, "yaw": -1.8, "pitch": 0.2, "hold": 0.05, "ease": "ae_ease"},
+            {"t": 0.0, "x": -0.20, "y": 0.0, "z": 1.02, "yaw": -1.8, "pitch": 0.2, "hold": 0.05, "ease": "ae_ease"},
             mid_stop,
-            {"t": 1.0, "x": 0.22, "y": 0.0, "z": 1.09, "yaw": 2.0, "pitch": -0.2, "ease": "ae_ease"},
+            {"t": 1.0, "x": 0.20, "y": 0.0, "z": 1.09, "yaw": 1.8, "pitch": -0.2, "ease": "ae_ease"},
+        ]
+    elif move_kind == "pull_reveal":
+        mid_stop = {
+            "x": 0.0, "y": 0.0, "z": 1.05, "yaw": 0.2, "pitch": 0.0,
+            "hold": 0.06, "ease": "ae_ease",
+        }
+        stops = [
+            {"t": 0.0, "x": 0.04, "y": -0.01, "z": 1.14, "yaw": 2.0, "pitch": -0.3, "ease": "ae_ease"},
+            mid_stop,
+            {"t": 1.0, "x": -0.04, "y": 0.01, "z": 0.97, "yaw": -1.6, "pitch": 0.3, "ease": "ae_ease"},
+        ]
+    elif move_kind == "low_sweep":
+        mid_stop = {
+            "x": 0.0, "y": 0.0, "z": 1.07, "yaw": -0.2, "pitch": 0.2,
+            "hold": 0.06, "ease": "ae_ease",
+        }
+        stops = [
+            {"t": 0.0, "x": 0.10, "y": 0.03, "z": 1.01, "yaw": 1.6, "pitch": 1.2, "ease": "ae_ease"},
+            mid_stop,
+            {"t": 1.0, "x": -0.10, "y": -0.02, "z": 1.12, "yaw": -1.8, "pitch": -0.8, "ease": "ae_ease"},
+        ]
+    else:  # horizon_drift
+        move_kind = "horizon_drift"
+        mid_stop = {
+            "x": 0.0, "y": 0.0, "z": 1.05, "yaw": 0.0, "pitch": 0.0,
+            "hold": 0.06, "ease": "ae_ease",
+        }
+        stops = [
+            {"t": 0.0, "x": 0.16, "y": -0.01, "z": 1.01, "yaw": 1.4, "pitch": 0.2, "ease": "ae_ease"},
+            mid_stop,
+            {"t": 1.0, "x": -0.16, "y": 0.01, "z": 1.08, "yaw": -1.5, "pitch": -0.2, "ease": "ae_ease"},
         ]
 
     if mid_cue:
@@ -2586,13 +2634,14 @@ def _compile_vox_diorama_shots(
 
     # 4. Build full 6-layer multi-plane `diorama_3d` world for EVERY SINGLE SCENE (100% coverage!)
     last_landmark_name = ""
+    prev_fg_side = 1      # flips cleanly -1 (+0.24 hero / -0.46 fg) <-> +1 (-0.24 hero / +0.46 fg)
     for idx, (sc, (sc_mode, mix_from)) in enumerate(zip(scenes, scene_modes)):
         lid = sc["line"]
         ent = sc.get("entities") or {}
         places = ent.get("places") or []
         years = ent.get("years") or []
         move_kind, stops = _build_vox_diorama_stops(sc, idx)
-        is_pan = move_kind == "pan_2stop"
+        is_pan = move_kind in ("road_pan", "horizon_drift", "pan_2stop")
 
         # Layer 2: shared panoramic misted horizon/skyline
         horizon_name = "diorama_horizon_night" if sc_mode == "dark" else "diorama_horizon_day"
@@ -2693,13 +2742,20 @@ def _compile_vox_diorama_shots(
         })
 
         # Layer 6: shared foreground optical bokeh framing (`z: 1.48`, `h: 0.62`, `y: 0.99`, `x: ±0.46`)
+        # Strictly alternate foreground side (-0.46 vs +0.46) and hero Rule-of-Thirds side (+0.24 vs -0.24 vs center vehicle)
+        fg_side = -prev_fg_side
+        prev_fg_side = fg_side
+        hero_side = -fg_side
         fg_name = "diorama_fg_pillar" if (n_scenes >= 2 and idx % 2 == 1) else "diorama_fg_foliage"
-        char_x = 0.24 if (sign_name or idx % 2 == 0) else -0.24
-        fg_x = (-0.46 if char_x > 0 else 0.46) if is_character else (-0.46 if (idx % 2 == 1) else 0.46)
+        char_x = round(0.24 * hero_side, 2)
+        fg_x = round(0.46 * fg_side, 2)
+        sign_x = round(-0.34 * hero_side, 2)
         if is_character:
-            lm_x = -0.04 if char_x > 0 else 0.04
+            lm_x = round(-0.05 * hero_side, 2)
+        elif is_vehicle:
+            lm_x = 0.10 if move_kind == "road_pan" else (-0.10 if move_kind == "horizon_drift" else round(-0.04 * hero_side, 2))
         else:
-            lm_x = 0.12 if is_pan else (-0.04 if idx % 2 == 1 else 0.04)
+            lm_x = round(-0.05 * hero_side, 2)
         monument_h = (0.84, 0.82, 0.86, 0.82)[idx % 4]
 
         layers: List[Dict[str, Any]] = [
@@ -2730,7 +2786,7 @@ def _compile_vox_diorama_shots(
             layers.append({
                 "src": sign_name,
                 "z": 0.84,
-                "x": -0.34,
+                "x": sign_x,
                 "y": 0.91,
                 "h": 0.26,
                 "ground_shadow": True,
@@ -2739,17 +2795,18 @@ def _compile_vox_diorama_shots(
             })
 
         if is_vehicle:
+            veh_move = [-0.18, 0.16] if hero_side > 0 else [0.16, -0.18]
             hero_layer: Dict[str, Any] = {
                 "src": hero_name,
                 "z": 0.96,
-                "x": "track" if is_pan else (-0.08 if sign_name else -0.06),
+                "x": "track" if is_pan else 0.0,
                 "y": 0.92,
                 "h": 0.30,
                 "role": "vehicle",
                 "hero": True,
                 "ground_shadow": True,
                 "auto_wheel": True,
-                "move_x": 0.16 if is_pan else 0.12,
+                "move_x": veh_move,
                 "bob_px": 1.8,
                 "bob_hz": 3.0,
                 "grade": "match_mode",
@@ -2767,7 +2824,7 @@ def _compile_vox_diorama_shots(
                 "grade": "match_mode",
             }
         else:
-            prop_x = 0.22 if (sign_name or idx % 2 == 0) else -0.22
+            prop_x = round(0.22 * hero_side, 2)
             hero_layer = {
                 "src": hero_name,
                 "z": 0.98,
@@ -4858,6 +4915,208 @@ def prune_unused_shots(shots_doc: Dict[str, Any], edit_doc: Dict[str, Any]) -> D
     return shots_doc
 
 
+_ZERO_REPEAT_TRANSITIONS: Dict[str, List[str]] = {
+    "finance":     ["smooth_glide", "smooth_zoom", "anamorphic_wipe", "whip_pan_blur", "luma_wipe", "smooth_morph", "swish_wipe", "iris_reveal"],
+    "vox":         ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe", "iris_reveal", "smooth_morph"],
+    "documentary": ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe", "iris_reveal", "smooth_morph"],
+    "box":         ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe", "iris_reveal", "smooth_morph"],
+    "stickman":    ["smooth_glide", "smooth_zoom", "whip_pan_blur", "iris_reveal", "smooth_morph", "swish_wipe", "paper_slide"],
+    "noir":        ["film_burn", "smooth_zoom", "dip", "luma_wipe", "iris_reveal", "smooth_morph", "fade"],
+    "doodle":      ["whip_paper", "smooth_glide", "swish_wipe", "smooth_zoom", "paper_slide", "fade"],
+    "arcade":      ["crt_power", "vhs_glitch", "pixel_dissolve", "whip_pan_blur", "iris_reveal", "flash", "slide"],
+}
+_ZERO_REPEAT_CAMERAS: Dict[str, List[str]] = {
+    "finance":     ["push_in", "pan_right", "pull_out", "pan_left", "drift", "dolly_drift", "breath"],
+    "vox":         ["push_in", "pan_right", "pull_out", "pan_left", "drift", "dolly_drift", "breath"],
+    "documentary": ["push_in", "pan_right", "pull_out", "pan_left", "drift", "dolly_drift", "breath"],
+    "box":         ["push_in", "pan_right", "pull_out", "pan_left", "drift", "dolly_drift", "breath"],
+    "stickman":    ["breath", "dolly_drift", "punch_react", "pan_right", "push_in", "pan_left", "pull_out"],
+    "noir":        ["pan_right", "parallax_drift", "pan_left", "rise", "dolly_drift", "pull_out", "push_in"],
+    "doodle":      ["breath", "dolly_drift", "pan_right", "push_in", "pan_left", "drift", "pull_out"],
+    "arcade":      ["pan_right", "drift", "pan_left", "push_in", "pull_out", "dolly_drift", "breath"],
+}
+_ZERO_REPEAT_ENTRANCES: Dict[str, List[str]] = {
+    "finance":     ["blur_focus", "ae_slide_up", "rise", "slide", "ae_scale_blur", "slide_l", "depth_focus", "fade"],
+    "vox":         ["rise", "slide", "snap", "blur_focus", "slide_l", "drop", "fade", "pop"],
+    "documentary": ["rise", "slide", "snap", "blur_focus", "slide_l", "drop", "fade", "pop"],
+    "box":         ["rise", "slide", "snap", "blur_focus", "slide_l", "drop", "fade", "pop"],
+    "stickman":    ["squash_pop", "crash_in", "ae_slide_up", "slide", "pop", "slide_l", "drop", "rise"],
+    "noir":        ["fade", "depth_focus", "blur_focus", "slide", "slide_l", "ae_glow_reveal", "rise"],
+    "doodle":      ["sketch_draw", "blur_reveal", "pop", "slide", "rise", "slide_l", "snap", "fade"],
+    "arcade":      ["glitch_snap", "punch_zoom", "slam", "pop", "slide", "slide_l", "drop", "snap"],
+}
+_ZERO_REPEAT_TITLE_ENTRANCES: Dict[str, List[str]] = {
+    "finance": ["blur_reveal", "word_pop", "mask", "char_reveal", "laser_reveal"],
+    "arcade":  ["blur_reveal", "word_pop", "mask", "char_reveal", "laser_reveal"],
+    "default": ["blur_reveal", "word_pop", "mask", "char_reveal"],
+}
+_ZERO_REPEAT_BIGTEXT_ENTRANCES: List[str] = ["grow", "blur_focus", "rise", "fade", "slide", "slide_l"]
+_SD_NO_ENTER_TYPES: Set[str] = {
+    "arrow", "string", "loops", "rule", "vline", "pin", "fly", "cross",
+    "particles", "light_rays", "cursor", "camcorder_hud", "iris_spotlight",
+    "hand_oval", "timeline", "character", "kicker", "stamp", "kraft_tape",
+}
+
+
+def _pick_distinct_token(bank: Sequence[str], recent: Sequence[str], cursor: int) -> Tuple[str, int]:
+    """Select next item from `bank` avoiding the last 2 recent items (no repeats, no A-B-A ping-pong)."""
+    n = len(bank)
+    recent2 = set(recent[-2:])
+    for off in range(n):
+        cand = bank[(cursor + off) % n]
+        if cand not in recent2:
+            return cand, cursor + off + 1
+    prev = recent[-1] if recent else None
+    for off in range(n):
+        cand = bank[(cursor + off) % n]
+        if cand != prev:
+            return cand, cursor + off + 1
+    return bank[cursor % n], cursor + 1
+
+
+def _enforce_zero_repeat_choreography(scenes_out: List[Dict[str, Any]], style_key: str) -> None:
+    """Global Zero-Repetition Anti-Boring Post-Pass (ALL 6 Styles):
+    Guarantees 0 consecutive transition repeats (and zero A-B-A ping-pong),
+    0 consecutive camera / diorama_3d.camera_move repeats,
+    0 consecutive non-full-bleed layout repeats, and
+    0 consecutive primary item / sibling item entrance repeats."""
+    if not scenes_out:
+        return
+    tr_bank = _ZERO_REPEAT_TRANSITIONS.get(style_key, _ZERO_REPEAT_TRANSITIONS["finance"])
+    cam_bank = _ZERO_REPEAT_CAMERAS.get(style_key, _ZERO_REPEAT_CAMERAS["finance"])
+    ent_bank = _ZERO_REPEAT_ENTRANCES.get(style_key, _ZERO_REPEAT_ENTRANCES["finance"])
+    title_bank = _ZERO_REPEAT_TITLE_ENTRANCES.get(style_key, _ZERO_REPEAT_TITLE_ENTRANCES["default"])
+    depth_presets = ["truck_right_dolly", "crane_reveal", "hero_orbit_3d", "truck_left_dolly", "archival_float"]
+
+    recent_tr: List[str] = []
+    tr_cur = 0
+    recent_cam: List[str] = []
+    cam_cur = 0
+    recent_d3: List[str] = []
+    d3_cur = 0
+    recent_d25: List[str] = []
+    d25_cur = 0
+    recent_primary_ent: List[str] = []
+    ent_cur = 0
+    title_cur = 0
+    big_cur = 0
+    prev_layout: Optional[str] = None
+
+    for idx, sc in enumerate(scenes_out):
+        # 1. Transitions: scene 0 = "cut", scenes 1..N-1 strictly distinct & anti-ping-pong
+        if idx == 0:
+            sc["transition"] = "cut"
+        else:
+            tr_raw = str(sc.get("transition") or "").strip().lower()
+            bad_cut = (tr_raw == "cut" and (style_key != "stickman" or (recent_tr and recent_tr[-1] == "cut")))
+            if (not tr_raw) or bad_cut or (tr_raw in recent_tr[-2:]):
+                new_tr, tr_cur = _pick_distinct_token(tr_bank, recent_tr, tr_cur)
+                sc["transition"] = new_tr
+                tr_raw = new_tr
+            recent_tr.append(tr_raw)
+
+        # 2. Cameras & Diorama 3D Camera Moves: strictly zero back-to-back repeats
+        d3 = sc.get("diorama_3d") if isinstance(sc.get("diorama_3d"), dict) else None
+        if d3 is not None or str(sc.get("camera") or "").strip().lower() == "diorama_3d":
+            if d3 is None:
+                d3 = sc.setdefault("diorama_3d", {"enabled": True, "diorama": True})
+            mv_raw = str(d3.get("camera_move") or "").strip().lower()
+            if mv_raw == "pan_2stop":
+                mv_raw = "road_pan"
+                d3["camera_move"] = mv_raw
+            if (not mv_raw) or (mv_raw in recent_d3[-2:]):
+                new_mv, d3_cur = _pick_distinct_token(_VOX_DIORAMA_MOVES, recent_d3, d3_cur)
+                old_stops = d3.get("stops") if isinstance(d3.get("stops"), list) else []
+                mid_at = None
+                for st_s in old_stops:
+                    if isinstance(st_s, dict) and st_s.get("at") is not None:
+                        mid_at = str(st_s["at"])
+                        break
+                _, new_stops = _build_vox_diorama_stops({}, idx, move_override=new_mv, mid_cue_override=mid_at)
+                d3["camera_move"] = new_mv
+                d3["stops"] = new_stops
+                mv_raw = new_mv
+            recent_d3.append(mv_raw)
+        else:
+            cam_raw = str(sc.get("camera") or "").strip().lower()
+            if (not cam_raw) or (cam_raw == "still" and not sc.get("lock_camera")) or (cam_raw in recent_cam[-2:]):
+                new_cam, cam_cur = _pick_distinct_token(cam_bank, recent_cam, cam_cur)
+                sc["camera"] = new_cam
+                cam_raw = new_cam
+            recent_cam.append(cam_raw)
+            d25 = sc.get("depth25d") if isinstance(sc.get("depth25d"), dict) else None
+            if d25 and d25.get("preset"):
+                pr = str(d25["preset"]).strip()
+                if pr in recent_d25[-2:]:
+                    new_pr, d25_cur = _pick_distinct_token(depth_presets, recent_d25, d25_cur)
+                    d25["preset"] = new_pr
+                    pr = new_pr
+                recent_d25.append(pr)
+
+        # 3. Layouts: zero consecutive repeats for non-full-bleed layouts
+        lay = str(sc.get("layout") or "hero")
+        items = sc.get("items") or []
+        if prev_layout and lay == prev_layout and lay not in ("clean", "free", "cinematic_full"):
+            new_lay, new_items = _resolve_non_repeating_layout(lay, items, prev_layout)
+            sc["layout"] = new_lay
+            sc["items"] = new_items
+            lay = new_lay
+            items = new_items
+        prev_layout = lay
+
+        # 4. Item entrances: zero consecutive primary-item repeats AND zero sibling repeats within scene
+        scene_prev_ent: Optional[str] = None
+        primary_done = False
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            itype = str(it.get("type") or "").strip().lower()
+            if not itype or itype in _SD_NO_ENTER_TYPES:
+                continue
+            if itype == "keyword" and it.get("box") in ("kraft_tape", "manifesto_stack"):
+                continue
+            if itype in ("title", "quote") and (
+                it.get("box") == "manifesto_stack"
+                or it.get("enter") == "manifesto_stack"
+                or it.get("anim") == "manifesto_stack"
+            ):
+                continue
+
+            is_title_like = (itype in ("title", "quote") and it.get("box") not in ("strip", "manifesto_stack"))
+            raw_ent = str(it.get("enter") or "").strip()
+            # Keep title entrances strictly within render.py's distinct kinetic title modes
+            if is_title_like and raw_ent and raw_ent not in ("blur_reveal", "word_pop", "mask", "char_reveal", "laser_reveal"):
+                raw_ent = ""
+            avoid = list(recent_primary_ent[-2:])
+            if scene_prev_ent:
+                avoid.append(scene_prev_ent)
+
+            need_pick = False
+            if not raw_ent:
+                need_pick = True
+            elif not primary_done:
+                if raw_ent in recent_primary_ent[-2:]:
+                    need_pick = True
+            else:
+                if scene_prev_ent and raw_ent == scene_prev_ent:
+                    need_pick = True
+
+            if need_pick and not it.get("lock_enter"):
+                if is_title_like:
+                    chosen_e, title_cur = _pick_distinct_token(title_bank, avoid, title_cur)
+                elif itype == "bigtext":
+                    chosen_e, big_cur = _pick_distinct_token(_ZERO_REPEAT_BIGTEXT_ENTRANCES, avoid, big_cur)
+                else:
+                    chosen_e, ent_cur = _pick_distinct_token(ent_bank, avoid, ent_cur)
+                it["enter"] = chosen_e
+                raw_ent = chosen_e
+
+            scene_prev_ent = raw_ent
+            if not primary_done:
+                recent_primary_ent.append(raw_ent)
+                primary_done = True
+
+
 def compile_edit(
     analysis: Dict[str, Any],
     shots_doc: Dict[str, Any],
@@ -4873,7 +5132,7 @@ def compile_edit(
     hero_enabled = bool(analysis["asset_registry"]["hero"].get("enabled")) and (style_key == "stickman")
     dom_curr = str(analysis.get("currency") or "$")
     transitions = profile["transitions"]
-    cameras = ["push_in", "drift", "pan_right", "pull_out", "still", "push_in"]
+    cameras = ["push_in", "pan_right", "pull_out", "pan_left", "drift", "dolly_drift", "breath"]
 
     scenes_out: List[Dict[str, Any]] = []
     sfx_cues: List[Dict[str, Any]] = []
@@ -4937,7 +5196,7 @@ def compile_edit(
         if scene_meta.get("transition"):
             tr = "cut" if idx == 0 else str(scene_meta["transition"])
         elif _is_vox_family(style_key):
-            vox_transitions = ["rack_dissolve", "whip_paper", "smooth_zoom"]
+            vox_transitions = ["rack_dissolve", "smooth_zoom", "whip_paper", "smooth_glide", "luma_wipe", "anamorphic_wipe"]
             tr = "cut" if idx == 0 else vox_transitions[idx % len(vox_transitions)]
         elif style_key == "finance":
             tr = "cut" if idx == 0 else transitions[idx % len(transitions)]
@@ -4949,17 +5208,18 @@ def compile_edit(
         elif _is_vox_family(style_key) and sc.get("diorama_3d"):
             cam = "diorama_3d"
         elif style_key in ("doodle", "stickman"):
-            living_cams = ["breath", "dolly_drift", "punch_react", "breath"]
+            living_cams = ["breath", "dolly_drift", "punch_react", "pan_right", "push_in", "pan_left", "pull_out"]
             cam = living_cams[idx % len(living_cams)]
         elif style_key == "finance" and sc.get("finance_mode") == "story":
             # Never leave a story scene frozen/static: living cinematic camera rotation matching film storytelling!
-            fin_story_cams = ["push_in", "drift", "pan_right", "pull_out", "pan_left", "push_in"]
+            fin_story_cams = ["push_in", "pan_right", "pull_out", "pan_left", "drift", "dolly_drift", "rise"]
             cam = fin_story_cams[idx % len(fin_story_cams)]
         elif style_key == "finance":
-            # Keep 3D cinema data stages subtly alive too (push_in / drift, never dead-static!)
-            cam = "push_in" if idx % 2 == 0 else "drift"
+            # Keep 3D cinema data stages subtly alive too (rotating living cameras, zero repeats!)
+            fin_data_cams = ["push_in", "drift", "pan_right", "dolly_drift", "pan_left", "pull_out"]
+            cam = fin_data_cams[idx % len(fin_data_cams)]
         else:
-            cam = cameras[idx % len(cameras)] if (sc["density"] == "HIGH" or bg not in ("editorial_cream", "archival_linen", "cinema_3d_light")) else "still"
+            cam = cameras[idx % len(cameras)]
 
         scene_entry: Dict[str, Any] = {
             "id": sc["line"],
@@ -5022,6 +5282,9 @@ def compile_edit(
             "at": sfx_at,
             "gain_db": -14 if sc["density"] == "HIGH" else -18,
         })
+
+    # Global Zero-Repetition Anti-Boring Choreography Pass (ALL 6 official styles!)
+    _enforce_zero_repeat_choreography(scenes_out, style_key)
 
     _topic_blob = " ".join(
         str(x or "") for x in (

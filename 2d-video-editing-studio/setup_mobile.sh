@@ -5,7 +5,7 @@
 set -e
 
 echo "===================================================================="
-echo "  🚀 DEEPESH MOBILE STUDIO (v3) — UNIVERSAL MOBILE & DESKTOP INSTALLER"
+echo "  🚀 2D VIDEO EDITING STUDIO (v4.6.0) — UNIVERSAL MOBILE & DESKTOP INSTALLER"
 echo "===================================================================="
 
 STUDIO_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -46,35 +46,9 @@ if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; 
     fi
 fi
 
-# 4. Register Gemini & Claude Directorial Rules into Workspace & System
-echo "Registering Conversational Intake Rules & Agent Directives..."
-for rule_file in GEMINI.md AGENTS.md AGENT.md SKILL.md CLAUDE.md CREATIVE_DIRECTOR.md; do
-    if [ -f "$STUDIO_DIR/$rule_file" ] && [ ! -f "$PWD/$rule_file" ]; then
-        cp "$STUDIO_DIR/$rule_file" "$PWD/$rule_file"
-    fi
-done
-
-# Register rules into Gemini / Antigravity global rule paths if directory exists
-if [ -d "$HOME/.gemini" ]; then
-    mkdir -p "$HOME/.gemini/antigravity"
-    mkdir -p "$HOME/.gemini/config/plugins/deepx-flow/rules"
-    mkdir -p "$HOME/.gemini/config/rules"
-    cp "$STUDIO_DIR/GEMINI.md" "$HOME/.gemini/config/plugins/deepx-flow/rules/GEMINI.md" 2>/dev/null || true
-    cp "$STUDIO_DIR/AGENTS.md" "$HOME/.gemini/config/plugins/deepx-flow/rules/AGENTS.md" 2>/dev/null || true
-    cp "$STUDIO_DIR/GEMINI.md" "$HOME/.gemini/config/rules/GEMINI.md" 2>/dev/null || true
-    echo "✓ Registered 7-Step Conversational Intake Rules into ~/.gemini"
-fi
-
-# 5. Register Skills into Gemini Skills Directory
-if [ -d "$HOME/.gemini/config" ]; then
-    mkdir -p "$HOME/.gemini/config/skills/xdeepfreevideogeneration"
-    mkdir -p "$HOME/.gemini/config/skills/claude-video-prompt-builder"
-    cp "$STUDIO_DIR/SKILL.md" "$HOME/.gemini/config/skills/xdeepfreevideogeneration/SKILL.md" 2>/dev/null || true
-    if [ -d "$STUDIO_DIR/skills/claude-video-prompt-builder" ]; then
-        cp -r "$STUDIO_DIR/skills/claude-video-prompt-builder/"* "$HOME/.gemini/config/skills/claude-video-prompt-builder/" 2>/dev/null || true
-    fi
-    echo "✓ Registered skills (xdeepfreevideogeneration, claude-video-prompt-builder) into ~/.gemini/config/skills"
-fi
+# 4 & 5. Install & Synchronize All Skills, Rules & Bundled Sub-Skills (Gemini / Agents / Claude)
+echo "Installing 2D Video Editing Studio v4.6.0 skills & rules across AI harnesses..."
+python3 "$STUDIO_DIR/studio.py" install-skill --create-missing || true
 
 # 6. Install Flow Guard Hook for Claude Code & Antigravity
 if [ -f "$STUDIO_DIR/hooks/install_guard.py" ]; then
@@ -88,7 +62,7 @@ python3 "$STUDIO_DIR/scripts/test_all_features.py"
 python3 "$STUDIO_DIR/studio.py" selftest --quick
 
 echo "\n===================================================================="
-echo "🎉 SETUP COMPLETE! Deepesh Mobile Studio v3 is 100% operational."
-echo "   All 7-Step Conversational Intake Rules are active."
-echo "   To start: python3 mobile_run.py OR python3 studio.py new <path>"
+echo "🎉 SETUP COMPLETE! 2D Video Editing Studio v4.6.0 is 100% operational."
+echo "   All V4.6 rules, 6 official styles (92 recipes), and skills are active."
+echo "   To start: python3 studio.py doctor && python3 studio.py new projects/my_video"
 echo "===================================================================="

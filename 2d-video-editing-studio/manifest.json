@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "id": "2d-video-editing-studio",
   "name": "2D Video Editing Studio",
-  "version": "4.2.0",
-  "description": "Senior Video Editor & Autonomous 2D Production Engine (v4.2.0): 6 Official Trained Styles (Finance Cartoon+3D Widgets, Vox 3-Mode 3D Diorama, Stickman Hybrid, Crime Noir, Hand-Drawn Doodle V5.1, Retro Arcade · 104+ recipes), Universal 14-Archetype Multi-Character Designer (`studio.py character` — zero hardcoded single stickman, 10,000+ unique looks + custom user prompts + CHAR_01..CHAR_04 casts), Phase-1 STYLE_REF+CHAR_XX+LOC_XX Lock & Zero-Empty-Scene Long-Video Engine (5-20+ min), silky 30fps captions/visuals/text/number/cutout animations, 10-pack topic-adaptive fonts, 0.0ms Whisper+2ms acoustic sync, Nano Banana 3 dual-path generation (free DeepX Google Flow + Anti-Gravity Loop + Smart Hybrid + Gemini API), optional BGM/SFX toggles, humanized Cartesia/Edge TTS, -14 LUFS mastering, and Anti-Offline Shield.",
+  "version": "4.6.0",
+  "description": "Senior Video Editor & Autonomous 2D/3D Production Engine (v4.6.0): 6 Official Trained Styles (Finance V4.4 Cartoon+3D Widgets, Vox V4.6/V5.1 3-Mode 3D Diorama w/ ground_plane=auto + Towering Monuments + Grounded auto_wheel Vehicles + Dual Contact Shadows + Nano Banana 3 Transparent Portraits + vox_pill Captions + VOX QUALITY VIOLATION Gate, Stickman V4.5 Hybrid, Noir V4.2 Pure Image-First 35mm w/ letterbox=0.0 + depth25d/tilt_3d, Doodle V5.1 Broadcast Cinema, Retro Arcade · 92 verified recipes), Global Zero-Repetition Anti-Boring Engine (zero back-to-back transitions/A-B-A ping-pong/camera moves/6 rotating 3D diorama trajectories/layouts/hero sides/entrances + ANTI-REPETITION VIOLATION gate), Universal 14-Archetype Multi-Character Designer (`studio.py character` — 10,000+ looks + custom prompts + CHAR_01..CHAR_04 casts), V4.6 Cutout Edge Scanner (`studio.py consistency` — BOXY_CHOPPED/MAGENTA_BLEED/JAGGED_HALO), 1-Command `studio.py install-skill`, Phase-1 STYLE_REF+CHAR_XX+LOC_XX Lock & Zero-Empty-Scene 5-20+ min Engine, silky 30fps animations, 10-pack topic fonts, 0.0ms Whisper+2ms acoustic sync (`studio.py sync-audit`), Dual-Path Nano Banana 3, optional BGM/SFX toggles, -14 LUFS mastering, and Anti-Offline Shield.",
   "author": "Dipesh Kr Yadav",
   "icon": "icon.png",
   "icons": {
@@ -29,7 +29,7 @@
   "mcp_tools": [
     {
       "name": "studio_status",
-      "description": "2D Studio status: styles, and Google Flow login check for the built-in DeepX asset engine (returns LOGIN_REQUIRED with one message if no Google account is signed in).",
+      "description": "2D Studio v4.6.0 status: 6 official styles (92 recipes), Global Zero-Repetition Anti-Boring Engine, Vox V4.6/V5.1 3D Diorama & Cutout Edge Scanner gates, 14 universal character archetypes, and Google Flow login check for the built-in DeepX asset engine (returns LOGIN_REQUIRED with one message if no Google account is signed in).",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -95,13 +95,13 @@
     },
     {
       "name": "studio_list_styles",
-      "description": "List all 8 supported visual style engines, design motifs, and editorial recipes.",
+      "description": "List all 6 official trained visual style engines (finance, vox/box/documentary, stickman, noir, doodle, arcade), 92 verified recipes, Global Zero-Repetition Anti-Boring camera/transition pools (incl. 6 rotating 3D diorama camera paths), Vox V4.6/V5.1 diorama rules, and 14 universal character archetypes.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "style": {
             "type": "string",
-            "description": "Optional specific style name to inspect recipes for (e.g. documentary, stickman, noir, arcade, doodle, sticker)."
+            "description": "Optional specific style name to inspect recipes for (finance, vox, stickman, noir, doodle, or arcade; aliases like documentary/box/crime also work)."
           }
         },
         "additionalProperties": false
@@ -109,7 +109,7 @@
     },
     {
       "name": "studio_plan_project",
-      "description": "Generate an editorial shot list and visual asset breakdown for a video script based on style and timing.",
+      "description": "Generate an anti-repetition editorial shot list and visual asset breakdown across the 6 official styles (finance, vox/box/documentary, stickman, noir, doodle, arcade) with non-repeating recipes, layouts, transitions, hero sides, and 3D diorama camera moves.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -119,7 +119,7 @@
           },
           "style": {
             "type": "string",
-            "description": "Visual style: documentary, stickman, doodle, noir, arcade, or sticker."
+            "description": "Visual style: finance, vox (or documentary/box), stickman, noir (or crime), doodle, or arcade."
           },
           "aspect": {
             "type": "string",
@@ -146,7 +146,7 @@
     },
     {
       "name": "studio_render_command",
-      "description": "Get the precise CLI render commands to preview or produce master video on device (Termux/Linux/Desktop).",
+      "description": "Get the exact v4.6.0 CLI commands for character design, 0.0ms Whisper sync & sync-audit, cutout consistency scanning, pacing/QC/anti-repetition checks, lossless 5-20+ min split/join, skill syncing, and preview/master rendering on Android Termux or Desktop.",
       "inputSchema": {
         "type": "object",
         "properties": {

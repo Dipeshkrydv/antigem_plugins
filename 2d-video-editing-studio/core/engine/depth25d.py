@@ -100,6 +100,15 @@ DIORAMA_MODES: Tuple[str, ...] = (
     "mix",
 )
 
+GROUND_PLANE_MODES: Tuple[str, ...] = (
+    "auto",
+    "asphalt",
+    "stone",
+    "sand",
+    "obsidian_road",
+    "none",
+)
+
 GRADES: Tuple[str, ...] = (
     "none",
     "vox_cinema",
@@ -2121,45 +2130,811 @@ def _build_procedural_mountains(
     return _clean_and_premultiply(rgba, alpha_thresh=2)
 
 
+def _periodic_noise_2d(
+    H_n: int,
+    W_n: int,
+    scale_x: float,
+    scale_y: float,
+    rng: Any,
+    std: float = 1.0,
+) -> np.ndarray:
+    """Generate a horizontally seamless periodic 2D float32 noise field of shape `(H_n, W_n)`."""
+    gw = max(6, int(round(W_n / max(1.0, float(scale_x)))))
+    gh = max(4, int(round(H_n / max(1.0, float(scale_y)))))
+    grid = rng.normal(0.0, float(std), (gh, gw)).astype(np.float32)
+    pad = 2
+    g_pad = np.concatenate([grid[:, -pad:], grid, grid[:, :pad]], axis=1)
+    pad_w_out = int(round(W_n * (float(gw + 2 * pad) / float(gw))))
+    if cv2 is not None:
+        up = cv2.resize(g_pad, (max(W_n + 4, pad_w_out), H_n), interpolation=cv2.INTER_LINEAR)
+    else:
+        g_min = float(g_pad.min())
+        g_span = max(1e-5, float(g_pad.max()) - g_min)
+        g_u8 = np.clip((g_pad - g_min) / g_span * 255.0, 0.0, 255.0).astype(np.uint8)
+        up_u8 = np.asarray(
+            Image.fromarray(g_u8).resize((max(W_n + 4, pad_w_out), H_n), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        )
+        up = (up_u8 / 255.0) * g_span + g_min
+    x0 = int(round(up.shape[1] * (float(pad) / float(gw + 2 * pad))))
+    if x0 + W_n > up.shape[1]:
+        x0 = max(0, up.shape[1] - W_n)
+    return np.ascontiguousarray(up[:, x0:x0 + W_n], dtype=np.float32)
+
+
+def _build_diorama_ground_plane(
+    W: int,
+    H: int,
+    kind: str = "auto",
+    dark_mode: bool = False,
+    horizon_y: float = 0.74,
+    seed: int = 1,
+) -> Dict[str, Any]:
+    """Precompute a seamless horizontally-tileable 3D perspective ground/road strip ONCE at stage init.
+
+    Occupies lower perspective floor (`y ~ 0.76..1.00`, extended with bottom overscan to `1.14` so
+    camera pitch/y/zoom never exposes a gap) with soft horizon mist feather (ZERO hard line!).
+    Returns dict with `strip_pad` (1px periodic wrap-padded RGB uint8 for sub-pixel `cv2.remap`),
+    `strip` (GH, TW, 3 uint8), `alpha_1d` (GH, float32), `row_z` (GH, float32), `y_start_frac`,
+    and `glow_y` (GH, float32) for night/obsidian amber architectural ground reflection.
+    """
+    gkind = (kind or "auto").lower().strip()
+    eff_dark = bool(dark_mode) or (gkind == "obsidian_road")
+    hy = clamp(float(horizon_y), 0.18, 0.90)
+    y_start_frac = clamp(hy + 0.015, 0.60, 0.84)
+    y_end_frac = 1.14
+    vis_span = max(0.10, 1.0 - y_start_frac)
+    GH = max(48, int(round((y_end_frac - y_start_frac) * H)))
+    TW = max(W, 1024)
+
+    # Normalized vertical perspective coordinate v: 0.0 at y_start_frac, 1.0 at bottom of frame (y=1.0)
+    y_norm = np.linspace(y_start_frac, y_end_frac, GH, dtype=np.float32)
+    v = ((y_norm - y_start_frac) / vis_span).astype(np.float32)  # [0.0 .. ~1.55]
+    vc = np.clip(v, 0.0, 1.35)
+    vv = vc[:, None]
+
+    # Per-row depth parallax factor: horizon plaza (~0.54) -> building curb (~0.74) -> road (~0.98) -> near edge (~1.22)
+    row_z = (0.54 + 0.68 * np.power(np.clip(v, 0.0, 1.35), 1.24)).astype(np.float32)
+
+    # Smooth horizon mist fade across top 17% of visible floor (ZERO hard horizon line!)
+    u_mist = np.clip(v / 0.175, 0.0, 1.0)
+    alpha_1d = (u_mist * u_mist * (3.0 - 2.0 * u_mist)).astype(np.float32)
+
+    rng = np.random.default_rng((int(seed) ^ (0x90AD7 if eff_dark else 0x570E3)) & 0xFFFFFFFF)
+    theta = np.linspace(0.0, 2.0 * math.pi, TW, endpoint=False, dtype=np.float32)[None, :]
+    n_coarse = _periodic_noise_2d(GH, TW, scale_x=max(18.0, TW / 34.0), scale_y=max(6.0, GH / 18.0), rng=rng, std=1.0)
+    n_mid = _periodic_noise_2d(GH, TW, scale_x=max(6.0, TW / 120.0), scale_y=max(3.0, GH / 48.0), rng=rng, std=1.0)
+    n_fine = _periodic_noise_2d(GH, TW, scale_x=2.2, scale_y=1.8, rng=rng, std=1.0)
+
+    rgb = np.empty((GH, TW, 3), dtype=np.float32)
+
+    if gkind == "stone":
+        # Grand architectural travertine / moonlit slate flagstone plaza all the way down
+        if eff_dark:
+            c0 = np.array([25.0, 30.0, 41.0], dtype=np.float32)
+            c1 = np.array([17.0, 21.0, 30.0], dtype=np.float32)
+            c2 = np.array([11.0, 14.0, 21.0], dtype=np.float32)
+        else:
+            c0 = np.array([242.0, 233.0, 213.0], dtype=np.float32)
+            c1 = np.array([218.0, 203.0, 176.0], dtype=np.float32)
+            c2 = np.array([192.0, 175.0, 148.0], dtype=np.float32)
+        w1 = np.clip(vv / 0.55, 0.0, 1.0)
+        w1 = w1 * w1 * (3.0 - 2.0 * w1)
+        w2 = np.clip((vv - 0.50) / 0.55, 0.0, 1.0)
+        w2 = w2 * w2 * (3.0 - 2.0 * w2)
+        base_1d = c0 * (1.0 - w1) + c1 * w1
+        base_1d = base_1d * (1.0 - w2) + c2 * w2
+        rgb[:] = base_1d[:, None, :]
+
+        # Subtle perspective-foreshortened travertine stone courses + staggered soft slab seams
+        persp_y = np.log(0.14 + np.clip(v, 0.0, 1.4)) * 4.4
+        course_wave = np.exp(-(((np.mod(persp_y, 1.0) - 0.5) / 0.085) ** 2))[:, None]
+        row_id = np.floor(persp_y)[:, None]
+        slab_phase = np.mod(theta * (12.0 / (2.0 * math.pi)) + 0.5 * np.mod(row_id, 2.0), 1.0)
+        slab_joint = np.exp(-(((slab_phase - 0.5) / 0.04) ** 2))
+        persp_vis = np.clip((vv - 0.10) / 0.25, 0.0, 1.0)
+        joint_amp = -3.8 if eff_dark else -7.5
+        rgb += (course_wave * 0.72 + slab_joint * 0.35)[..., None] * persp_vis[..., None] * joint_amp
+        grain_amp = 2.6 if eff_dark else 4.6
+        rgb += (n_coarse * 0.45 + n_mid * 0.35 + n_fine * 0.35)[..., None] * grain_amp
+        glow_y = np.exp(-(((v - 0.38) / 0.36) ** 2)) * np.clip(v / 0.14, 0.0, 1.0)
+
+    elif gkind == "sand":
+        # Sun-baked warm sandstone/desert terrace or nocturnal bronze-slate earth
+        if eff_dark:
+            c0 = np.array([30.0, 26.0, 25.0], dtype=np.float32)
+            c1 = np.array([20.0, 18.0, 20.0], dtype=np.float32)
+            c2 = np.array([13.0, 12.0, 16.0], dtype=np.float32)
+        else:
+            c0 = np.array([239.0, 224.0, 195.0], dtype=np.float32)
+            c1 = np.array([214.0, 188.0, 148.0], dtype=np.float32)
+            c2 = np.array([185.0, 155.0, 116.0], dtype=np.float32)
+        w1 = np.clip(vv / 0.52, 0.0, 1.0)
+        w1 = w1 * w1 * (3.0 - 2.0 * w1)
+        w2 = np.clip((vv - 0.48) / 0.58, 0.0, 1.0)
+        w2 = w2 * w2 * (3.0 - 2.0 * w2)
+        base_1d = c0 * (1.0 - w1) + c1 * w1
+        base_1d = base_1d * (1.0 - w2) + c2 * w2
+        rgb[:] = base_1d[:, None, :]
+
+        # Wind-sculpted perspective sand ripples (periodic in x!)
+        persp_y = np.log(0.16 + np.clip(v, 0.0, 1.4)) * 6.5
+        ripple = np.sin(persp_y[:, None] * 2.0 * math.pi + 0.55 * np.sin(theta * 3.0) + 0.35 * np.cos(theta * 7.0))
+        vis_r = np.clip((vv - 0.08) / 0.24, 0.0, 1.0)
+        r_amp = 2.4 if eff_dark else 5.8
+        rgb += ripple[..., None] * vis_r[..., None] * r_amp
+        rgb += (n_coarse * 0.50 + n_mid * 0.35 + n_fine * 0.40)[..., None] * (2.5 if eff_dark else 4.8)
+        glow_y = np.exp(-(((v - 0.34) / 0.32) ** 2)) * np.clip(v / 0.14, 0.0, 1.0)
+
+    else:
+        # "auto", "asphalt", or "obsidian_road":
+        # Upper travertine/obsidian architectural plaza (y ~ 0.76..0.858) + soft curb bevel +
+        # smooth editorial asphalt/wet-obsidian avenue band (y ~ 0.86..0.97) + foreground shoulder.
+        curb_v = 0.425   # y ~ 0.859 (buildings sit at y=0.85, signs at y=0.87, cars at y=0.89..0.91!)
+        verge_v = 0.885  # y ~ 0.972
+
+        if eff_dark:
+            # Deep matte wet obsidian-slate cinema avenue
+            p_top = np.array([26.0, 30.0, 40.0], dtype=np.float32)
+            p_bot = np.array([20.0, 24.0, 34.0], dtype=np.float32)
+            r_top = np.array([21.0, 25.0, 35.0], dtype=np.float32)
+            r_mid = np.array([15.5, 19.5, 28.5], dtype=np.float32)
+            r_bot = np.array([11.5, 14.5, 21.5], dtype=np.float32)
+            f_bot = np.array([8.5, 10.5, 15.5], dtype=np.float32)
+        else:
+            # Warm sun-baked travertine/sandstone plaza + muted warm-slate editorial asphalt avenue
+            p_top = np.array([241.0, 232.0, 212.0], dtype=np.float32)
+            p_bot = np.array([211.0, 196.0, 168.0], dtype=np.float32)
+            r_top = np.array([150.0, 144.0, 134.0], dtype=np.float32)
+            r_mid = np.array([128.0, 123.0, 115.0], dtype=np.float32)
+            r_bot = np.array([108.0, 104.0, 97.0], dtype=np.float32)
+            f_bot = np.array([82.0, 77.0, 70.0], dtype=np.float32)
+
+        # Smooth plaza gradient
+        u_p = np.clip(vv / max(0.05, curb_v), 0.0, 1.0)
+        u_p = u_p * u_p * (3.0 - 2.0 * u_p)
+        plaza_col = p_top * (1.0 - u_p) + p_bot * u_p
+
+        # Smooth road perspective gradient
+        u_r = np.clip((vv - curb_v) / max(0.05, verge_v - curb_v), 0.0, 1.0)
+        r_hi = r_top * (1.0 - np.clip(u_r * 2.0, 0.0, 1.0)) + r_mid * np.clip(u_r * 2.0, 0.0, 1.0)
+        r_lo = r_mid * (1.0 - np.clip((u_r - 0.5) * 2.0, 0.0, 1.0)) + r_bot * np.clip((u_r - 0.5) * 2.0, 0.0, 1.0)
+        road_col = np.where(u_r < 0.5, r_hi, r_lo)
+
+        # Soft transition from plaza -> avenue across curb
+        m_road = np.clip((vv - (curb_v - 0.018)) / 0.036, 0.0, 1.0)
+        m_road = m_road * m_road * (3.0 - 2.0 * m_road)
+        col_1d = plaza_col * (1.0 - m_road) + road_col * m_road
+
+        # Soft foreground verge darkening below y ~ 0.97
+        m_fg = np.clip((vv - (verge_v - 0.025)) / 0.070, 0.0, 1.0)
+        m_fg = m_fg * m_fg * (3.0 - 2.0 * m_fg)
+        col_1d = col_1d * (1.0 - m_fg) + f_bot * m_fg
+        rgb[:] = col_1d[:, None, :]
+
+        # Subtle travertine stone texture on upper plaza
+        plaza_mask = (1.0 - m_road) * np.clip((vv - 0.06) / 0.16, 0.0, 1.0)
+        persp_p = np.log(0.18 + np.clip(vv, 0.0, curb_v + 0.05)) * 3.8
+        p_seam = np.exp(-(((np.mod(persp_p, 1.0) - 0.5) / 0.09) ** 2))
+        stone_joints = np.exp(-(((np.mod(theta * (10.0 / (2.0 * math.pi)) + 0.5 * np.mod(np.floor(persp_p), 2.0), 1.0) - 0.5) / 0.035) ** 2))
+        rgb += plaza_mask[..., None] * (
+            (n_coarse * 0.45 + n_mid * 0.35 + n_fine * 0.35)[..., None] * (2.2 if eff_dark else 4.2)
+            + (p_seam * 0.60 + stone_joints * 0.30)[..., None] * (-2.8 if eff_dark else -6.0)
+        )
+
+        # Architectural curb bevel highlight & soft kerb shadow
+        curb_hi = np.exp(-(((vv - (curb_v - 0.014)) / 0.012) ** 2))
+        curb_sh = np.exp(-(((vv - (curb_v + 0.016)) / 0.018) ** 2))
+        curb_block = 0.85 + 0.15 * np.cos(theta * 14.0)
+        if eff_dark:
+            rgb += (curb_hi * curb_block)[..., None] * np.array([15.0, 11.5, 6.5], dtype=np.float32)
+            rgb -= curb_sh[..., None] * np.array([6.5, 6.5, 6.0], dtype=np.float32)
+        else:
+            rgb += (curb_hi * curb_block)[..., None] * np.array([16.0, 14.0, 10.5], dtype=np.float32)
+            rgb -= curb_sh[..., None] * np.array([22.0, 20.5, 18.5], dtype=np.float32)
+
+        # Tactile asphalt aggregate grain + subtle tire-track sheen + weathered editorial lane dashes
+        road_mask = m_road * (1.0 - m_fg * 0.85)
+        scale_persp = 0.65 + 0.55 * u_r
+        if eff_dark:
+            # Wet obsidian micro-specular streaks (subtle horizontal wet reflection texture)
+            wet_streak = _periodic_noise_2d(GH, TW, scale_x=max(26.0, TW / 24.0), scale_y=max(2.0, GH / 85.0), rng=rng, std=1.0)
+            rgb += road_mask[..., None] * (
+                (n_fine * 0.55 + n_mid * 0.40)[..., None] * scale_persp[..., None] * 2.4
+                + np.clip(wet_streak, -0.8, 1.5)[..., None] * np.array([3.2, 3.6, 4.6], dtype=np.float32)
+            )
+        else:
+            # Fine mineral asphalt aggregate + subtle sunlit wheel-track polish
+            track_1 = np.exp(-(((vv - 0.56) / 0.045) ** 2))
+            track_2 = np.exp(-(((vv - 0.75) / 0.050) ** 2))
+            rgb += road_mask[..., None] * (
+                (n_fine * 0.58 + n_mid * 0.42 + n_coarse * 0.25)[..., None] * scale_persp[..., None] * 4.4
+                + (track_1 + track_2)[..., None] * 4.5
+            )
+
+        # Ultra-refined weathered heritage avenue center dashes (shows crisp horizontal speed lock!)
+        lane_v = np.exp(-(((vv - 0.655) / 0.0115) ** 2))
+        dash_phase = np.mod(theta * (5.0 / (2.0 * math.pi)), 1.0)
+        dash_edge = np.clip((0.40 - np.abs(dash_phase - 0.50)) / 0.045, 0.0, 1.0)
+        dash_edge = dash_edge * dash_edge * (3.0 - 2.0 * dash_edge)
+        weather_wear = np.clip(0.76 + 0.16 * n_mid + 0.12 * n_fine, 0.42, 1.0)
+        dash_mask = lane_v * dash_edge * weather_wear * road_mask
+        if eff_dark:
+            dash_col = np.array([72.0, 70.0, 66.0], dtype=np.float32)
+            dash_op = 0.24
+        else:
+            dash_col = np.array([218.0, 210.0, 192.0], dtype=np.float32)
+            dash_op = 0.26
+        rgb = rgb * (1.0 - dash_mask[..., None] * dash_op) + dash_col[None, None, :] * (dash_mask[..., None] * dash_op)
+
+        # Subtle foreground curb shoulder highlight
+        fg_lip = np.exp(-(((vv - verge_v) / 0.012) ** 2))
+        if eff_dark:
+            rgb += fg_lip[..., None] * np.array([6.0, 5.5, 4.5], dtype=np.float32)
+        else:
+            rgb += fg_lip[..., None] * np.array([10.0, 9.0, 7.0], dtype=np.float32)
+
+        glow_y = np.exp(-(((v - 0.44) / 0.34) ** 2)) * np.clip(v / 0.16, 0.0, 1.0)
+
+    strip_u8 = np.clip(rgb + 0.5, 0.0, 255.0).astype(np.uint8)
+    strip_pad = np.ascontiguousarray(np.concatenate([strip_u8[:, -1:, :], strip_u8, strip_u8[:, :1, :]], axis=1))
+    return {
+        "strip": strip_u8,
+        "strip_pad": strip_pad,
+        "alpha_1d": alpha_1d,
+        "row_z": row_z,
+        "glow_y": glow_y.astype(np.float32),
+        "y_start_frac": float(y_start_frac),
+        "GH": int(GH),
+        "TW": int(TW),
+    }
+
+
+def _composite_diorama_ground_plane(
+    canvas: np.ndarray,
+    gp_white: Optional[Dict[str, Any]],
+    gp_dark: Optional[Dict[str, Any]],
+    cam: Dict[str, float],
+    dark_weight: float,
+    shake: Tuple[float, float],
+    ground_kind: str = "auto",
+    force_pil: bool = False,
+) -> None:
+    """Fast per-frame 3D perspective-scrolling ground/road compositor locked to `cam_x`, `pitch`, `y`, `z`.
+
+    Samples ONLY the visible lower floor rows (`y ~ 0.76..1.00`) with sub-pixel horizontal wrap-safe
+    `cv2.remap` (or vectorized NumPy fallback), crossfades day/night cleanly in `mix` mode, and adds
+    screen-space golden/amber horizon ground reflection in dark/obsidian modes.
+    """
+    ref_gp = gp_white if gp_white is not None else gp_dark
+    if ref_gp is None:
+        return
+    H, W = canvas.shape[:2]
+    GH = int(ref_gp["GH"])
+    TW = int(ref_gp["TW"])
+    y_start_frac = float(ref_gp["y_start_frac"])
+
+    # Dynamic vertical tracking locked subtly to camera pitch, y, z, and shake
+    z_g = 0.80
+    dz = cam["z"] - 1.0
+    g_zoom = max(0.68, 1.0 + dz * (0.25 + 0.75 * z_g))
+    pitch_shift = math.tan(math.radians(cam["pitch"])) * H * 0.35 * (0.30 + 0.70 * z_g)
+    dy_g = (0.86 * H - H * 0.5) * (g_zoom - 1.0) - cam["y"] * H * z_g * g_zoom + pitch_shift + shake[1] * z_g
+    dy_g = clamp(dy_g, -0.13 * H, 0.12 * H)
+
+    y_top_px = int(round(y_start_frac * H + dy_g))
+    dst_y0 = max(0, y_top_px)
+    dst_y1 = H
+    if dst_y1 <= dst_y0:
+        return
+
+    src_y0 = dst_y0 - y_top_px
+    roi_h = dst_y1 - dst_y0
+    if src_y0 >= GH:
+        return
+    if src_y0 + roi_h > GH:
+        # Clamp gracefully at bottom if extreme pitch pushed past overscan
+        src_rows = np.minimum(np.arange(src_y0, src_y0 + roi_h, dtype=np.int32), GH - 1)
+    else:
+        src_rows = np.arange(src_y0, src_y0 + roi_h, dtype=np.int32)
+
+    row_z = ref_gp["row_z"][src_rows]
+    alpha_r = ref_gp["alpha_1d"][src_rows]
+
+    # Per-row perspective horizontal parallax scroll locked 1:1 to camera cam_x & yaw
+    yaw_px = -math.tan(math.radians(cam["yaw"])) * W * 0.35
+    row_shift = (
+        (float(cam["x"]) * W * g_zoom - float(shake[0])) * row_z
+        - yaw_px * (0.30 + 0.70 * row_z)
+    ).astype(np.float32)
+
+    xs = np.arange(W, dtype=np.float32)
+    inv_gz = np.float32(1.0 / max(0.50, g_zoom))
+    x_base = (xs - np.float32(W * 0.5)) * inv_gz + np.float32(W * 0.5)
+    sx = np.mod(x_base[None, :] + row_shift[:, None], np.float32(TW))
+
+    def _sample_strip(gp: Dict[str, Any]) -> np.ndarray:
+        if cv2 is not None and not force_pil:
+            map_x = (sx + np.float32(1.0)).astype(np.float32)
+            map_y = np.broadcast_to(src_rows.astype(np.float32)[:, None], (roi_h, W))
+            return cv2.remap(
+                gp["strip_pad"],
+                map_x,
+                map_y,
+                interpolation=cv2.INTER_LINEAR,
+                borderMode=cv2.BORDER_REPLICATE,
+            )
+        col_i = np.mod(np.round(sx).astype(np.int32), TW)
+        return gp["strip"][src_rows[:, None], col_i]
+
+    dw = clamp(float(dark_weight), 0.0, 1.0)
+    if ground_kind == "obsidian_road" and gp_dark is not None:
+        sampled = _sample_strip(gp_dark)
+        amber_w = 1.0
+    elif gp_white is not None and gp_dark is not None:
+        if dw <= 0.005:
+            sampled = _sample_strip(gp_white)
+        elif dw >= 0.995:
+            sampled = _sample_strip(gp_dark)
+        else:
+            sw_roi = _sample_strip(gp_white)
+            sd_roi = _sample_strip(gp_dark)
+            if cv2 is not None and not force_pil:
+                sampled = cv2.addWeighted(sw_roi, 1.0 - dw, sd_roi, dw, 0.0)
+            else:
+                w_q = np.uint16(int(round(dw * 256.0)))
+                iw_q = np.uint16(256) - w_q
+                sampled = (
+                    (sw_roi.astype(np.uint16) * iw_q + sd_roi.astype(np.uint16) * w_q + np.uint16(128))
+                    >> np.uint16(8)
+                ).astype(np.uint8)
+        amber_w = dw
+    elif gp_dark is not None:
+        sampled = _sample_strip(gp_dark)
+        amber_w = 1.0
+    else:
+        sampled = _sample_strip(gp_white)  # type: ignore[arg-type]
+        amber_w = 0.0
+
+    # Screen-space warm golden/amber architectural reflection glow on wet dark/obsidian road
+    if amber_w > 0.015:
+        gx = np.exp(-(((xs / max(1.0, float(W)) - 0.50) / 0.44) ** 2)).astype(np.float32)
+        gy = ref_gp["glow_y"][src_rows]
+        glow_2d = (gy[:, None] * gx[None, :]) * np.float32(amber_w)
+        # Modulate gently with wet pavement luma texture so amber shimmer feels organic as road scrolls
+        tex_mod = 0.72 + 0.55 * (sampled[..., 2].astype(np.float32) * (1.0 / 38.0))
+        tex_mod = np.clip(tex_mod, 0.65, 1.30)
+        g_eff = glow_2d * tex_mod
+        s_f = sampled.astype(np.float32)
+        s_f[..., 0] += g_eff * np.float32(28.0)
+        s_f[..., 1] += g_eff * np.float32(17.0)
+        s_f[..., 2] += g_eff * np.float32(7.0)
+        sampled = np.clip(s_f + np.float32(0.5), 0.0, 255.0).astype(np.uint8)
+
+    # Fast composite: feather only the top mist rows (alpha < 0.996), direct copy on solid road rows!
+    dst = canvas[dst_y0:dst_y1, :]
+    solid_idx = np.where(alpha_r >= 0.996)[0]
+    first_solid = int(solid_idx[0]) if len(solid_idx) > 0 else roi_h
+    if first_solid > 0:
+        a16 = np.clip(alpha_r[:first_solid] * 255.0 + 0.5, 0.0, 255.0).astype(np.uint16)[:, None, None]
+        inv_a = np.uint16(255) - a16
+        t_b = dst[:first_solid].astype(np.uint16) * inv_a + sampled[:first_solid].astype(np.uint16) * a16 + np.uint16(128)
+        dst[:first_solid] = ((t_b + (t_b >> np.uint16(8))) >> np.uint16(8)).astype(np.uint8)
+    if first_solid < roi_h:
+        dst[first_solid:] = sampled[first_solid:]
+
+
 def _build_contact_shadow(alpha_u8: np.ndarray, S: float) -> Tuple[np.ndarray, float]:
     """Build a soft, generously padded two-tier elliptical ambient-occlusion ground contact
     shadow mask (float32 in [0, 1]) measured from the sprite's real bottom contact footprint.
     Returns `(shadow_mask_f32, center_dx_px)`. Zero hard edges or clipped ovals.
     """
+    info = _build_dual_contact_shadow(alpha_u8, S)
+    if info is None:
+        return np.zeros((12, 16), dtype=np.float32), 0.0
+    combined = np.clip(0.68 * info["ao_mask"] + 0.32 * info["dir_mask"], 0.0, 1.0).astype(np.float32)
+    return combined, float(info["center_dx"])
+
+
+def _build_dual_contact_shadow(
+    alpha_u8: np.ndarray,
+    S: float,
+    role: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Compute a grounded dual-layer contact occlusion + soft directional ground shadow
+    strictly aligned to the sprite's REAL non-transparent bottom pixels `[x_left, x_right]`
+    and true bottom row `y_bot` (NEVER the padded transparent bounding box!).
+
+    Returns dict with:
+      - `ao_mask`: (mh, mw) float32 tight deep contact occlusion directly under tires/base
+      - `dir_mask`: (mh, mw) float32 wider soft directional ground shadow shifted downward
+      - `origin_x`, `origin_y`: pixel coordinates inside mask corresponding to `(contact_cx, y_bot)`
+      - `contact_cx`: horizontal center of real bottom opaque span in unpadded sprite coords
+      - `y_bot`: true lowest opaque pixel row in unpadded sprite coords
+      - `center_dx`: `contact_cx - sw * 0.5`
+      - `x_left`, `x_right`: real non-transparent bottom span in unpadded sprite coords
+    """
+    if alpha_u8 is None or alpha_u8.ndim != 2 or alpha_u8.size == 0:
+        return None
     sh, sw = alpha_u8.shape[:2]
-    ys = np.where(alpha_u8.max(axis=1) > 24)[0]
-    if len(ys) > 0:
-        y_bot = int(ys[-1])
-        y_top = max(int(ys[0]), y_bot - max(3, int(round((y_bot - int(ys[0]) + 1) * 0.18))))
-        band = alpha_u8[y_top:y_bot + 1, :]
-        xs = np.where(band.max(axis=0) > 24)[0]
+    ys = np.where(alpha_u8.max(axis=1) > 28)[0]
+    if len(ys) == 0:
+        ys = np.where(alpha_u8.max(axis=1) > 12)[0]
+    if len(ys) == 0:
+        return None
+
+    y_top = int(ys[0])
+    y_bot = int(ys[-1])
+    vis_h = max(1, y_bot - y_top + 1)
+
+    s_eff = max(0.35, float(S))
+    role_l = (role or "").lower().strip()
+    is_arch = role_l in ("building", "monument")
+    is_veh = role_l == "vehicle"
+
+    # Inspect strict bottom contact band so padded borders or upper wide canopies never inflate
+    # the ground footprint; vehicles allow 18% bottom height so 3/4-angle rear tires stay grounded!
+    band_frac = 0.18 if is_veh else 0.09
+    band_cap = 64 if is_veh else 28
+    band_h = max(3, min(band_cap, int(round(vis_h * band_frac))))
+    y_band_top = max(y_top, y_bot - band_h + 1)
+    band = alpha_u8[y_band_top:y_bot + 1, :]
+    col_max = band.max(axis=0)
+    xs = np.where(col_max > 28)[0]
+    if len(xs) < 2:
+        # Slight widening only if single-pixel point touches y_bot
+        y_band_top2 = max(y_top, y_bot - max(band_h, int(round(vis_h * 0.20))) + 1)
+        band = alpha_u8[y_band_top2:y_bot + 1, :]
+        col_max = band.max(axis=0)
+        xs = np.where(col_max > 24)[0]
+    if len(xs) < 2:
+        xs = np.where(alpha_u8.max(axis=0) > 24)[0]
+    if len(xs) == 0:
+        return None
+
+    x_left = float(xs[0])
+    x_right = float(xs[-1])
+    contact_w = max(6.0, x_right - x_left + 1.0)
+    contact_cx = 0.5 * (x_left + x_right)
+    center_dx = contact_cx - float(sw) * 0.5
+
+    # Perspective wheelbase contour for vehicles (follows exact tire contact line on 3/4 cars too!)
+    veh_y_off_span: Optional[np.ndarray] = None
+    max_rise_px = 0.0
+    if is_veh and contact_w >= 16.0:
+        il, ir = int(x_left), int(x_right)
+        span_len = ir - il + 1
+        sub_b = band[:, il:ir + 1] > 28
+        has_c = sub_b.any(axis=0)
+        if np.any(has_c):
+            rev_c = np.argmax(sub_b[::-1, :], axis=0)
+            col_ybot = (y_bot - rev_c).astype(np.float32)
+            # Interpolate across any tiny gaps & apply gentle rolling bottom-envelope smoothing
+            idx_all = np.arange(span_len, dtype=np.float32)
+            valid_idx = idx_all[has_c]
+            valid_y = col_ybot[has_c]
+            y_interp = np.interp(idx_all, valid_idx, valid_y).astype(np.float32)
+            # Fit smooth perspective baseline from left/mid/right lowest tire contact quartiles
+            # blended with local tire contour so rear 3/4 wheel & front wheel BOTH stay planted!
+            k_sm = max(5, int(round(span_len * 0.16)) | 1)
+            k_sm = min(k_sm, max(5, (span_len // 2) | 1))
+            ker_s = np.ones(k_sm, dtype=np.float32) / float(k_sm)
+            y_sm = np.convolve(np.pad(y_interp, (k_sm // 2, k_sm // 2), mode="edge"), ker_s, mode="valid")[:span_len]
+            # Keep contour clinging to tire bottoms (max of local y_interp and smoothed baseline)
+            y_hull = np.maximum(y_sm, y_interp * 0.65 + y_sm * 0.35)
+            y_off = np.clip(y_hull - float(y_bot), -float(band_h), 0.0).astype(np.float32)
+            veh_y_off_span = y_off
+            max_rise_px = float(-y_off.min())
+
+    # Layer 1: Tight, deep contact occlusion right under actual bottom span [x_left, x_right]
+    rx_tight = max(4.5, contact_w * (0.50 if is_arch else 0.485))
+    ry_tight = clamp(contact_w * (0.036 if is_arch else 0.030), 2.4 * s_eff, 10.5 * s_eff)
+
+    # Layer 2: Wider soft directional ground shadow offset downward onto perspective floor
+    dx_dir = contact_w * (0.045 if is_arch else 0.035)
+    dy_dir = ry_tight * 1.40 + (5.2 if is_arch else 4.2) * s_eff
+    rx_wide = rx_tight * (1.28 if is_arch else 1.22)
+    ry_wide = max(ry_tight * (2.75 if is_arch else 2.50), (13.0 if is_arch else 10.5) * s_eff)
+
+    # Generous asymmetric padding so both AO and downward-shifted directional shadow fade cleanly to 0
+    pad_l = int(math.ceil(max(rx_tight * 2.8, rx_wide * 2.7 - dx_dir))) + 4
+    pad_r = int(math.ceil(max(rx_tight * 2.8, rx_wide * 2.7 + dx_dir))) + 4
+    pad_t = int(math.ceil(max(ry_tight * 3.0, ry_wide * 2.5 - dy_dir) + max_rise_px)) + 4
+    pad_b = int(math.ceil(max(ry_tight * 3.0, ry_wide * 2.7 + dy_dir))) + 4
+
+    mw = max(16, pad_l + pad_r + 1)
+    mh = max(12, pad_t + pad_b + 1)
+    origin_x = float(pad_l)
+    origin_y = float(pad_t)
+
+    mx = (np.arange(mw, dtype=np.float32) - np.float32(origin_x))[None, :]
+    my = (np.arange(mh, dtype=np.float32) - np.float32(origin_y))[:, None]
+
+    # Sample real 1D bottom-contact opacity profile across [x_left .. x_right] so vehicles with
+    # front/rear tires get extra-deep rubber contact under each tire plus cohesive underbody shadow!
+    raw_prof = (col_max[int(x_left):int(x_right) + 1].astype(np.float32) * (1.0 / 255.0))
+    if len(raw_prof) >= 4:
+        k_len = max(3, int(round(len(raw_prof) * 0.12)) | 1)
+        k_len = min(k_len, max(3, (len(raw_prof) // 2) | 1))
+        ker = np.ones(k_len, dtype=np.float32) / float(k_len)
+        prof_sm = np.convolve(np.pad(raw_prof, (k_len // 2, k_len // 2), mode="edge"), ker, mode="valid")[:len(raw_prof)]
+        x_in_span = np.clip(mx[0] + np.float32(contact_cx - x_left), 0.0, float(len(raw_prof) - 1))
+        prof_1d = np.interp(x_in_span, np.arange(len(raw_prof), dtype=np.float32), prof_sm).astype(np.float32)
+        prof_mod = (0.64 + 0.36 * prof_1d)[None, :] if is_veh else (0.76 + 0.24 * prof_1d)[None, :]
+        if veh_y_off_span is not None and len(veh_y_off_span) == len(raw_prof):
+            y_off_1d = np.interp(x_in_span, np.arange(len(raw_prof), dtype=np.float32), veh_y_off_span).astype(np.float32)
+            my_eff = my - y_off_1d[None, :]
+        else:
+            my_eff = my
     else:
-        xs = np.array([], dtype=np.int32)
+        prof_mod = np.ones((1, mw), dtype=np.float32)
+        my_eff = my
 
-    if len(xs) >= 2:
-        contact_w = max(float(sw) * 0.34, float(int(xs[-1]) - int(xs[0]) + 1))
-        contact_cx = 0.5 * (float(xs[0]) + float(xs[-1]))
-        center_dx = contact_cx - float(sw) * 0.5
-    else:
-        contact_w = max(12.0, float(sw) * 0.68)
-        center_dx = 0.0
+    r2_t = (mx / np.float32(rx_tight)) ** 2 + (my_eff / np.float32(ry_tight)) ** 2
+    ao_mask = np.exp(-np.float32(2.60) * r2_t) * prof_mod
+    ao_mask = np.where(ao_mask < 0.004, np.float32(0.0), np.clip(ao_mask, 0.0, 1.0)).astype(np.float32)
 
-    rx_tight = max(8.0, contact_w * 0.45)
-    ry_tight = max(3.2, min(contact_w * 0.052, 16.0 * max(0.35, S)))
-    rx_wide = rx_tight * 1.42
-    ry_wide = max(ry_tight * 2.35, 9.0 * max(0.35, S))
+    r2_w = ((mx - np.float32(dx_dir)) / np.float32(rx_wide)) ** 2 + ((my_eff - np.float32(dy_dir)) / np.float32(ry_wide)) ** 2
+    dir_mask = np.exp(-np.float32(1.55) * r2_w)
+    dir_mask = np.where(dir_mask < 0.004, np.float32(0.0), np.clip(dir_mask, 0.0, 1.0)).astype(np.float32)
 
-    # Pad generously (~2.6 sigma) so exp(-1.5 * r^2) fades smoothly to 0.0 well inside border
-    mw = max(16, int(math.ceil(rx_wide * 3.0)) * 2 + 1)
-    mh = max(12, int(math.ceil(ry_wide * 3.0)) * 2 + 1)
-    mx = np.linspace(-0.5 * (mw - 1), 0.5 * (mw - 1), mw, dtype=np.float32)[None, :]
-    my = np.linspace(-0.5 * (mh - 1), 0.5 * (mh - 1), mh, dtype=np.float32)[:, None]
+    return {
+        "ao_mask": ao_mask,
+        "dir_mask": dir_mask,
+        "origin_x": origin_x,
+        "origin_y": origin_y,
+        "contact_cx": float(contact_cx),
+        "y_bot": float(y_bot),
+        "center_dx": float(center_dx),
+        "x_left": float(x_left),
+        "x_right": float(x_right),
+        "contact_w": float(contact_w),
+    }
 
-    r2_t = (mx / rx_tight) ** 2 + (my / ry_tight) ** 2
-    r2_w = (mx / rx_wide) ** 2 + (my / ry_wide) ** 2
-    mask = 0.66 * np.exp(-2.15 * r2_t) + 0.34 * np.exp(-1.45 * r2_w)
-    mask = np.where(mask < 0.004, np.float32(0.0), np.clip(mask, 0.0, 1.0)).astype(np.float32)
-    return mask, float(center_dx)
+
+def _detect_vehicle_wheels(rgba_u8: np.ndarray) -> List[Dict[str, Any]]:
+    """Detect front & rear circular wheel hubs on side-profile or mild 3/4 vehicle cutouts.
+
+    Extracts softly feathered circular wheel-hub patches (`r_spin = 0.76 * r`) ready for smooth
+    in-arch rotation proportional to travel distance, and gracefully returns `[]` without glitches
+    on extreme front-3/4 or head-on angles where wheels are heavily elliptical or misaligned.
+    """
+    if rgba_u8 is None or rgba_u8.ndim != 3 or rgba_u8.shape[2] < 4:
+        return []
+    sh, sw = rgba_u8.shape[:2]
+    alpha = rgba_u8[..., 3]
+    ys = np.where(alpha.max(axis=1) > 28)[0]
+    xs = np.where(alpha.max(axis=0) > 28)[0]
+    if len(ys) < 24 or len(xs) < 60:
+        return []
+
+    y0, y1 = int(ys[0]), int(ys[-1])
+    x0, x1 = int(xs[0]), int(xs[-1])
+    bw = x1 - x0 + 1
+    bh = y1 - y0 + 1
+    # Side or mild 3/4 car must be clearly wider than tall (reject head-on / extreme angles)
+    if bw < 72 or bh < 32 or (bw / float(bh)) < 1.32:
+        return []
+
+    # Lowest opaque pixel row per column to locate tire contact lobes cleanly
+    y_bot_col = np.full(sw, -1, dtype=np.int32)
+    a_sub = alpha[y0:y1 + 1, x0:x1 + 1] > 120
+    if not np.any(a_sub):
+        a_sub = alpha[y0:y1 + 1, x0:x1 + 1] > 32
+    has_px = a_sub.any(axis=0)
+    rev_idx = np.argmax(a_sub[::-1, :], axis=0)
+    y_bot_col[x0:x1 + 1] = np.where(has_px, y1 - rev_idx, -1)
+
+    lx0, lx1 = x0 + int(round(0.06 * bw)), x0 + int(round(0.46 * bw))
+    rx0, rx1 = x0 + int(round(0.54 * bw)), x0 + int(round(0.94 * bw))
+    if lx1 <= lx0 + 6 or rx1 <= rx0 + 6:
+        return []
+
+    ly_slice = y_bot_col[lx0:lx1]
+    ry_slice = y_bot_col[rx0:rx1]
+    if ly_slice.max() < y0 + int(0.5 * bh) or ry_slice.max() < y0 + int(0.5 * bh):
+        return []
+    ly_max = int(ly_slice.max())
+    ry_max = int(ry_slice.max())
+    # Extreme perspective 3/4 view has one wheel much higher than the other -> skip cleanly!
+    if abs(ly_max - ry_max) > max(6, int(round(0.11 * bh))):
+        return []
+
+    l_cols = np.where(ly_slice >= ly_max - max(4, int(round(0.06 * bh))))[0] + lx0
+    r_cols = np.where(ry_slice >= ry_max - max(4, int(round(0.06 * bh))))[0] + rx0
+    if len(l_cols) < 3 or len(r_cols) < 3:
+        return []
+    l_lobe_cx = float(0.5 * (l_cols[0] + l_cols[-1]))
+    r_lobe_cx = float(0.5 * (r_cols[0] + r_cols[-1]))
+
+    # Grayscale & gradients on full sprite
+    rgb_f = rgba_u8[..., :3].astype(np.float32)
+    luma = (0.299 * rgb_f[..., 0] + 0.587 * rgb_f[..., 1] + 0.114 * rgb_f[..., 2]).astype(np.float32)
+    # Gradients via fast central differences
+    gx = np.zeros_like(luma)
+    gy = np.zeros_like(luma)
+    gx[:, 1:-1] = 0.5 * (luma[:, 2:] - luma[:, :-2])
+    gy[1:-1, :] = 0.5 * (luma[2:, :] - luma[:-2, :])
+
+    r_min = max(7, int(round(0.11 * bh)))
+    r_max = max(r_min + 4, int(round(min(0.32 * bh, 0.17 * bw))))
+
+    # Collect Hough circle candidates from lower half (if cv2 available) + lobe-guided grid
+    cands_l: List[Tuple[float, float, float]] = []
+    cands_r: List[Tuple[float, float, float]] = []
+    if cv2 is not None:
+        y_crop = max(y0, y0 + int(round(0.40 * bh)))
+        g_u8 = np.clip(luma[y_crop:y1 + 1, x0:x1 + 1], 0.0, 255.0).astype(np.uint8)
+        g_blur = cv2.GaussianBlur(g_u8, (5, 5), 1.1)
+        circles = cv2.HoughCircles(
+            g_blur,
+            cv2.HOUGH_GRADIENT,
+            dp=1.2,
+            minDist=max(14, int(round(0.24 * bw))),
+            param1=85,
+            param2=18,
+            minRadius=r_min,
+            maxRadius=r_max,
+        )
+        if circles is not None and len(circles) > 0:
+            for c in circles[0]:
+                cx_h = float(c[0]) + x0
+                cy_h = float(c[1]) + y_crop
+                r_h = float(c[2])
+                if lx0 <= cx_h <= lx1:
+                    cands_l.append((cx_h, cy_h, r_h))
+                elif rx0 <= cx_h <= rx1:
+                    cands_r.append((cx_h, cy_h, r_h))
+
+    # Add lobe-anchored candidates so clean/stylized or shadowed wheels are also found accurately
+    r_grid = np.linspace(float(max(r_min, int(0.13 * bh))), float(min(r_max, int(0.28 * bh))), 7)
+    dx_grid = (-0.03 * bw, 0.0, 0.03 * bw)
+    for r_g in r_grid:
+        for dx_g in dx_grid:
+            cands_l.append((l_lobe_cx + dx_g, float(ly_max) - float(r_g), float(r_g)))
+            cands_r.append((r_lobe_cx + dx_g, float(ry_max) - float(r_g), float(r_g)))
+
+    angles = np.linspace(0.0, 2.0 * math.pi, 24, endpoint=False, dtype=np.float32)
+    cos_a = np.cos(angles)
+    sin_a = np.sin(angles)
+
+    def _score_candidate(cx: float, cy: float, r: float, z_y_max: int) -> float:
+        if r < r_min or r > r_max:
+            return -1.0
+        if abs((cy + r) - float(z_y_max)) > max(6.0, 0.12 * bh):
+            return -1.0
+        ix0 = max(0, int(math.floor(cx - 1.25 * r)))
+        ix1 = min(sw, int(math.ceil(cx + 1.25 * r)) + 1)
+        iy0 = max(0, int(math.floor(cy - 1.15 * r)))
+        iy1 = min(sh, int(math.ceil(cy + 1.15 * r)) + 1)
+        if ix1 - ix0 < 10 or iy1 - iy0 < 10:
+            return -1.0
+
+        yy_p, xx_p = np.mgrid[iy0:iy1, ix0:ix1].astype(np.float32)
+        dist = np.hypot(xx_p - np.float32(cx), yy_p - np.float32(cy))
+        a_patch = alpha[iy0:iy1, ix0:ix1]
+        l_patch = luma[iy0:iy1, ix0:ix1]
+
+        # Must be solidly opaque inside the wheel disk (no transparent cutouts inside hub!)
+        in_hub = dist <= (0.68 * r)
+        if not np.any(in_hub) or float(a_patch[in_hub].mean()) < 225.0:
+            return -1.0
+
+        tire_ring = (dist >= (0.64 * r)) & (dist <= (0.98 * r)) & (a_patch > 140)
+        hub_disk = (dist <= (0.56 * r)) & (a_patch > 140)
+        if int(tire_ring.sum()) < 16 or int(hub_disk.sum()) < 12:
+            return -1.0
+
+        l_tire = float(l_patch[tire_ring].mean())
+        l_hub = float(l_patch[hub_disk].mean())
+        s_hub = float(l_patch[hub_disk].std())
+
+        # Tire should be dark rubber (or at least noticeably darker than hub/body)
+        if l_tire > 125.0:
+            return -1.0
+
+        # CRITICAL Ellipticity / Front-3/4 Guard:
+        # Check horizontal vs vertical span of the dark rubber tire ring around (cx, cy)!
+        dark_thr = min(115.0, l_tire + 26.0)
+        dark_mask = (dist <= (1.22 * r)) & (a_patch > 140) & (l_patch <= dark_thr)
+        if int(dark_mask.sum()) < 20:
+            return -1.0
+        dy_pts = yy_p[dark_mask]
+        dx_pts = xx_p[dark_mask]
+        span_x = float(np.percentile(dx_pts, 95) - np.percentile(dx_pts, 5))
+        span_y = float(np.percentile(dy_pts, 95) - np.percentile(dy_pts, 5))
+        if span_y < 6.0:
+            return -1.0
+        ellip_ratio = span_x / span_y
+        # True circular side-view wheel has ratio ~0.85..1.18; extreme front-3/4 elliptical wheel has <0.74!
+        if ellip_ratio < 0.76 or ellip_ratio > 1.32:
+            return -1.0
+
+        # Quadrant symmetry guard at r_ring = 0.80 * r (catches narrow vertical ellipses & half-hidden wheels!)
+        q_ok = 0
+        for qdx, qdy in ((-0.80 * r, 0.0), (0.80 * r, 0.0), (0.0, -0.80 * r), (0.0, 0.80 * r)):
+            qx = int(round(cx + qdx))
+            qy = int(round(cy + qdy))
+            if 1 <= qx < sw - 1 and 1 <= qy < sh - 1:
+                if alpha[qy, qx] > 128 and float(luma[qy - 1:qy + 2, qx - 1:qx + 2].mean()) <= dark_thr + 12.0:
+                    q_ok += 1
+        if q_ok < 3:
+            return -1.0
+
+        # Radial circular gradient support on rim ring (0.58*r) and outer tire ring (0.94*r)
+        rad_score = 0.0
+        for r_ring, wt in ((0.58 * r, 1.0), (0.94 * r, 0.7)):
+            rx_s = np.clip(np.round(cx + cos_a * r_ring).astype(np.int32), 0, sw - 1)
+            ry_s = np.clip(np.round(cy + sin_a * r_ring).astype(np.int32), 0, sh - 1)
+            rad_g = np.abs(gx[ry_s, rx_s] * cos_a + gy[ry_s, rx_s] * sin_a)
+            rad_score += float(rad_g.mean()) * wt
+
+        contrast = max(0.0, l_hub - l_tire)
+        dark_bonus = max(0.0, 95.0 - l_tire) * 0.45
+        circ_bonus = max(0.0, 1.0 - abs(ellip_ratio - 1.0) * 3.0) * 18.0
+        score = contrast * 0.90 + s_hub * 0.45 + rad_score * 0.75 + dark_bonus + circ_bonus
+        return score if (contrast >= 10.0 or rad_score >= 12.0 or s_hub >= 10.0) else -1.0
+
+    best_l: Optional[Tuple[float, float, float, float]] = None
+    for cx_c, cy_c, r_c in cands_l:
+        sc = _score_candidate(cx_c, cy_c, r_c, ly_max)
+        if sc > 22.0 and (best_l is None or sc > best_l[3]):
+            best_l = (cx_c, cy_c, r_c, sc)
+
+    best_r: Optional[Tuple[float, float, float, float]] = None
+    for cx_c, cy_c, r_c in cands_r:
+        sc = _score_candidate(cx_c, cy_c, r_c, ry_max)
+        if sc > 22.0 and (best_r is None or sc > best_r[3]):
+            best_r = (cx_c, cy_c, r_c, sc)
+
+    if best_l is None or best_r is None:
+        return []
+
+    cx1, cy1, r1, _ = best_l
+    cx2, cy2, r2, _ = best_r
+    # Strict pair geometry verification (guarantees both wheels belong to the same clean side profile)
+    sep = cx2 - cx1
+    if sep < 0.30 * bw or sep > 0.84 * bw:
+        return []
+    if abs(cy2 - cy1) > max(6.0, 0.09 * bh):
+        return []
+    if min(r1, r2) / max(1e-4, max(r1, r2)) < 0.78:
+        return []
+
+    out_wheels: List[Dict[str, Any]] = []
+    for cx_w, cy_w, r_w in ((cx1, cy1, r1), (cx2, cy2, r2)):
+        # Spin inner rim + sidewall cleanly inside wheel arch (`r_spin = 0.78 * r`, feathered 0.62..0.78)
+        # so the car's painted fender arch is NEVER clipped or torn!
+        r_outer = max(6, int(math.ceil(r_w * 0.78)))
+        d_px = r_outer * 2 + 1
+        patch = np.zeros((d_px, d_px, 4), dtype=np.uint8)
+        icx = int(round(cx_w))
+        icy = int(round(cy_w))
+        sx0 = max(0, icx - r_outer)
+        sy0 = max(0, icy - r_outer)
+        sx1 = min(sw, icx + r_outer + 1)
+        sy1 = min(sh, icy + r_outer + 1)
+        dx0 = sx0 - (icx - r_outer)
+        dy0 = sy0 - (icy - r_outer)
+        patch[dy0:dy0 + (sy1 - sy0), dx0:dx0 + (sx1 - sx0), :] = rgba_u8[sy0:sy1, sx0:sx1, :]
+
+        py_g, px_g = np.mgrid[0:d_px, 0:d_px].astype(np.float32)
+        dist_p = np.hypot(px_g - np.float32(r_outer), py_g - np.float32(r_outer))
+        r_in = np.float32(r_w * 0.60)
+        r_out = np.float32(max(r_in + 1.5, r_w * 0.78))
+        u_f = np.clip((r_out - dist_p) / np.maximum(np.float32(1.0), r_out - r_in), 0.0, 1.0)
+        w_rad = u_f * u_f * (3.0 - 2.0 * u_f)
+        patch[..., 3] = np.clip(patch[..., 3].astype(np.float32) * w_rad + 0.5, 0.0, 255.0).astype(np.uint8)
+        patch_pm = _clean_and_premultiply(patch, alpha_thresh=4)
+        out_wheels.append(
+            {
+                "cx_rel": float(icx) - float(sw) * 0.5,
+                "cy_rel": float(icy) - float(sh) * 0.5,
+                "radius_px": float(r_w),
+                "patch_pm": patch_pm,
+            }
+        )
+    return out_wheels
 
 
 def _eval_diorama_entrance(
@@ -2419,6 +3194,8 @@ def _composite_diorama_sprite(
     match_mode: bool,
     dark_weight: float,
     force_pil: bool = False,
+    hero_rim: bool = False,
+    S: float = 1.0,
 ) -> None:
     """Fast ROI affine-warp + premultiplied Porter-Duff composite of a diorama sprite onto uint8 RGB `canvas`."""
     if opacity <= 1e-3 or scale_x <= 1e-4 or scale_y <= 1e-4:
@@ -2487,31 +3264,165 @@ def _composite_diorama_sprite(
 
     # Dynamic white/dark/mix lighting harmony tint inside tight ROI
     dw = clamp(dark_weight, 0.0, 1.0)
-    a_f = warped[..., 3:4].astype(np.float32) * (1.0 / 255.0)
+    a_u8 = warped[..., 3]
+    a_f = a_u8.astype(np.float32)[..., None] * (1.0 / 255.0)
     pm_rgb = warped[..., :3].astype(np.float32)
-    gain = np.array(
-        [
-            1.02 * (1.0 - dw) + 0.77 * dw,
-            1.01 * (1.0 - dw) + 0.76 * dw,
-            0.98 * (1.0 - dw) + 0.82 * dw,
-        ],
-        dtype=np.float32,
-    )
-    bias = np.array(
-        [
-            3.5 * (1.0 - dw) + 5.0 * dw,
-            2.0 * (1.0 - dw) + 3.0 * dw,
-            -1.0 * (1.0 - dw) + 7.0 * dw,
-        ],
-        dtype=np.float32,
-    )
-    pm_rgb = np.clip(pm_rgb * gain + a_f * bias, 0.0, a_f * 255.0)
+
+    if hero_rim:
+        # Subtle photographic hero/character tone match + cinema atmospheric edge wrap (max 12-15% intensity
+        # so skin tones and faces stay 100% crisp, natural, and photographic -- NEVER muddy or neon!)
+        gain = np.array(
+            [
+                1.015 * (1.0 - dw) + 0.875 * dw,
+                1.005 * (1.0 - dw) + 0.870 * dw,
+                0.988 * (1.0 - dw) + 0.905 * dw,
+            ],
+            dtype=np.float32,
+        )
+        bias = np.array(
+            [
+                2.2 * (1.0 - dw) + 2.0 * dw,
+                1.4 * (1.0 - dw) + 1.5 * dw,
+                -0.6 * (1.0 - dw) + 4.0 * dw,
+            ],
+            dtype=np.float32,
+        )
+        pm_rgb = np.clip(pm_rgb * gain + a_f * bias, 0.0, a_f * 255.0)
+
+        # Gentle shadow black-point harmony (max 12% blend strictly on deep shadows luma < 0.28)
+        lum_unp = (0.299 * pm_rgb[..., 0] + 0.587 * pm_rgb[..., 1] + 0.114 * pm_rgb[..., 2]) / np.maximum(
+            a_f[..., 0] * 255.0, np.float32(1e-4)
+        )
+        sh_w = np.clip((np.float32(0.28) - lum_unp) / np.float32(0.28), 0.0, 1.0)[..., None] * np.float32(0.12)
+        bp_col = np.array(
+            [
+                18.0 * (1.0 - dw) + 10.0 * dw,
+                17.0 * (1.0 - dw) + 13.0 * dw,
+                15.0 * (1.0 - dw) + 20.0 * dw,
+            ],
+            dtype=np.float32,
+        )
+        pm_rgb = pm_rgb * (np.float32(1.0) - sh_w) + (a_f * bp_col) * sh_w
+
+        # Delicate inner-silhouette atmospheric light wrap (3-5px inner rim ONLY, capped at 14% intensity)
+        rim_sig = max(1.6, 3.0 * max(0.35, float(S)))
+        a_blur = _gaussian_blur_arr(a_u8, rim_sig).astype(np.float32)[..., None] * (1.0 / 255.0)
+        inner_rim = np.clip((a_f - a_blur) * np.float32(2.4), 0.0, 1.0) * np.float32(0.14)
+        rim_col = np.array(
+            [
+                248.0 * (1.0 - dw) + 196.0 * dw,
+                240.0 * (1.0 - dw) + 162.0 * dw,
+                222.0 * (1.0 - dw) + 118.0 * dw,
+            ],
+            dtype=np.float32,
+        )
+        pm_rgb = np.clip(pm_rgb * (np.float32(1.0) - inner_rim) + (a_f * rim_col) * inner_rim, 0.0, a_f * 255.0)
+    else:
+        gain = np.array(
+            [
+                1.02 * (1.0 - dw) + 0.77 * dw,
+                1.01 * (1.0 - dw) + 0.76 * dw,
+                0.98 * (1.0 - dw) + 0.82 * dw,
+            ],
+            dtype=np.float32,
+        )
+        bias = np.array(
+            [
+                3.5 * (1.0 - dw) + 5.0 * dw,
+                2.0 * (1.0 - dw) + 3.0 * dw,
+                -1.0 * (1.0 - dw) + 7.0 * dw,
+            ],
+            dtype=np.float32,
+        )
+        pm_rgb = np.clip(pm_rgb * gain + a_f * bias, 0.0, a_f * 255.0)
+
     if opacity < 0.999:
         op_f = np.float32(opacity)
         a_f *= op_f
         pm_rgb *= op_f
     out_f = dst.astype(np.float32) * (1.0 - a_f) + pm_rgb
     dst[:] = np.clip(out_f + 0.5, 0.0, 255.0).astype(np.uint8)
+
+
+def _blit_dual_contact_shadow(
+    canvas: np.ndarray,
+    shadow_info: Dict[str, Any],
+    cx: float,
+    cy: float,
+    scale_x: float,
+    scale_y: float,
+    opacity: float,
+    dark_weight: float,
+) -> None:
+    """Blit grounded dual-layer contact occlusion + soft directional ground shadow onto `canvas`.
+
+    Uses multiplicative texture-preserving darkening + subtle warm/obsidian tint so real asphalt
+    and travertine micro-grain stay visible inside the shadow while tires/buildings plant solidly.
+    """
+    if opacity <= 1e-3 or scale_x <= 1e-3 or scale_y <= 1e-3:
+        return
+    ao_m = shadow_info["ao_mask"]
+    dir_m = shadow_info["dir_mask"]
+    H, W = canvas.shape[:2]
+    mh, mw = ao_m.shape[:2]
+    tw = max(4, int(round(mw * scale_x)))
+    th = max(3, int(round(mh * scale_y)))
+
+    ox_s = float(shadow_info["origin_x"]) * (tw / float(max(1, mw)))
+    oy_s = float(shadow_info["origin_y"]) * (th / float(max(1, mh)))
+    x0_raw = int(round(cx - ox_s))
+    y0_raw = int(round(cy - oy_s))
+    dx0 = max(0, x0_raw)
+    dy0 = max(0, y0_raw)
+    dx1 = min(W, x0_raw + tw)
+    dy1 = min(H, y0_raw + th)
+    if dx1 <= dx0 or dy1 <= dy0:
+        return
+
+    if tw != mw or th != mh:
+        if cv2 is not None:
+            ao_sc = cv2.resize(ao_m, (tw, th), interpolation=cv2.INTER_LINEAR)
+            dir_sc = cv2.resize(dir_m, (tw, th), interpolation=cv2.INTER_LINEAR)
+        else:
+            ao_u8 = np.clip(ao_m * 255.0, 0, 255).astype(np.uint8)
+            dir_u8 = np.clip(dir_m * 255.0, 0, 255).astype(np.uint8)
+            ao_sc = np.asarray(Image.fromarray(ao_u8).resize((tw, th), Image.Resampling.BILINEAR), np.float32) / 255.0
+            dir_sc = np.asarray(Image.fromarray(dir_u8).resize((tw, th), Image.Resampling.BILINEAR), np.float32) / 255.0
+    else:
+        ao_sc = ao_m
+        dir_sc = dir_m
+
+    sx0 = dx0 - x0_raw
+    sy0 = dy0 - y0_raw
+    rh = dy1 - dy0
+    rw = dx1 - dx0
+    ao_roi = ao_sc[sy0:sy0 + rh, sx0:sx0 + rw]
+    dir_roi = dir_sc[sy0:sy0 + rh, sx0:sx0 + rw]
+
+    dw = clamp(float(dark_weight), 0.0, 1.0)
+    op = clamp(float(opacity), 0.0, 1.0)
+    peak_ao = (0.64 * (1.0 - dw) + 0.80 * dw) * op
+    peak_dir = (0.28 * (1.0 - dw) + 0.42 * dw) * op
+
+    sh_ao = np.clip(ao_roi * np.float32(peak_ao), 0.0, 0.92)
+    sh_dir = np.clip(dir_roi * np.float32(peak_dir), 0.0, 0.80)
+    # Smooth Porter-Duff union: deep occlusion right under tires/base + soft directional floor shadow
+    sh_tot = (np.float32(1.0) - (np.float32(1.0) - sh_ao) * (np.float32(1.0) - sh_dir))[..., None]
+
+    # Multiplicative darkening preserves real asphalt/stone micro-grain inside the shadow!
+    sh_tint = np.array(
+        [
+            38.0 * (1.0 - dw) + 3.0 * dw,
+            32.0 * (1.0 - dw) + 4.0 * dw,
+            26.0 * (1.0 - dw) + 8.0 * dw,
+        ],
+        dtype=np.float32,
+    )
+    dst = canvas[dy0:dy1, dx0:dx1]
+    dst_f = dst.astype(np.float32)
+    # 86% multiplicative darkening + 14% subtle warm/cool shadow tint
+    out_f = dst_f * (np.float32(1.0) - sh_tot * np.float32(0.86)) + sh_tint[None, None, :] * (sh_tot * np.float32(0.14))
+    dst[:] = np.clip(out_f + np.float32(0.5), 0.0, 255.0).astype(np.uint8)
 
 
 def _blit_contact_shadow(
@@ -2655,7 +3566,7 @@ def get_depth_config(sc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         for fk in (
             "mode", "stops", "pan_from", "pan_to", "pan_x", "pan_y", "zoom",
             "camera_pitch", "camera_yaw", "mix_stops", "mix_at", "mix_span",
-            "mix_reverse", "mix_from", "horizon_y", "intro", "grade",
+            "mix_reverse", "mix_from", "horizon_y", "ground_plane", "intro", "grade",
             "grade_strength", "dof", "preset", "depth_preset", "ease",
             "match_mode", "motion_blur",
         ):
@@ -2681,7 +3592,7 @@ def get_depth_config(sc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 "mode", "stops", "diorama_layers", "layers", "pan_from", "pan_to",
                 "pan_x", "pan_y", "zoom", "camera_pitch", "camera_yaw",
                 "mix_stops", "mix_at", "mix_span", "mix_reverse", "mix_from",
-                "horizon_y", "ease", "match_mode",
+                "horizon_y", "ground_plane", "ease", "match_mode",
             ):
                 if fk in sc:
                     out[fk] = sc[fk]
@@ -2830,10 +3741,27 @@ class DepthStage:
         ).lower().strip()
         self.diorama_mode: str = raw_dmode if raw_dmode in DIORAMA_MODES else "white"
         self.diorama_horizon_y: float = clamp(float(self.cfg.get("horizon_y", 0.74)), 0.18, 0.92)
+        raw_gp = self.cfg.get("ground_plane")
+        if raw_gp is None:
+            raw_gp = sc.get("ground_plane")
+        if raw_gp is False:
+            self.diorama_ground_plane: str = "none"
+        elif raw_gp is True or raw_gp is None:
+            self.diorama_ground_plane = "auto"
+        else:
+            gp_s = str(raw_gp).lower().strip()
+            if gp_s in ("none", "off", "false", "0", "disabled"):
+                self.diorama_ground_plane = "none"
+            elif gp_s in GROUND_PLANE_MODES:
+                self.diorama_ground_plane = gp_s
+            else:
+                self.diorama_ground_plane = "auto"
         self._diorama_match_mode_default: bool = bool(self.cfg.get("match_mode", False))
         self._diorama_ready: bool = False
         self._diorama_bg_white: Optional[np.ndarray] = None
         self._diorama_bg_dark: Optional[np.ndarray] = None
+        self._diorama_ground_white: Optional[Dict[str, Any]] = None
+        self._diorama_ground_dark: Optional[Dict[str, Any]] = None
         self._diorama_layers: Optional[List[Dict[str, Any]]] = None
         self._diorama_stops: List[Dict[str, Any]] = []
         self._diorama_cam_x0: float = 0.0
@@ -2877,6 +3805,8 @@ class DepthStage:
         self._diorama_layers = None
         self._diorama_bg_white = None
         self._diorama_bg_dark = None
+        self._diorama_ground_white = None
+        self._diorama_ground_dark = None
         self._diorama_ready = False
 
     def _touch_lru(self) -> None:
@@ -3228,9 +4158,11 @@ class DepthStage:
         sprite_pm: Optional[np.ndarray] = None
         sprite_pm_dark: Optional[np.ndarray] = None
         orig_alpha_u8: Optional[np.ndarray] = None
+        orig_rgba_u8: Optional[np.ndarray] = None
         is_tile_x = bool(spec.get("tile_x", False))
         is_tile = bool(spec.get("tile", is_tile_x or is_proc_clouds or is_proc_mountains))
         pad_px = 0
+        role = str(spec.get("role", "")).lower().strip()
 
         if is_proc_clouds or is_proc_mountains:
             tw = min(2560, max(W * 2, int(round(W * float(spec.get("tile_w", 2.0))))))
@@ -3283,6 +4215,7 @@ class DepthStage:
                 rgba_u8 = _build_mirror_tile_x(rgba_u8, max_w=max(W * 3, 3072))
 
             orig_alpha_u8 = rgba_u8[..., 3].copy()
+            orig_rgba_u8 = rgba_u8
             ath = int(spec.get("alpha_thresh", 8))
             sprite_pm = _clean_and_premultiply(rgba_u8, alpha_thresh=ath)
 
@@ -3320,11 +4253,21 @@ class DepthStage:
                     )
                     sprite_pm_dark = _gaussian_blur_arr(sprite_pm_dark, blur_sigma)
 
-        # Ambient-occlusion ground contact shadow (computed ONCE from real unblurred bottom footprint)
+        # Grounded dual-layer contact + ambient-occlusion shadow (strictly from real opaque bottom span)
+        raw_gs = spec.get("ground_shadow")
+        if raw_gs is False:
+            want_shadow = False
+        elif raw_gs is True:
+            want_shadow = True
+        else:
+            want_shadow = (not is_child) and (role in ("vehicle", "building", "monument"))
+        shadow_dual: Optional[Dict[str, Any]] = None
         shadow_mask: Optional[np.ndarray] = None
         shadow_dx = 0.0
-        if bool(spec.get("ground_shadow", False)) and orig_alpha_u8 is not None and not is_tile:
-            shadow_mask, shadow_dx = _build_contact_shadow(orig_alpha_u8, S)
+        if want_shadow and orig_alpha_u8 is not None and not is_tile:
+            shadow_dual = _build_dual_contact_shadow(orig_alpha_u8, S, role=role)
+            if shadow_dual is not None:
+                shadow_dx = float(shadow_dual["center_dx"])
 
         # Anchor & defaults
         if is_child:
@@ -3339,6 +4282,14 @@ class DepthStage:
         is_track = isinstance(raw_x, str) and raw_x.lower().strip() in ("track", "camera", "follow")
         world_x = 0.0 if is_track else float(raw_x)
 
+        raw_move_x = spec.get("move_x")
+        move_x_pair: Optional[Tuple[float, float]] = None
+        if isinstance(raw_move_x, (list, tuple)) and len(raw_move_x) >= 2:
+            move_x_pair = (float(raw_move_x[0]), float(raw_move_x[1]))
+        elif isinstance(raw_move_x, (int, float)) and not isinstance(raw_move_x, bool) and abs(float(raw_move_x)) > 1e-6:
+            move_x_pair = (0.0, float(raw_move_x))
+        move_ease = spec.get("move_ease", "linear")
+
         default_y = 0.22 if is_proc_clouds else (self.diorama_horizon_y + 0.02 if is_proc_mountains else 0.86)
         layer_y = float(spec.get("y", default_y))
 
@@ -3352,6 +4303,9 @@ class DepthStage:
             match_mode = False
         else:
             match_mode = self._diorama_match_mode_default and not (is_proc_clouds or is_proc_mountains)
+
+        is_hero_flag = bool(spec.get("hero", is_track))
+        hero_rim_blend = bool(match_mode and (is_hero_flag or role == "character") and not is_tile and not is_child)
 
         raw_spin = spec.get("spin_dps", 0.0)
         spin_mode = "none"
@@ -3388,13 +4342,28 @@ class DepthStage:
                 ch["inherit_bob"] = float(c_spec.get("inherit_bob", default_ibob))
                 children_out.append(ch)
 
+        # Single-sprite auto_wheel hub detection (spins embedded front+rear circular hubs on side/3/4 cars,
+        # skips gracefully on extreme front-3/4 elliptical angles; skipped if explicit wheel children exist)
+        has_wheel_children = any(
+            ch.get("spin_mode") in ("auto_wheel", "auto", "wheel", "auto_wheel_reverse") for ch in children_out
+        )
+        raw_aw = spec.get("auto_wheel", False)
+        auto_wheel_enabled = bool(raw_aw) and not is_child and not is_tile
+        auto_wheel_reverse = isinstance(raw_aw, str) and "reverse" in raw_aw.lower()
+        auto_wheels: List[Dict[str, Any]] = []
+        if auto_wheel_enabled and not has_wheel_children and orig_rgba_u8 is not None:
+            auto_wheels = _detect_vehicle_wheels(orig_rgba_u8)
+
         return {
             "z": z_val,
+            "role": role,
             "is_track": is_track,
             "track_offset": float(spec.get("track_offset", spec.get("offset_x", 0.0))),
             "track_lead": float(spec.get("track_lead", 0.0)),
             "x": world_x,
             "y": layer_y,
+            "move_x_pair": move_x_pair,
+            "move_ease": move_ease,
             "anchor": anchor,
             "tile": is_tile,
             "sprite_pm": sprite_pm,
@@ -3403,8 +4372,10 @@ class DepthStage:
             "inner_w": inner_w,
             "inner_h": inner_h,
             "opacity": clamp(float(spec.get("opacity", 1.0)), 0.0, 1.0),
-            "hero": bool(spec.get("hero", is_track)),
+            "hero": is_hero_flag,
             "match_mode": match_mode,
+            "hero_rim_blend": hero_rim_blend,
+            "shadow_dual": shadow_dual,
             "shadow_mask": shadow_mask,
             "shadow_dx": shadow_dx,
             "shadow_opacity": float(spec.get("shadow_opacity", 1.0)),
@@ -3412,6 +4383,9 @@ class DepthStage:
             "spin_mode": spin_mode,
             "spin_dps": spin_dps,
             "wheel_scale": float(spec.get("wheel_scale", 1.0)),
+            "auto_wheel_enabled": auto_wheel_enabled,
+            "auto_wheel_reverse": auto_wheel_reverse,
+            "auto_wheels": auto_wheels,
             "base_angle": float(spec.get("angle", spec.get("rotate", 0.0))),
             "bob_px": float(spec.get("bob_px", 0.0)),
             "bob_hz": float(spec.get("bob_hz", 3.0)),
@@ -3433,6 +4407,23 @@ class DepthStage:
             self._diorama_bg_white = _build_diorama_backdrop(W, H, mode="white", horizon_y=self.diorama_horizon_y, seed=self.seed)
         if self.diorama_mode in ("dark", "mix"):
             self._diorama_bg_dark = _build_diorama_backdrop(W, H, mode="dark", horizon_y=self.diorama_horizon_y, seed=self.seed)
+
+        # Precompute seamless 3D perspective ground/road strip ONCE at stage init (default ON unless "none"/False)
+        if self.diorama_ground_plane != "none":
+            gp_kind = self.diorama_ground_plane
+            if gp_kind == "obsidian_road":
+                self._diorama_ground_dark = _build_diorama_ground_plane(
+                    W, H, kind="obsidian_road", dark_mode=True, horizon_y=self.diorama_horizon_y, seed=self.seed
+                )
+            else:
+                if self.diorama_mode in ("white", "mix"):
+                    self._diorama_ground_white = _build_diorama_ground_plane(
+                        W, H, kind=gp_kind, dark_mode=False, horizon_y=self.diorama_horizon_y, seed=self.seed
+                    )
+                if self.diorama_mode in ("dark", "mix"):
+                    self._diorama_ground_dark = _build_diorama_ground_plane(
+                        W, H, kind=gp_kind, dark_mode=True, horizon_y=self.diorama_horizon_y, seed=self.seed
+                    )
 
         raw_specs = (
             self.cfg.get("diorama_layers")
@@ -3489,14 +4480,28 @@ class DepthStage:
         yaw_shift = -math.tan(math.radians(cam["yaw"])) * W * 0.35 * (0.30 + 0.70 * z_eff)
         pitch_shift = math.tan(math.radians(cam["pitch"])) * H * 0.35 * (0.30 + 0.70 * z_eff)
 
+        move_val = 0.0
+        move_dx = 0.0
+        move_vx_est = 0.0
+        mpair = L.get("move_x_pair")
+        if mpair is not None:
+            u_mv = _eval_diorama_ease(cam["p"], L.get("move_ease", "linear"))
+            move_val = mpair[0] + (mpair[1] - mpair[0]) * u_mv
+            move_dx = move_val - mpair[0]
+            move_vx_est = abs(mpair[1] - mpair[0]) / max(0.25, self.dur)
+
+        cam_dx = cam["x"] - self._diorama_cam_x0
         if L["is_track"]:
             lead_x = cam["vx"] * L["track_lead"] * W
-            screen_x = W * 0.5 + (L["track_offset"] + L["drift_vx"] * dt) * W * layer_zoom + lead_x + yaw_shift + shake[0] * z_eff
-            travel_px = (cam["x"] - self._diorama_cam_x0 + L["drift_vx"] * dt) * W
+            screen_x = W * 0.5 + (L["track_offset"] + move_val + L["drift_vx"] * dt) * W * layer_zoom + lead_x + yaw_shift + shake[0] * z_eff
+            travel_px = (cam_dx + move_dx + L["drift_vx"] * dt) * W
         else:
-            cur_world_x = L["x"] + L["drift_vx"] * dt
+            cur_world_x = L["x"] + move_val + L["drift_vx"] * dt
             screen_x = W * 0.5 + (cur_world_x - cam["x"]) * W * z_val * layer_zoom + yaw_shift + shake[0] * z_eff
-            travel_px = L["drift_vx"] * dt * W
+            if L.get("auto_wheel_enabled"):
+                travel_px = (move_dx + L["drift_vx"] * dt + cam_dx) * W * max(0.5, z_val)
+            else:
+                travel_px = (move_dx + L["drift_vx"] * dt) * W
 
         base_y = L["y"] * H
         ground_y = H * 0.5 + (base_y - H * 0.5 - cam["y"] * H * z_eff) * layer_zoom + pitch_shift + shake[1] * z_eff
@@ -3505,7 +4510,7 @@ class DepthStage:
         bob_y = 0.0
         if abs(L["bob_px"]) > 1e-4:
             if L["bob_speed_sync"]:
-                spd = abs(cam["vx"]) + abs(L["drift_vx"])
+                spd = abs(cam["vx"]) + abs(L["drift_vx"]) + move_vx_est
                 spd_env = L["bob_idle"] + (1.0 - L["bob_idle"]) * ease_smoothstep(clamp(spd / 0.24, 0.0, 1.0))
             else:
                 spd_env = 1.0
@@ -3538,8 +4543,27 @@ class DepthStage:
             angle_deg = L["base_angle"]
             pivot = "center"
 
-        # 1. Ground contact shadow (planted cleanly at ground_y baseline, subtly responds to bob lift)
-        if L["shadow_mask"] is not None:
+        # 1. Grounded dual-layer contact + ambient-occlusion shadow (directly under REAL opaque bottom pixels)
+        if L.get("shadow_dual") is not None:
+            s_info = L["shadow_dual"]
+            lift_ratio = clamp(-bob_y / max(12.0, 28.0 * max(0.45, S)), -0.10, 0.20)
+            sh_sc = scale * (1.0 - 0.12 * lift_ratio)
+            sh_op = eff_op * L["shadow_opacity"] * (1.0 - 0.16 * max(0.0, lift_ratio))
+            sp_ref = L["sprite_pm"]
+            ax_sh, ay_sh = _anchor_in_sprite(L["anchor"], sp_ref.shape[1], sp_ref.shape[0], pad=L["pad_px"])
+            sh_cx = screen_x + ((s_info["contact_cx"] + L["pad_px"]) - ax_sh) * scale
+            sh_cy = ground_y + ((s_info["y_bot"] + L["pad_px"]) - ay_sh) * scale + rise_px * 0.35
+            _blit_dual_contact_shadow(
+                canvas,
+                s_info,
+                cx=sh_cx,
+                cy=sh_cy,
+                scale_x=sh_sc,
+                scale_y=sh_sc,
+                opacity=sh_op,
+                dark_weight=dw,
+            )
+        elif L.get("shadow_mask") is not None:
             lift_ratio = clamp(-bob_y / max(12.0, 28.0 * max(0.45, S)), -0.10, 0.20)
             sh_sc = scale * (1.0 - 0.14 * lift_ratio)
             sh_op = eff_op * L["shadow_opacity"] * (1.0 - 0.18 * max(0.0, lift_ratio))
@@ -3697,7 +4721,43 @@ class DepthStage:
                 match_mode=L["match_mode"],
                 dark_weight=dw,
                 force_pil=self.force_pil,
+                hero_rim=bool(L.get("hero_rim_blend", False)),
+                S=S,
             )
+
+        # 3b. Single-sprite auto_wheel spinning circular wheel hubs (proportionally to move_x + cam_x)
+        auto_wheels = L.get("auto_wheels")
+        if auto_wheels and abs(travel_px) > 0.25:
+            w_dir_aw = -1.0 if L.get("auto_wheel_reverse") else 1.0
+            for wh in auto_wheels:
+                dx_w = wh["cx_rel"] * scale
+                dy_w = wh["cy_rel"] * scale
+                if abs(angle_deg) > 1e-4:
+                    rr_w = math.radians(angle_deg)
+                    cr_w, sr_w = math.cos(rr_w), math.sin(rr_w)
+                    dx_w, dy_w = dx_w * cr_w - dy_w * sr_w, dx_w * sr_w + dy_w * cr_w
+                w_rad_eff = max(5.0, wh["radius_px"] * layer_zoom)
+                wh_spin = math.degrees((travel_px * L["wheel_scale"]) / w_rad_eff) * w_dir_aw
+                if abs(wh_spin) <= 0.15:
+                    continue
+                _composite_diorama_sprite(
+                    canvas,
+                    wh["patch_pm"],
+                    screen_x=parent_cx + dx_w,
+                    screen_y=parent_cy + dy_w,
+                    scale_x=scale,
+                    scale_y=scale,
+                    angle_deg=angle_deg + wh_spin,
+                    anchor="center",
+                    pivot="center",
+                    pad_px=0,
+                    opacity=eff_op,
+                    match_mode=L["match_mode"],
+                    dark_weight=dw,
+                    force_pil=self.force_pil,
+                    hero_rim=False,
+                    S=S,
+                )
 
         # 4. Front children (e.g. spinning wheels, passengers, accessories)
         if L["children"]:
@@ -3736,11 +4796,18 @@ class DepthStage:
         else:
             canvas = np.zeros((H, W, 3), dtype=np.uint8)
 
-        # Build back-to-front ascending-Z render queue (0.10 sky -> 0.68 monuments -> 1.00 hero -> 1.45 FG)
+        # Build back-to-front ascending-Z render queue:
+        # 0.10..0.48 sky/horizon -> 0.515 perspective ground/road plane -> 0.55..1.45+ buildings/heroes/FG
         queue: List[Tuple[float, int, str, Dict[str, Any]]] = []
         order = 0
         for L in (self._diorama_layers or []):
             queue.append((L["z"], order, "layer", L))
+            order += 1
+
+        if self.diorama_ground_plane != "none" and (
+            self._diorama_ground_white is not None or self._diorama_ground_dark is not None
+        ):
+            queue.append((0.515, order, "ground_plane", {}))
             order += 1
 
         temp_pyramids: List[_DoFMipPyramid] = []
@@ -3755,7 +4822,18 @@ class DepthStage:
         queue.sort(key=lambda tup: (tup[0], tup[1]))
 
         for _, _, kind, obj in queue:
-            if kind == "layer":
+            if kind == "ground_plane":
+                _composite_diorama_ground_plane(
+                    canvas,
+                    self._diorama_ground_white,
+                    self._diorama_ground_dark,
+                    cam=cam,
+                    dark_weight=dw,
+                    shake=shake,
+                    ground_kind=self.diorama_ground_plane,
+                    force_pil=self.force_pil,
+                )
+            elif kind == "layer":
                 self._render_diorama_layer_unit(canvas, obj, cam, dw, shake)
             else:
                 # Z-sandwiched typography / graphic item inside the 3D diorama stack
@@ -3763,6 +4841,11 @@ class DepthStage:
                 z_eff = clamp(iz, 0.0, 1.85)
                 dz = cam["z"] - 1.0
                 iz_zoom = max(0.25, 1.0 + dz * (0.25 + 0.75 * z_eff)) * float(obj.get("scale", 1.0))
+                item_pm = obj["pyramid"].base
+                if obj.get("is_bigtext") and item_pm.shape[1] > 0:
+                    max_bt_w = float(int(0.90 * W))
+                    if item_pm.shape[1] * iz_zoom > max_bt_w:
+                        iz_zoom = min(iz_zoom, max_bt_w / float(item_pm.shape[1]))
                 yaw_shift = -math.tan(math.radians(cam["yaw"])) * W * 0.35 * (0.30 + 0.70 * z_eff)
                 pitch_shift = math.tan(math.radians(cam["pitch"])) * H * 0.35 * (0.30 + 0.70 * z_eff)
 
@@ -3777,7 +4860,13 @@ class DepthStage:
                 ix += float(obj.get("bbox_cx_off", 0.0)) * iz_zoom
                 iy += float(obj.get("bbox_cy_off", 0.0)) * iz_zoom
 
-                item_pm = obj["pyramid"].base
+                if obj.get("is_bigtext") and world_x is None and item_pm.shape[1] > 0:
+                    half_bt_w = 0.5 * item_pm.shape[1] * iz_zoom
+                    lo_ix = 0.05 * W + half_bt_w
+                    hi_ix = 0.95 * W - half_bt_w
+                    if hi_ix >= lo_ix:
+                        ix = clamp(ix, lo_ix, hi_ix)
+
                 item_blur = float(obj.get("item_blur", 0.0))
                 if item_blur > 0.20:
                     item_pm = _gaussian_blur_arr(item_pm, item_blur * max(0.35, self.S))
@@ -4288,6 +5377,7 @@ class DepthStage:
             "has_alpha": True,
             "hero": False,
             "is_item": True,
+            "is_bigtext": str(meta.get("type", getattr(item, "type", ""))).lower().strip() == "bigtext",
             "scale": float(meta.get("depth_scale", 1.0)),
             "offset": (0.0, 0.0),
             "drift": (0.0, 0.0),
@@ -4516,6 +5606,7 @@ __all__ = [
     "DEPTH_CAMERA_MODES",
     "DIORAMA_CAMERA_MODES",
     "DIORAMA_MODES",
+    "GROUND_PLANE_MODES",
     "MAX_LIVE_STAGES",
     "_LIVE",
     "DepthStage",

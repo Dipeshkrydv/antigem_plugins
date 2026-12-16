@@ -1,7 +1,7 @@
 ---
 name: High-Detail 2D Cartoon Finance & Mixed Cinema MG
 description: A zero-hardcoding, instruction-first 2D cel-shaded cartoon finance storytelling & cinema motion graphics studio combining feature-grade high-detail 2D narrative art with living 3D cinema data animations (ZERO photorealistic stock clichés, ZERO goofy slapstick comedy, ZERO tiny AI-slop kickers):
-version: 4.0.0
+version: 4.6.0
 ---
 
 # High-Detail 2D Cartoon Finance & Mixed Cinema MG (`"style": "finance"`)

@@ -1,7 +1,7 @@
 ---
 name: Stickman Hybrid Documentary
 description: Fuses the proven visual purity of the `stickman-hybrid` documentary explainer pack (`boat_hi`, `food`, `food_hi`, `fire_hi`, `time_hi`, `light_en`, `teeth_hybrid`) with cinema-grade universal motion physics ported from `motion graphic` (`MGEase` 12 human-film measured curves, squash-and-stretch elastic pops, living breathing camera + 2.5D sticker parallax, smooth optical transitions, and minimal AE beat-card animators).
-version: 4.0.0
+version: 4.6.0
 ---
 
 # Stickman Hybrid Documentary (`"style": "stickman"`)

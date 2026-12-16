@@ -3373,6 +3373,7 @@ class Engine:
                     for o in chars:
                         o.camx = sc["_stage"].cam_at
         self._audit_vox_quality(scenes)
+        self._audit_anti_repetition(scenes)
         return scenes
 
     def _audit_vox_quality(self, scenes):
@@ -3456,6 +3457,79 @@ class Engine:
                         self.warnings.append(
                             f"NOIR QUALITY VIOLATION [scene {sid}]: AI slash '//' or underline '~' in {txt_v!r} -- use clean '·' middot & sculpted 3D glow"
                         )
+
+    def _audit_anti_repetition(self, scenes):
+        """Hard Anti-Repetition Quality Gate (ALL 6 styles): catch back-to-back repeated
+        transitions, repeated camera/diorama moves, and 3-in-a-row primary item entrances."""
+        if not scenes or len(scenes) < 2:
+            return
+        st_canon = styles.canonical(self.style_name)
+
+        def _cam_signature(sc):
+            d3 = sc.get("diorama_3d") if isinstance(sc.get("diorama_3d"), dict) else None
+            if d3 is None and isinstance(sc.get("depth25d"), dict) and sc["depth25d"].get("diorama"):
+                d3 = sc["depth25d"]
+            cam_raw = str(sc.get("camera") or "still").strip().lower()
+            if d3 is not None or cam_raw in ("diorama_3d", "diorama_pan"):
+                mv = variety._infer_diorama_move(d3)
+                return ("diorama_3d", mv), f"diorama_3d:{mv}"
+            d25 = sc.get("depth25d") if isinstance(sc.get("depth25d"), dict) else None
+            if d25 and d25.get("preset"):
+                pr = str(d25["preset"]).strip().lower()
+                return ("depth25d", cam_raw, pr), f"{cam_raw}/{pr}"
+            if cam_raw in ("still", "none", ""):
+                return None, cam_raw
+            return ("2d", cam_raw), cam_raw
+
+        def _primary_enter(sc):
+            lk = sc.get("look", self.look)
+            for src_items in (sc.get("items") or [], sc.get("raw_items") or []):
+                for it in src_items:
+                    d = it.d if hasattr(it, "d") else (it if isinstance(it, dict) else None)
+                    if not d or not variety._is_enter_tracked(d):
+                        continue
+                    ent = d.get("enter") or d.get("_enter")
+                    return str(ent).strip() if ent else variety._default_enter_for_item(d, lk)
+            return None
+
+        cut_streak = 0
+        for i in range(1, len(scenes)):
+            a, b = scenes[i - 1], scenes[i]
+            sid_a = a.get("id", f"{i:02d}")
+            sid_b = b.get("id", f"{i + 1:02d}")
+
+            tr_a = str(a.get("transition") or "").strip().lower()
+            tr_b = str(b.get("transition") or "").strip().lower()
+            cut_streak = (cut_streak + 1) if tr_b == "cut" else 0
+            if i >= 2 and tr_a == tr_b and tr_b not in ("cut", ""):
+                self.warnings.append(
+                    f"ANTI-REPETITION VIOLATION [scenes {sid_a}->{sid_b}]: repeated transition {tr_b!r} "
+                    "-- rotate style transitions so cuts never feel repetitive"
+                )
+            elif tr_b == "cut" and st_canon != "stickman" and cut_streak >= 3:
+                self.warnings.append(
+                    f"ANTI-REPETITION VIOLATION [scenes {sid_a}->{sid_b}]: repeated transition 'cut' "
+                    f"({cut_streak} consecutive cuts) -- mix optical transitions"
+                )
+
+            cam_a, _ = _cam_signature(a)
+            cam_b, lbl_b = _cam_signature(b)
+            if cam_a is not None and cam_b is not None and cam_a == cam_b:
+                self.warnings.append(
+                    f"ANTI-REPETITION VIOLATION [scenes {sid_a}->{sid_b}]: repeated camera/diorama motion {lbl_b!r} "
+                    "-- vary camera direction or diorama move between consecutive scenes"
+                )
+
+        p_enters = [_primary_enter(sc) for sc in scenes]
+        for i in range(2, len(scenes)):
+            e0, e1, e2 = p_enters[i - 2], p_enters[i - 1], p_enters[i]
+            if e0 and e0 == e1 == e2:
+                sid_prev = scenes[i - 1].get("id", f"{i:02d}")
+                sid_cur = scenes[i].get("id", f"{i + 1:02d}")
+                self.warnings.append(
+                    f"ANTI-REPETITION VIOLATION [scenes {sid_prev}->{sid_cur}]: repeated entrance animation {e2!r} "
+                    "across 3 consecutive scenes -- vary primary item entrances"
+                )
 
     def _init_captions(self):
         self.cap_keys = [w for w in self.spec.get("highlight_words", []) if w]
@@ -4070,7 +4144,7 @@ class Engine:
         sc = self.scene_at(t)
         if sc is None:
             return None
-        if sc["i"] > 0 and t - sc["t0"] < TRANS_D and sc["transition"] != "cut":
+        if sc["i"] > 0 and t - sc["t0"] < max(TRANS_D, 0.46) and sc["transition"] != "cut":
             return None
         body = self._static_key(sc, t)
         return None if body is None else (body, self._caption_key(t))
@@ -5403,6 +5477,10 @@ def check(edit):
         print("  Fix: Use full-bleed multi-plane `diorama_3d` scenes (clouds + horizon + landmark + hero + fg bokeh),")
         print("       set `\"captions\": \"vox_pill\"` (or `\"off\"`), and remove all legacy `cone`/`ring`/`paper_fade`/`torn`/void cutouts.")
         print("       Tip: Re-generate via `python3 core/story_director.py --project <dir> --style vox --mode mix`.")
+    anti_rep_viols = [w for w in e.warnings if "ANTI-REPETITION VIOLATION" in str(w)]
+    if anti_rep_viols:
+        print(f"\n⚠ ANTI-REPETITION QUALITY GATE FAILED: {len(anti_rep_viols)} violation(s) detected in {e.style_name!r} edit!")
+        print("  Fix: Remove `variety.auto=false` (let variety engine auto-rotate) or vary consecutive transitions, cameras/diorama moves, and item entrances.")
     print(f"{'✓ edit OK' if not e.warnings else f'{len(e.warnings)} warning(s)'}; {gaps} long static stretch(es)")
     return e
 

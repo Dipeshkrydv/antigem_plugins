@@ -1,7 +1,7 @@
 ---
 name: Hybrid Retro (16-Bit Arcade + VHS/CRT)
 description: The topic becomes a 16-bit console adventure fused with crisp CRT/VHS broadcast energy: chapters are STAGES, people are PIXEL SPRITES, problems are BOSSES, numbers are SCORES and live draining HP/metric bars, decisions appear in double-bordered RPG dialogue windows, and flashbacks rewind on 80s/90s VHS tape.
-version: 4.0.0
+version: 4.6.0
 ---
 
 # Hybrid Retro (16-Bit Arcade + VHS/CRT) (`"style": "arcade"`)

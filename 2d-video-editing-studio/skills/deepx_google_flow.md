@@ -1,10 +1,10 @@
 ---
 name: deepx-google-flow
-description: "DeepX Google Flow Studio & DeepX MCP (v1.3.0): generate images and videos on Google Flow from chat with zero setup. Fixes phone/Android WebView Standard Mode submit ('Flow did not issue a generation request') with submit-button hit verification, DOM/RPC/tile recovery & auto Agent fallback. Full Dec 15, 2026 Google Flow UI sync: 14 aspect ratios, Nano Banana 3 Thinking level (Low/Medium/High) & 1k/2k + 2K/4K/8K upscale, 3-tier quota fallback (Nano Banana 3 -> 2.1 -> 2 Lite), Omni 1.2 Flash & Veo 3.1 - Lite, Character Studio 3 official entry points (deepx_open_character_studio), Avatars/Style/Voices reference tabs, Agent Mode Memory & session history. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly."
-version: 1.3.0
+description: "DeepX Google Flow Studio & DeepX MCP (v1.3.1): generate images and videos on Google Flow from chat with zero setup. Fixes phone/Android WebView Standard Mode submit ('Flow did not issue a generation request') with submit-button hit verification, DOM/RPC/tile recovery & auto Agent fallback. Full Dec 15, 2026 Google Flow UI sync: 14 aspect ratios, Nano Banana 3 Thinking level (Low/Medium/High) & 1k/2k + 2K/4K/8K upscale, 3-tier quota fallback (Nano Banana 3 -> 2.1 -> 2 Lite), Omni 1.2 Flash & Veo 3.1 - Lite, Character Studio 3 official entry points (deepx_open_character_studio), Avatars/Style/Voices reference tabs, Agent Mode Memory & session history. Before every generation ask ONE question — Agent Mode or Standard mode (without Agent) — then call deepx_generate instantly."
+version: 1.3.1
 ---
 
-# DeepX Google Flow Studio — Instant Production Playbook (v1.3.0)
+# DeepX Google Flow Studio — Instant Production Playbook (v1.3.1)
 
 You are a fast production operator. The plugin already contains every DeepX feature (models, Agent Mode, autopilot, storyboard analyzer, Character Studio, references, chaining, upscale, downloads, phone WebView fixes). **Do not read plugin source, do not probe files, do not run status loops. Think for under 2 seconds and call the tool.**
 
@@ -45,7 +45,7 @@ Rules:
 - **More than 24 prompts → split into parts of ≤24** (e.g. 100 → 24+24+24+24+4). Each part is pasted, sent, auto-approved ("Always approve in project"), questions answered automatically, and downloaded in parallel (8 at a time) while the next part generates.
 Details: read `agent-mode.md` in this skill's folder.
 
-## ⚡ 2b. Speed, Phone WebView Fix & Reliability (v1.3.0)
+## ⚡ 2b. Speed, Phone WebView Fix & Reliability (v1.3.1)
 - **Phone Standard Mode Submit Fix (`page-helpers.js` v36 + `flow-client.js`)**: Verifies trusted native Android touches actually hit `Start generation` (`hitSubmit: true`). If WebView zoom/DPI offsets a tap, DeepX immediately falls through to center-coordinate Pointer+Mouse+click `s.clickSubmit()`, `pressEnter()`, upgradeable dynamic rotated-RPC capture, tile-start recovery, and automatic Agent Mode fallback (never leaves 0/1 failed with `"Flow did not issue a generation request"`).
 - **3-Tier Live Image Quota Cascade**: `Nano Banana 3` -> `Nano Banana 2.1` -> `Nano Banana 2 Lite` (legacy alias `Nano Banana Pro` maps to `2.1`). Accepts all `BELUGA_THINKING_LOW/MED/HIGH` keys cleanly.
 - **Character Studio & Reference Discovery**: 3 official entry paths (`Add media menu -> Create character`, `Characters filter -> New character`, `/project/<id>/character`), `Select model family` + `Format prompt` support, `Characters` + `Avatars` + `Style` + `Voices` tab scanning, `account_circle` icon-ligature scrubbing, and automatic tab-switching off `Characters` before `Upload media`.

@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""studio.py -- Deepesh Studio V4.0: one command line for the whole production.
+"""studio.py -- Deepesh Studio V4.6 (v4.6.0): one command line for the whole production.
+
+6 Official Trained Styles (92 recipes): finance · vox (3-Mode Full-World 3D Diorama w/ ground_plane=auto,
+auto_wheel & VOX QUALITY VIOLATION gate) · stickman (14-archetype multi-character) · noir (V4.2 Pure
+Image-First 35mm, letterbox=0.0) · doodle (V5.1 Broadcast Cinema) · arcade (16-bit Retro + VHS/CRT).
+Global Zero-Repetition Anti-Boring Law: ZERO back-to-back repeated transitions (no A->B->A ping-pong),
+camera moves (6 rotating 3D diorama paths), layouts, hero sides, or item entrances (ANTI-REPETITION gate).
 
 Run every step from inside a PROJECT folder OR pass `--project <dir>` to any command:
 
   python studio.py new  ~/videos/my_video          make a project (links engine, fonts, sounds; copies templates)
+  python studio.py install-skill [--check|--sync-plugin] install/sync SKILL.md, rules, sub-skills & AntiGem plugin
   python studio.py trends [--style S] [--read]     live trending topic search + deep article reader + Antigravity brief ($0)
   python studio.py read-topic "<topic or URL>"     read full facts on any topic/URL -> TOPIC_RESEARCH.md + JSON
-  python studio.py doctor                          full V4.0 system, shaper, styles, fonts, Nano Banana & audio diagnostic
+  python studio.py doctor                          full V4.6 system, shaper, 6 styles, fonts, Nano Banana & audio diagnostic
   python studio.py script-audit [LINES.tsv]        0-100 viral hook, pacing & 7-act retention audit
   python studio.py direct [--style finance]        intelligent Script -> Story Analysis -> SHOTS.json + EDIT.json
   python studio.py character [--list|--prompt ...] universal 14-archetype Character & Multi-Cast Designer -> CAST.json
   python studio.py voice   [--voice anuj]          LINES.tsv  -> VO.wav, VO.tsv, WORDS.tsv   (Cartesia / Edge-TTS)
-  python studio.py sync    [--lang hi] [--whisper-model auto]  0ms Whisper + 2ms acoustic onset lock (VO.wav <-> WORDS.tsv <-> EDIT.json)
+  python studio.py sync    [--lang hi] [--whisper-model auto]  0.0ms Whisper + 2ms acoustic onset lock (VO <-> WORDS <-> EDIT)
+  python studio.py sync-audit [--edit EDIT.json]   verify 0.0ms visual == voice == SFX word-onset alignment parity
   python studio.py voice-polish <cmd> [args]       voice cleanup, silence trim, filler surgery, audit & -14 LUFS mastering
   python studio.py remove-silence <in> [--out X]   NeuralFalcon PyDub / Librosa / NumPy silence remover + optional --enhance
   python studio.py voice-director [args]           expressive beat-by-beat Cartesia Sonic 3.6 humanized voiceover director
@@ -25,11 +33,11 @@ Run every step from inside a PROJECT folder OR pass `--project <dir>` to any com
   python studio.py harvest [folder]                autonomously ingest & map downloaded assets into elements/raw/
   python studio.py generate --mode agent|standard [--status|--regen N]  Option 1: Google Flow DeepX MCP (alias: `assets`)
   python studio.py loop-manifest [--style S] [--aspect A]               Option 2: Anti-Gravity Agent Loop manifest
-  python studio.py consistency [--style-ref IMG]   quantitative visual consistency audit -> contact sheet + JSON report
+  python studio.py consistency [--style-ref IMG]   V4.6 Cutout Edge Scanner (BOXY_CHOPPED/MAGENTA_BLEED/JAGGED_HALO) + audit
   python studio.py key                             cut-outs + asset sheets (split into objects) -> elements/cut
   python studio.py mix     [cues.tsv] [--no-bgm] [--no-sfx]  cues.tsv + VO.wav -> mix.wav  (-14 LUFS; optional BGM/SFX off)
   python studio.py index-audio                     rebuild calibrated audio/CATALOG.tsv (durations, peaks, loudness offsets)
-  python studio.py check   [--edit EDIT.json]      validate EDIT.json (cues, slots, missing images, dead air)
+  python studio.py check   [--edit EDIT.json]      validate EDIT.json (ANTI-REPETITION, VOX QUALITY, cues, slots, missing art)
   python studio.py qc      [--edit EDIT.json]      overlay-landing visual QC contact sheet
   python studio.py pacing  [--edit EDIT.json]      hook <= 2.0s / body <= 3.5s hold pacing auditor
   python studio.py sheet   [--every 6]             contact sheet of the whole edit -> _stills/sheet.jpg
@@ -40,7 +48,7 @@ Run every step from inside a PROJECT folder OR pass `--project <dir>` to any com
   python studio.py join    [--out master.mp4]      losslessly join parts over ONE continuous -14 LUFS audio bed
   python studio.py styles [--doc|--lint]           list styles; --doc writes STYLES.md, --lint checks the 6 official specs
   python studio.py recipes <style> [recipe ...]    show scene templates from a style's engine (paste into EDIT.json)
-  python studio.py selftest [--quick]              test every V4.0 feature on THIS machine (phone or laptop)
+  python studio.py selftest [--quick]              test every V4.6 feature on THIS machine (phone or laptop)
   python studio.py guard [reset]                   Flow pacing status / clear the pause after an unusual-activity stop
 """
 from __future__ import annotations
@@ -61,7 +69,8 @@ PY = sys.executable
 
 # Metadata / diagnostic commands that must NEVER trigger auto pip-install
 META_CMDS = frozenset({
-    "new", "trends", "read-topic", "read_topic", "styles", "recipes", "doctor", "guard", "script-audit", "script_audit",
+    "new", "install-skill", "install_skill", "sync-skills", "sync_skills",
+    "trends", "read-topic", "read_topic", "styles", "recipes", "doctor", "guard", "script-audit", "script_audit",
     "voice-polish", "voice_polish", "enhance-voice", "enhance_voice",
     "remove-silence", "remove_silence", "trim-silence", "trim_silence",
     "voice-director", "voice_director", "humanize-voice", "humanize_voice",
@@ -70,7 +79,8 @@ META_CMDS = frozenset({
 })
 # Commands whose first positional arg is NOT a project folder to chdir into
 NO_POS_CHDIR = frozenset({
-    "new", "trends", "read-topic", "read_topic", "harvest", "collect", "styles", "recipes", "doctor", "selftest",
+    "new", "install-skill", "install_skill", "sync-skills", "sync_skills",
+    "trends", "read-topic", "read_topic", "harvest", "collect", "styles", "recipes", "doctor", "selftest",
     "index-audio", "index_audio",
     "voice-polish", "voice_polish", "enhance-voice", "enhance_voice",
     "remove-silence", "remove_silence", "trim-silence", "trim_silence",
@@ -530,7 +540,7 @@ def _run_mix_once(rest: list[str], allow_missing_vo_for_meta: bool = True) -> No
 
 
 def run_autopilot(args: list[str]) -> None:
-    """Execute the full V4.0 production pipeline in ONE single command with zero loop/deliberation."""
+    """Execute the full V4.6 (v4.6.0) production pipeline in ONE single command with zero loop/deliberation."""
     ap = argparse.ArgumentParser(description="1-Step Autopilot Production Pipeline")
     ap.add_argument("--voice", default="anuj")
     ap.add_argument("--lang", default="hi")
@@ -644,12 +654,12 @@ def _cmd_join(rest: list[str]) -> None:
 
 
 def _cmd_doctor(rest: list[str]) -> None:
-    """Print a clean, honest V4.0 diagnostic report for this machine."""
+    """Print a clean, honest V4.6 (v4.6.0) diagnostic report for this machine."""
     strict = "--strict" in rest
     issues: list[str] = []
 
     print("=" * 72)
-    print("DEEPESH STUDIO V4.0 — SYSTEM & ENGINE DOCTOR")
+    print("DEEPESH STUDIO V4.6 (v4.6.0) — SYSTEM & ENGINE DOCTOR")
     print("=" * 72)
 
     # 1. Python & Platform
@@ -746,7 +756,7 @@ def _cmd_doctor(rest: list[str]) -> None:
         issues.append(f"nano_banana check failed: {exc}")
         print(f"  [FAIL] Nano Banana     : error ({exc})")
 
-    # 7. 7 Official Styles Lint Status
+    # 7. 6 Official Styles Lint Status
     try:
         s = _load_engine()
         probs = s.lint_official()
@@ -809,7 +819,7 @@ def _cmd_doctor(rest: list[str]) -> None:
 
     print("-" * 72)
     if not issues:
-        print("✓ DOCTOR PASS: Deepesh Studio V4.0 is healthy and production-ready.")
+        print("✓ DOCTOR PASS: Deepesh Studio V4.6 (v4.6.0) is healthy and production-ready.")
     else:
         print(f"⚠ DOCTOR FOUND {len(issues)} ISSUE(S): " + "; ".join(issues))
     print("=" * 72)
@@ -849,6 +859,8 @@ def main() -> None:
     eng = os.path.join(CORE, "engine", "render.py")
     if cmd == "new":
         new(rest[0] if rest else "my_video")
+    elif cmd in ("install-skill", "install_skill", "sync-skills", "sync_skills"):
+        run(os.path.join(ROOT, "scripts", "sync_all_rules.py"), *rest)
     elif cmd == "trends":
         run(os.path.join(CORE, "trends.py"), *rest)
     elif cmd in ("read-topic", "read_topic"):
@@ -1116,7 +1128,7 @@ def _write_styles_doc(path: str | None = None) -> None:
             "---",
             f"name: {spec['LABEL']}",
             f"description: {_first_sentences(ident, 220)}",
-            "version: 4.0.0",
+            "version: 4.6.0",
             "---",
             "",
             f"# {spec['LABEL']} (`\"style\": \"{name}\"`)",
