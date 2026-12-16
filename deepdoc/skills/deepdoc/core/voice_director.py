@@ -36,6 +36,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .credentials import get_api_key, get_saved_default_voice, save_api_key
 from .platform_env import _linux_total_ram_gb, get_mobile_render_profile, is_android_mobile
 
 VOICE_PROVIDERS: Tuple[str, ...] = (
@@ -317,13 +318,17 @@ OPENAI_VOICES: Dict[str, str] = {
 
 
 def get_voice_provider_status() -> Dict[str, Any]:
+    c_key, c_src = get_api_key("cartesia")
+    g_key, g_src = get_api_key("gemini")
+    e_key, e_src = get_api_key("elevenlabs")
+    o_key, o_src = get_api_key("openai")
     return {
-        "cartesia": {"configured": bool(os.environ.get("CARTESIA_API_KEY", "").strip()), "models": ["sonic-3.6", "sonic-2"], "voices": list(CARTESIA_VOICES.keys())},
-        "gemini": {"configured": bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_STUDIO_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()), "models": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"], "voices": ["Charon", "Kore", "Puck", "Fenrir", "Aoede", "Zephyr", "Leda", "Orus"]},
-        "elevenlabs": {"configured": bool((os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or "").strip()), "models": ["eleven_multilingual_v2", "eleven_flash_v2_5"], "voices": list(ELEVENLABS_VOICES.keys())[:9]},
-        "openai": {"configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()), "models": ["gpt-4o-mini-tts", "tts-1-hd"], "voices": list(OPENAI_VOICES.keys())[:11]},
-        "edge_tts": {"configured": bool(shutil.which("edge-tts") or importlib.util.find_spec("edge_tts")), "models": ["edge-neural"], "voices": list(EDGE_VOICES.values())},
-        "macos_say": {"configured": bool(shutil.which("say")), "models": ["system-say"], "voices": ["default", "Lekha"]},
+        "cartesia": {"configured": bool(c_key), "source": c_src, "saved_default_voice": get_saved_default_voice("cartesia"), "models": ["sonic-3.6", "sonic-2"], "voices": list(CARTESIA_VOICES.keys())},
+        "gemini": {"configured": bool(g_key), "source": g_src, "saved_default_voice": get_saved_default_voice("gemini"), "models": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"], "voices": ["Charon", "Kore", "Puck", "Fenrir", "Aoede", "Zephyr", "Leda", "Orus"]},
+        "elevenlabs": {"configured": bool(e_key), "source": e_src, "saved_default_voice": get_saved_default_voice("elevenlabs"), "models": ["eleven_multilingual_v2", "eleven_flash_v2_5"], "voices": list(ELEVENLABS_VOICES.keys())[:9]},
+        "openai": {"configured": bool(o_key), "source": o_src, "saved_default_voice": get_saved_default_voice("openai"), "models": ["gpt-4o-mini-tts", "tts-1-hd"], "voices": list(OPENAI_VOICES.keys())[:11]},
+        "edge_tts": {"configured": bool(shutil.which("edge-tts") or importlib.util.find_spec("edge_tts")), "source": "local_free", "models": ["edge-neural"], "voices": list(EDGE_VOICES.values())},
+        "macos_say": {"configured": bool(shutil.which("say")), "source": "system", "models": ["system-say"], "voices": ["default", "Lekha"]},
     }
 
 
@@ -2070,11 +2075,14 @@ def generate_voiceover(
     input_audio: Optional[Path] = None,
     trim_silence: bool = True,
     max_pause_sec: float = 0.32,
+    api_key: Optional[str] = None,
+    save_key: bool = True,
 ) -> Dict[str, Any]:
     """
     Synthesize neural VO (Cartesia SSE w/ native word_timestamps / ElevenLabs / Gemini TTS / OpenAI / edge-tts w/ VTT word cues / macOS)
     OR ingest pre-generated Google AI Studio / custom audio (`input_audio`),
-    with leading/trailing dead-air trim + internal pause tightening (`max_pause_sec`) + millisecond word-match alignment (`plans/vo_words.json`).
+    with local private API key auto-loading (`~/.deepdoc/credentials.json` — save once, never re-ask!),
+    leading/trailing dead-air trim + internal pause tightening (`max_pause_sec`) + millisecond word-match alignment (`plans/vo_words.json`).
     """
     out_mp3 = project_dir / "media" / "audio" / "voiceover.mp3"
     vo_words_path = project_dir / "plans" / "vo_words.json"
@@ -2085,11 +2093,23 @@ def generate_voiceover(
     if prov_req in ("google", "google_ai_studio", "aistudio"):
         prov_req = "gemini"
 
-    cartesia_key = os.environ.get("CARTESIA_API_KEY", "").strip()
-    eleven_key = (os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or "").strip()
-    gemini_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_AI_STUDIO_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-    openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    # If the user supplied an API key inline, save it privately on their device (~/.deepdoc/credentials.json)
+    # so they are NEVER asked for it again on future projects!
+    clean_inline_key = str(api_key or "").strip()
+    if clean_inline_key and prov_req in ("cartesia", "elevenlabs", "gemini", "openai") and save_key:
+        save_api_key(prov_req, clean_inline_key)
+
+    cartesia_key = clean_inline_key if (clean_inline_key and prov_req == "cartesia") else get_api_key("cartesia")[0]
+    eleven_key = clean_inline_key if (clean_inline_key and prov_req == "elevenlabs") else get_api_key("elevenlabs")[0]
+    gemini_key = clean_inline_key if (clean_inline_key and prov_req == "gemini") else get_api_key("gemini")[0]
+    openai_key = clean_inline_key if (clean_inline_key and prov_req == "openai") else get_api_key("openai")[0]
     lang_code = "en" if language == "english" else ("ne" if language == "nepali" else "hi")
+
+    def _eff_voice(prov_name: str, requested_voice: str) -> str:
+        req_v = str(requested_voice or "").strip()
+        if req_v and req_v.lower() != "auto":
+            return req_v
+        return get_saved_default_voice(prov_name) or "anuj"
 
     used_provider = ""
     used_model = ""
@@ -2121,7 +2141,7 @@ def generate_voiceover(
 
     if not used_provider and prov_req in ("auto", "cartesia") and cartesia_key:
         try:
-            ok, used_model, provider_words = _synthesize_cartesia(clean_spoken, out_mp3, voice, lang_code, emotion, cartesia_key)
+            ok, used_model, provider_words = _synthesize_cartesia(clean_spoken, out_mp3, _eff_voice("cartesia", voice), lang_code, emotion, cartesia_key)
             if ok:
                 used_provider = "cartesia"
                 if provider_words:
@@ -2130,11 +2150,11 @@ def generate_voiceover(
             if prov_req == "cartesia":
                 raise
     elif prov_req == "cartesia" and not cartesia_key:
-        raise RuntimeError("CARTESIA_API_KEY environment variable is required when --provider cartesia is set.")
+        raise RuntimeError("Cartesia API key not found (save once via `engine.py keys set --provider cartesia --key ...` or set CARTESIA_API_KEY).")
 
     if not used_provider and prov_req in ("auto", "elevenlabs") and eleven_key:
         try:
-            ok, used_model, provider_words = _synthesize_elevenlabs(clean_spoken, out_mp3, voice, emotion, eleven_key)
+            ok, used_model, provider_words = _synthesize_elevenlabs(clean_spoken, out_mp3, _eff_voice("elevenlabs", voice), emotion, eleven_key)
             if ok:
                 used_provider = "elevenlabs"
                 if provider_words:
@@ -2143,7 +2163,7 @@ def generate_voiceover(
             if prov_req == "elevenlabs":
                 raise
     elif prov_req == "elevenlabs" and not eleven_key:
-        raise RuntimeError("ELEVENLABS_API_KEY (or XI_API_KEY) environment variable is required when --provider elevenlabs is set.")
+        raise RuntimeError("ElevenLabs API key not found (save once via `engine.py keys set --provider elevenlabs --key ...` or set ELEVENLABS_API_KEY).")
 
     if not used_provider and prov_req in ("auto", "gemini") and gemini_key:
         try:
@@ -2151,25 +2171,25 @@ def generate_voiceover(
             fmt = format_google_ai_studio_script(clean_spoken, language=language)
             spoken_body = script_text.strip() if ("<" in script_text and "====" not in script_text) else fmt["script_box_text"]
             tts_text = f"{fmt['style_instructions']}:\n\n{spoken_body}"
-            ok, used_model = _synthesize_gemini(tts_text, out_mp3, voice, gemini_key)
+            ok, used_model = _synthesize_gemini(tts_text, out_mp3, _eff_voice("gemini", voice), gemini_key)
             if ok:
                 used_provider = "gemini_tts"
         except (urllib.error.URLError, TimeoutError, OSError):
             if prov_req == "gemini":
                 raise
     elif prov_req == "gemini" and not gemini_key:
-        raise RuntimeError("GEMINI_API_KEY (or GOOGLE_AI_STUDIO_API_KEY) is required when --provider gemini/google is set.")
+        raise RuntimeError("Gemini API key not found (save once via `engine.py keys set --provider gemini --key ...` or set GEMINI_API_KEY).")
 
     if not used_provider and prov_req in ("auto", "openai") and openai_key:
         try:
-            ok, used_model = _synthesize_openai(clean_spoken, out_mp3, voice, emotion, openai_key)
+            ok, used_model = _synthesize_openai(clean_spoken, out_mp3, _eff_voice("openai", voice), emotion, openai_key)
             if ok:
                 used_provider = "openai_tts"
         except (urllib.error.URLError, TimeoutError, OSError):
             if prov_req == "openai":
                 raise
     elif prov_req == "openai" and not openai_key:
-        raise RuntimeError("OPENAI_API_KEY environment variable is required when --provider openai is set.")
+        raise RuntimeError("OpenAI API key not found (save once via `engine.py keys set --provider openai --key ...` or set OPENAI_API_KEY).")
 
     if not used_provider and prov_req in ("auto", "edge"):
         ok, hint_spans, vtt_words = _synthesize_edge(clean_spoken, out_mp3, language)

@@ -1,6 +1,6 @@
 {
   "author": "Dipesh Kr Yadav",
-  "description": "DeepDoc v3.1.2 (Phone-First Millisecond Zero-Gap VO-to-Asset Sync, 19-Gate Strict QA & Android Anti-OOM Shield): standalone cross-platform video studio (Android Phone Termux/proot, Windows, macOS, Linux) across 14 universal genres and 10 visual styles. Eliminates all mobile/desktop voice-to-asset mismatch and silent gaps via Cartesia `/tts/sse` native millisecond word_timestamps + `edge-tts` WebVTT word DP (zero Whisper needed on phones!), Urdu/Devanagari/Latin cross-script Banded DP Whisper (`base -> small -> tiny` Desktop / `base -> tiny` Android) with strict 4-quarter sync gates, Monotonic Acoustic Pause-Energy Clause DP zero-Whisper fallback, automatic internal dead-air tightening (`--max-pause-sec 0.32`), 1:1 `visual_storyboard.json` beat narration locking, exact video-probed `loudnorm+atrim` A/V frame lock (`av_delta <= 0.05s`), 1-command `engine.py finalize`, fast `<=20` Wave-2 Flow Agent batching, Pillow 2K pre-scale + Android `yuv420p` RAM-safe motion, 28 bundled SFX + 8 BGM beds, 14 flat static-bold fonts, 19-Gate Strict QA (`G01–G19`), Lock-5 `verify-output`, and 8-check `self-test`.",
+  "description": "DeepDoc v3.1.3 (Private Save-Once API Key Vault, Audience Background Music Control, Zero-Leak Universal Guard & Phone-First Millisecond Sync): standalone cross-platform video studio (Android Phone Termux/proot, Windows, macOS, Linux) across 14 universal genres and 10 visual styles. Adds private local API key vault (`~/.deepdoc/credentials.json`, 0600, `engine.py keys set|status|clear` — save once, never re-ask, never stored in repos), explicit audience Background Music intake + custom `--bgm-audio` sidechain-ducked support (`bundled BGM`, `--bgm-audio`, `--no-bgm`, or pure VO), automated zero-personal-data/zero-key leak guard, Cartesia `/tts/sse` native millisecond word_timestamps + `edge-tts` WebVTT word DP, Urdu/Devanagari/Latin Banded DP Whisper + Acoustic Pause-Energy DP zero-Whisper phone fallback, `--max-pause-sec 0.32` dead-air tightening, 1:1 storyboard beat lock, exact video-probed `loudnorm+atrim` A/V frame lock (`av_delta ~ 0.006s`), 1-command `engine.py finalize`, 28 bundled SFX + 8 BGM beds, 14 flat static-bold fonts, 19-Gate Strict QA (`G01–G19`), Lock-5 `verify-output`, and 8-check `self-test`.",
   "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
   "icon": "icon.svg",
   "id": "deepdoc",
@@ -28,5 +28,5 @@
   "manifest_version": 3,
   "name": "DeepDoc · Universal Cinema & Story Video Studio",
   "skills": "skills",
-  "version": "3.1.2"
+  "version": "3.1.3"
 }

@@ -12,7 +12,7 @@ Measured directly from a live 24-beat, 57.9s 9:16 1080p run:
 
 | Stage | Actual Compute Time | Unoptimized Time Lost | Root Cause |
 | :--- | :---: | :---: | :--- |
-| Cartesia TTS (`Deepx` cloned voice) + alignment | **~5–8s** (after fix) | ~2–3 min | Broken Cartesia v2025 `{"data":[...]}` cloned-voice lookup + slow `small` (`beam_size=2`) CPU Whisper |
+| Cartesia TTS (cloned voice) + alignment | **~5–8s** (after fix) | ~2–3 min | Broken Cartesia v2025 `{"data":[...]}` cloned-voice lookup + slow `small` (`beam_size=2`) CPU Whisper |
 | Pass-1 Masters (6 × 2K images) | **~45s** | ~2 min | `deepx_open_new_project` landing on `/tools?tab=GALLERY` + unharvested `/asb/` URLs |
 | Wave-1 Pilot (4 × 2K images) | **~25s** | ~1 min | `alwaysUseCharacterRefs: true` clicking `/character` sub-editor |
 | Wave-2 Remaining 20 Scenes | **~70s** | **~8–12 min** | (a) `deepx_flow_agent_dispatch` 3m0s modal hang on `"account_circle"`, (b) `part_cap = 5` forcing 9 separate Agent batches instead of 1 `<=24` batch, (c) 20 serial download calls |
@@ -39,7 +39,7 @@ Measured directly from a live 24-beat, 57.9s 9:16 1080p run:
 
 ## 3. Complete Drop-In Code Fixes (Production Ready — Applied in v3.1+)
 
-### Fix 1 — `core/voice_director.py`: Instant Cloned Cartesia Voice (`deepx`, etc.) + 4× Faster Whisper DP Alignment
+### Fix 1 — `core/voice_director.py`: Instant Cloned Cartesia Voice + 4× Faster Whisper DP Alignment
 
 Add `import urllib.parse` at the top of `skills/deepdoc/core/voice_director.py`, then replace `_resolve_cartesia_voice_id()` (lines ~1117–1135) and optimize `_transcribe_faster_whisper()` (lines ~792–815):
 
@@ -485,8 +485,10 @@ Once these fixes are applied, EVERY new video runs in **4–5 minutes total**:
 # TURN 1 (~20s): Setup + Viral Script Audit + Fast Voiceover (auto-resolves cloned Cartesia voice!)
 python3 engine.py setup --project "$DIR" --aspect 9:16
 python3 engine.py script-audit --script "$DIR/script.txt" --language hindi --target-sec 55
-CARTESIA_API_KEY="$KEY" python3 engine.py voice --project "$DIR" --script "$DIR/script.txt" \
-  --language hindi --provider cartesia --voice deepx --align match
+# Save API key ONCE privately on your device (~/.deepdoc/credentials.json — never asked again, never stored in repo!):
+python3 engine.py keys set --provider cartesia --key "$YOUR_CARTESIA_API_KEY"
+python3 engine.py voice --project "$DIR" --script "$DIR/script.txt" \
+  --language hindi --provider cartesia --voice anuj --align auto --max-pause-sec 0.32
 # Write plans/visual_storyboard.json ONCE, then compile in ONE pass:
 python3 engine.py script --project "$DIR" --script "$DIR/script.txt" --storyboard "$DIR/plans/visual_storyboard.json" \
   --niche auto --style sunlit_2d_illustrated --editorial-mode cinema_story --generation-pipeline image_only \
@@ -509,6 +511,6 @@ python3 engine.py finalize --project "$DIR" --downloads-dir "$HOME/Downloads/dee
 After applying these patches to your DeepDoc skill, run the built-in 8-check cross-platform regression gate:
 
 ```bash
-python3 /Users/toshbritech/extensions/deepdoc/skills/deepdoc/engine.py self-test
+python3 skills/deepdoc/engine.py self-test
 ```
 All 8 checks (Doctor, Palette Extract, Script Audit, Prompt Sanitizer G18, Consistency Audit, Timeline + Cinema SFX, Android Mobile Shield Profile, and FFmpeg Render + Finalize Smoke Test) must report `PASSED`.

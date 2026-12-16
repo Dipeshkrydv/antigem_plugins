@@ -30,6 +30,14 @@ from typing import Any, Dict, List
 from PIL import Image, ImageDraw  # type: ignore
 
 from core import consistency_audit as ca_mod
+from core.credentials import (
+    clear_saved_credentials,
+    get_api_key,
+    get_credentials_path,
+    get_credentials_status,
+    get_saved_default_voice,
+    save_api_key,
+)
 from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, classify_deepx_error, verify_downloaded_media
 from core.motion_graphics import build_smooth_vzoom_filter
 from core.niches import list_niches, list_visual_styles
@@ -216,12 +224,12 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 def read(self):
                     return json.dumps({
                         "data": [
-                            {"id": "11111111-2222-3333-4444-555555555555", "name": "Public Deepx Clone", "is_owner": False},
-                            {"id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "name": "Deepx", "is_owner": True},
+                            {"id": "11111111-2222-3333-4444-555555555555", "name": "Public Narrator Clone", "is_owner": False},
+                            {"id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "name": "MyNarratorClone", "is_owner": True},
                         ]
                     }).encode("utf-8")
             _ur.urlopen = lambda req, timeout=8: _FakeResp()  # type: ignore[assignment]
-            resolved_cloned = _resolve_cartesia_voice_id("deepx", "sk_test_dummy")
+            resolved_cloned = _resolve_cartesia_voice_id("mynarratorclone", "sk_test_dummy")
         finally:
             _ur.urlopen = orig_urlopen  # type: ignore[assignment]
         # Verify Urdu/Arabic->Devanagari cross-script DP alignment, repetition stripper, and banded DP (>4200 cells)
@@ -278,6 +286,46 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             and all(dp_4v2[i]["start"] >= dp_4v2[i - 1]["start"] for i in range(1, len(dp_4v2)))
             and abs(remap_t - 1.55) <= 0.002
         )
+        # Verify Private Save-Once Local API Key Vault (~/.deepdoc/credentials.json, 0600, masked status, zero leaks!)
+        old_cfg_dir = os.environ.get("DEEPDOC_CONFIG_DIR")
+        old_cart_env = os.environ.get("CARTESIA_API_KEY")
+        vault_ok = False
+        try:
+            with tempfile.TemporaryDirectory(prefix="deepdoc_vault_test_") as vtmp:
+                os.environ["DEEPDOC_CONFIG_DIR"] = vtmp
+                os.environ.pop("CARTESIA_API_KEY", None)
+                fake_secret = "sk_fake_vault_test_9876543210"
+                sv = save_api_key("cartesia", fake_secret, default_voice="my_narrator")
+                got_k, got_src = get_api_key("cartesia")
+                got_v = get_saved_default_voice("cartesia")
+                st_info = get_credentials_status()
+                v_path = get_credentials_path()
+                perm_ok = True if os.name == "nt" else ((v_path.stat().st_mode & 0o777) == 0o600)
+                st_json = json.dumps(st_info)
+                cl = clear_saved_credentials("cartesia")
+                after_k, after_src = get_api_key("cartesia")
+                vault_ok = (
+                    bool(sv.get("saved"))
+                    and fake_secret not in json.dumps(sv)
+                    and fake_secret not in st_json
+                    and got_k == fake_secret
+                    and got_src == "saved_vault"
+                    and got_v == "my_narrator"
+                    and perm_ok
+                    and bool(cl.get("cleared"))
+                    and after_k == ""
+                    and after_src == "none"
+                )
+        finally:
+            if old_cfg_dir is None:
+                os.environ.pop("DEEPDOC_CONFIG_DIR", None)
+            else:
+                os.environ["DEEPDOC_CONFIG_DIR"] = old_cfg_dir
+            if old_cart_env is None:
+                os.environ.pop("CARTESIA_API_KEY", None)
+            else:
+                os.environ["CARTESIA_API_KEY"] = old_cart_env
+
         c2_ok = (
             "[" not in fmt["script_box_text"]
             and "====" not in fmt["script_box_text"]
@@ -287,11 +335,12 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             and whisper_sync_ok
             and sse_ok
             and clause_dp_ok
+            and vault_ok
         )
         checks.append({
             "id": "T2_GEMINI_AISTUDIO_CARTESIA_AND_WHISPER_SYNC_GUARD",
             "passed": c2_ok,
-            "detail": f"no_square_brackets={'[' not in fmt['script_box_text']}, cartesia_v2025_ok={resolved_cloned == 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}, sse_ok={sse_ok}, clause_dp_ok={clause_dp_ok}, urdu_dp={urdu_ratio:.2f}, banded_85w={long_ratio:.2f}",
+            "detail": f"no_square_brackets={'[' not in fmt['script_box_text']}, cartesia_v2025_ok={resolved_cloned == 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}, vault_ok={vault_ok}, sse_ok={sse_ok}, clause_dp_ok={clause_dp_ok}, urdu_dp={urdu_ratio:.2f}, banded_85w={long_ratio:.2f}",
         })
 
         with tempfile.TemporaryDirectory(prefix="deepdoc_selftest_") as tmp_root:
@@ -525,10 +574,13 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             pack_b = build_prompt_pack(pkg_b)
             for bi in range(1, pkg_b["total_beats"] + 1):
                 _make_test_image(proj_b / "media" / "clips" / f"{bi:03d}_scene_{bi:03d}.png", (960, 540), (24, 38, 56), (42, 60, 82), bi + 50)
+            # Also verify user-supplied custom background music (`--bgm-audio`) passes Gate G10 & sidechain render!
+            custom_bgm_b = proj_b / "media" / "audio" / "user_custom_bgm.mp3"
+            _make_test_voiceover(custom_bgm_b, 4.0)
             tl_b = build_master_timeline(
                 pkg_b, pack_b, manifest, proj_b, "desktop_test",
                 preset="turbo", vo_audio_path=str(vo_b), assets_root=assets_root,
-                caption_style="vox_highlight", use_bgm=True, use_sfx=True,
+                caption_style="vox_highlight", use_bgm=True, use_sfx=True, custom_bgm_path=str(custom_bgm_b),
             )
             qa_b = run_12_gate_qa(pkg_b, pack_b, tl_b, manifest)
             out_b = proj_b / "output" / "final_master.mp4"
@@ -539,6 +591,7 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 and int(qa_b.get("total_gates", 0)) == 19
                 and ren_b.get("video_encoder") == "libx264"
                 and len(tl_b["audio_plan"]["bgm_track"]) >= 1
+                and bool(tl_b["audio_plan"]["bgm_track"][0].get("is_custom"))
                 and bool(ver_b.get("passed"))
                 and float((ver_b.get("checks") or {}).get("av_delta_sec", 9.9)) <= 0.08
             )
@@ -724,6 +777,21 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 and (proj_fin / "output" / "qa_frames_strip.jpg").exists()
                 and not (proj_fin / "media" / "clips" / "999_scene_999.jpg.crdownload").exists()
             )
+            # Privacy & Zero-Leak Guard: verify ZERO real API keys or personal /Users/<name> paths exist anywhere in plugin!
+            import re as _re
+            plugin_root = Path(__file__).resolve().parent.parent.parent.parent
+            leak_re = _re.compile(
+                r"(?:sk_car_[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|/Users/[A-Za-z0-9._-]+/)"
+            )
+            leak_hits: List[str] = []
+            for fp in plugin_root.rglob("*"):
+                if not fp.is_file() or fp.name in (".antigem-source.json", "release_gate.py") or fp.suffix in (".ttf", ".mp3", ".wav", ".png", ".jpg", ".svg", ".pyc") or "__pycache__" in fp.parts:
+                    continue
+                txt = fp.read_text(encoding="utf-8", errors="ignore")
+                if leak_re.search(txt):
+                    leak_hits.append(str(fp.relative_to(plugin_root)))
+            privacy_clean = len(leak_hits) == 0
+
             c8_ok = (
                 err_stuck["category"] == "flow_ui_submit_stuck"
                 and bool(err_stuck.get("never_ask_manual_paste"))
@@ -732,11 +800,12 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 and "\\" not in esc_test.replace("\\:", "").replace("\\'", "").replace("\\,", "").replace("\\[", "").replace("\\]", "")
                 and has_ref_fb
                 and fin_ok
+                and privacy_clean
             )
             checks.append({
                 "id": "T8_DEEPX_BRIDGE_RECOVERY_WINDOWS_AND_FINALIZE",
                 "passed": c8_ok,
-                "detail": f"stuck={err_stuck['category']}, off={err_off['category']}, ref_fallback={has_ref_fb}, finalize_ok={fin_ok}, bundled_audio={doc_desk.get('bundled_audio_tracks')}",
+                "detail": f"stuck={err_stuck['category']}, off={err_off['category']}, ref_fallback={has_ref_fb}, finalize_ok={fin_ok}, privacy_zero_leaks={privacy_clean}({len(leak_hits)}), bundled_audio={doc_desk.get('bundled_audio_tracks')}",
             })
     finally:
         _restore_env()

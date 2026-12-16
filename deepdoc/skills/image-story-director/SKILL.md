@@ -1,7 +1,7 @@
 ---
 name: image-story-director
 description: Create universal crazy-quality stories, Reels, documentaries, and explainers on Windows, Android Phones (Termux/AntiGem Mobile), macOS, and Linux using ONLY AI still-image models (Tier-1 Flow, Tier-2 deepx-flow Chrome Bridge, or Tier-3 Reference-Locked image-generator auto-fallback — zero manual pasting!) with viral hook script-audit, pure-PIL palette-extract, immutable Character DNA Fingerprints + Single-Frame Master Anchors, Wave-1 Pilot + Signature-Grouped <=5 Micro-Batches, Quantitative Consistency Proof Audit, Beat-Mapped Cinema SFX (28 bundled SFX + 8 genre BGM beds), 14 bundled flat static-bold studio fonts, sub-pixel crop+lanczos motion, and Lock-5 verify-output visual proof.
-version: 3.1.2
+version: 3.1.3
 ---
 
 # Image Story Director (v3.1.0 — Universal Character Consistency, Viral Scripting & Cinema SFX)
@@ -19,7 +19,10 @@ Read [FAST_WORKFLOW.md](FAST_WORKFLOW.md), [STORY_ENGINE.md](../deepdoc/STORY_EN
 - **Smart Image-Only Scene Pacing**:
   - **Short-Form Reels/Shorts (`30s–90s`)**: Default to **`2.2s–2.5s` crisp dynamic beats** (`12–26` visual scenes per reel — NEVER boring 5-second static slides!).
   - **Long-Form Stories/Documentaries (`2–30 min`)**: Default to **`3.0s` clause-synced beats** (`~18–22` scenes/min).
-- **Voiceover Authority & Phone-First Millisecond Zero-Gap Sync (`G19`)**: Ingest user audio read-only via `engine.py voice --input-audio <path> --align auto --max-pause-sec 0.32`, OR synthesize via Cartesia (`/tts/sse` native millisecond word timestamps!), ElevenLabs (`/with-timestamps`), Gemini, OpenAI, or `edge-tts` (WebVTT word-level DP — zero Whisper RAM needed on phones!). Internal pauses `>0.32s` tighten cleanly to natural ~0.16s breaths, `visual_storyboard.json` locks beats 1:1 to exact spoken words, and Gate `G19` guarantees zero inter-beat gaps, zero cross-cut caption bleed, and exact A/V frame lock (`av_delta <= 0.05s`).
+- **Voiceover Authority, Save-Once Private API Key Vault & Background Music Choice**:
+  - ALWAYS check `python3 engine.py keys status` (or `doctor`) before asking for ANY voice API key — if already saved in `~/.deepdoc/credentials.json` or env, use it directly without re-asking! When a user provides a key for the first time, save it privately on their device via `python3 engine.py keys set --provider <provider> --key "<key>"` (strictly local `0600`, NEVER stored in `project_state.json`, plugin code, or git!).
+  - Ask the user ONCE about **Background Music (BGM) & SFX**: Auto bundled genre BGM + Cinema SFX, their own custom BGM file (`--bgm-audio "<path>"`), SFX-only (`--no-bgm`), or Pure Voiceover (`--no-bgm --no-sfx`).
+  - Ingest user audio read-only via `engine.py voice --input-audio <path> --align auto --max-pause-sec 0.32`, OR synthesize via Cartesia (`/tts/sse` native millisecond word timestamps!), ElevenLabs (`/with-timestamps`), Gemini, OpenAI, or `edge-tts` (WebVTT word-level DP — zero Whisper RAM needed on phones!). Internal pauses `>0.32s` tighten cleanly to natural ~0.16s breaths, `visual_storyboard.json` locks beats 1:1 to exact spoken words, and Gate `G19` guarantees zero inter-beat gaps, zero cross-cut caption bleed, and exact A/V frame lock (`av_delta <= 0.05s`).
 
 ---
 

@@ -11,9 +11,11 @@ description: >-
   BGM beds with Beat-Mapped Cinema SFX (`--sfx-intensity cinema`), 14 bundled FLAT static-bold
   fonts, Windows/Android-safe sub-pixel `yuv444p`/`yuv420p` crop+lanczos rendering, millisecond
   VO-to-asset zero-gap sync (Cartesia `/tts/sse` word_timestamps, `edge-tts` VTT word DP, cross-script
-  Whisper Banded DP, acoustic pause-energy DP, `--max-pause-sec 0.32`), 19-Gate Strict QA (`G01–G19`),
+  Whisper Banded DP, acoustic pause-energy DP, `--max-pause-sec 0.32`), private save-once local API
+  key vault (`~/.deepdoc/credentials.json` — never re-ask, zero repo leaks), explicit audience BGM
+  choice (`--bgm-audio` custom BGM / bundled BGM / `--no-bgm`), 19-Gate Strict QA (`G01–G19`),
   Lock-5 `verify-output`, and 8-check `self-test`.
-version: 3.1.2
+version: 3.1.3
 plugin_id: deepdoc
 allowed-tools:
   - deepx_check_login
@@ -102,7 +104,12 @@ Standalone autonomous studio for **ANY story, documentary, reel, anime/mythology
    - Run **`python3 engine.py finalize --project "<project_dir>" --downloads-dir "<dl_dir>" --preset 1080p --caption-style cinema_clean --transition-mode mixed --sfx-intensity cinema`** (executes `stage -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output` in ~25s on Desktop / ~90s on Android!).
    - Inspect BOTH `plans/consistency_contact_sheet.jpg` (motivated night/rain flashbacks use `54%` threshold instead of false-flagging at `62%`!) AND `output/qa_frames_strip.jpg` (`read_file`) to confirm crisp bold captions, safe zones, palette fidelity, `-14 LUFS`, and A/V sync before delivering!
 
-### Law 4 — Beat-Mapped Cinematic SFX Sound Design & Agency Editing (NO Boring Silent Slideshows!)
+- **Private Save-Once Local API Key Vault (`engine.py keys`) — NEVER Re-Ask & NEVER Leak!**:
+  - ALWAYS check `saved_voice_keys` in `engine.py doctor` (or run `python3 engine.py keys status`) BEFORE asking any user for a Cartesia/ElevenLabs/Gemini/OpenAI API key.
+  - When a user provides an API key once, IMMEDIATELY save it privately on THEIR device via `python3 engine.py keys set --provider <provider> --key "<key>"` (stored ONLY in `~/.deepdoc/credentials.json` with `0600` owner-only permissions — NEVER stored in `project_state.json`, plugin files, scripts, or git, and NEVER printed unmasked!). Future runs auto-load it silently so the audience is NEVER asked repeatedly.
+- **Explicit Audience Background Music Choice (`--bgm-audio` / Bundled BGM / `--no-bgm`)**:
+  - Always ask the user ONCE during intake (`PROJECT_INTAKE.md Q6`) whether they want **(1) Auto Genre-Matched Bundled BGM + Cinema SFX**, **(2) Their Own Custom Background Music file (`--bgm-audio <path>`)**, **(3) SFX Only (`--no-bgm`)**, or **(4) Pure Voiceover (`--no-bgm --no-sfx`)** — never silently force BGM against their preference!
+- **Beat-Mapped Cinematic SFX Sound Design & Agency Editing (NO Boring Silent Slideshows!)**:
 - **Beat-Mapped Cinema SFX (Default `--sfx-intensity cinema`)**:
   - DeepDoc bundles **28 studio SFX + 8 genre BGM beds** inside `skills/deepdoc/audio/` (100% standalone!).
   - Automatically syncs **10 narrative SFX categories** directly to English/Hindi/Hinglish narration, emotion, foley, and `xfade` visual transitions: `intro_pulse` (hook sub-bass), `dramatic_hit` (shatter/crash/shock/anger/twist), `tension_riser` (secret/midnight/diary/countdown), `emotional_swell` (tears/hug/moral/forgiveness), `clock_tick` (seconds/watch/deadline), `story_foley` (phone ping/typing/camera flash/chime), `transition_whoosh` (whip/fast whoosh bridged `-0.10s` across scene cuts!), `cutout_highlight_soft`, `scene_change_soft`, and `zoom_air_soft`!

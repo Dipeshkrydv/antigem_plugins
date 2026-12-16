@@ -22,8 +22,8 @@ These rules govern every autonomous DeepDoc production across **Android Phones (
 
 ## 2. Pre-Flight & Login Verification Rules
 
-1. **Run `engine.py doctor` on Turn 1 (or `/plu:deepdoc install`)**: Confirms FFmpeg, `libass` HarfBuzz, H.264 encoders, 14 bundled flat static-bold fonts, 36 bundled studio audio tracks (28 SFX + 8 BGM), Pillow, and `edge_tts` in <1 second.
-2. **Load Project State First (`PROJECT_INTAKE.md`)**: Read the brief, attachments, and `project_state.json`. Ask ONLY missing questions once; never re-ask resolved items.
+1. **Run `engine.py doctor` on Turn 1 (or `/plu:deepdoc install`)**: Confirms FFmpeg, `libass` HarfBuzz, H.264 encoders, 14 bundled flat static-bold fonts, 36 bundled studio audio tracks (28 SFX + 8 BGM), masked `saved_voice_keys` status, Pillow, and `edge_tts` in <1 second.
+2. **Load Project State First & Never Re-Ask Saved API Keys (`PROJECT_INTAKE.md`)**: Read the brief, attachments, and `project_state.json`. Check `saved_voice_keys` (`engine.py keys status`) — NEVER ask again for an already-saved API key! When a user gives an API key once, save it immediately to their private local vault (`engine.py keys set --provider <p> --key "<k>"`, `~/.deepdoc/credentials.json`, `0600`) — NEVER store keys in `project_state.json`, plugin files, or git. Ask ONLY missing intake items once, including their **Background Music (BGM) preference** (auto bundled BGM, custom `--bgm-audio`, `--no-bgm`, or pure VO `--no-bgm --no-sfx`).
 3. **Check Flow Login & Bridge State**:
    - Tier 1 (`extension_deepx-google-flow`): call `deepx_check_login` + `deepx_model_status` + `flow_create_project`.
    - Tier 2 (`deepx-flow` Chrome Bridge): call `deepx_status`; if `projectId == null`, call `deepx_open_new_project` and re-check; if `standby`, ask user once to Turn ON OR run Tier-3 Reference-Locked fallback automatically.
@@ -66,5 +66,5 @@ These rules govern every autonomous DeepDoc production across **Android Phones (
 ## 5. Mandatory Lock-4 & Lock-5 Verification Before Delivery
 
 - **Before Render (Lock 4)**: Run `python3 engine.py verify-media --project <dir>` and inspect `plans/consistency_contact_sheet.jpg` via `read_file`. Surgically fix any flagged beat (`coherence < 62%`, face/wardrobe drift, or split-grid leak).
-- **Before Render (18-Gate QA)**: Run `python3 engine.py qa --project <dir> --strict` (must pass `18/18`!).
+- **Before Render (19-Gate QA)**: Run `python3 engine.py qa --project <dir> --strict` (must pass `19/19`, including Gate `G19` millisecond zero-gap sync!).
 - **After Render (Lock 5)**: Run `python3 engine.py verify-output --project <dir> --frames 6` and inspect `output/qa_frames_strip.jpg` via `read_file` to verify crisp bold captions, A/V sync (`<= 0.40s`), `-14 LUFS`, and exact palette fidelity before showing the video to the user!

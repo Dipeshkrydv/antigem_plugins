@@ -19,16 +19,23 @@ Ask **ONLY the missing questions from these 6 items** in order (using `ask_quest
    - Suggest 3–5 **real-time trending topics** fetched right now via `python3 engine.py trends --niche auto --geo IN`, and ALWAYS audit every drafted script with `python3 engine.py script-audit` (`score >= 74`, ZERO cliché openers!) before voiceover or art!
 3. **Duration, Aspect Ratio & Language (`Q3`)**:
    - Accept exact duration (or infer from supplied audio), Aspect Ratio (`16:9` Landscape, `9:16` Vertical, or `1:1`), and Language (Hindi, Hinglish, English, Nepali, or custom).
-4. **Voiceover Preference (`Q4`)**:
-   - Ask whether they want **Google AI Studio** (expressive Gemini TTS script format) or another voiceover (Cartesia / ElevenLabs / Edge TTS / custom audio).
+4. **Voiceover Preference & Save-Once Private API Key (`Q4`)**:
+   - **Check Saved Keys First (NEVER Re-Ask!)**: Run `python3 engine.py keys status` (or inspect `saved_voice_keys` from `engine.py doctor`) BEFORE asking for ANY API key!
+   - Ask whether they want **Cartesia**, **Google AI Studio / Gemini TTS**, **ElevenLabs**, **OpenAI**, **Free `edge-tts`**, or **their own audio file (`--input-audio`)**.
+   - **Save Once, Never Re-Ask, Zero Leaks**: If their chosen API provider ALREADY shows `configured: true` (from `~/.deepdoc/credentials.json` or env), **DO NOT ask for their API key again** — use it directly! If it is not saved yet and they paste a key, IMMEDIATELY save it privately on their own device via `python3 engine.py keys set --provider <provider> --key "<key>"` (stored strictly in `~/.deepdoc/credentials.json` with `0600` owner-only permissions — **NEVER** write keys into `project_state.json`, plugin files, scripts, or git!) and let them know it is saved privately so they won't be asked again.
    - If **Google AI Studio** is chosen: run `python3 engine.py aistudio-script` so the script outputs the **official Google AI Studio Speech Playground format**:
      - Separate **`[Style instructions field]`** (pasted ONLY into the separate Style box — NEVER inside the Script box!)
      - Clean **`[Script / Text field]`** using ONLY official angle-bracket vocal cues (`<short pause>`, `<breath>`, `<sigh>`) — strictly **ZERO `[square brackets]`**!
-     - Provide both Option A (Single-Turn) and Option B (Multi-Turn), and note that silence removal runs automatically on `--input-audio` unless `--no-trim-silence` is passed.
+     - Provide both Option A (Single-Turn) and Option B (Multi-Turn), and note that silence trimming + `--max-pause-sec 0.32` tightening run automatically on `--input-audio` unless `--no-trim-silence` is passed.
 5. **Google Flow Mode (`Q5` — Ask ONLY once per project)**:
    - Choose **Agent Mode (Recommended for fast multi-scene batches)** or **Standard Mode (Parallel `flow_generate_image` / `flow_generate_video` `items[]` with exact per-scene `references` / `start_frame`)**. Execute via Tier 1 `extension_deepx-google-flow` -> Tier 2 `deepx-flow` Chrome Bridge (exact verified schemas!) -> Tier 3 Reference-Locked `image-generator` auto-fallback if Flow UI submit sticks twice (NEVER ask the user to manually paste prompts!).
-6. **Scene Gap & Sound Design (`Q6` — Especially for Image-Only)**:
-   - Ask pacing between scenes according to voiceover: **`2.2s–2.5s` viral cinema pace for Shorts/Reels (`30s–90s`, ~12–26 dynamic shots — NEVER 5s static slides!)** or **`3.0s` clause-synced for long-form (`2–30 min`)**, plus Beat-Mapped Cinema SFX + Niche Sidechain BGM (default `--sfx-intensity cinema`; `--no-bgm --no-sfx` ONLY if user asks for pure VO).
+6. **Scene Gap, Background Music (BGM) & SFX Choice (`Q6`)**:
+   - Ask pacing between scenes according to voiceover: **`2.2s–2.5s` viral cinema pace for Shorts/Reels (`30s–90s`, ~12–26 dynamic shots — NEVER 5s static slides!)** or **`3.0s` clause-synced for long-form (`2–30 min`)**.
+   - **Always ask the user/audience once about Background Music (BGM) & SFX** (skip if they already stated it):
+     1. **Auto Genre-Matched Bundled BGM + Cinema SFX** *(Recommended — 8 built-in studio BGM tracks + 28 SFX, sidechain-ducked under voiceover at `-14 LUFS`)*
+     2. **My Own Custom Background Music file** *(user provides their own MP3/WAV/M4A -> pass `--bgm-audio "<path>"`)*
+     3. **SFX Only — No Background Music** *(pass `--no-bgm`)*
+     4. **Pure Voiceover Only — No BGM & No SFX** *(pass `--no-bgm --no-sfx`, ideal if adding trending Instagram/YouTube music inside the app)*
 
 For supplied factual sources, scripts, notes, or audio: read them thoroughly before drafting; distinguish factual evidence from fictional framing and never fabricate statistics or citations. Keep captions separate from generated artwork (`clean subtitles`, `highlighted spoken words`, or `no captions`) using explicit defaults unless the user overrides them.
 

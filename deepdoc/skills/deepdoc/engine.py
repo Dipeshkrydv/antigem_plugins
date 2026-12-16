@@ -4,6 +4,7 @@ Video Project / DeepDoc — Unified Multi-Niche Backend CLI Orchestrator (v3.1.0
 
 Subcommands:
   doctor           1-second readiness check for Android Phone (Termux/proot), macOS, Linux & Windows
+  keys             Manage private local API keys (~/.deepdoc/credentials.json — save once, never re-ask, zero repo leaks!)
   palette-extract  Sample exact hex swatches + palette bible from 1..N user reference images (pure PIL)
   script-audit     Audit script Hook Punch, Zero-Cliché Opening, Open-Loop Re-Hooks, Pacing & SFX Readiness (0-100 score!)
   setup            Initialize project workspace & DeepX Google Flow setup blueprint (extension_deepx-google-flow + deepx-flow + Reference-Locked Fallback)
@@ -14,7 +15,7 @@ Subcommands:
   verify-media     Verify all downloaded media files + run quantitative Consistency Proof Contact Sheet
   timeline         Generate Captions (bold static TTF + optional CTA pill) + Sub-Pixel Motion + Beat-Mapped Cinema SFX/BGM (or pure VO)
   preview          Export interactive HTML storyboard & pacing preview
-  qa               Execute strict 18-Gate Quality Assurance Audit (G01–G18)
+  qa               Execute strict 19-Gate Quality Assurance Audit (G01–G19)
   render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/MediaCodec/x264 + Mobile Anti-LMK Shield + Windows Path Fix)
   verify-output    Lock-5 Post-Render QA Proof: ffprobe A/V sync + -14 LUFS ebur128 + blackdetect + 6-frame qa_frames_strip.jpg
   finalize         1-shot post-generation autopilot: stage downloads -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output
@@ -30,11 +31,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any, Dict
 
 from core.captions import CAPTION_STYLES, resolve_caption_style
 from core.consistency_audit import generate_consistency_contact_sheet
+from core.credentials import clear_saved_credentials, get_credentials_status, save_api_key
 from core.deepx_bridge import build_deepx_batch_plan, build_deepx_setup_checklist, verify_downloaded_media
 from core.niches import list_niches, list_visual_styles
 from core.platform_env import BUNDLED_ROOT, extract_reference_palette, run_environment_doctor
@@ -95,6 +98,30 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if info.get("ready") else 1
 
 
+def cmd_keys(args: argparse.Namespace) -> int:
+    """Save, inspect (masked), or clear private local API keys (~/.deepdoc/credentials.json)."""
+    action = str(getattr(args, "keys_action", "status") or "status").strip().lower()
+    if action == "set":
+        raw_key = str(getattr(args, "key", "") or "").strip()
+        if getattr(args, "key_stdin", False) and not raw_key:
+            raw_key = sys.stdin.read().strip()
+        if not raw_key:
+            raise SystemExit("Provide --key <API_KEY> or pipe it via --key-stdin.")
+        res = save_api_key(
+            provider=args.provider,
+            api_key=raw_key,
+            default_voice=getattr(args, "default_voice", None),
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    if action == "clear":
+        res = clear_saved_credentials(provider=getattr(args, "provider", None))
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    print(json.dumps(get_credentials_status(), ensure_ascii=False, indent=2))
+    return 0
+
+
 def cmd_palette_extract(args: argparse.Namespace) -> int:
     imgs = [Path(p) for p in args.images]
     out_p = Path(args.output) if getattr(args, "output", None) else None
@@ -150,6 +177,8 @@ def cmd_voice(args: argparse.Namespace) -> int:
         input_audio=in_audio,
         trim_silence=not getattr(args, "no_trim_silence", False),
         max_pause_sec=getattr(args, "max_pause_sec", 0.32),
+        api_key=getattr(args, "api_key", None),
+        save_key=not getattr(args, "no_save_key", False),
     )
     m_ratio = res.get("alignment_match_ratio")
     m_cov = res.get("alignment_coverage")
@@ -369,6 +398,7 @@ def cmd_timeline(args: argparse.Namespace) -> int:
         use_bgm=not getattr(args, "no_bgm", False),
         use_sfx=not getattr(args, "no_sfx", False),
         sfx_intensity=getattr(args, "sfx_intensity", "auto"),
+        custom_bgm_path=getattr(args, "bgm_audio", None),
         cta_text=str(getattr(args, "cta", "") or ""),
         cta_start_sec=getattr(args, "cta_start", None),
         custom_power_words=custom_pw,
@@ -520,6 +550,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         no_bgm=args.no_bgm,
         no_sfx=args.no_sfx,
         sfx_intensity=args.sfx_intensity,
+        bgm_audio=getattr(args, "bgm_audio", None),
         cta=args.cta,
         cta_start=args.cta_start,
         power_words=args.power_words,
@@ -600,8 +631,10 @@ def cmd_caption_styles(_args: argparse.Namespace) -> int:
 
 def cmd_voice_providers(_args: argparse.Namespace) -> int:
     for pid, pinfo in get_voice_provider_status().items():
-        state = "READY" if pinfo["configured"] else "NO_KEY/BIN"
-        print(f"  - {pid:12s} | {state:10s} | models={','.join(pinfo['models'])} | voices={','.join(pinfo['voices'][:6])}")
+        src = pinfo.get("source", "")
+        state = f"READY({src})" if pinfo["configured"] else "NO_KEY/BIN"
+        dv = f" | default_voice={pinfo['saved_default_voice']}" if pinfo.get("saved_default_voice") else ""
+        print(f"  - {pid:12s} | {state:18s} | models={','.join(pinfo['models'])} | voices={','.join(pinfo['voices'][:6])}{dv}")
     return 0
 
 
@@ -637,6 +670,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_voice.add_argument("--input-audio", default=None, help="Existing Google AI Studio or custom voiceover MP3/WAV")
     sp_voice.add_argument("--no-trim-silence", action="store_true", help="Keep original silences (default trims dead-air)")
     sp_voice.add_argument("--max-pause-sec", type=float, default=0.32, help="Tighten internal dead-air silences > N sec down to natural breaths (0 disables)")
+    sp_voice.add_argument("--api-key", default=None, help="Optional API key (auto-saved privately to ~/.deepdoc/credentials.json unless --no-save-key)")
+    sp_voice.add_argument("--no-save-key", action="store_true", help="Do not persist --api-key into ~/.deepdoc/credentials.json")
     sp_voice.set_defaults(func=cmd_voice)
 
     sp_script = sub.add_parser("script")
@@ -700,8 +735,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_tl.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
     sp_tl.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
     sp_tl.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
-    sp_tl.add_argument("--no-bgm", action="store_true", help="Pure VO mode: skip background music track")
-    sp_tl.add_argument("--no-sfx", action="store_true", help="Pure VO mode: skip SFX track")
+    sp_tl.add_argument("--no-bgm", action="store_true", help="Skip background music track (SFX-only or pure VO)")
+    sp_tl.add_argument("--bgm-audio", default=None, help="Path to user's own custom background music MP3/WAV/M4A (sidechain-ducked under VO)")
+    sp_tl.add_argument("--no-sfx", action="store_true", help="Skip SFX track")
     sp_tl.add_argument("--sfx-intensity", default="auto", choices=SFX_INTENSITY_CHOICES, help="Beat-mapped SFX design profile (auto|cinema|dynamic|subtle)")
     sp_tl.add_argument("--cta", default="", help="Optional floating sky-zone CTA pill (e.g. 'Subscribe @handle')")
     sp_tl.add_argument("--cta-start", type=float, default=None, help="Start second for optional CTA pill (default: last 5.5s)")
@@ -753,6 +789,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--beat-sync", default=None)
     sp_auto.add_argument("--preserve-palette", action="store_true")
     sp_auto.add_argument("--no-bgm", action="store_true")
+    sp_auto.add_argument("--bgm-audio", default=None)
     sp_auto.add_argument("--no-sfx", action="store_true")
     sp_auto.add_argument("--sfx-intensity", default="auto", choices=SFX_INTENSITY_CHOICES)
     sp_auto.add_argument("--cta", default="")
@@ -762,6 +799,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--input-audio", default=None)
     sp_auto.add_argument("--no-trim-silence", action="store_true")
     sp_auto.add_argument("--max-pause-sec", type=float, default=0.32)
+    sp_auto.add_argument("--api-key", default=None)
+    sp_auto.add_argument("--no-save-key", action="store_true")
     sp_auto.add_argument("--voice", default="anuj")
     sp_auto.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_auto.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
@@ -816,6 +855,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp_doc.add_argument("--assets-root", default=None)
     sp_doc.set_defaults(func=cmd_doctor)
 
+    sp_keys = sub.add_parser("keys", help="Manage private local API keys (~/.deepdoc/credentials.json — save once, never re-ask)")
+    sp_keys.add_argument("keys_action", nargs="?", default="status", choices=["status", "set", "clear"])
+    sp_keys.add_argument("--provider", default=None, choices=["cartesia", "elevenlabs", "gemini", "google", "openai"])
+    sp_keys.add_argument("--key", default=None, help="API key to save locally under ~/.deepdoc/credentials.json (0600)")
+    sp_keys.add_argument("--key-stdin", action="store_true", help="Read API key securely from stdin (avoids shell history)")
+    sp_keys.add_argument("--default-voice", default=None, help="Optional saved default voice alias/name/UUID for this provider")
+    sp_keys.set_defaults(func=cmd_keys)
+
     sp_pal = sub.add_parser("palette-extract")
     sp_pal.add_argument("--images", nargs="+", required=True, help="1..N reference image paths to sample exact hex swatches")
     sp_pal.add_argument("--palette-id", default="PALETTE_USER_REFERENCE")
@@ -847,8 +894,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_fin.add_argument("--text-anim", default="auto", choices=TEXT_ANIM_CHOICES)
     sp_fin.add_argument("--cutout-anim", default="auto", choices=CUTOUT_ANIM_CHOICES)
     sp_fin.add_argument("--transition-mode", default="mixed", choices=TRANSITION_MODE_CHOICES)
-    sp_fin.add_argument("--no-bgm", action="store_true", help="Pure VO mode: skip background music track")
-    sp_fin.add_argument("--no-sfx", action="store_true", help="Pure VO mode: skip SFX track")
+    sp_fin.add_argument("--no-bgm", action="store_true", help="Skip background music track (SFX-only or pure VO)")
+    sp_fin.add_argument("--bgm-audio", default=None, help="Path to user's own custom background music MP3/WAV/M4A (sidechain-ducked under VO)")
+    sp_fin.add_argument("--no-sfx", action="store_true", help="Skip SFX track")
     sp_fin.add_argument("--sfx-intensity", default="auto", choices=SFX_INTENSITY_CHOICES)
     sp_fin.add_argument("--cta", default="")
     sp_fin.add_argument("--cta-start", type=float, default=None)

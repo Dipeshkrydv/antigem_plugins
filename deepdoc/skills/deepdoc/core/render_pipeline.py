@@ -321,6 +321,7 @@ def build_master_timeline(
     use_bgm: bool = True,
     use_sfx: bool = True,
     sfx_intensity: str = "auto",
+    custom_bgm_path: Optional[str] = None,
     cta_text: str = "",
     cta_start_sec: Optional[float] = None,
     custom_power_words: Optional[List[str]] = None,
@@ -388,6 +389,7 @@ def build_master_timeline(
         use_bgm=use_bgm,
         use_sfx=use_sfx,
         sfx_intensity=sfx_intensity,
+        custom_bgm_path=custom_bgm_path,
     )
     prompt_by_beat = {p["beat_index"]: p for p in prompt_pack.get("prompts", [])}
 
@@ -775,7 +777,12 @@ def run_12_gate_qa(
     # G10: Manifest Integrity & Clip Polish v1 Contract
     valid_paths = collect_valid_manifest_files(manifest)
     audio_plan = timeline["audio_plan"]
-    missing_m = [x["asset_path"] for x in audio_plan["sfx_track"] + audio_plan["bgm_track"] if x["asset_path"] not in valid_paths]
+    missing_m = [
+        x["asset_path"]
+        for x in audio_plan["sfx_track"] + audio_plan["bgm_track"]
+        if (x["asset_path"] not in valid_paths)
+        and not (bool(x.get("is_custom")) and Path(str(x["asset_path"])).is_file())
+    ]
     has_cp = timeline.get("clip_polish_mcp", {}).get("schema") == "clip-polish-mcp/v1"
     gates.append({"id": "G10", "name": "Manifest Integrity & Clip Polish v1", "passed": len(missing_m) == 0 and has_cp, "detail": f"missing_assets={len(missing_m)}, clip_polish_v1={has_cp}"})
 

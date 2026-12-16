@@ -324,7 +324,15 @@ def resolve_audio_asset_file(rel_path: str, assets_root: Optional[Path] = None, 
       2. Try bundled `BUNDLED_ROOT / rel_path` (with `.mp3` / `.wav` sibling check)
       3. Smart mood/cue fallback into bundled studio audio so Android standalone installs NEVER render silent!
     """
-    rel_clean = str(rel_path or "").lstrip("/")
+    min_sz = 512 if role == "bgm" else 256
+    # Support user-supplied custom BGM/SFX absolute or relative file paths directly!
+    raw_str = str(rel_path or "").strip()
+    if raw_str:
+        direct_p = Path(raw_str).expanduser()
+        if direct_p.is_file() and _safe_file_ok(direct_p, min_bytes=min_sz):
+            return direct_p
+
+    rel_clean = raw_str.lstrip("/")
     rel_p = Path(rel_clean)
     alt_mp3 = rel_p.with_suffix(".mp3")
     alt_wav = rel_p.with_suffix(".wav")
@@ -338,7 +346,6 @@ def resolve_audio_asset_file(rel_path: str, assets_root: Optional[Path] = None, 
     if ext_studio.is_dir() and ext_studio not in roots:
         roots.append(ext_studio)
 
-    min_sz = 512 if role == "bgm" else 256
     for root in roots:
         for cand_rel in (rel_p, alt_mp3, alt_wav):
             cand = root / cand_rel
@@ -512,8 +519,18 @@ def run_environment_doctor(assets_root: Optional[Path] = None) -> Dict[str, Any]
     if not has_libass:
         missing_hints.append("Install FFmpeg compiled with libass/HarfBuzz (Termux `pkg install ffmpeg` includes libass by default)")
 
+    try:
+        from .credentials import get_credentials_status
+        creds_st = get_credentials_status()
+        saved_voice_keys = {
+            k: {"configured": v["configured"], "source": v["source"], "masked": v["masked"]}
+            for k, v in (creds_st.get("providers") or {}).items()
+        }
+    except Exception:
+        saved_voice_keys = {}
+
     return {
-        "schema": "deepdoc-doctor/v3.1",
+        "schema": "deepdoc-doctor/v3.2",
         "platform": platform.system(),
         "arch": platform.machine(),
         "android_mobile_mode": mobile,
@@ -536,6 +553,7 @@ def run_environment_doctor(assets_root: Optional[Path] = None) -> Dict[str, Any]
         "resolved_latin_caption_font": lat_font_name,
         "bundled_audio_tracks": bundled_audio_count,
         "assets_root": str(assets_root) if assets_root else str(BUNDLED_ROOT),
+        "saved_voice_keys": saved_voice_keys,
         "python_packages": pkgs,
         "ready": bool(ffmpeg_bin and ffprobe_bin and has_libass and len(bundled_fonts_present) >= 8 and pkgs.get("PIL")),
         "install_hints": missing_hints,

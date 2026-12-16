@@ -396,6 +396,7 @@ def build_audio_direction_plan(
     use_bgm: bool = True,
     use_sfx: bool = True,
     sfx_intensity: str = "auto",
+    custom_bgm_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Build deterministic Beat-Mapped Cinematic SFX cue list + Niche-Matched Sidechain BGM schedule.
@@ -482,6 +483,25 @@ def build_audio_direction_plan(
 
     if not use_bgm:
         pass
+    elif custom_bgm_path and str(custom_bgm_path).strip():
+        custom_p = Path(str(custom_bgm_path).strip()).expanduser().resolve()
+        if not custom_p.is_file():
+            raise FileNotFoundError(f"Custom background music file not found: {custom_p}")
+        bgm_beds.append(
+            {
+                "role": "custom_user_bgm",
+                "act_range": "Full Video (User Custom BGM)",
+                "asset_path": str(custom_p),
+                "is_custom": True,
+                "start_sec": 0.0,
+                "end_sec": round(total_dur, 3),
+                "duck_under_vo_db": -23.5,
+                "pause_swell_db": -13.5,
+                "fade_in_sec": 0.6,
+                "fade_out_sec": 1.5,
+                "loop": True,
+            }
+        )
     elif total_dur < 105.0:
         intro_dur = max(0.0, intro_end)
         if intro_dur >= 4.0 and bgm_profile["intro"] != bgm_profile["act_1_2"]:
