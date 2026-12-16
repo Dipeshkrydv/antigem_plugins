@@ -1,175 +1,161 @@
 ---
 name: cinematic-documentary
 description: >-
-  Universal Cinematic, Documentary & Crime Video Editing Studio — High-retention prestige
-  documentary, true-crime thriller, geopolitical, historical, financial, investigative, and
-  cinematic storytelling engine inside 2D Video Editing Studio. Unifies DeepDoc's proven
-  viral hook psychology, 5-Lock Character & Environment Consistency, Beat-Mapped Cinema SFX,
-  and 18-Gate QA with crazy-creative engine motion graphics: optical blur-focus typography,
-  box-free wide-tracked era titles, frosted optical-glass intelligence dossiers, live ticking
-  camcorder/CCTV viewfinders, iris spotlight hero reveals, red-string evidence boards,
-  sliding redaction bars, 35mm film-burn & iris-wipe transitions, and -14 LUFS sidechain
-  ducked audio mastering. 100% universal across all topics, niches, and languages (English,
-  Hindi, Hinglish).
-version: 3.7.0
+  Universal Film-Level Cinematic Documentary & Crime Video Editing Studio (V4.1) inside
+  2D Video Editing Studio. Produces Netflix Original / feature-film animated documentaries,
+  true-crime thrillers, geopolitics, history, financial scams, and investigative deep-dives
+  from 60s shorts up to 10–15+ minute multi-chapter films. Built around the Film-Level Cinema
+  Architecture: 80% pure full-bleed 35mm animated imagery, exact 2.5D shallow-DoF rack-focus
+  blur points (`bg_blur: 13.0–14.0`) with scene lighting harmonization (`match_bg: true`) and
+  dark-velvet `cinema_plate` reveals (ZERO white Polaroid boxes), ported `mg-kit` 3D metallic
+  sculpted glow + diagonal `light_sweep` + 35mm `light_leak` (`mg_text_fx`), light theatrical
+  movie subtitles (`movie_sub`, strictly OFF on Intro, Chapters, Quotes & Verdict), voiceover-
+  literal 35mm asset matching, Phase-1 `STYLE_REF` + `CHAR_01` + `LOC_01..06` long-form
+  continuity lock, Smart Hybrid Google Flow + Anti-Gravity Nano Banana 3 asset routing, and
+  flat-RAM Android `split` + lossless single-bed `join` rendering. 100% universal across all
+  niches and languages (English, Hindi, Hinglish).
+version: 4.1.0
 ---
 
-# Universal Cinematic, Documentary & Crime Video Editing Studio
+# Universal Film-Level Cinematic Documentary & Crime Studio (`style: "noir"`)
 
-> **Style ID in `SHOTS.json` / `EDIT.json`:** `"style": "noir"` (aliases: `crime`, `cinematic_doc`, `documentary_cinema`, `investigative`, `thriller`, `history_doc`, `geopolitics`, `mystery`)
-> **100% Universal Agent:** Built for **ANY** serious, gripping, high-retention story — True Crime, Geopolitics, History, Financial Scams, Corporate Collapses, Psychology, Mystery/Thriller, Biography, Tech Deep-Dives, or Dramatic Storytelling — with **zero channel lock or single-creator branding**.
-
----
-
-## 1. Hollywood Film-Level Visual Identity (Image-First, Zero Clutter!)
-
-Every frame feels like a **feature film or Netflix Original** — **80% pure full-bleed animated cinema imagery / 20% highlighted theatrical moments**:
-
-- **The Image-First Rule (CRITICAL):** NEVER drown cinema scenes in 3-4 lines of documentary text! Use theatrical typography ONLY at the **Intro / Chapter Openers** and **rare single highlighted points** (`$4.2B MISSING`, `THE ARCHITECT`). On all other beats, let the full-bleed 35mm animated image + smooth camera motion + clean captions carry the story!
-- **2.5D Shallow-DoF Rack-Focus & Color-Matched Motion Graphics (ZERO Sticker-Box Polaroids!):**
-  - Whenever a foreground prop, evidence object, or subject portrait enters over a scene, NEVER slap a bright white Polaroid sticker box onto a sharp background!
-  - ALWAYS enable **`"bg_blur": true`** (smoothly pulls the background from sharp `0px` → creamy anamorphic `12.5px` bokeh blur + subtle `0.76` dim), **`"match_bg": true`** (harmonizes foreground color temperature & exposure directly to the scene's lighting!), **`"frame": "cinema_plate"`** (sleek dark-velvet film frame with subtle inner lens vignette & 1px specular rim), and **`"enter": "depth_focus"`** (continuous 2.5D Z-plane parallax float!).
-- **Palette & Grade**: Near-black cinema base `#0A0B0E`, warm archival off-white ink `#ECE8DE`, cold cyan shadows `#78AAD2`, warm practical amber highlights `#F2A541`, and **blood-red `#D7263D` reserved strictly** for rare highlight accents & live REC indicators.
-- **Cinema Motion**: Relentless anamorphic `push_in` (6.8%), `depth_focus` 2.5D parallax, `cinema_track` Netflix opening titles, `mask_rise` clip-mask reveals, and `film_burn` / `iris_wipe` / `smooth_zoom` transitions.
+> **Style ID:** `"style": "noir"` (aliases: `crime`, `suspense`, `truecrime`, `cinematic_doc`, `documentary_cinema`, `investigative`, `thriller`, `history_doc`, `geopolitics`, `mystery`)
+> **Primary Target:** **Android Phone First (Termux / AntiGem Mobile, `<140 MB` RAM)** + full Desktop parity.
+> **100% Universal:** Works for ANY gripping story — True Crime, Geopolitics, History, Financial Scams, Corporate Collapses, Psychology, Tech/Cyber, Mystery, or Biography — with zero channel branding.
+> **Auto-Wired in Engine:** `python3 studio.py direct --project projects/<name> --style noir --aspect 16:9` now automatically compiles this EXACT Film-Level Architecture (Intro, Pure 35mm Film Spine, 2.5D Blur Rack-Focus Highlights, Dark `cinema_plate` Reveals, Chapter Openers, Verdict Outro, and Voiceover-Matched Prompts)!
 
 ---
 
-## 2. Netflix Documentary & Feature-Film Typography Law (ZERO AI Slop!)
+## 1. The Exact 5-Layer Film-Level Cinema Architecture (How Every Beat Works)
 
-**HARD BAN ON DUMMY AI GRAPHICS:**
-- **ZERO** generic decorative lines above/below titles (`---- TITLE ----`), **ZERO** accent underlines, **ZERO** AI-template `//` slashes (use clean typographic middots `·` like `MUMBAI · NOVEMBER 1992`), **ZERO** cramped SaaS UI pills with vertical side pipes, and **ZERO** tiny unreadable micro-badges!
-- Every text element MUST look like a **Netflix Original Documentary / Feature Film title sequence**:
-  - **Massive Theatrical Serif & Display Hierarchy:** `noir_serif` (`PlayfairDisplay-Bold` / `YatraOne-Regular`) + `cinema_era` (`Montserrat-ExtraBold` / `Khand-Bold`) + `cine_clean` (`Manrope-Bold` / `NotoSansDevanagari-Bold`).
-  - **Subtle Ivory-to-Champagne Metallic Film Sheen** + deep theatrical dark optical halo (zero harsh box borders!).
-  - **Real Feature-Film & After Effects Text Animations (Ported from `assets/mg-kit/` → `core/engine/mg_text_fx.py`):**
-    - **`ae_glow_reveal`** — Optical focus pull + multi-pass `fx-glow` cinema bloom + live diagonal specular **`light_sweep`** gliding across the title (`MUMBAI · NOVEMBER 1992`).
-    - **`ae_scale_blur`** — Scale `1.28 -> 1.0` + 14px optical defocus pull (`text.js`).
-    - **`cinema_track`** — Signature Netflix opening title: optical defocus-to-sharp pull + subtle breathing expansion (`0.96 -> 1.00`).
-    - **`mask_rise` / `ae_slide_up`** — DaVinci Resolve / After Effects track-matte upward clip-mask reveal (clean, expensive, zero boxy pop-in).
-    - **Sculpted 3D Metallic Materials & Glow (`material` + `glow` + `light_sweep` + `fx: "light_leak"`):** Apply `"material": "silver-3d" | "gold-3d" | "crimson-3d" | "cobalt-3d" | "emerald-3d" | "violet-3d" | "obsidian-3d"`, `"glow": 0.45` (multi-pass pyramid bloom from `fx-glow.js`), `"light_sweep": true` (diagonal specular sheen from `fx-light.js`), and `"fx": "light_leak"` (warm 35mm corner light leak) on intro titles and highlighted points!
-    - **`depth_focus`** — 2.5D rack-focus Z-plane parallax float for foreground evidence/portraits over blurred backgrounds.
-  - **Box-Free Film Eyebrows (`"design": "cinema_clean"`):** Wide-tracked warm champagne-gold eyebrow typography (`CHAPTER ONE · THE EVIDENCE`) with soft shadow — zero numbered AI template boxes!
+NEVER turn a cinematic documentary into a cluttered slideshow or sticker collage! Every video — whether **60 seconds or 15 minutes** — is built from **5 strictly separated visual beat types** with exact blur points, exact FX, and exact caption gates:
 
-### 8 Prestige Film Typography & Documentary Callout Treatments (`"type": "keyword", "box": "..."`)
-1. **`era_title`** — Massive theatrical serif (`PlayfairDisplay-Bold`) with warm ivory-to-champagne metallic film sheen, wide `0.18` tracking, deep optical halo, ZERO lines & ZERO boxes (`"MUMBAI · NOVEMBER 1992"`).
-2. **`float_name`** — Clean wide-tracked (`0.22`) Netflix subtitle / location whisper with deep cinema shadow (`"THE NIGHT THE VAULT OPENED"`).
-3. **`glass_card`** — Bold, broadcast-scale editorial cinema fact typography floating on a softly feathered velvet-dark gradient scrim (no SaaS pill border, no dummy pipe — supports `*gold*` accent words!).
-4. **`breaking_ticker`** — Prestige documentary broadcast fact band with glowing crimson live dot, bold tracked uppercase typography, and smooth feathered fade.
-5. **`cctv` / `timestamp`** — Monospaced surveillance tag with red recording dot (`"02:14:09 · CAM 04"`).
-6. **`redact_bar`** — Heavy archival blackout strip (or animated `"type": "redact"` that slides open on the exact reveal word!).
-7. **`torn`** — Ripped archival newspaper/evidence scrap with soft shadow.
-8. **`label`** — Heavy archival exhibit tag.
+| Beat Type | Share of Video | Exact Layout & Blur Point | Exact FX & Typography (`mg_text_fx`) | Captions (`movie_sub`) |
+| :--- | :---: | :--- | :--- | :---: |
+| **1. Theatrical Intro & Chapter Openers** | Beat `01` + every **2–3 min** (~14 scenes) in 10–15 min films | `layout: "era_card"` · `bg_blur: 0` (sharp 35mm establishing shot) | `era_title` (`ae_glow_reveal`, `light_sweep: true`) + `float_name` (`ae_slide_up`, `glow: 0.35`) + `fx: ["iris_spotlight", "light_leak"]` | **`false` (STRICTLY OFF!)** |
+| **2. Pure Full-Bleed Animated 35mm Film** *(Story Spine)* | **55–60%** of all scenes | `layout: "cinematic_full"` · `bg_blur: 0` · **`items: []`** | **ZERO text clutter!** Pure voiceover-matched 35mm full-bleed shot + relentless living camera (`push_in`, `drift`, `pan_right`, `pull_out`) + `film_burn` / `smooth_zoom` / `dip` | **`true`** (light `movie_sub`) |
+| **3. Surveillance / Archive Camcorder Beat** | Whenever VO mentions CCTV, camera, corridor, footage, recording | `layout: "cinematic_full"` · `bg_blur: 0` · **`items: []`** | `fx: "camcorder_hud"` (live ticking `REC` + timecode + `CAM 01 · ARCHIVE` inside letterbox safe zone) + `transition: "film_burn"` | **`true`** (light `movie_sub`) |
+| **4. 2.5D Rack-Focus Prop & Stat Highlight** | **20–22%** (numbers, money, clues, documents — never 2 in a row!) | `layout: "intel_brief"` · **`bg_blur: 13.0`** | Left: ONE sculpted 3D highlight (`font: "noir_serif"`, `material: "silver-3d"` or `"gold-3d"`, `glow: 0.48`, `glow_color: "#F2A541"`). Right: voiceover-matched forensic cutout (`enter: "depth_focus"`, **`match_bg: true`**) + `fx: "light_leak"` | **`true`** (light `movie_sub`) |
+| **5. 2.5D Rack-Focus Character / Twist Reveal** | **12–15%** (65% climax twist, suspect/architect/mastermind reveals) | `layout: "interrogation"` · **`bg_blur: 14.0`** | Center: sleek dark-velvet **`frame: "cinema_plate"`** portrait (`CHAR_01` or scene portrait, `enter: "depth_focus"`, **`match_bg: true`**) + `fx: ["iris_spotlight", "light_leak"]` + `transition: "iris_wipe"` | **`true`** (light `movie_sub`) |
+| **6. Theatrical Verdict / Outro** | Final scene | `layout: "redacted_statement"` · **`bg_blur: 13.0`** | Sliding `redact` reveal bar uncovering the final truth on the closing punch word + `fx: "iris_spotlight"` + `transition: "dip"` | **`false` (STRICTLY OFF!)** |
 
-### Subtle Movie Subtitle Law (`"captions": "movie_sub"`) — WHERE TO USE & WHERE NEVER TO USE
-NEVER use chunky TikTok/Reels bold karaoke captions with loud red/orange flashing words inside a cinematic documentary film! Always use **`"captions": "movie_sub"`**:
-- **Look & Feel:** Light, refined theatrical movie subtitles (`Manrope-SemiBold` / `NotoSansDevanagari-Bold`, `35px` @ 1080p 16:9 / `42px` @ 9:16), warm cinema off-white `#F4F1EA` at soft opacity, subtle feathered shadow, tucked gracefully above the bottom letterbox bar with a gentle fade — **zero thick black cartoon outlines, zero loud red/orange jumping words**.
-- **EXACT CAPTION PLACEMENT RULES (MANDATORY):**
-
-| Scene Type | Captions (`"captions"`) | Why (Film Editing Discipline) |
-| :--- | :---: | :--- |
-| **Intro / Opening Title Card (`era_opener`, `cold_open`)** | **`false` (OFF)** | **STRICTLY ZERO captions on the Intro!** Let the theatrical opening title breathe like a real movie / Netflix Original. |
-| **Chapter / Act Shift Title Cards (`era_title`)** | **`false` (OFF)** | Never fight a centered theatrical chapter title with subtitles underneath it. |
-| **Full-Screen Quotes & Big Stat Title Beats (`witness_quote`, `case_number`)** | **`false` (OFF)** | Never force the viewer to read the same words twice on screen. |
-| **Final Verdict / Outro Title (`verdict`)** | **`false` (OFF)** | Let the final theatrical line land in clean silence/focus. |
-| **Pure Full-Bleed Animated Film Scenes (`cinematic_scene`, `camcorder_tape`)** | **`true` (`movie_sub`)** | Subtle theatrical movie subtitles support spoken narration cleanly without distracting from 35mm imagery. |
-| **2.5D Rack-Focus Reveal Beats (`dossier_glass`, `twist_reveal`, `breaking_intel`)** | **`true` (`movie_sub`)** | Keep `movie_sub` subtle at the bottom ONLY when the voiceover adds context beyond the single highlighted stat/name; set `false` if the spoken line is identical to the on-screen highlight. |
-| **16:9 YouTube Cinema Films (Optional Pure Mode)** | **`movie_sub` or `"off"`** | Default to light `movie_sub` on story scenes (OFF on Intro/Chapters/Outro); set global `"captions": "off"` if uploading native YouTube `.srt` closed captions instead. |
-
-### Creative Variety Law (Anti-Template Budget)
-- Rubber stamps (`CLASSIFIED`, `EXPOSED`, `CONSPIRACY`) are capped at **max 2x per video, ≥ 3 scenes apart**.
-- Other emphasis beats rotate across `tab`, `tape`, `scrawl`, `seal`, `glass_card`, `redact`, and `counter` (automatically audited by `core/engine/variety.py`).
-- **Max 2 text elements per scene** (Rule of One Dominant Idea). Never stack kicker + title + 3 badges + stamp simultaneously.
+### Hard Film-Level Rules (ZERO Exceptions!)
+1. **ZERO White Sticker / Polaroid Boxes:** NEVER slap a white Polaroid box or thick sticker cutout over dark 35mm footage. ALWAYS use **`frame: "cinema_plate"`** (dark-velvet film plate with inner lens vignette & 1px specular rim) + **`match_bg: true`** (auto-harmonizes foreground color temperature & exposure to the exact scene lighting!).
+2. **EXACT Blur Points (Rack-Focus Discipline):**
+   - Pure full-bleed film scenes & Intros (`era_card`, `cinematic_full`): **`bg_blur: 0`** (keep the 35mm world razor-sharp!).
+   - Foreground prop + sculpted stat highlight (`intel_brief`): **`bg_blur: 13.0`** (creamy shallow-DoF background pull so the floating prop & 3D text separate in real depth!).
+   - Foreground character / twist reveal (`interrogation`): **`bg_blur: 14.0`** (deep anamorphic bokeh isolating the `cinema_plate` portrait!).
+   - Verdict / Full-screen Quote (`redacted_statement`, `quote`): **`bg_blur: 13.0–14.0`**.
+3. **ZERO AI Typography Slop:**
+   - **ZERO** decorative lines above/below titles (`---- TITLE ----`), **ZERO** AI underlines (`~word~`), **ZERO** `//` slashes (ALWAYS use clean typographic middots `·`, e.g., `MUMBAI · NOVEMBER 1992`, `CAM 01 · ARCHIVE`), **ZERO** SaaS pills with side pipes, and **MAX 2 text items** on any highlight frame!
+4. **Light Theatrical Movie Subtitles (`"captions": "movie_sub"`):**
+   - Soft warm off-white (`#F4F1EA`), clean `Manrope-SemiBold` / `NotoSansDevanagari-Bold`, tucked delicately above the bottom cinema letterbox bar with zero harsh outlines and zero red/orange jumping karaoke words.
+   - **STRICTLY `"captions": false` on:** Beat `01` Intro (`era_card` / `cold_open`), EVERY Chapter Opener (`era_card`), Full-Screen Quotes (`witness_quote`), and Final Verdict (`redacted_statement`).
 
 ---
 
-## 3. Viral Retention Architecture (Absorbed from DeepDoc Story Engine)
+## 2. Voiceover-to-Asset Precision Matching (Every Visual Matches Every Spoken Line!)
 
-### The 0–3 Second Scroll-Stopper Cold Open Law
-- **HARD BAN** on slow intros: ZERO `"Hello friends"`, `"Welcome back"`, `"Today we will talk about"`, or `"Ek baar ki baat hai"`.
-- Open directly inside **crisis, contradiction, timestamp, shocking number, or unanswered mystery**:
-  - Beat 1 (`0.0s–2.2s`): `era_opener` or `cold_open` (`film_burn` or `punch_zoom`, `iris_spotlight`, sub-bass `intro_pulse` SFX).
-  - Beat 2 (`2.2s–4.5s`): Visual proof / `camcorder_tape` or `breaking_intel` raising the stakes immediately.
-  - Beat 3 (`4.5s–7.5s`): The **Core Open Loop** (the question that forces viewers to stay until the final 10 seconds).
+Viewers drop off instantly when visuals feel generic or disconnected from the narration. Enforce **3-Level Voiceover Sync**:
 
-### Pacing & Open-Loop Re-Hook Math
-| Format | Target Words | Visual Beats | Beat Cadence | Re-Hook Cadence |
+1. **Voiceover-Literal 35mm Scene Prompts (`core/story_director.py` → `_build_noir_cinema_plate`):**
+   - Every spoken sentence in `LINES.tsv` is translated **literally** into a 35mm anamorphic film still:
+     - *Voiceover says:* `"Security camera four in the basement corridor caught a lone figure walking past the sensors."`
+     - *Generated 35mm Scene:* High-angle security perspective of a dimly lit concrete basement corridor at 2 AM, lone silhouetted figure passing glowing red motion sensors, harsh overhead strip light, cold teal shadows, warm practical reflections, 35mm grain.
+     - *Auto FX:* `fx: "camcorder_hud"`, `layout: "cinematic_full"`, `items: []`.
+2. **Voiceover-Matched Forensic Props (`NOIR_FORENSIC_PROPS`):**
+   - When the narration mentions money/scam/ledger → `prop_exhibit_ledger`; vault/key/breach → `prop_vault_keycard`; secret/file/agency → `prop_classified_dossier`; CCTV/tape/call → `prop_surveillance_tape`; city/route/border → `prop_evidence_map`; midnight/clock → `prop_forensic_watch`; bribe/cash → `prop_cash_briefcase`; court/verdict → `prop_court_gavel`; server/hack/leak → `prop_microfilm_drive`.
+   - Every prop is rendered in **photoreal 35mm forensic studio lighting** (NEVER cartoon icons!) on `#FF00FF`, keyed cleanly via pure-Python `core/key.py`, and color-matched at render time with `match_bg: true` + `enter: "depth_focus"`.
+3. **0ms Word-Locked Triggers (`WORDS.tsv`):**
+   - Every sculpted highlight (`title`), floating forensic prop (`asset`), dark `cinema_plate` reveal (`photo`), and sliding redaction bar (`redact`) fires on the **exact spoken word** from `WORDS.tsv` (never arbitrary guessed seconds!).
+
+---
+
+## 3. Making 10–15+ Minute Cinematic Documentaries (Full Long-Form Architecture)
+
+Anyone can produce a **10–15 minute Netflix-grade documentary** on an Android phone or desktop without losing character consistency, visual freshness, or running out of RAM:
+
+### A. Exact Math & Chapter Structure for 10–15 Minute Films
+| Video Length | Target Spoken Words | `LINES.tsv` Beats | Chapter Resets (`era_card`, `captions: false`) | Unique 35mm Scenes + Props |
 | :--- | :---: | :---: | :---: | :---: |
-| **45–60s Short / Reel** | 135–175 words | 20–32 beats | **1.4s–2.4s** (hook 1.0–1.5s) | Every **8–12 seconds** |
-| **2–3 min Mini-Doc** | 280–450 words | 60–110 beats | **1.5s–2.5s** | Every **20–30 seconds** |
-| **5–15 min Deep-Dive** | 700–2,200 words | 150–450+ beats | **1.6s–2.8s** (contrast with 3.5s breathing holds) | Chapter reset every **2–3 min** |
+| **45–60s Short** | 135–165 words | 8–14 lines | Intro only (`01`) | 10–16 assets |
+| **3–5 min Mini-Doc** | 450–750 words | 35–60 lines | Intro + 1–2 Chapters | 45–75 assets |
+| **10 min Deep Dive** | 1,400–1,600 words | 100–130 lines | Intro + **4 Chapters** (every ~2.2 min) | 100–140 assets |
+| **15 min Feature Doc** | 2,100–2,400 words | 150–190 lines | Intro + **6 Chapters** (every ~2.3 min) | 150–210 assets |
 
-### 7-Act Psychological Story Arc (Long-Form & High-Retention Shorts)
-1. **Act 1 — Cold Open Crisis** (0–12%): Timestamp + shocking consequence + open question.
-2. **Act 2 — The Setup / Normal World** (12–25%): Establish the key figure (`prime_suspect`) and world (`era_opener`).
-3. **Act 3 — The Hidden Mechanism / Conspiracy** (25–48%): Assemble clues (`evidence_board`, `dossier_glass`, `two_suspects`).
-4. **Act 4 — Escalation & Data Shock** (48–62%): Hard numbers hit hard (`breaking_intel`, `case_number`, `cctv_grid`).
-5. **Act 5 — Signature Hero Twist (~65% mark)** (62–75%): Pattern interrupt! `twist_reveal` (`iris_wipe` + `iris_spotlight` + `redact` reveal + dramatic boom).
-6. **Act 6 — Fallout & Confrontation** (75–90%): Witness testimony (`witness_quote`), camcorder evidence (`camcorder_tape`), consequences.
-7. **Act 7 — Lingering Verdict** (90–100%): Close the opening loop with a chilling or unforgettable final line (`verdict`).
+- **Write Chapter-by-Chapter (2–3 min per chapter):** Never summarize minutes 6–15! Keep every chapter gripping with a mini-hook, escalating proof (`intel_brief`), pure visual immersion (`cinematic_full`), and a chapter cliffhanger before the next `era_card` reset.
+- **Keep Language Human & Gripping (Ages 11–15+ Friendly):** Short punchy sentences, clear storytelling, zero boring textbook jargon — sounds like a master documentary storyteller speaking straight to one viewer.
 
----
+### B. Phase-1 Continuity Lock (`STYLE_REF` + `CHAR_01` + `LOC_01..LOC_06`)
+`studio.py direct --style noir` automatically generates Phase-1 anchors BEFORE any story shot so minute 14 looks like the exact same 35mm movie as minute 1:
+1. **`STYLE_REF`:** Locks the 35mm anamorphic lens, crushed obsidian shadows, cold teal lowlights, warm amber practicals, and Kodak film grain.
+2. **`CHAR_01` (`kind: "scene"`, `3:4` 35mm chiaroscuro portrait):** Locks the central suspect / leader / figure's exact face, age, hair, and dark attire across the entire 15-minute film AND doubles as the crisp `cinema_plate` portrait on twist reveals!
+3. **`LOC_01..LOC_06`:** Automatically detects recurring environments (vault, security corridor, interrogation room, war room, courtroom, rain-slicked street) and locks empty 35mm establishing plates first, then attaches `ref: "STYLE_REF,LOC_XX"` (+ `CHAR_01` when the person appears) to every scene shot!
 
-## 4. Android-First Zero-Boring AI Artwork Law & 4-Tier Asset Engine
+### C. Smart Hybrid Dual-Engine Asset Generation (Android-First, `$0` Default)
+Run `python3 studio.py loop-manifest --project projects/<name> --route hybrid --style noir`:
+- **Google Flow (`ELEMENTS_FLOW.tsv`, 4-Tier Cascade: `Nano Banana 3` → `Nano Banana Pro` → `Nano Banana 2.1` → Anti-Gravity Loop overflow):** Generates `STYLE_REF`, `CHAR_01`, `LOC_01..LOC_06`, and all **full-bleed 35mm narrative scenes** using multi-reference locking!
+- **Anti-Gravity Nano Banana 3 Continuous Loop (`scripts/antigravity-bulk-loop.py` via `run_workflow`):** Generates all **foreground forensic cutouts & highlight props (`prop_*`)** in parallel (Android-safe 4–6 workers, atomic `bulk-checkpoint.json` resume, pure-Python `core/key.py` RGBA matting straight into `elements/cut/`), locked to `STYLE_REF`!
+- *(Alternative pure paths also supported: Pure Google Flow `--mode agent|standard`, Pure Anti-Gravity Loop `--route all`, or Paid Gemini API `GEMINI_API_KEY`.)*
 
-**PRIMARY PLATFORM — ANDROID PHONE FIRST (Termux / AntiGem Mobile):** This entire studio runs natively on Android phones (`IS_MOBILE=1`, `<140 MB` RAM, Anti-Offline Server Shield, pure-Python `core/key.py` RGBA matting — ZERO Mac/PC-only dependency!).
-
-**HARD LAW (ZERO BORING PLACEHOLDERS):** Every single scene background, character portrait, forensic exhibit, archival photo, and atmospheric plate MUST be **100% AI-generated studio-grade artwork** — NEVER draw plain PIL shapes, flat colored boxes, or empty solid backgrounds!
-
-Before generating visuals, offer the user **THREE official Android-first asset modes** (with **Smart Hybrid** recommended so BOTH Google Flow & Anti-Gravity Nano Banana 3 do what they do best!):
-
-### Option 1 (Recommended) — Smart Hybrid: Google Flow + Anti-Gravity Nano Banana 3 Together
-- **Character & World-Consistent Narrative Scenes → Google Flow (`Nano Banana 3` → `Pro` → `2.1`):** Uses Google Flow's multi-reference locking (up to 14 refs) for every recurring character & consistent cinematic story environment (`ELEMENTS_FLOW.tsv`).
-- **Motion-Graphic Cutouts, Foreground Props, Exhibits & Highlight Plates → Anti-Gravity Nano Banana 3 Loop (`scripts/antigravity-bulk-loop.py`):** Generates crisp foreground motion-graphic assets in parallel, locked to the Google Flow Style Anchor, with pure-Python `core/key.py` RGBA matting on Android!
-- **Run:** `python3 studio.py loop-manifest --route hybrid --style noir` → generate `ELEMENTS_FLOW.tsv` on Google Flow + run `run_workflow(scripts/antigravity-bulk-loop.py)` for the motion-graphic cutouts!
-
-### Option 2 — Pure Google Flow (DeepX MCP) with 4-Tier Orderly Quota Fallback
-- **Tier 1 (Primary):** **`Nano Banana 3`** → **Tier 2:** **`Nano Banana Pro`** → **Tier 3:** **`Nano Banana 2.1`** → **Tier 4:** seamless automatic handoff to **Anti-Gravity Agent Continuous Loop** if Flow quota is exhausted.
-- **Execution:** Run `deepx_check_login` -> ask *Agent Mode (≤24/part) or Standard Mode?* -> `python3 studio.py generate --mode agent|standard` -> `python3 studio.py key`.
-
-### Option 3 — Pure Anti-Gravity Agent Continuous Loop (`scripts/antigravity-bulk-loop.py` via `run_workflow`)
-- **Unbreakable Character Reference & DNA Consistency Lock:** Phase 1 locks Master Style Anchor + every recurring Character Reference Portrait (`character_refs`) with immutable `character_dna_fingerprint`; Phase 2 auto-attaches `[style_anchor, *matched_character_refs]` + verbatim character DNA into EVERY shot.
-- **Android-Safe Resumable Pool:** Safe mobile concurrency (`4..6` workers on Android phone), atomic `bulk-checkpoint.json`, `#FF00FF` magenta → pure-Python `core/key.py` 32-bit RGBA straight into `elements/cut/`!
-- **Run:** `python3 studio.py loop-manifest --route all --style noir` → `run_workflow(ScriptPath="scripts/antigravity-bulk-loop.py")`.
-
-### 5-Lock Character & Environment Consistency Protocol (Applies to BOTH Options)
-1. **Lock 1 — Master Style & Cast Anchors**: Define an immutable `character_dna_fingerprint` (exact age, face, hair, outfit + color hex, lighting mood) for every recurring person and generate **ONE single-frame 3/4 portrait** per key character + key empty location plates first (NEVER 4-panel turnaround collages!).
-2. **Lock 2 — Wave-1 Pilot Gate (3–4 Shots)**: Generate Beat 1 + primary character/location shots first, inspect visually, and lock the strongest frame as style anchor.
-3. **Lock 3 — Zero-Bleed Batch Generation**: Keep consistent 35mm anamorphic chiaroscuro prompt lock on EVERY shot; attach only visible cast/location references for each shot.
-4. **Lock 4 — Word-Locked `EDIT.json` Choreography**: Every visual, redaction reveal, red string, glass card, and counter triggers on the **exact spoken word** from `WORDS.tsv`.
-5. **Lock 5 — Contact Sheet & Strict QA (`studio.py check` + `studio.py sheet`)**: Inspect every rendered beat for zero text overlap, safe-zone compliance, palette consistency, and `-14 LUFS` audio balance.
+### D. Flat-RAM `<180 MB` Long-Form Rendering (`split` + Single-Bed `join`)
+For ANY video **5 minutes or longer (10–15+ min)**:
+1. **Voiceover:** Use per-line cached `studio.py voice` (`Cartesia Sonic 3.6` or `$0` unlimited `--provider edge` for 15-min scripts, or `--input-audio VO.wav` + `studio.py sync`).
+2. **Music Arc & Beat-Mapped SFX:** Respect user's BGM/SFX choice (`--no-bgm` / `--no-sfx` if requested). For full mix, rotate dark suspense/documentary beds every 3–4 min with `-14 LUFS / -1.5 dBTP` mastering and beat-mapped risers, film burns, and hits.
+3. **Chunked Render + Lossless Join (Auto-Resumes Interrupted Parts!):**
+   ```bash
+   python3 studio.py split --project projects/<name> --part-sec 120 --render
+   python3 studio.py join  --project projects/<name> --out master.mp4
+   ```
 
 ---
 
-## 5. Beat-Mapped Cinema SFX & Audio Mastering (`core/mix.py`)
+## 4. Ported `mg-kit` Text Animations & Cinema FX Quick Reference (`core/engine/mg_text_fx.py`)
 
-Never ship a dry slideshow with silent cuts. Layer 10 narrative SFX categories onto exact visual/word cues:
-- `intro_pulse` / sub-bass riser on Beat 1 cold open (`0.0s`)
-- `film_burn` / soft whoosh bridged `-0.10s` across major Act transitions
-- `dramatic_hit` / boom on `twist_reveal`, `redact` reveal, and rubber stamp slams
-- `tension_riser` leading into prime suspect or conspiracy reveals
-- `clock_tick` under ticking deadlines or countdowns
-- `story_foley` (camera shutter on `polaroid` drops, paper flip on `dossier_glass`, keyboard/radio static on `cctv_grid` & `camcorder_tape`)
-- **Mix Target**: Voiceover anchored at **`-14.0 LUFS` / `-1.0 dBTP`**, BGM sidechain-ducked smoothly **`-22 to -24 dB` under voice** and swelling cleanly during deliberate pauses.
-
----
-
-## 6. The 14 Built-In Scene Recipes (`python studio.py recipes noir`)
-
-| Recipe | Best For | Signature Motion & FX |
+| Property | Exact Values | Where To Use |
 | :--- | :--- | :--- |
-| `era_opener` | Cold open / Act shift / Location | `era_title` (`blur_focus`) + `float_name` + `iris_spotlight` + `film_burn` |
-| `cold_open` | Hook / Mystery reveal | `kicker` + sliding `redact` bar + `CLASSIFIED` stamp |
-| `dossier_glass` | Evidence / Intel breakdown | Dual frosted `glass_card` callouts + `punch_zoom` forensic cutout |
-| `camcorder_tape` | Archive / Found footage | Full-frame live ticking `camcorder_hud` + `cctv` tag |
-| `breaking_intel` | Shocking stat / Financial hit | Live `counter` + `punch_zoom` evidence + `breaking_ticker` strip |
-| `twist_reveal` | 65% Signature Plot Twist | `iris_wipe` + `iris_spotlight` + polaroid + `glass_card` + `EXPOSED` stamp |
-| `evidence_board` | Connecting suspects/clues | 4 pinned polaroids + animated red strings drawn on named words |
-| `prime_suspect` | Character / Villain dossier | Centered portrait + 3 forensic callout pointers + `tab` emphasis |
-| `witness_quote` | Real quotes / Testimony | Prestige `serif` quote + broadcast `lower_third` |
-| `cinematic_scene` | Atmospheric breathing hold | Edge-to-edge 35mm plate + slow `push_in` + discreet `cctv` tag |
-| `cctv_grid` | Multi-angle night timeline | 2x2 surveillance quad grid |
-| `two_suspects` | Rivalry / Conflict compare | Side-by-side polaroids + `*WHO* LIED?` headline |
-| `case_number` | Key year / Casualty / Sum | Giant plain `counter` + pinned polaroid detail |
-| `verdict` | Unforgettable Outro | Redacted final truth sliding open on the last key word |
+| **`box`** | `"era_title"`, `"float_name"`, `"glass_card"`, `"breaking_ticker"`, `"cctv"` | Intro/Chapters (`era_title` + `float_name`), rare broadcast callouts |
+| **`enter`** | `"ae_glow_reveal"`, `"ae_slide_up"`, `"ae_scale_blur"`, `"cinema_track"`, `"mask_rise"`, `"depth_focus"` | `ae_glow_reveal` on Intro titles, `ae_slide_up` on `float_name`, `depth_focus` on ALL 2.5D foreground props & `cinema_plate` portraits |
+| **`material`** | `"silver-3d"`, `"gold-3d"`, `"crimson-3d"`, `"cobalt-3d"`, `"emerald-3d"`, `"violet-3d"`, `"obsidian-3d"` | Sculpted 3D metallic sheen on rare `intel_brief` highlight stats (`silver-3d` / `gold-3d`) |
+| **`glow` + `glow_color`** | `"glow": 0.35–0.48`, `"glow_color": "#F2A541"` | Multi-pass optical pyramid bloom (`fx-glow.js` port) |
+| **`light_sweep`** | `"light_sweep": true` | Live diagonal specular light sweep gliding across Intro/Chapter `era_title` (`fx-light.js` port) |
+| **`fx` (scene-level)** | `"iris_spotlight"`, `"light_leak"`, `"camcorder_hud"` (can be a list: `["iris_spotlight", "light_leak"]`) | Intro/Chapters (`["iris_spotlight", "light_leak"]`), Rack-Focus (`"light_leak"`), Twist (`["iris_spotlight", "light_leak"]`), CCTV (`"camcorder_hud"`) |
+| **`bg_blur` (scene-level)** | `0` (sharp film), `13.0` (prop/stat rack-focus), `14.0` (portrait/twist rack-focus) | Smoothly pulls background from `0px` → creamy anamorphic bokeh |
+| **`match_bg` (item-level)** | `"match_bg": true` | Auto-harmonizes foreground prop / `cinema_plate` lighting & color temperature to scene background |
 
-Read [PLAYBOOK.md](PLAYBOOK.md) for copy-paste `EDIT.json` sequences, 14-genre visual/SFX presets, and prompt engineering templates.
+---
+
+## 5. Exact End-to-End Pipeline Commands (60s Short OR 10–15 Min Feature Film)
+
+```bash
+# 1. Create workspace & write voiceover script (LINES.tsv)
+python3 studio.py new projects/<name>
+python3 studio.py script-audit --project projects/<name>
+
+# 2. Generate voiceover with exact ms WORDS.tsv (Cartesia Sonic 3.6, Free Edge TTS, or User Audio)
+python3 studio.py voice --project projects/<name> --voice anuj --lang en   # or --provider edge / --input-audio VO.wav
+
+# 3. Auto-Direct Film-Level Cinema SHOTS.json + EDIT.json (Phase-1 anchors + VO-matched 35mm shots + exact blur/FX/captions!)
+python3 studio.py direct --project projects/<name> --style noir --aspect 16:9
+
+# 4. Generate 100% AI 35mm visuals (Recommended: Smart Hybrid = Flow for scenes/chars + Anti-Gravity NB3 for cutouts)
+python3 studio.py loop-manifest --project projects/<name> --route hybrid --style noir
+# -> Run Google Flow MCP (`studio_generate_assets`) on ELEMENTS_FLOW.tsv + run_workflow(scripts/antigravity-bulk-loop.py)
+python3 studio.py key --project projects/<name>
+
+# 5. Consistency, 0ms Sync, Pacing & Visual QC Gates (inspect _stills/sheet.jpg!)
+python3 studio.py consistency --project projects/<name>
+python3 studio.py sync-audit --project projects/<name> && python3 studio.py pacing --project projects/<name> && python3 studio.py qc --project projects/<name>
+python3 studio.py sheet --project projects/<name> --every 5
+
+# 6. 3-Bus -14 LUFS Editorial Mix (respecting user BGM/SFX choice)
+python3 studio.py mix --project projects/<name>              # add --no-bgm and/or --no-sfx if user opted out
+
+# 7. Render Final Master (Short: render --fast/--1080p | 5-15+ min: split + lossless join!)
+python3 studio.py render --project projects/<name> --fast    # for < 5 min
+# OR for 5–15+ min long-form (flat <180 MB RAM, auto-resumes):
+python3 studio.py split --project projects/<name> --part-sec 120 --render
+python3 studio.py join  --project projects/<name> --out master.mp4
+```
+
+Read [PLAYBOOK.md](PLAYBOOK.md) for copy-paste Film-Level `EDIT.json` templates (including the exact Intro → Pure Film → 2.5D Rack-Focus Prop → 2.5D `cinema_plate` Twist → Chapter Reset → Verdict sequence), 35mm prompt formulas, and genre presets.

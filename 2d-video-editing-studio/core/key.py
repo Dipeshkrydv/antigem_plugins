@@ -251,6 +251,7 @@ def key(src: Union[str, os.PathLike, Image.Image], pad: int = 10, crop: bool = T
     im = clean_src.convert("RGB")
     a = np.asarray(im).astype(float)
 
+    r_ch, g_ch, b_ch = a[..., 0], a[..., 1], a[..., 2]
     mg = magentaness(a)
 
     # ---- unmixing key -------------------------------------------------------
@@ -260,19 +261,106 @@ def key(src: Union[str, os.PathLike, Image.Image], pad: int = 10, crop: bool = T
     ring_sel = magentaness(ring.astype(float)) > KEY_HI
     B = np.median(ring[ring_sel], axis=0) if ring_sel.any() else np.array([255.0, 0.0, 255.0])
     mg_b = max(float(magentaness(B.reshape(1, 1, 3))[0, 0]), 1.0)
-    alpha = np.clip(1.0 - mg / mg_b, 0.0, 1.0)
+    alpha_unmix = np.clip(1.0 - mg / mg_b, 0.0, 1.0)
 
-    # Topological reachability + color distance discriminator:
-    # Outer background connects to borders via magenta/near-magenta pixels;
-    # enclosed holes closely match B (dist < 45, mg > 110); interior pink/red stays opaque.
+    # Topological reachability + enclosed-hole & tinted-glass discriminator:
+    # 1. Outer background connects to borders via magenta/near-magenta pixels.
+    # 2. Pure enclosed magenta holes (arches, wheel spokes, roof racks, chair/handle gaps)
+    #    unmix cleanly to alpha = 0.0 with soft anti-aliased fringe unmixing on neighbors.
+    # 3. Enclosed semi-tinted magenta glass windows (car windshields/side windows, glass panes
+    #    where Flow blended glass reflections over #FF00FF) neutralize 100% of magenta spill
+    #    into realistic semi-transparent cool smoky glass so 3D diorama backgrounds show through.
     dist_B = np.sqrt(np.sum((a - B) ** 2, axis=-1))
     h_im, w_im = a.shape[:2]
     border_mask = np.zeros((h_im, w_im), dtype=bool)
     border_mask[0, :] = border_mask[-1, :] = border_mask[:, 0] = border_mask[:, -1] = True
-    is_magenta_path = (mg > 12) | (dist_B < 55)
+    is_magenta_path = (mg > 12.0) | (dist_B < 55.0)
     outer_bg = ndimage.binary_dilation(border_mask, mask=is_magenta_path, iterations=-1)
-    is_inner_hole = ~outer_bg & (dist_B < 45) & (mg > 110)
-    alpha = np.where(outer_bg, alpha, np.where(is_inner_hole, 0.0, 1.0))
+    inner = ~outer_bg
+
+    # 2. Pure enclosed magenta holes + soft anti-aliased neighbor fringe (mg > 22)
+    pure_inner_hole = inner & (((dist_B < 95.0) & (mg > 70.0)) | (mg > 105.0))
+    pure_hole_fringe = (
+        ndimage.binary_dilation(pure_inner_hole, iterations=2)
+        & inner
+        & ~pure_inner_hole
+        & (mg > 22.0)
+    )
+
+    # 3. Enclosed semi-tinted magenta glass windows (both R and B elevated above G)
+    glass_avail = inner & ~pure_inner_hole & ~pure_hole_fringe
+    glass_cand = (
+        glass_avail
+        & ((r_ch - g_ch) > 28.0)
+        & ((b_ch - g_ch) > 28.0)
+        & (mg > 28.0)
+        & (r_ch > 90.0)
+        & (b_ch > 90.0)
+    )
+    glass_seed = np.zeros((h_im, w_im), dtype=bool)
+    if glass_cand.any():
+        g_lbl, g_n = ndimage.label(glass_cand)
+        if g_n:
+            g_ids = np.arange(1, g_n + 1)
+            g_sizes = ndimage.sum(glass_cand, g_lbl, g_ids)
+            big_ids = g_ids[g_sizes >= 40]
+            if big_ids.size:
+                mean_mg = ndimage.mean(mg, g_lbl, big_ids)
+                keep_glass = mean_mg >= 34.0
+                if keep_glass.any():
+                    glass_seed |= np.isin(g_lbl, big_ids[keep_glass])
+
+    # Catch large lightly-tinted magenta-balanced glass panes (e.g., bright sky reflections over
+    # #FF00FF where R≈B > G+18, |R-B| < 22) and companion small quarter windows on the same vehicle.
+    glass_cand_lo = (
+        glass_avail
+        & ((r_ch - g_ch) > 18.0)
+        & ((b_ch - g_ch) > 18.0)
+        & (mg > 18.0)
+        & (r_ch > 80.0)
+        & (b_ch > 80.0)
+    )
+    if glass_cand_lo.any():
+        gl_lbl, gl_n = ndimage.label(glass_cand_lo)
+        if gl_n:
+            gl_ids = np.arange(1, gl_n + 1)
+            gl_sizes = ndimage.sum(glass_cand_lo, gl_lbl, gl_ids)
+            cand_ids = gl_ids[gl_sizes >= 150]
+            if cand_ids.size:
+                c_sizes = gl_sizes[cand_ids - 1]
+                c_mg = ndimage.mean(mg, gl_lbl, cand_ids)
+                c_r = ndimage.mean(r_ch, gl_lbl, cand_ids)
+                c_b = ndimage.mean(b_ch, gl_lbl, cand_ids)
+                c_bal = np.abs(c_r - c_b)
+                keep_large = (c_sizes >= 1500.0) & (c_mg >= 20.0) & (c_bal < 22.0)
+                if keep_large.any():
+                    glass_seed |= np.isin(gl_lbl, cand_ids[keep_large])
+                if glass_seed.any():
+                    keep_companion = (c_sizes >= 150.0) & (c_mg >= 24.0) & (c_bal < 20.0)
+                    if keep_companion.any():
+                        glass_seed |= np.isin(gl_lbl, cand_ids[keep_companion])
+
+    # Grow accepted glass panes cleanly across their full reflection gradient up to the non-magenta
+    # window gasket/frame (geodesic dilation bounded strictly by mg > 12 inside glass_avail).
+    glass_w = np.zeros((h_im, w_im), dtype=float)
+    glass_region = np.zeros((h_im, w_im), dtype=bool)
+    if glass_seed.any():
+        glass_halo_mask = glass_avail & (mg > 12.0) & (r_ch > 65.0) & (b_ch > 65.0)
+        glass_region = ndimage.binary_dilation(glass_seed, mask=glass_halo_mask, iterations=-1)
+        # Smooth transition across 12 < mg < 19 gradient edge, full weight inside glass pane
+        t_g = np.clip((mg - 12.0) / 7.0, 0.0, 1.0)
+        t_g = t_g * t_g * (3.0 - 2.0 * t_g)
+        glass_w = np.where(glass_seed, 1.0, np.where(glass_region, t_g, 0.0))
+        # Subtle 0.8px feather strictly within 1px of glass_region to eliminate jagged gasket edges
+        glass_feather_zone = ndimage.binary_dilation(glass_region, iterations=1) & inner & ~pure_inner_hole
+        glass_w = np.where(glass_feather_zone, ndimage.gaussian_filter(glass_w, sigma=0.8), 0.0)
+        glass_w = np.clip(glass_w, 0.0, 1.0)
+
+    alpha = np.where(
+        outer_bg | pure_hole_fringe,
+        alpha_unmix,
+        np.where(pure_inner_hole, 0.0, 1.0),
+    )
 
     drop_specks = _load_drop_specks()
     alpha = drop_specks(alpha)
@@ -290,16 +378,59 @@ def key(src: Union[str, os.PathLike, Image.Image], pad: int = 10, crop: bool = T
         sizes = ndimage.sum(pale, lbl, range(1, k + 1))
         ring_specks = np.isin(lbl, 1 + np.flatnonzero(sizes <= 20))
 
-    conf = (alpha > 0.70) & ~ring_specks
+    # Exclude tinted glass from color-extension source so pink glass never bleeds onto frames
+    conf = (alpha > 0.70) & ~ring_specks & ~glass_region
     if conf.any():
         idx = ndimage.distance_transform_edt(~conf, return_indices=True)[1]
         F = np.where(conf[..., None], F, F[idx[0], idx[1]])
-    out = np.clip(F, 0, 255)
+    out = np.clip(F, 0.0, 255.0)
 
     # Smoothstep edge tightening (anti-aliased, crisp border)
     al = np.clip((alpha - 0.30) / 0.40, 0.0, 1.0)
     al = al * al * (3.0 - 2.0 * al)
 
+    # Apply realistic smoky glass tint & translucency to detected magenta-tinted glass panes
+    if glass_seed.any():
+        # Despilled luminance reflection (green channel is uncontaminated by #FF00FF)
+        r_desp = np.minimum(r_ch, g_ch)
+        b_desp = np.minimum(b_ch, g_ch)
+        reflection_luma = np.clip(
+            (0.299 * r_desp + 0.587 * g_ch + 0.114 * b_desp) / 255.0,
+            0.0,
+            1.0,
+        )
+        smoky_base = np.array([34.0, 40.0, 48.0]).reshape(1, 1, 3)
+        refl_rgb = np.stack(
+            [reflection_luma * 210.0, reflection_luma * 220.0, reflection_luma * 232.0],
+            axis=-1,
+        )
+        glass_rgb = 0.72 * smoky_base + 0.28 * refl_rgb
+        glass_alpha = np.clip(0.18 + 0.16 * reflection_luma, 0.16, 0.34)
+        gw = glass_w * (al > 0.05)
+        out = out * (1.0 - gw[..., None]) + glass_rgb * gw[..., None]
+        al = al * (1.0 - gw) + glass_alpha * gw
+
+    # Final aggressive magenta-fringe despill pass on semi-transparent edge pixels
+    # (0 < alpha < 0.92) AND 4px boundary-adjacent chroma-bleed/bounce-light rim pixels:
+    # remove magenta excess proportionally from R & B toward G so zero pink outline survives.
+    mg_out = magentaness(out)
+    near_bg_edge = ndimage.binary_dilation(outer_bg | pure_inner_hole, iterations=4) & (al > 0.0)
+    edge_spill = (
+        ((al > 0.0) & (al < 0.92) & ((mg > 18.0) | (mg_out > 10.0)))
+        | (near_bg_edge & (mg_out > 10.0))
+    )
+    if edge_spill.any():
+        excess = np.maximum(0.0, mg_out)
+        spill_ratio = np.where(
+            (al < 0.92) | (mg_out > 18.0),
+            1.0,
+            np.clip((mg_out - 10.0) / 14.0, 0.45, 1.0),
+        )
+        reduction = np.where(edge_spill, excess * spill_ratio, 0.0)
+        out[..., 0] = np.clip(out[..., 0] - reduction, 0.0, 255.0)
+        out[..., 2] = np.clip(out[..., 2] - reduction, 0.0, 255.0)
+
+    out = np.clip(out, 0.0, 255.0)
     img = Image.fromarray(
         np.dstack([out.astype(np.uint8), (al * 255.0).astype(np.uint8)])
     )
@@ -427,7 +558,28 @@ def demo() -> None:
     bad_key = Image.new("RGBA", (200, 200), (120, 120, 120, 255))
     assert not border_alpha_ok(bad_key, warn=False), "opaque border must fail border_alpha_ok"
 
-    print("key demo OK - magenta key, inner hole, sparkle cleanup, transparent passthrough & border QC verified")
+    # 5. Enclosed semi-tinted magenta glass window + washed pure inner hole + tiny purple dot safety
+    car = Image.new("RGB", (400, 300), (255, 0, 255))
+    dc2 = ImageDraw.Draw(car)
+    dc2.rectangle((50, 50, 350, 250), fill=(120, 130, 140))     # metallic car body
+    dc2.rectangle((90, 80, 220, 170), fill=(180, 115, 178))     # tinted magenta windshield: GLASS
+    dc2.rectangle((250, 90, 310, 150), fill=(220, 45, 215))     # washed enclosed magenta hole: DROP
+    dc2.rectangle((260, 200, 263, 203), fill=(175, 95, 175))    # tiny 16px purple dot: KEEP OPAQUE
+    out_car = key(car, crop=False)
+    arr_car = np.asarray(out_car)
+    # Windshield must be semi-transparent cool smoky glass with zero pink
+    win_rgba = arr_car[125, 155]
+    win_mg = min(int(win_rgba[0]), int(win_rgba[2])) - int(win_rgba[1])
+    assert 35 <= int(win_rgba[3]) <= 95, f"tinted glass window must be semi-transparent, got alpha {win_rgba[3]}"
+    assert win_mg <= 5, f"tinted glass window must have zero pink spill, got mg={win_mg} rgb={win_rgba[:3]}"
+    # Washed enclosed magenta hole must key out cleanly
+    hole_a = int(arr_car[120, 280, 3])
+    assert hole_a < 25, f"washed enclosed magenta hole must key out, got alpha {hole_a}"
+    # Tiny purple dot (<40px) must stay opaque
+    dot_a = int(arr_car[201, 261, 3])
+    assert dot_a > 200, f"tiny purple dot (<40px) must stay opaque, got alpha {dot_a}"
+
+    print("key demo OK - magenta key, inner hole, tinted glass window, sparkle cleanup, transparent passthrough & border QC verified")
 
 
 def _iter_images(src_dir: str):

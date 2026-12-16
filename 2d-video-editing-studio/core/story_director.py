@@ -92,7 +92,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "sunlit warm museum editorial daylight with luminous teal-gold sky fill",
         "music_bed": "music/documentary_and_history/history_serious.mp3",
-        "transitions": ["whip_paper", "pan_spread", "paper_slide", "luma_wipe", "smooth_zoom"],
+        "transitions": ["rack_dissolve", "whip_paper", "smooth_zoom"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -118,7 +118,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "even sunlit museum editorial daylight with tactile physical paper and stone detail",
         "music_bed": "music/documentary_and_history/history_serious.mp3",
-        "transitions": ["pan_spread", "whip_paper", "paper_slide", "smooth_zoom"],
+        "transitions": ["rack_dissolve", "whip_paper", "smooth_zoom"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -143,7 +143,7 @@ _DEFAULT_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         ),
         "lighting": "sunlit warm museum editorial daylight with grounded soft contact shadows",
         "music_bed": "music/documentary_and_history/history_serious.mp3",
-        "transitions": ["whip_paper", "pan_spread", "paper_slide", "smooth_zoom"],
+        "transitions": ["rack_dissolve", "whip_paper", "smooth_zoom"],
         "use_character": False,
         "paradox_mode": "color_wipe",
     },
@@ -752,9 +752,15 @@ _COMPARE_PAIR_PATTERNS: List[Tuple[re.Pattern, Tuple[str, str]]] = [
 ]
 
 _PLACE_RE = re.compile(
-    r"\b(Wall Street|New York|London|Tokyo|Bangkok|Mumbai|Delhi|India|America|United States|"
-    r"Europe|China|Japan|Singapore|Zurich|Paris|Berlin|Dubai|Silicon Valley|Hong Kong|Rome|Athens|"
-    r"Egypt|Cairo|Venice|Geneva|Kyoto|Seoul|Osaka|Istanbul|Bretton Woods)\b",
+    r"(?:\b("
+    r"Wall Street|New York|London|Tokyo|Bangkok|Mumbai|Bombay House|Bombay|Delhi|New Delhi|India|"
+    r"Jamshedpur|Detroit|Pune|Agra|Kolkata|Calcutta|Bangalore|Bengaluru|Chennai|Madras|Hyderabad|"
+    r"America|United States|Britain|England|UK|Europe|China|Japan|Singapore|Zurich|Paris|Berlin|"
+    r"Dubai|Silicon Valley|Hong Kong|Rome|Athens|Egypt|Cairo|Venice|Geneva|Kyoto|Seoul|Osaka|"
+    r"Istanbul|Bretton Woods"
+    r")\b|"
+    r"(जमशेदपुर|बॉम्बे हाउस|बॉम्बे|बंबई|मुंबई|दिल्ली|नई दिल्ली|भारत|हिंदुस्तान|डेट्रॉइट|"
+    r"अमेरिका|लंदन|ब्रिटेन|इंग्लैंड|पुणे|आगरा|कोलकाता|बेंगलुरु|चेन्नई|हैदराबाद|दुबई|टोक्यो|पेरिस|न्यूयॉर्क))",
     re.I,
 )
 
@@ -818,6 +824,8 @@ _LAYOUT_SLOTS: Dict[str, Set[str]] = {
     "hero": {"tag", "title", "label", "stamp", "lower", "right"},
     "timeline": {"tag", "title", "band"},
     "map_story": {"tag", "title", "center", "r2", "back"},
+    "diorama_stage": {"back", "back2", "tag", "center", "l1", "r1"},
+    "date_milestone": {"back", "title", "l1", "right"},
     "quote": {"tag", "title", "label"},
     "clean": {"tag", "stamp"},
     "free": {"tag", "title", "center", "back"},
@@ -1121,7 +1129,7 @@ def _extract_entities(text: str) -> Dict[str, Any]:
         percentages.append({"raw": m.group(0).strip(), "value": _parse_float(m.group("num"))})
 
     years = [int(m.group("year")) for m in _YEAR_RE.finditer(text)]
-    places = list(dict.fromkeys(m.group(1).strip() for m in _PLACE_RE.finditer(text)))
+    places = list(dict.fromkeys((m.group(1) or m.group(2) or "").strip() for m in _PLACE_RE.finditer(text) if (m.group(1) or m.group(2))))
 
     time_spans: List[Dict[str, Any]] = []
     for m in _TIMESPAN_RE.finditer(text):
@@ -2069,16 +2077,646 @@ def _build_plate_descriptions(style_key: str, vox_mode: str) -> Dict[str, Tuple[
 
 
 def _should_use_diorama(sc: Dict[str, Any], style_key: str) -> bool:
-    if not _is_vox_family(style_key):
-        return False
+    """100% of Vox / Box scenes use full-bleed multi-plane 3D diorama worlds (zero floating void cutouts!)."""
+    return _is_vox_family(style_key)
+
+
+_VOX_VEHICLE_RE = re.compile(
+    r"\b(?:car|cars|automobile|hatchback|sedan|suv|truck|trucks|bus|train|ship|vessel|plane|aircraft|"
+    r"rocket|auto|rickshaw|tuk[\s-]?tuk|vehicle|motor|drive|driving|road|highway|"
+    r"journey|ride|fleet|wheels?|locomotive|taxi|bike|motorcycle|voyage)\b|"
+    r"कार|गाड़ी|गाडी|ट्रक|बस|ट्रेन|जहाज|विमान|सफर|सड़क|सडक|रोड|वाहन|पहिया|यात्रा",
+    re.I,
+)
+_VOX_DARK_MOOD_RE = re.compile(
+    r"\b(?:insult\w*|humiliat\w*|reject\w*|fail\w*|crash\w*|crisis|loss|losses|debt|trap|dark|night|"
+    r"mock\w*|laugh\w*|struggle|scandal|collapse|war|threat|mistake|bankrupt|decline|betray\w*|shadow)\b|"
+    r"अपमान|हार|नुकसान|फेल|मुश्किल|असफल|संकट|धोखा|अंधेरा|रात|दर्द|संघर्ष|मजाक|मज़ाक|खतरा|बर्बाद",
+    re.I,
+)
+_VOX_COMEBACK_RE = re.compile(
+    r"\b(?:comeback|revenge|acquir\w*|bought|buy|launch\w*|debut|revolution|transform\w*|shift|turn\w*|"
+    r"triumph|victory|return|global|empire|breakthrough|rise|rising|expand\w*)\b|"
+    r"वापसी|बदला|खरीद|लॉन्च|क्रांति|बदलाव|जीत|विजय|दुनिया|ग्लोबल|तुलना|साम्राज्य|उड़ान",
+    re.I,
+)
+
+
+def _pick_vox_diorama_scene_mode(
+    sc: Dict[str, Any],
+    idx: int,
+    vox_mode: str,
+    prev_modes: Sequence[str],
+) -> Tuple[str, Optional[str]]:
+    """Return `(mode, mix_from)` for a Vox 3D diorama scene.
+
+    - `white` / `dark` lock cleanly to the requested mode.
+    - `mix` cycles emotionally and rhythmically across `white`, `dark`, and `mix`
+      (avoiding >2 identical consecutive modes).
+    """
+    if vox_mode == "white":
+        return "white", None
+    if vox_mode == "dark":
+        return "dark", None
+
+    text = str(sc.get("text") or "")
+    metaphor = str(sc.get("metaphor") or "")
+    is_dark = bool(_VOX_DARK_MOOD_RE.search(text)) or metaphor in ("turning_point_paradox", "cashflow_trap")
+    is_comeback = bool(_VOX_COMEBACK_RE.search(text)) or metaphor == "comparison_choice"
+
+    if is_dark and not is_comeback:
+        chosen = "dark"
+        mix_from = None
+    elif is_comeback:
+        chosen = "mix"
+        mix_from = "dark" if (prev_modes and prev_modes[-1] == "dark") else "white"
+    elif idx == 0:
+        chosen = "white"
+        mix_from = None
+    elif idx % 3 == 1:
+        chosen = "mix"
+        mix_from = "white"
+    elif idx % 3 == 2:
+        chosen = "dark"
+        mix_from = None
+    else:
+        chosen = "white"
+        mix_from = None
+
+    # Never repeat the exact same mode more than 2 scenes in a row in `mix` mode
+    if len(prev_modes) >= 2 and prev_modes[-1] == chosen and prev_modes[-2] == chosen:
+        cycle = ("white", "mix", "dark")
+        chosen = cycle[(cycle.index(chosen) + 1) % len(cycle)]
+        mix_from = ("dark" if prev_modes[-1] == "dark" else "white") if chosen == "mix" else None
+
+    return chosen, mix_from
+
+
+def _vox_scene_mid_cue(text: str) -> Optional[str]:
+    """Pick a clean mid-sentence spoken word (unique in line) for 0ms voice-locked diorama stops[].at."""
+    words = _tokenize_preserve_numbers(text)
+    n = len(words)
+    if n < 4:
+        return None
+    low_words = [_PUNCT_ALL_RE.sub("", w).lower() for w in words]
+    mid = n // 2
+    candidates: List[int] = []
+    for i in range(1, max(2, n - 1)):
+        wn = low_words[i]
+        if len(wn) < 2 or wn in _STOP_WORDS:
+            continue
+        if low_words.count(wn) != 1:
+            continue
+        candidates.append(i)
+    if not candidates:
+        return None
+    best_i = min(candidates, key=lambda i: abs(i - mid))
+    return _format_cue_token(words[best_i], for_edit=True)
+
+
+def _build_vox_diorama_stops(sc: Dict[str, Any], idx: int) -> Tuple[str, List[Dict[str, Any]]]:
+    """Build voice-locked 3D camera choreography rotating across dolly-in, 3D yaw orbit, and 2-stop pan."""
+    mid_cue = _vox_scene_mid_cue(str(sc.get("text") or ""))
+    move_kind = ("dolly_in", "yaw_orbit", "pan_2stop")[idx % 3]
+
+    if move_kind == "dolly_in":
+        mid_stop: Dict[str, Any] = {
+            "x": 0.01, "y": 0.0, "z": 1.06, "yaw": 0.3, "pitch": 0.1,
+            "hold": 0.06, "ease": "ae_ease",
+        }
+        stops = [
+            {"t": 0.0, "x": -0.04, "y": 0.01, "z": 0.98, "yaw": -1.2, "pitch": 0.4, "ease": "ae_ease"},
+            mid_stop,
+            {"t": 1.0, "x": 0.04, "y": -0.01, "z": 1.13, "yaw": 1.4, "pitch": -0.3, "ease": "ae_ease"},
+        ]
+    elif move_kind == "yaw_orbit":
+        mid_stop = {
+            "x": 0.0, "y": -0.01, "z": 1.07, "yaw": 0.2, "pitch": 0.0,
+            "hold": 0.06, "ease": "ae_ease",
+        }
+        stops = [
+            {"t": 0.0, "x": 0.06, "y": 0.0, "z": 1.02, "yaw": -3.2, "pitch": 0.5, "ease": "ae_ease"},
+            mid_stop,
+            {"t": 1.0, "x": -0.06, "y": 0.0, "z": 1.11, "yaw": 3.4, "pitch": -0.4, "ease": "ae_ease"},
+        ]
+    else:
+        mid_stop = {
+            "x": 0.04, "y": -0.01, "z": 1.06, "yaw": 0.6, "pitch": 0.0,
+            "hold": 0.08, "ease": "ae_ease",
+        }
+        stops = [
+            {"t": 0.0, "x": -0.22, "y": 0.0, "z": 1.02, "yaw": -1.8, "pitch": 0.2, "hold": 0.05, "ease": "ae_ease"},
+            mid_stop,
+            {"t": 1.0, "x": 0.22, "y": 0.0, "z": 1.09, "yaw": 2.0, "pitch": -0.2, "ease": "ae_ease"},
+        ]
+
+    if mid_cue:
+        mid_stop["at"] = mid_cue
+    else:
+        mid_stop["t"] = 0.54
+    return move_kind, stops
+
+
+def _describe_vox_landmark(
+    sc: Dict[str, Any],
+    idx: int,
+    topic: str,
+    sc_mode: str,
+) -> Tuple[str, str, str, str]:
+    """Return distinct, topic-agnostic photorealistic Nano Banana 3 `(subject, material, view, archetype)` for a diorama landmark."""
+    text = str(sc.get("text") or "")
     ent = sc.get("entities") or {}
-    if sc.get("metaphor") == "origin_geography":
-        return True
-    if ent.get("places"):
-        return True
-    if re.search(r"\b(?:journey|route|road|travel|moved|migrated|street|across|city|country|empire)\b", sc.get("text", ""), re.I):
-        return True
-    return False
+    place = (ent.get("places") or [""])[0]
+    year = str(ent["years"][0]) if ent.get("years") else ""
+    era_tag = f"{year}-era " if year else ""
+    place_tag = f"in {place} " if place else ""
+    lit_tag = (
+        "moody twilight amber-teal rim light"
+        if sc_mode == "dark"
+        else ("warm sunlit editorial daylight" if sc_mode == "white" else "golden-hour dramatic contrast daylight")
+    )
+
+    if re.search(r"steel|स्टील|furnace|factory|plant|कारखाना|प्लांट|mill|workshop|foundry|mine|industrial|industry", text, re.I):
+        return (
+            f"Photorealistic {era_tag}historic industrial steelworks and foundry complex {place_tag}with weathered red-brick smokestacks, riveted iron blast furnaces, and steel-truss workshop roofs",
+            f"authentic aged brickwork, patinated iron steel plating, and industrial concrete micro-texture under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"straight-on wide architectural diorama elevation #{idx + 1}, flat bottom edge ready for ground contact shadow",
+            f"landmark_industrial_{idx}",
+        )
+    if re.search(r"chairman|चेयरमैन|headquarters|house|हाउस|मुख्यालय|palace|महल|parliament|bank|court|colonial|heritage|empire|fort|किला", text, re.I):
+        return (
+            f"Photorealistic {era_tag}grand carved sandstone heritage institutional headquarters facade {place_tag}with classical arched porticoes, stone balustrade balconies, and weathered teak doors",
+            f"tactile hand-carved warm sandstone masonry, weathered granite plinth, and aged brass cornice fixtures under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"orthographic museum-grade front three-quarter architectural elevation #{idx + 1} with clean base silhouette",
+            f"landmark_heritage_hq_{idx}",
+        )
+    if re.search(r"car|cars|automobile|showroom|assembly|launch|लॉन्च|motor|auto|hatchback|vehicle|कार|गाड़ी|गाडी|वाहन", text, re.I):
+        return (
+            f"Photorealistic {era_tag}modern engineering assembly pavilion and exhibition hall {place_tag}with sweeping brushed-steel roof trusses and expansive glass curtain bays",
+            f"brushed architectural aluminum, reflective structural glazing, and precision concrete apron under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"three-quarter wide industrial pavilion elevation #{idx + 1} with crisp geometric edges",
+            f"landmark_engineering_hall_{idx}",
+        )
+    if re.search(r"wall\s*street|skyscraper|corporate|boardroom|metropolis|finance|stock|market|tower|america|अमेरिका|detroit|डेट्रॉइट|new\s*york|meeting|deal", text, re.I):
+        return (
+            f"Photorealistic {era_tag}imposing modernist glass-and-granite corporate skyscraper headquarters {place_tag}with towering vertical steel mullions and dramatic recessed entrance plaza",
+            f"dark smoked architectural glass, honed charcoal granite, and brushed steel fins under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"dramatic low-angle architectural tower facade #{idx + 1} cropped cleanly at ground plinth",
+            f"landmark_corporate_tower_{idx}",
+        )
+    if re.search(r"space|rocket|satellite|science|lab|research|technology|ai|chip|quantum|computer|विज्ञान|अंतरिक्ष|रॉकेट|लैब", text, re.I):
+        return (
+            f"Photorealistic {era_tag}monumental concrete-and-steel research observatory and launch gantry facility {place_tag}with parabolic dish dome and precision structural steelwork",
+            f"raw architectural concrete, brushed titanium panels, and optical glass dome segments under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"wide precision architectural elevation #{idx + 1} grounded cleanly at base",
+            f"landmark_science_facility_{idx}",
+        )
+    if re.search(r"comeback|वापसी|britain|uk|london|लंदन|europe|global|takeover|acquir|खरीद|victory|जीत|triumph", text, re.I):
+        return (
+            f"Photorealistic {era_tag}iconic European red-brick and curved-glass flagship grand hall {place_tag}with arched ironwork clerestory windows and stone triumphal gateway",
+            f"rich weathered red brickwork, honed limestone arches, and dark wrought iron under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"balanced symmetrical three-quarter architectural landmark elevation #{idx + 1} grounded cleanly at base",
+            f"landmark_global_hall_{idx}",
+        )
+    if re.search(r"legacy|विरासत|future|भविष्य|memorial|trust|inspiration|प्रेरणा|hospital|university|campus|museum|school|college", text, re.I):
+        return (
+            f"Photorealistic {era_tag}timeless carved marble and sandstone civic memorial pavilion {place_tag}with stepped courtyard terrace, classical colonnade, and warm sunlit archways",
+            f"warm honed cream limestone, finely dressed marble columns, and patinated bronze accents under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"serene wide architectural courtyard facade elevation #{idx + 1} with crisp silhouette",
+            f"landmark_legacy_pavilion_{idx}",
+        )
+
+    fallback_landmarks = [
+        ("historic stone clock-tower gateway and timber-arched civic facade", "weathered limestone masonry and aged copper cupola"),
+        ("grand iron-truss railway terminus arch and vaulted glass train shed", "riveted dark cast iron, aged brick, and clear glass panes"),
+        ("classic waterfront trading warehouse and stone harbor quay building", "sun-worn coastal sandstone, weathered shutters, and heavy timber lintels"),
+        ("neoclassical marble financial exchange portico with fluted stone columns", "honed cream marble and patinated bronze cornice trim"),
+        ("ornate domed observatory hall and carved stone rotunda courtyard", "textured travertine stone and oxidized copper dome panels"),
+        ("bustling historic boulevard arcade with arched merchant facade and stone parapet", "aged lime plaster, carved stone trim, and wrought-iron balconies"),
+    ]
+    base_subj, base_mat = fallback_landmarks[idx % len(fallback_landmarks)]
+    clean_ctx = _truncate_words(_strip_ui_widget_terms(sc.get("minimal_anchor") or topic), 28)
+    return (
+        f"Photorealistic {era_tag}{base_subj} {place_tag}anchored to '{clean_ctx}'",
+        f"{base_mat} under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+        f"crisp orthographic architectural diorama elevation #{idx + 1} with clean horizontal base",
+        f"landmark_arch_{idx}",
+    )
+
+
+def _describe_vox_hero(
+    sc: Dict[str, Any],
+    idx: int,
+    topic: str,
+    sc_mode: str,
+) -> Tuple[str, str, str, str, bool]:
+    """Return distinct, topic-agnostic photorealistic Nano Banana 3 `(subject, material, view, archetype, is_vehicle)` for hero layer."""
+    text = str(sc.get("text") or "")
+    ent = sc.get("entities") or {}
+    year = str(ent["years"][0]) if ent.get("years") else ""
+    era_tag = f"{year}-era " if year else ""
+    lit_tag = (
+        "moody amber-teal cinema key light"
+        if sc_mode == "dark"
+        else ("crisp natural museum editorial daylight" if sc_mode == "white" else "warm directional golden-hour key light")
+    )
+    is_vehicle = bool(_VOX_VEHICLE_RE.search(text))
+
+    if is_vehicle:
+        if re.search(r"luxury|global|acquir|comeback|वापसी|खरीद|suv|saloon|sedan", text, re.I):
+            v_desc = "flagship dark-green luxury grand tourer saloon with gleaming chrome trim and spoked alloy wheels, zero brand text"
+            v_mat = "deep lacquered metallic bodywork, polished chrome grille, and detailed rubber tires"
+        elif re.search(r"launch|लॉन्च|hatchback|compact|city|modern|car|कार", text, re.I):
+            v_desc = "period-accurate compact silver-champagne 5-door passenger hatchback automobile in clean aerodynamic profile, zero brand text"
+            v_mat = "authentic automotive metallic paint reflection, rubber tires, and tinted glass"
+        elif re.search(r"train|locomotive|railway|ट्रेन", text, re.I):
+            v_desc = "weathered riveted steel railway locomotive engine with brass headlamps and iron cowcatcher, zero readable markings"
+            v_mat = "oiled cast iron, weathered painted steel, and patinated brass hardware"
+        elif re.search(r"ship|vessel|harbor|port|जहाज", text, re.I):
+            v_desc = "historic steel-hulled cargo merchant steamship with weathered funnels and rigging, zero text"
+            v_mat = "salt-weathered painted hull steel, timber deck rails, and oxidized brass"
+        elif re.search(r"plane|aircraft|rocket|विमान|रॉकेट", text, re.I):
+            v_desc = "brushed-aluminum classic fuselage aircraft in sleek side profile with metallic wings, zero markings"
+            v_mat = "riveted bare aerospace aluminum and clear cockpit glazing"
+        else:
+            v_desc = "classic weathered steel transport vehicle in period-accurate documentary finish with authentic surface patina, zero readable text"
+            v_mat = "weathered painted sheet metal, brushed chrome bumpers, and rubber tires"
+        return (
+            f"Photorealistic {era_tag}{v_desc}",
+            f"{v_mat} under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"clean low-angle side three-quarter moving vehicle profile facing right (beat #{idx + 1})",
+            f"hero_vehicle_{idx}",
+            True,
+        )
+    if re.search(r"steel|स्टील|furnace|worker|shop\s*floor|कारखाना|इंजीनियर|engineer|builder|factory|scientist|वैज्ञानिक", text, re.I):
+        return (
+            f"Photorealistic {era_tag}focused young industrial engineer standing composed in rolled-sleeve cotton work shirt and dark trousers holding a rolled architectural blueprint cylinder",
+            f"natural woven cotton fabric, worn paper blueprint roll, and realistic editorial documentary photography under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"full-length grounded three-quarter editorial portrait #{idx + 1} standing upright facing slightly right",
+            f"hero_engineer_{idx}",
+            False,
+        )
+    if re.search(r"chairman|चेयरमैन|leader|founder|ceo|executive|president|king|minister|visionary|नेता|संस्थापक|अध्यक्ष|आदमी|शख्स|कहानी", text, re.I):
+        pose_variants = [
+            "distinguished senior leader in tailored charcoal wool suit, crisp white shirt, and subtle spectacles standing in calm dignified posture",
+            "composed visionary executive in classic dark navy tailored blazer holding a leather portfolio briefcase, resolute calm expression",
+            "dignified statesman figure in crisp double-breasted slate suit standing poised in profile looking forward with quiet determination",
+        ]
+        p_desc = pose_variants[idx % len(pose_variants)]
+        return (
+            f"Photorealistic {era_tag}{p_desc}",
+            f"authentic medium-format editorial portrait photography, fine wool tailoring texture, and realistic natural lighting under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+            f"full-figure grounded documentary portrait #{idx + 1} standing cleanly on invisible floor line",
+            f"hero_portrait_{idx}",
+            False,
+        )
+
+    fallback_heroes = [
+        ("weathered antique brass maritime compass and stitched leather travel folio on a timber plinth", "patinated solid brass and aged saddle leather"),
+        ("classic silver-gelatin documentary press camera on a wooden tripod stand", "brushed black-enamel metal, optical glass lens, and mahogany wood"),
+        ("precision cast-bronze architectural scale model resting on an archival stone pedestal", "oxidized bronze patina and honed limestone base"),
+        ("vintage cloth-bound archival ledger stack tied with crimson cotton ribbon and brass wax seal", "textured rag paper edges, linen binding, and matte crimson wax"),
+        ("sculpted brushed-brass balance scale holding stone counterweights in quiet equilibrium", "machined antique brass and matte river stone"),
+        ("polished steel and glass industrial precision turbine gear assembly on a workshop stand", "machined steel micro-grain and subtle oil patina"),
+    ]
+    h_subj, h_mat = fallback_heroes[idx % len(fallback_heroes)]
+    clean_ctx = _truncate_words(_strip_ui_widget_terms(sc.get("minimal_anchor") or topic), 24)
+    return (
+        f"Photorealistic {era_tag}{h_subj} symbolizing '{clean_ctx}'",
+        f"{h_mat} photographed in crisp museum editorial clarity under {lit_tag}, isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow",
+        f"grounded three-quarter diorama foreground subject #{idx + 1} with crisp silhouette",
+        f"hero_artifact_{idx}",
+        False,
+    )
+
+
+def _compile_vox_diorama_shots(
+    analysis: Dict[str, Any],
+    style_key: str,
+    vox_mode: str,
+    aspect: str,
+    topic: str,
+    profile: Dict[str, Any],
+    _add_shot: Any,
+) -> None:
+    """Compile 100% full-bleed multi-plane 3D diorama worlds for EVERY scene in a Vox / Box project.
+
+    Each scene receives:
+      1. `procedural_clouds` (`z: 0.22`, `drift_vx: 0.022`)
+      2. Shared panoramic misted horizon/skyline (`z: 0.40`, `tile_x: True`, `ground_fade: True`)
+      3. Grounded iconic building/landmark (`z: 0.68`, `ground_shadow: True`, `y: 0.86`, `h: 0.62`, `grade: "match_mode"`)
+      4. Optional weathered place signboard (`z: 0.84`, `x: -0.34`, `ground_shadow: True`, `sway_deg: 0.7`) when place/year present
+      5. Grounded hero subject / vehicle (`z: 1.00`, `ground_shadow: True`, `y: 0.90`, `h: 0.42..0.52`, `bob_px: 1.8`, `bob_hz: 3.0` when vehicle)
+      6. Shared foreground optical bokeh framing (`z: 1.48`, `blur: 2.6`, `sway_deg: 1.5`)
+    """
+    scenes = analysis.get("scenes") or []
+    if not scenes:
+        return
+    clean_t = _truncate_words(topic or analysis.get("topic") or "documentary world", 42)
+    first_sc = scenes[0]
+    n_scenes = len(scenes)
+    is_long_video = n_scenes > 24
+
+    # 1. Assign emotional/rhythmic per-scene diorama modes first so we only emit horizons actually used (0% orphans!)
+    prev_modes: List[str] = []
+    scene_modes: List[Tuple[str, Optional[str]]] = []
+    for idx, sc in enumerate(scenes):
+        sm, mix_from = _pick_vox_diorama_scene_mode(sc, idx, vox_mode, prev_modes)
+        prev_modes.append(sm)
+        scene_modes.append((sm, mix_from))
+
+    uses_day_horizon = any(sm in ("white", "mix") for sm, _ in scene_modes)
+    uses_night_horizon = any(sm == "dark" for sm, _ in scene_modes)
+
+    # 2. Emit lean shared panoramic horizons (`z: 0.40`, `tile_x: True`, `ground_fade: True`)
+    if uses_day_horizon:
+        _add_shot({
+            "name": "diorama_horizon_day",
+            "kind": "asset",
+            "ref": "STYLE_REF",
+            "subject": (
+                f"Panoramic sunlit misted distant skyline and layered atmospheric mountain-and-city horizon ridge "
+                f"for '{clean_t}', soft warm golden-teal aerial perspective fading cleanly into mist at the lower base"
+            ),
+            "material": (
+                "photorealistic matte-painting panoramic horizon strip with soft atmospheric haze, "
+                "isolated cleanly on pure chroma-key magenta #FF00FF with seamless horizontal edges"
+            ),
+            "view": "ultra-wide orthographic panoramic horizon silhouette suitable for seamless horizontal tiling",
+            "condition": "soft distant aerial perspective matching STYLE_REF, zero foreground objects, zero text",
+            "archetype": "diorama_horizon_day",
+            "diorama": True,
+            "vox_mode": "white",
+            "reusable": True,
+            "line": first_sc["line"],
+            "cue": first_sc["cue"],
+            "nano_banana": {
+                "model": "Nano Banana 3",
+                "thinking_level": "High",
+                "resolution": "2k",
+                "aspect_ratio": "16:9",
+            },
+        })
+
+    if uses_night_horizon:
+        first_dark_sc = next((sc for sc, (sm, _) in zip(scenes, scene_modes) if sm == "dark"), first_sc)
+        _add_shot({
+            "name": "diorama_horizon_night",
+            "kind": "asset",
+            "ref": "STYLE_REF",
+            "subject": (
+                f"Panoramic twilight obsidian metropolitan skyline and misty distant industrial ridges "
+                f"for '{clean_t}' with tiny warm amber distant window glints and cool midnight-teal atmospheric fog"
+            ),
+            "material": (
+                "photorealistic low-key nocturnal matte-painting skyline horizon strip, "
+                "isolated cleanly on pure chroma-key magenta #FF00FF with seamless horizontal edges"
+            ),
+            "view": "ultra-wide orthographic nocturnal horizon ridge suitable for seamless horizontal tiling",
+            "condition": "moody obsidian-teal aerial depth matching STYLE_REF, zero foreground clutter, zero text",
+            "archetype": "diorama_horizon_night",
+            "diorama": True,
+            "vox_mode": "dark",
+            "reusable": True,
+            "line": first_dark_sc["line"],
+            "cue": first_dark_sc["cue"],
+            "nano_banana": {
+                "model": "Nano Banana 3",
+                "thinking_level": "High",
+                "resolution": "2k",
+                "aspect_ratio": "16:9",
+            },
+        })
+
+    # 3. Emit lean shared foreground optical bokeh framing assets (`z: 1.48`, `blur: 2.6`, `sway_deg: 1.5`)
+    _add_shot({
+        "name": "diorama_fg_foliage",
+        "kind": "asset",
+        "ref": "STYLE_REF",
+        "subject": "Photorealistic overhanging botanical banyan and tropical tree branch foliage cluster for 3D foreground depth framing",
+        "material": "natural sunlit translucent green leaves and textured dark bark twigs, isolated cleanly on pure chroma-key magenta #FF00FF",
+        "view": "close-up foreground side framing silhouette entering cleanly from frame edge",
+        "condition": "razor-clean organic leaf silhouette ready for optical bokeh blur matching STYLE_REF",
+        "archetype": "diorama_fg_foliage",
+        "diorama": True,
+        "vox_mode": vox_mode,
+        "reusable": True,
+        "line": first_sc["line"],
+        "cue": first_sc["cue"],
+        "nano_banana": {
+            "model": "Nano Banana 3",
+            "thinking_level": "Medium",
+            "resolution": "1k",
+            "aspect_ratio": "1:1",
+        },
+    })
+    if n_scenes >= 2:
+        sec_sc = scenes[1]
+        _add_shot({
+            "name": "diorama_fg_pillar",
+            "kind": "asset",
+            "ref": "STYLE_REF",
+            "subject": "Photorealistic weathered carved sandstone architectural archway edge and vintage wrought-iron streetlamp bracket for foreground framing",
+            "material": "aged carved stone masonry and dark oxidized ironwork, isolated cleanly on pure chroma-key magenta #FF00FF",
+            "view": "close-up vertical foreground architectural framing silhouette at frame edge",
+            "condition": "crisp physical edge detail ready for foreground optical bokeh blur matching STYLE_REF",
+            "archetype": "diorama_fg_pillar",
+            "diorama": True,
+            "vox_mode": vox_mode,
+            "reusable": True,
+            "line": sec_sc["line"],
+            "cue": sec_sc["cue"],
+            "nano_banana": {
+                "model": "Nano Banana 3",
+                "thinking_level": "Medium",
+                "resolution": "1k",
+                "aspect_ratio": "3:4",
+            },
+        })
+
+    # 4. Build full 6-layer multi-plane `diorama_3d` world for EVERY SINGLE SCENE (100% coverage!)
+    last_landmark_name = ""
+    for idx, (sc, (sc_mode, mix_from)) in enumerate(zip(scenes, scene_modes)):
+        lid = sc["line"]
+        ent = sc.get("entities") or {}
+        places = ent.get("places") or []
+        years = ent.get("years") or []
+        move_kind, stops = _build_vox_diorama_stops(sc, idx)
+        is_pan = move_kind == "pan_2stop"
+
+        # Layer 2: shared panoramic misted horizon/skyline
+        horizon_name = "diorama_horizon_night" if sc_mode == "dark" else "diorama_horizon_day"
+
+        # Layer 3: grounded iconic building / landmark (for very long >24-scene videos, gently share across 2-scene beats)
+        if is_long_video and idx % 2 == 1 and last_landmark_name:
+            landmark_name = last_landmark_name
+        else:
+            landmark_name = f"diorama_s{lid}_landmark"
+            lm_subj, lm_mat, lm_view, lm_arch = _describe_vox_landmark(sc, idx, clean_t, sc_mode)
+            _add_shot({
+                "name": landmark_name,
+                "kind": "asset",
+                "ref": "STYLE_REF",
+                "subject": lm_subj,
+                "material": lm_mat,
+                "view": lm_view,
+                "condition": f"photorealistic architectural museum diorama detail matching STYLE_REF ({sc_mode} mode)",
+                "archetype": lm_arch,
+                "diorama": True,
+                "vox_mode": sc_mode,
+                "line": lid,
+                "cue": sc["cue"],
+                "nano_banana": {
+                    "model": "Nano Banana 3",
+                    "thinking_level": "High" if (idx == 0 or sc.get("signature_hero_beat")) else "Medium",
+                    "resolution": "2k" if (idx == 0 or sc.get("signature_hero_beat")) else "1k",
+                    "aspect_ratio": "16:9",
+                },
+            })
+            last_landmark_name = landmark_name
+
+        # Layer 4 (optional): weathered place/year signboard when scene mentions a place or year
+        sign_name: Optional[str] = None
+        if places or years:
+            sign_name = f"diorama_s{lid}_sign"
+            sign_target = " · ".join(
+                [p for p in places[:1] if p] + ([str(years[0])] if years else [])
+            ) or str(sc.get("minimal_anchor") or lid)
+            sign_styles = (
+                "weathered enameled steel roadside milestone signboard mounted on a rusted iron post",
+                "aged painted timber directional street signpost with riveted iron brackets and peeling vintage paint",
+                "carved colonial stone kilometer milestone pillar with weathered weathered bronze plaque mount",
+            )
+            sign_style = sign_styles[idx % len(sign_styles)]
+            _add_shot({
+                "name": sign_name,
+                "kind": "asset",
+                "ref": "STYLE_REF",
+                "subject": f"Photorealistic {sign_style} evoking the historic milestone of {sign_target} (clean weathered surface patina, no gibberish text)",
+                "material": (
+                    f"authentic aged metal, stone, and weathered timber texture matching STYLE_REF ({sc_mode} lighting), "
+                    "isolated cleanly on pure chroma-key magenta #FF00FF with zero cast shadow"
+                ),
+                "view": f"straight-on three-quarter upright signboard post view #{idx + 1} with clean bottom post base",
+                "condition": "tactile weathered documentary prop patina, zero cartoon outline",
+                "archetype": f"diorama_signboard_{idx}",
+                "diorama": True,
+                "vox_mode": sc_mode,
+                "line": lid,
+                "cue": sc["cue"],
+                "nano_banana": {
+                    "model": "Nano Banana 3",
+                    "thinking_level": "Medium",
+                    "resolution": "1k",
+                    "aspect_ratio": "3:4",
+                },
+            })
+
+        # Layer 5: grounded hero subject / vehicle (`z: 1.00`)
+        hero_name = f"diorama_s{lid}_hero"
+        h_subj, h_mat, h_view, h_arch, is_vehicle = _describe_vox_hero(sc, idx, clean_t, sc_mode)
+        _add_shot({
+            "name": hero_name,
+            "kind": "asset",
+            "ref": "STYLE_REF",
+            "subject": h_subj,
+            "material": h_mat,
+            "view": h_view,
+            "condition": f"ultra-detailed photorealistic documentary foreground hero matching STYLE_REF ({sc_mode} mode)",
+            "archetype": h_arch,
+            "diorama": True,
+            "vox_mode": sc_mode,
+            "line": lid,
+            "cue": sc["cue"],
+            "nano_banana": {
+                "model": "Nano Banana 3",
+                "thinking_level": "High" if (idx == 0 or is_vehicle or sc.get("signature_hero_beat")) else "Medium",
+                "resolution": "2k" if (idx == 0 or is_vehicle) else "1k",
+                "aspect_ratio": "4:3" if is_vehicle else "3:4",
+            },
+        })
+
+        # Layer 6: shared foreground optical bokeh framing (`z: 1.48`)
+        fg_name = "diorama_fg_pillar" if (n_scenes >= 2 and idx % 2 == 1) else "diorama_fg_foliage"
+        fg_x = -0.44 if (idx % 2 == 1) else 0.44
+        lm_x = 0.14 if is_pan else (-0.05 if idx % 2 == 1 else 0.05)
+
+        layers: List[Dict[str, Any]] = [
+            {"src": "procedural_clouds", "z": 0.22, "drift_vx": 0.022, "y": 0.22, "h": 0.30},
+            {
+                "src": horizon_name,
+                "z": 0.40,
+                "x": 0.0,
+                "y": 0.74,
+                "h": 0.48,
+                "tile_x": True,
+                "tile": True,
+                "ground_fade": True,
+                "grade": "match_mode",
+            },
+            {
+                "src": landmark_name,
+                "z": 0.68,
+                "x": lm_x,
+                "y": 0.86,
+                "h": 0.62,
+                "ground_shadow": True,
+                "grade": "match_mode",
+            },
+        ]
+        if sign_name:
+            layers.append({
+                "src": sign_name,
+                "z": 0.84,
+                "x": -0.34,
+                "y": 0.88,
+                "h": 0.26,
+                "ground_shadow": True,
+                "sway_deg": 0.7,
+                "grade": "match_mode",
+            })
+
+        hero_layer: Dict[str, Any] = {
+            "src": hero_name,
+            "z": 1.00,
+            "x": "track" if is_pan else (0.08 if sign_name else 0.0),
+            "y": 0.90,
+            "h": 0.44 if is_vehicle else 0.48,
+            "hero": True,
+            "ground_shadow": True,
+            "grade": "match_mode",
+        }
+        if is_vehicle:
+            hero_layer["bob_px"] = 1.8
+            hero_layer["bob_hz"] = 3.0
+        layers.append(hero_layer)
+
+        layers.append({
+            "src": fg_name,
+            "z": 1.48,
+            "x": fg_x,
+            "y": 0.98,
+            "h": 0.58,
+            "blur": 2.6,
+            "sway_deg": 1.5,
+            "grade": "match_mode",
+        })
+
+        d3_cfg: Dict[str, Any] = {
+            "enabled": True,
+            "diorama": True,
+            "mode": sc_mode,
+            "camera_move": move_kind,
+            "stops": stops,
+            "layers": layers,
+        }
+        if sc_mode == "mix":
+            d3_cfg["mix_at"] = 0.50
+            d3_cfg["mix_span"] = 0.28
+            if mix_from == "dark":
+                d3_cfg["mix_from"] = "dark"
+                d3_cfg["mix_reverse"] = True
+        sc["diorama_3d"] = d3_cfg
 
 
 def _extract_script_protagonist(analysis: Dict[str, Any], topic: str) -> Dict[str, str]:
@@ -2334,134 +2972,62 @@ def compile_shots(
             }
             _add_shot(shot_doc)
 
-    # 2. Deduplicated Reusable Modular Props (ALL styles locked to STYLE_REF!)
-    for pname, pmeta in registry["props"].items():
-        spec = prop_catalog.get(pname) or FINANCE_PSYCHOLOGY_PROPS.get(pname) or MODULAR_PROPS.get(pname)
-        if not spec:
-            continue
-        first_lid = pmeta["used_in_lines"][0]
-        match_sc = next((s for s in analysis["scenes"] if s["line"] == first_lid), analysis["scenes"][0])
-        prop_shot: Dict[str, Any] = {
-            "name": pmeta["asset_name"],
-            "kind": "asset",
-            "ref": "STYLE_REF",
-            "subject": spec["subject"],
-            "material": spec["material"],
-            "view": spec["view"],
-            "condition": (
-                "crisp high-detail 2D cel-shaded vector-ink finish, zero photorealism"
-                if style_key == "finance"
-                else "sharp museum editorial studio finish matching STYLE_REF"
-            ),
-            "archetype": spec["archetype"],
-            "reusable": True,
-            "used_in_lines": pmeta["used_in_lines"],
-            "line": first_lid,
-            "cue": match_sc["cue"],
-            "nano_banana": {
-                "model": "Nano Banana 3",
-                "thinking_level": "High" if style_key == "finance" else "Medium",
-                "resolution": "2k" if style_key == "finance" else "1k",
-                "aspect_ratio": "1:1",
-            },
-        }
-        if style_key == "noir":
-            prop_shot["ref"] = "STYLE_REF"
-            prop_shot["condition"] = "photoreal 35mm forensic museum-archive evidence lighting matching STYLE_REF, zero cartoon"
-        if _is_vox_family(style_key):
-            prop_shot["vox_mode"] = vox_mode
-        _add_shot(prop_shot)
-
-    # 3. Optional 3D-Camera Vox Diorama Layers (at most 1 flagship diorama sequence per script)
-    diorama_attached = False
-    if _is_vox_family(style_key) and _nb is not None and hasattr(_nb, "build_diorama_layer_prompts"):
-        for sc in analysis["scenes"]:
-            if not _should_use_diorama(sc, style_key):
+    # 2. Vox / Box: 100% Full-Bleed Multi-Plane 3D Diorama World (ZERO dummy floating cutouts or void props!)
+    if _is_vox_family(style_key):
+        _compile_vox_diorama_shots(
+            analysis=analysis,
+            style_key=style_key,
+            vox_mode=vox_mode,
+            aspect=aspect,
+            topic=topic,
+            profile=profile,
+            _add_shot=_add_shot,
+        )
+    else:
+        # 2. Deduplicated Reusable Modular Props (non-Vox styles locked to STYLE_REF!)
+        for pname, pmeta in registry["props"].items():
+            spec = prop_catalog.get(pname) or FINANCE_PSYCHOLOGY_PROPS.get(pname) or MODULAR_PROPS.get(pname)
+            if not spec:
                 continue
-            places = sc.get("entities", {}).get("places") or []
-            years = sc.get("entities", {}).get("years") or []
-            stops = places[:2] if places else ([str(y) for y in years[:2]] if years else [sc["minimal_anchor"]])
-            d_layers = _nb.build_diorama_layer_prompts(
-                subject=_truncate_words(analysis.get("topic") or sc["minimal_anchor"], 48),
-                stops=stops,
-                mode=vox_mode,
-                use_transparent_api=False,
-            )
-            layer_specs: List[Dict[str, Any]] = []
-            lm_idx = 0
-            sb_idx = 0
-            for ly in d_layers:
-                lr = ly["layer"]
-                if lr == "sky":
-                    layer_specs.append({"src": ly["name"], "z": 0.15, "x": 0.0, "y": 0.50, "anchor": "center"})
-                elif lr == "mountains":
-                    layer_specs.append({"src": ly["name"], "z": 0.35, "x": 0.0, "y": 0.75})
-                elif lr.startswith("landmark_"):
-                    lm_idx += 1
-                    layer_specs.append({"src": ly["name"], "z": 0.66, "x": round(0.15 + 0.55 * (lm_idx - 1), 2), "y": 0.85, "ground_shadow": True})
-                elif lr.startswith("signboard_"):
-                    sb_idx += 1
-                    layer_specs.append({"src": ly["name"], "z": 0.78, "x": round(0.32 + 0.55 * (sb_idx - 1), 2), "y": 0.87, "ground_shadow": True})
-                elif lr == "hero_vehicle":
-                    layer_specs.append({"src": ly["name"], "z": 1.00, "x": "track", "y": 0.88, "hero": True, "ground_shadow": True})
-                elif lr == "wheel":
-                    layer_specs.append({"src": ly["name"], "z": 1.02, "x": "track", "y": 0.90, "spin_dps": "auto_wheel"})
-                else:
-                    layer_specs.append({"src": ly["name"], "z": 1.32, "x": 0.72, "y": 0.96})
-            sc["diorama_3d"] = {
-                "enabled": True,
-                "diorama": True,
-                "mode": vox_mode,
-                "stops": stops,
-                "layers": layer_specs,
+            first_lid = pmeta["used_in_lines"][0]
+            match_sc = next((s for s in analysis["scenes"] if s["line"] == first_lid), analysis["scenes"][0])
+            prop_shot: Dict[str, Any] = {
+                "name": pmeta["asset_name"],
+                "kind": "asset",
+                "ref": "STYLE_REF",
+                "subject": spec["subject"],
+                "material": spec["material"],
+                "view": spec["view"],
+                "condition": (
+                    "crisp high-detail 2D cel-shaded vector-ink finish, zero photorealism"
+                    if style_key == "finance"
+                    else "sharp museum editorial studio finish matching STYLE_REF"
+                ),
+                "archetype": spec["archetype"],
+                "reusable": True,
+                "used_in_lines": pmeta["used_in_lines"],
+                "line": first_lid,
+                "cue": match_sc["cue"],
+                "nano_banana": {
+                    "model": "Nano Banana 3",
+                    "thinking_level": "High" if style_key == "finance" else "Medium",
+                    "resolution": "2k" if style_key == "finance" else "1k",
+                    "aspect_ratio": "1:1",
+                },
             }
-            for ly in d_layers:
-                ly_kind = "scene" if ly["kind"] == "bg" else "asset"
-                ly_shot: Dict[str, Any] = {
-                    "name": ly["name"],
-                    "kind": ly_kind,
-                    "subject": _strip_ui_widget_terms(ly["prompt"].split(".")[0]),
-                    "material": "photorealistic 3D paper-craft diorama matte material",
-                    "view": "orthographic diorama camera layer",
-                    "archetype": f"diorama {ly['layer']}",
-                    "diorama": True,
-                    "vox_mode": vox_mode,
-                    "aspect": ly["aspect"],
-                    "line": sc["line"],
-                    "cue": sc["cue"],
-                    "nano_banana": {
-                        "model": "Nano Banana 3",
-                        "thinking_level": ly["thinking_level"],
-                        "resolution": ly["image_resolution"],
-                        "aspect_ratio": ly["aspect"],
-                    },
-                }
-                if ly_kind == "scene":
-                    ly_shot.update({
-                        "location": f"3D Vox diorama horizon ({vox_mode} mode)",
-                        "time": "night cinema lighting" if vox_mode == "dark" else "sunlit museum daylight",
-                        "lighting": profile["lighting"],
-                        "palette": profile["palette"],
-                        "mood": "immersive, atmospheric, documentary",
-                        "composition": "clean panoramic depth layer with open framing",
-                        "focal": "smooth atmospheric horizon gradient",
-                    })
-                _add_shot(ly_shot)
-            diorama_attached = True
-            break
-    _ = diorama_attached
+            if style_key == "noir":
+                prop_shot["ref"] = "STYLE_REF"
+                prop_shot["condition"] = "photoreal 35mm forensic museum-archive evidence lighting matching STYLE_REF, zero cartoon"
+            _add_shot(prop_shot)
 
-    # 4. ZERO-EMPTY-SCENE Visual Coverage (Short AND 5-20+ Minute Long Videos across ALL 6 Styles!)
-    # Short/medium videos (<= 24 scenes): dedicated unique scene plate on EVERY visual-first beat (>= 75%).
-    # Long videos (> 24 scenes): fresh unique scene plate on >= 60% (`idx % 2 == 0` + hooks/story/climax/act openers)
-    # AND bespoke script-matched hero cutout (`ct_sNN_...`, locked to STYLE_REF/CHAR_01) on alternating beats so
-    # ZERO scenes ever look "empty-empty" or visually starved!
+    # 4. ZERO-EMPTY-SCENE Visual Coverage (Short AND 5-20+ Minute Long Videos across ALL non-Vox Styles!)
+    # Vox/Box already received 100% multi-plane `diorama_3d` worlds above; skip legacy flat plates/cutouts for Vox!
     plate_map = _build_plate_descriptions(style_key, vox_mode)
     n_total_scenes = len(analysis["scenes"])
     is_long_video = n_total_scenes > 24
     is_visual_first = style_key in ("stickman", "noir", "doodle", "arcade")
     scene_plate_idx = 0
-    for sc in analysis["scenes"]:
+    for sc in ([] if _is_vox_family(style_key) else analysis["scenes"]):
         is_story_beat = (style_key == "finance" and sc.get("finance_mode") == "story")
         is_noir_cinema = (style_key == "noir")
         needs_scene_plate = (
@@ -2754,16 +3320,11 @@ def _pick_scene_surface(
         return "cinema_3d_dark" if idx % 2 == 0 else "cinema_3d_light"
 
     if _is_vox_family(style_key):
-        if vox_mode == "dark":
+        d3 = sc.get("diorama_3d") if isinstance(sc.get("diorama_3d"), dict) else {}
+        sc_mode = str(d3.get("mode") or vox_mode).strip().lower()
+        if sc_mode == "dark":
             return "vox_sky_dark"
-        if vox_mode == "mix":
-            if sc["metaphor"] in ("turning_point_paradox", "cashflow_trap") or sc.get("signature_hero_beat") or idx % 3 == 1:
-                return "vox_sky_dark"
-            return "vox_sky_white" if idx % 2 == 0 else "archival_linen"
-        # white mode
-        if sc.get("diorama_3d") or idx == 0 or sc["metaphor"] in ("origin_geography", "compounding_growth", "turning_point_paradox"):
-            return "vox_sky_white"
-        return "archival_linen" if idx % 2 == 1 else "vox_sky_white"
+        return "vox_sky_white"
 
     if style_key == "doodle":
         # Full-bleed hand-drawn sketchbook scenes on story/even beats + tactile notebook/chalk/grid/kraft contrast
@@ -2879,7 +3440,7 @@ def _build_finance_scene_items(
                     "fill_area": True,
                     "tilt_3d": dict(tilt_r),
                 },
-                {"type": "asset", "slot": "c", "name": primary_prop, "enter": "pop", "hover_float": True},
+                {"type": "asset", "slot": "c", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True},
             ]
         return layout, items
 
@@ -2896,7 +3457,7 @@ def _build_finance_scene_items(
             "total_val": cc["total_val"],
             "tilt_3d": dict(tilt_l),
         })
-        items.append({"type": "asset", "slot": "right", "name": primary_prop, "enter": "pop", "hover_float": True})
+        items.append({"type": "asset", "slot": "right", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
         items.append({"type": "cross", "slot": "right", "color": "#EF4444"})
         return layout, items
 
@@ -2974,7 +3535,7 @@ def _build_finance_scene_items(
                 "left_color": pol["left_accent"],
                 "right_color": pol["right_accent"],
             })
-            items.append({"type": "asset", "slot": "stamp", "name": primary_prop, "enter": "pop", "hover_float": True})
+            items.append({"type": "asset", "slot": "stamp", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
             return layout, items
 
         layout = "stat_grid"
@@ -3001,7 +3562,7 @@ def _build_finance_scene_items(
             "sub": pol["right_sub"],
             "tilt_3d": dict(tilt_r),
         })
-        items.append({"type": "asset", "slot": "c", "name": secondary_prop, "enter": "pop", "hover_float": True})
+        items.append({"type": "asset", "slot": "c", "name": secondary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
         return layout, items
 
     if metaphor == "share_allocation":
@@ -3033,7 +3594,7 @@ def _build_finance_scene_items(
                 ],
             })
             # Always mix Nano Banana 3 cartoon cutout asset with animated data graphics!
-            items.append({"type": "asset", "slot": "c", "name": primary_prop, "enter": "pop", "hover_float": True})
+            items.append({"type": "asset", "slot": "c", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
             return layout, items
 
         layout = "stat_grid"
@@ -3057,7 +3618,7 @@ def _build_finance_scene_items(
             "suffix": "%",
             "color": accent_c,
         })
-        items.append({"type": "asset", "slot": "c", "name": primary_prop, "enter": "pop", "hover_float": True})
+        items.append({"type": "asset", "slot": "c", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
         return layout, items
 
     if metaphor == "origin_geography":
@@ -3094,7 +3655,7 @@ def _build_finance_scene_items(
             "src": src_img,
             "direction": "left_to_right",
         })
-        items.append({"type": "asset", "slot": "c", "name": primary_prop, "enter": "pop", "hover_float": True})
+        items.append({"type": "asset", "slot": "c", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
         return layout, items
 
     if metaphor == "closing_manifesto":
@@ -3172,7 +3733,7 @@ def _build_finance_scene_items(
                     ],
                     "tilt_3d": dict(tilt_r),
                 },
-                {"type": "asset", "slot": "c", "name": primary_prop, "enter": "pop", "hover_float": True},
+                {"type": "asset", "slot": "c", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True},
             ]
         return layout, items
 
@@ -3189,7 +3750,7 @@ def _build_finance_scene_items(
         ],
         "tilt_3d": dict(tilt_l),
     })
-    items.append({"type": "asset", "slot": "right", "name": primary_prop, "enter": "pop", "hover_float": True})
+    items.append({"type": "asset", "slot": "right", "name": primary_prop, "frame": "cinema_blend", "enter": "blur_focus", "hover_float": True})
     return layout, items
 
 
@@ -3197,131 +3758,45 @@ def _build_vox_scene_items(
     sc: Dict[str, Any],
     dom_curr: str,
 ) -> Tuple[str, List[Dict[str, Any]]]:
-    """Minimal-typography Vox/Box editorial choreography (1-3 word anchors, dates, signboards, dioramas)."""
-    metaphor = sc["metaphor"]
-    ent = sc["entities"]
-    anchor = sc["minimal_anchor"]  # Strictly 1-3 words (date / place signboard / punchy anchor)
-    props = [f"prop_{p}" for p in sc["props"]]
-    primary_prop = props[0] if props else "prop_archival_building"
-    secondary_prop = props[1] if len(props) > 1 else None
-    plate = sc.get("scene_plate")
-    items: List[Dict[str, Any]] = []
+    """Strict minimal-typography Vox 3D Diorama choreography.
 
-    # 3D Diorama scene (minimal place/date signboard + diorama layer motion)
-    if sc.get("diorama_3d"):
-        layout = "map_story"
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({"type": "photo", "slot": "center", "src": primary_prop, "frame": "torn"})
-        p_lbl = str(ent["years"][0]) if ent["years"] else (ent["places"][0] if ent["places"] else anchor)
-        items.append({"type": "pin", "slot": "center", "pos": [0.28, 0.46], "label": _truncate_words(p_lbl, 16), "color": "#C84038"})
-        items.append({"type": "pin", "slot": "center", "pos": [0.70, 0.38], "label": "Route", "color": "#D4AF37"})
-        items.append({"type": "rule", "from": [0.28, 0.46], "to": [0.70, 0.38], "dashed": True, "color": "#C84038"})
-        if plate:
-            items.append({"type": "photo", "slot": "r2", "src": plate, "frame": "torn"})
-        return layout, items
+    Every Vox/Box scene runs a full-bleed multi-plane `diorama_3d` world, so foreground `items`
+    are strictly limited to at most ONE giant Z-sandwiched year/date or 1-3 word anchor
+    (`{"type": "bigtext", "text": ..., "z_plane": "behind", "slot": "back"}`) — ZERO `arch_orb`
+    circles, ZERO `light_cone` dotted triangles, ZERO `paper_fade` boxes, ZERO `torn` chin boxes,
+    and ZERO floating cutouts in empty void!
+    """
+    _ = dom_curr
+    ent = sc.get("entities") or {}
+    d3 = sc.get("diorama_3d") if isinstance(sc.get("diorama_3d"), dict) else {}
+    sc_mode = str(d3.get("mode") or "white").strip().lower()
+    idx = int(sc.get("index", 0))
 
-    if metaphor == "origin_geography":
-        layout = "map_story"
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({"type": "photo", "slot": "center", "src": primary_prop, "frame": "torn"})
-        p_lbl = str(ent["years"][0]) if ent["years"] else (ent["places"][0] if ent["places"] else "Origin")
-        items.append({"type": "pin", "slot": "center", "pos": [0.30, 0.45], "label": _truncate_words(p_lbl, 16), "color": "#C84038"})
-        items.append({"type": "pin", "slot": "center", "pos": [0.68, 0.36], "label": "Shift", "color": "#D4AF37"})
-        items.append({"type": "rule", "from": [0.30, 0.45], "to": [0.68, 0.36], "dashed": True, "color": "#C84038"})
-        if plate:
-            items.append({"type": "photo", "slot": "r2", "src": plate, "frame": "torn"})
-        return layout, items
+    # Alternate valid 16:9+9:16 layouts that all provide `back` (zero consecutive layout repeats!)
+    layout = ("diorama_stage", "date_milestone", "free")[idx % 3]
+    text_color = "accent2" if sc_mode == "dark" else "ink"
 
-    if metaphor == "turning_point_paradox":
-        layout = "hero"
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({
-            "type": "color_wipe",
-            "slot": "right",
-            "src": plate or primary_prop,
-            "direction": "left_to_right",
-        })
-        if secondary_prop and plate:
-            items.append({"type": "asset", "slot": "stamp", "name": primary_prop, "enter": "pop"})
-        return layout, items
-
-    if metaphor == "share_allocation":
-        layout = "finance_split"
-        pct_val = ent["percentages"][0]["value"] if ent["percentages"] else 70.0
-        pct_raw = ent["percentages"][0]["raw"] if ent["percentages"] else "70%"
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({
-            "type": "editorial_numeral",
-            "slot": "left",
-            "text": pct_raw,
-            "color": "#C84038" if pct_val >= 50 else "#4F7D5B",
-        })
-        items.append({
-            "type": "kpi_ring",
-            "slot": "right",
-            "label": _truncate_words(anchor, 22),
-            "value": min(100.0, max(1.0, pct_val)),
-            "max": 100.0,
-            "suffix": "%",
-            "color": "#C84038" if pct_val >= 50 else "#4F7D5B",
-        })
-        return layout, items
-
-    if metaphor == "comparison_choice":
-        layout = "duo"
-        left_lbl = ent["comparisons"][0]["left"] if ent["comparisons"] else "Then"
-        right_lbl = ent["comparisons"][0]["right"] if ent["comparisons"] else "Now"
-        items.append({"type": "title", "slot": "title", "text": _truncate_words(f"{left_lbl} vs {right_lbl}", 24)})
-        items.append({"type": "asset", "slot": "left", "name": primary_prop, "enter": "pop"})
-        items.append({"type": "asset", "slot": "right", "name": secondary_prop or plate or primary_prop, "enter": "rise"})
-        return layout, items
-
-    if metaphor == "time_habit" and len(ent["years"]) >= 2:
-        layout = "timeline"
-        yrs = sorted(ent["years"])[:4]
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({
-            "type": "timeline",
-            "slot": "band",
-            "points": [{"label": str(y), "text": str(y)} for y in yrs],
-        })
-        return layout, items
-
-    if metaphor == "compounding_growth":
-        layout = "finance_split"
-        base_val = ent["currencies"][0]["value"] if ent["currencies"] else 100.0
-        unit_sym = ent["currencies"][0]["symbol"] if ent["currencies"] else dom_curr
-        pts = [round(base_val * (1.25 ** k), 1) for k in range(5)]
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({"type": "asset", "slot": "left", "name": primary_prop, "enter": "pop"})
-        items.append({
-            "type": "spline_chart",
-            "slot": "right",
-            "title": anchor,
-            "points": pts,
-            "labels": ["1", "2", "3", "4", "5"],
-            "prefix": unit_sym,
-            "color": "#C84038",
-            "fill_area": True,
-        })
-        return layout, items
-
-    if metaphor == "closing_manifesto":
-        layout = "hero"
-        # Minimal 2-3 word kraft_tape placed in spacious `title` slot (NEVER in tiny `tag`!)
-        items.append({"type": "kraft_tape", "slot": "title", "text": anchor, "angle": -2.0})
-        items.append({"type": "asset", "slot": "right", "name": primary_prop, "enter": "rise"})
-        return layout, items
-
-    # Clean visual focus with 1-3 word minimal anchor + photorealistic cutout / torn archival print
-    layout = "focus" if plate else "hero"
-    if layout == "focus":
-        items.append({"type": "photo", "slot": "center", "src": plate, "frame": "torn"})
-        items.append({"type": "keyword", "slot": "l1", "text": anchor})
-        items.append({"type": "asset", "slot": "stamp", "name": primary_prop, "enter": "pop"})
+    big_text = ""
+    if ent.get("years"):
+        big_text = str(ent["years"][0])
+    elif ent.get("currencies"):
+        big_text = _truncate_words(str(ent["currencies"][0].get("raw") or ""), 14)
+    elif ent.get("percentages"):
+        big_text = _truncate_words(str(ent["percentages"][0].get("raw") or ""), 12)
     else:
-        items.append({"type": "title", "slot": "title", "text": anchor})
-        items.append({"type": "asset", "slot": "right", "name": primary_prop, "enter": "pop"})
+        raw_anchor = _truncate_words(str(sc.get("minimal_anchor") or ""), 18)
+        words_a = raw_anchor.split()
+        big_text = " ".join(words_a[:3])
+
+    items: List[Dict[str, Any]] = []
+    if big_text:
+        items.append({
+            "type": "bigtext",
+            "text": big_text,
+            "z_plane": "behind",
+            "slot": "back",
+            "color": text_color,
+        })
     return layout, items
 
 
@@ -4080,6 +4555,7 @@ def _collect_referenced_assets(edit_doc: Dict[str, Any]) -> Set[str]:
         "gradient_card", "blueprint", "archival_linen", "editorial_cream",
         "finance_slate", "finance_obsidian", "cinema_3d_dark", "cinema_3d_light",
         "vox_sky_white", "vox_sky_dark",
+        "procedural_clouds", "procedural_mountains",
     }
 
     def _add(val: Any) -> None:
@@ -4256,6 +4732,9 @@ def compile_edit(
 
         if scene_meta.get("transition"):
             tr = "cut" if idx == 0 else str(scene_meta["transition"])
+        elif _is_vox_family(style_key):
+            vox_transitions = ["rack_dissolve", "whip_paper", "smooth_zoom"]
+            tr = "cut" if idx == 0 else vox_transitions[idx % len(vox_transitions)]
         elif style_key == "finance":
             tr = "cut" if idx == 0 else transitions[idx % len(transitions)]
         else:
@@ -4263,6 +4742,8 @@ def compile_edit(
 
         if scene_meta.get("camera"):
             cam = str(scene_meta["camera"])
+        elif _is_vox_family(style_key) and sc.get("diorama_3d"):
+            cam = "diorama_3d"
         elif style_key in ("doodle", "stickman"):
             living_cams = ["breath", "dolly_drift", "punch_react", "breath"]
             cam = living_cams[idx % len(living_cams)]
@@ -4294,6 +4775,9 @@ def compile_edit(
                 scene_entry[_mk] = scene_meta[_mk]
         if "captions" in scene_meta:
             scene_entry["captions"] = scene_meta["captions"]
+        if _is_vox_family(style_key) and isinstance(sc.get("diorama_3d"), dict):
+            _d3m = str(sc["diorama_3d"].get("mode") or vox_mode).lower()
+            scene_entry["look_preset"] = "vox_dark" if _d3m == "dark" else ("vox_mix" if _d3m == "mix" else "vox_white")
         if style_key == "doodle":
             lp_map = {
                 "chalk": "doodle_chalkboard",
@@ -4316,7 +4800,7 @@ def compile_edit(
                 scene_entry["atmosphere"] = "gold_dust"
             elif sc["metaphor"] in ("turning_point_paradox", "cashflow_trap", "closing_manifesto"):
                 scene_entry["atmosphere"] = "cinema_bokeh"
-        if extra_cuts:
+        if extra_cuts and not sc.get("diorama_3d"):
             scene_entry["cuts"] = extra_cuts
         if sc.get("signature_hero_beat"):
             scene_entry["signature_hero_beat"] = True
@@ -4356,7 +4840,11 @@ def compile_edit(
         "currency": dom_curr,
         "fps": 30,
         "cue_lead": 0.0,
-        "captions": "off" if style_key == "stickman" else ("movie_sub" if style_key == "noir" else "auto"),
+        "captions": (
+            "off" if style_key == "stickman"
+            else ("movie_sub" if style_key == "noir"
+                  else ("vox_pill" if _is_vox_family(style_key) else "auto"))
+        ),
         "generator": "story_director_v4_4",
         "audio_plan": {
             "music": profile["music_bed"],

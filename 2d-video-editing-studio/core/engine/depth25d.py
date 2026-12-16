@@ -2237,6 +2237,173 @@ def _anchor_in_sprite(anchor: str, sw: int, sh: int, pad: int = 0) -> Tuple[floa
     return pad + iw * 0.5, pad + float(ih)
 
 
+def _apply_ground_fade(rgba_u8: np.ndarray, frac: float = 0.22) -> np.ndarray:
+    """Softly feather the bottom edge of a horizon/mountain/skyline sprite into transparency
+    using a smoothstep ramp so bases melt organically into the cream/obsidian mist floor with
+    ZERO hard rectangular bottom edges.
+    """
+    if rgba_u8.ndim != 3 or rgba_u8.shape[2] < 4 or rgba_u8.shape[0] < 4:
+        return rgba_u8
+    alpha = rgba_u8[..., 3]
+    ys = np.where(alpha.max(axis=1) > 16)[0]
+    if len(ys) == 0:
+        return rgba_u8
+    y_top = int(ys[0])
+    y_bot = int(ys[-1])
+    vis_h = max(1, y_bot - y_top + 1)
+    fade_h = max(8, int(round(vis_h * clamp(float(frac), 0.04, 0.55))))
+    y_start = max(0, y_bot - fade_h + 1)
+    span = max(1, y_bot - y_start)
+    row_idx = np.arange(y_start, y_bot + 1, dtype=np.float32)
+    u = np.clip((float(y_bot) - row_idx) / float(span), 0.0, 1.0)
+    w = u * u * (3.0 - 2.0 * u)
+    out = rgba_u8.copy()
+    out[y_start:y_bot + 1, :, 3] = np.clip(
+        out[y_start:y_bot + 1, :, 3].astype(np.float32) * w[:, None] + 0.5, 0.0, 255.0
+    ).astype(np.uint8)
+    if y_bot + 1 < out.shape[0]:
+        out[y_bot + 1:, :, 3] = 0
+    return out
+
+
+def _build_mirror_tile_x(rgba_u8: np.ndarray, max_w: int = 3072) -> np.ndarray:
+    """Build a mirror-seamless periodic horizontal tile `[A, flip_h(A)]` (dropping the single
+    duplicate seam columns so both internal and wraparound joins have C0 symmetry and ZERO
+    vertical seam during wide 3D camera pans).
+    """
+    h, w = rgba_u8.shape[:2]
+    if w < 2:
+        return rgba_u8
+    max_single = max(64, int(max_w) // 2)
+    base = rgba_u8
+    if w > max_single:
+        if cv2 is not None:
+            base = cv2.resize(base, (max_single, h), interpolation=cv2.INTER_AREA)
+        else:
+            base = np.asarray(
+                Image.fromarray(base, mode="RGBA").resize((max_single, h), Image.Resampling.LANCZOS),
+                dtype=np.uint8,
+            )
+        w = base.shape[1]
+    if w >= 4:
+        mirror = base[:, -2:0:-1, :]
+    else:
+        mirror = base[:, ::-1, :]
+    return np.ascontiguousarray(np.concatenate([base, mirror], axis=1))
+
+
+def _composite_diorama_tiled(
+    canvas: np.ndarray,
+    sprite_pm: np.ndarray,
+    screen_x: float,
+    screen_y: float,
+    scale_x: float,
+    scale_y: float,
+    anchor: str,
+    pad_px: int,
+    opacity: float,
+    match_mode: bool,
+    dark_weight: float,
+    force_pil: bool = False,
+) -> None:
+    """Single-pass zero-seam periodic horizontal compositing for tiled sky/cloud/horizon strips.
+    Uses 1-column horizontal wrap padding so bilinear filtering across the tile boundary never
+    fades to transparent or creates a 1px vertical seam.
+    """
+    if opacity <= 1e-3 or scale_x <= 1e-4 or scale_y <= 1e-4:
+        return
+    H, W = canvas.shape[:2]
+    sh, sw = sprite_pm.shape[:2]
+    if sh <= 0 or sw <= 1:
+        return
+
+    ax, ay = _anchor_in_sprite(anchor, sw, sh, pad=pad_px)
+    m02 = screen_x - ax * scale_x
+    m12 = screen_y - ay * scale_y
+
+    y0 = max(0, int(math.floor(m12)) - 1)
+    y1 = min(H, int(math.ceil(m12 + sh * scale_y)) + 1)
+    if y1 <= y0:
+        return
+    roi_h = y1 - y0
+
+    if cv2 is not None and not force_pil:
+        sp_wrap = np.concatenate([sprite_pm[:, -1:, :], sprite_pm, sprite_pm[:, :1, :]], axis=1)
+        xs = np.arange(W, dtype=np.float32)
+        sx = (xs - np.float32(m02)) / np.float32(scale_x)
+        sx_mod = np.mod(sx, np.float32(sw))
+        sx_mod = np.where(sx_mod >= np.float32(sw), np.float32(0.0), sx_mod) + np.float32(1.0)
+        ys = np.arange(y0, y1, dtype=np.float32)
+        sy = (ys - np.float32(m12)) / np.float32(scale_y)
+        map_x = np.broadcast_to(sx_mod[None, :], (roi_h, W)).copy()
+        map_y = np.broadcast_to(sy[:, None], (roi_h, W)).copy()
+        warped = cv2.remap(
+            sp_wrap,
+            map_x,
+            map_y,
+            interpolation=cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_CONSTANT,
+            borderValue=(0, 0, 0, 0),
+        )
+    else:
+        tw_i = max(2, int(round(sw * scale_x)))
+        th_i = max(1, int(round(sh * scale_y)))
+        pil_s = Image.fromarray(sprite_pm, mode="RGBA").resize((tw_i, th_i), Image.Resampling.BILINEAR)
+        arr_s = np.asarray(pil_s, dtype=np.uint8)
+        warped = np.zeros((roi_h, W, 4), dtype=np.uint8)
+        y_off = int(round(m12))
+        sy0 = max(0, y0 - y_off)
+        sy1 = min(th_i, y1 - y_off)
+        if sy1 > sy0:
+            dy0 = (y_off + sy0) - y0
+            dy1 = dy0 + (sy1 - sy0)
+            x_off = int(round(m02))
+            idx_x = (np.arange(W, dtype=np.int32) - x_off) % tw_i
+            warped[dy0:dy1, :, :] = arr_s[sy0:sy1, idx_x, :]
+
+    dst = canvas[y0:y1, :]
+    if not match_mode:
+        a16 = warped[..., 3:4].astype(np.uint16)
+        pm16 = warped[..., :3].astype(np.uint16)
+        if opacity < 0.999:
+            op_q = np.uint16(int(round(clamp(opacity, 0.0, 1.0) * 256.0)))
+            a16 = (a16 * op_q + np.uint16(128)) >> np.uint16(8)
+            pm16 = (pm16 * op_q + np.uint16(128)) >> np.uint16(8)
+        inv_a = np.uint16(255) - a16
+        t_val = dst.astype(np.uint16) * inv_a + np.uint16(128)
+        blended = ((t_val + (t_val >> np.uint16(8))) >> np.uint16(8)) + pm16
+        np.minimum(blended, np.uint16(255), out=blended)
+        dst[:] = blended.astype(np.uint8)
+        return
+
+    dw = clamp(dark_weight, 0.0, 1.0)
+    a_f = warped[..., 3:4].astype(np.float32) * (1.0 / 255.0)
+    pm_rgb = warped[..., :3].astype(np.float32)
+    gain = np.array(
+        [
+            1.02 * (1.0 - dw) + 0.77 * dw,
+            1.01 * (1.0 - dw) + 0.76 * dw,
+            0.98 * (1.0 - dw) + 0.82 * dw,
+        ],
+        dtype=np.float32,
+    )
+    bias = np.array(
+        [
+            3.5 * (1.0 - dw) + 5.0 * dw,
+            2.0 * (1.0 - dw) + 3.0 * dw,
+            -1.0 * (1.0 - dw) + 7.0 * dw,
+        ],
+        dtype=np.float32,
+    )
+    pm_rgb = np.clip(pm_rgb * gain + a_f * bias, 0.0, a_f * 255.0)
+    if opacity < 0.999:
+        op_f = np.float32(opacity)
+        a_f *= op_f
+        pm_rgb *= op_f
+    out_f = dst.astype(np.float32) * (1.0 - a_f) + pm_rgb
+    dst[:] = np.clip(out_f + 0.5, 0.0, 255.0).astype(np.uint8)
+
+
 def _composite_diorama_sprite(
     canvas: np.ndarray,
     sprite_pm: np.ndarray,
@@ -2739,8 +2906,12 @@ class DepthStage:
         if raw_stops is None:
             raw_stops = self.sc.get("stops")
 
+        has_explicit_pan = any(cfg.get(k) is not None for k in ("pan_from", "pan_to", "pan_x"))
+        is_static_req = bool(cfg.get("static", False))
+        life_ease = cfg.get("ease", "in_out_cubic")
+
         parsed: List[Dict[str, Any]] = []
-        if isinstance(raw_stops, list) and len(raw_stops) > 0:
+        if isinstance(raw_stops, list) and len(raw_stops) >= 2:
             n = len(raw_stops)
             raw_ts: List[float] = []
             for idx, st in enumerate(raw_stops):
@@ -2775,7 +2946,50 @@ class DepthStage:
                     }
                 )
             parsed.sort(key=lambda item: item["t"])
-        else:
+        elif isinstance(raw_stops, list) and len(raw_stops) == 1:
+            sd = raw_stops[0] if isinstance(raw_stops[0], dict) else {}
+            cx = float(sd.get("x", 0.0))
+            cy = float(sd.get("y", 0.0))
+            cz = max(0.25, float(sd.get("z", sd.get("zoom", 1.0))))
+            cpitch = float(sd["pitch"]) if "pitch" in sd else _interp_opt_pair(pitch_raw, 0.0)
+            cyaw = float(sd["yaw"]) if "yaw" in sd else _interp_opt_pair(yaw_raw, 0.0)
+            st_ease = sd.get("ease", life_ease)
+            if is_static_req:
+                parsed = [
+                    {
+                        "t": 0.0, "x": cx, "y": cy, "z": cz,
+                        "pitch": cpitch, "yaw": cyaw, "hold": 0.0, "ease": st_ease,
+                    }
+                ]
+            else:
+                # Smooth default cinematic life motion for 1-stop diorama scenes (never a frozen still!)
+                p0 = _interp_opt_pair(pitch_raw, 0.0) if isinstance(pitch_raw, (list, tuple)) else cpitch
+                p1 = _interp_opt_pair(pitch_raw, 1.0) if isinstance(pitch_raw, (list, tuple)) else cpitch
+                yw0 = _interp_opt_pair(yaw_raw, 0.0) if isinstance(yaw_raw, (list, tuple)) else (cyaw - 1.8)
+                yw1 = _interp_opt_pair(yaw_raw, 1.0) if isinstance(yaw_raw, (list, tuple)) else (cyaw + 1.8)
+                parsed = [
+                    {
+                        "t": 0.0,
+                        "x": cx - 0.05,
+                        "y": cy,
+                        "z": max(0.25, cz * 0.97),
+                        "pitch": p0,
+                        "yaw": yw0,
+                        "hold": 0.0,
+                        "ease": st_ease,
+                    },
+                    {
+                        "t": 1.0,
+                        "x": cx + 0.05,
+                        "y": cy,
+                        "z": max(0.25, cz * 1.07),
+                        "pitch": p1,
+                        "yaw": yw1,
+                        "hold": 0.0,
+                        "ease": st_ease,
+                    },
+                ]
+        elif has_explicit_pan:
             pan_x = cfg.get("pan_x")
             if isinstance(pan_x, (list, tuple)) and len(pan_x) >= 2:
                 x0, x1 = float(pan_x[0]), float(pan_x[1])
@@ -2810,6 +3024,46 @@ class DepthStage:
                     "pitch": _interp_opt_pair(pitch_raw, 1.0),
                     "yaw": _interp_opt_pair(yaw_raw, 1.0),
                     "hold": 0.0, "ease": default_ease,
+                },
+            ]
+        else:
+            # 0 stops & no pan_from/pan_to: automatic buttery 3D dolly-in + gentle horizontal drift + soft 3D yaw
+            pan_y = cfg.get("pan_y")
+            if isinstance(pan_y, (list, tuple)) and len(pan_y) >= 2:
+                y0, y1 = float(pan_y[0]), float(pan_y[1])
+            else:
+                y0 = float(cfg.get("pan_y_from", 0.0))
+                y1 = float(cfg.get("pan_y_to", float(pan_y) if isinstance(pan_y, (int, float)) else 0.0))
+
+            if "zoom" in cfg and cfg["zoom"] is not None:
+                zoom_raw = cfg["zoom"]
+                if isinstance(zoom_raw, (list, tuple)) and len(zoom_raw) >= 2:
+                    z0, z1 = max(0.25, float(zoom_raw[0])), max(0.25, float(zoom_raw[1]))
+                elif isinstance(zoom_raw, (int, float)):
+                    z0, z1 = 0.97, max(0.25, float(zoom_raw))
+                else:
+                    z0, z1 = 0.97, 1.07
+            else:
+                z0, z1 = 0.97, 1.07
+
+            if "camera_yaw" in cfg and cfg["camera_yaw"] is not None:
+                yw0 = _interp_opt_pair(yaw_raw, 0.0)
+                yw1 = _interp_opt_pair(yaw_raw, 1.0)
+            else:
+                yw0, yw1 = -1.8, 1.8
+
+            parsed = [
+                {
+                    "t": 0.0, "x": -0.05, "y": y0, "z": z0,
+                    "pitch": _interp_opt_pair(pitch_raw, 0.0),
+                    "yaw": yw0,
+                    "hold": 0.0, "ease": life_ease,
+                },
+                {
+                    "t": 1.0, "x": 0.05, "y": y1, "z": z1,
+                    "pitch": _interp_opt_pair(pitch_raw, 1.0),
+                    "yaw": yw1,
+                    "hold": 0.0, "ease": life_ease,
                 },
             ]
 
@@ -2974,7 +3228,8 @@ class DepthStage:
         sprite_pm: Optional[np.ndarray] = None
         sprite_pm_dark: Optional[np.ndarray] = None
         orig_alpha_u8: Optional[np.ndarray] = None
-        is_tile = bool(spec.get("tile", is_proc_clouds or is_proc_mountains))
+        is_tile_x = bool(spec.get("tile_x", False))
+        is_tile = bool(spec.get("tile", is_tile_x or is_proc_clouds or is_proc_mountains))
         pad_px = 0
 
         if is_proc_clouds or is_proc_mountains:
@@ -3009,11 +3264,30 @@ class DepthStage:
                 pil = apply_grade(pil, layer_grade, strength=float(spec.get("grade_strength", 1.0)), seed=self.seed + idx)  # type: ignore[assignment]
 
             rgba_u8 = np.asarray(pil, dtype=np.uint8)
+
+            # Soft bottom ground-feathering (explicit ground_fade or auto on z <= 0.45 horizon/mountain layers)
+            gf_raw = spec.get("ground_fade")
+            if gf_raw is False:
+                gf_frac = 0.0
+            elif isinstance(gf_raw, (int, float)) and not isinstance(gf_raw, bool):
+                gf_frac = clamp(float(gf_raw), 0.0, 0.55)
+            elif gf_raw is True or (gf_raw is None and not is_child and z_val <= 0.45):
+                gf_frac = 0.22
+            else:
+                gf_frac = 0.0
+            if gf_frac > 1e-3:
+                rgba_u8 = _apply_ground_fade(rgba_u8, frac=gf_frac)
+
+            # Seamless mirror-periodic horizontal tile for wide 3D pans (zero vertical seam!)
+            if is_tile and not is_child and bool(spec.get("mirror_tile", True)):
+                rgba_u8 = _build_mirror_tile_x(rgba_u8, max_w=max(W * 3, 3072))
+
             orig_alpha_u8 = rgba_u8[..., 3].copy()
             ath = int(spec.get("alpha_thresh", 8))
             sprite_pm = _clean_and_premultiply(rgba_u8, alpha_thresh=ath)
 
-        # Static optical DoF / blur (pre-blurred ONCE with transparent padding so edges never clip)
+        # Static optical DoF / blur (pre-blurred ONCE with transparent padding so edges never clip;
+        # tiled layers wrap horizontally so blur never introduces a vertical seam)
         blur_raw = spec.get("blur")
         dof_raw = spec.get("dof")
         blur_sigma = 0.0
@@ -3029,13 +3303,22 @@ class DepthStage:
 
         if blur_sigma > 0.20 and sprite_pm is not None:
             pad_px = int(math.ceil(blur_sigma * 2.5)) + 2
-            sprite_pm = np.pad(sprite_pm, ((pad_px, pad_px), (pad_px, pad_px), (0, 0)), mode="constant", constant_values=0)
-            sprite_pm = _gaussian_blur_arr(sprite_pm, blur_sigma)
-            if sprite_pm_dark is not None:
-                sprite_pm_dark = np.pad(
-                    sprite_pm_dark, ((pad_px, pad_px), (pad_px, pad_px), (0, 0)), mode="constant", constant_values=0
-                )
-                sprite_pm_dark = _gaussian_blur_arr(sprite_pm_dark, blur_sigma)
+            if is_tile:
+                sprite_pm = np.pad(sprite_pm, ((pad_px, pad_px), (0, 0), (0, 0)), mode="constant", constant_values=0)
+                sprite_pm = np.pad(sprite_pm, ((0, 0), (pad_px, pad_px), (0, 0)), mode="wrap")
+                sprite_pm = _gaussian_blur_arr(sprite_pm, blur_sigma)[:, pad_px:-pad_px, :]
+                if sprite_pm_dark is not None:
+                    sprite_pm_dark = np.pad(sprite_pm_dark, ((pad_px, pad_px), (0, 0), (0, 0)), mode="constant", constant_values=0)
+                    sprite_pm_dark = np.pad(sprite_pm_dark, ((0, 0), (pad_px, pad_px), (0, 0)), mode="wrap")
+                    sprite_pm_dark = _gaussian_blur_arr(sprite_pm_dark, blur_sigma)[:, pad_px:-pad_px, :]
+            else:
+                sprite_pm = np.pad(sprite_pm, ((pad_px, pad_px), (pad_px, pad_px), (0, 0)), mode="constant", constant_values=0)
+                sprite_pm = _gaussian_blur_arr(sprite_pm, blur_sigma)
+                if sprite_pm_dark is not None:
+                    sprite_pm_dark = np.pad(
+                        sprite_pm_dark, ((pad_px, pad_px), (pad_px, pad_px), (0, 0)), mode="constant", constant_values=0
+                    )
+                    sprite_pm_dark = _gaussian_blur_arr(sprite_pm_dark, blur_sigma)
 
         # Ambient-occlusion ground contact shadow (computed ONCE from real unblurred bottom footprint)
         shadow_mask: Optional[np.ndarray] = None
@@ -3356,33 +3639,48 @@ class DepthStage:
         if L["children"]:
             _draw_children(True)
 
-        # 3. Main layer sprite (seamless horizontal tiling for clouds/mountains or single ROI blit)
+        # 3. Main layer sprite (seamless horizontal tiling for clouds/mountains/horizons or single ROI blit)
         if L["tile"]:
-            tile_w_px = active_sp.shape[1] * scale
-            if tile_w_px >= 8.0:
-                # Wrap anchor X into (-tile_w_px, 0] and cover [0, W] cleanly
-                first_x = ((screen_x - 0.5 * tile_w_px) % tile_w_px) - tile_w_px + 0.5 * tile_w_px
-                cur_x = first_x
-                guard = 0
-                while cur_x - 0.5 * tile_w_px < W + 2.0 and guard < 8:
-                    _composite_diorama_sprite(
-                        canvas,
-                        active_sp,
-                        screen_x=cur_x,
-                        screen_y=screen_y,
-                        scale_x=scale,
-                        scale_y=scale,
-                        angle_deg=angle_deg,
-                        anchor=L["anchor"],
-                        pivot=pivot,
-                        pad_px=L["pad_px"],
-                        opacity=eff_op,
-                        match_mode=L["match_mode"],
-                        dark_weight=dw,
-                        force_pil=self.force_pil,
-                    )
-                    cur_x += tile_w_px
-                    guard += 1
+            if abs(angle_deg) < 1e-3:
+                _composite_diorama_tiled(
+                    canvas,
+                    active_sp,
+                    screen_x=screen_x,
+                    screen_y=screen_y,
+                    scale_x=scale,
+                    scale_y=scale,
+                    anchor=L["anchor"],
+                    pad_px=L["pad_px"],
+                    opacity=eff_op,
+                    match_mode=L["match_mode"],
+                    dark_weight=dw,
+                    force_pil=self.force_pil,
+                )
+            else:
+                tile_w_px = active_sp.shape[1] * scale
+                if tile_w_px >= 8.0:
+                    first_x = ((screen_x - 0.5 * tile_w_px) % tile_w_px) - tile_w_px + 0.5 * tile_w_px
+                    cur_x = first_x
+                    guard = 0
+                    while cur_x - 0.5 * tile_w_px < W + 2.0 and guard < 16:
+                        _composite_diorama_sprite(
+                            canvas,
+                            active_sp,
+                            screen_x=cur_x,
+                            screen_y=screen_y,
+                            scale_x=scale,
+                            scale_y=scale,
+                            angle_deg=angle_deg,
+                            anchor=L["anchor"],
+                            pivot=pivot,
+                            pad_px=L["pad_px"],
+                            opacity=eff_op,
+                            match_mode=L["match_mode"],
+                            dark_weight=dw,
+                            force_pil=self.force_pil,
+                        )
+                        cur_x += tile_w_px
+                        guard += 1
         else:
             _composite_diorama_sprite(
                 canvas,

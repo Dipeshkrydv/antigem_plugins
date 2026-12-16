@@ -1135,39 +1135,56 @@ class Item:
             if ht:
                 im = dot(im)
             is_dark_bg = self.e._bg_is_dark(self.sc)
+            bg_avg_col = None
             if self.sc.get("bg_is_image"):
                 bg_src = find_image(self.sc["bg"])
                 if bg_src:
                     bg_im_lit = Image.open(bg_src).convert("RGB")
-                    bg_mean_lum = float(np.asarray(bg_im_lit.resize((24, 14), Image.BILINEAR), dtype=np.float32).mean())
+                    bg_small_arr = np.asarray(bg_im_lit.resize((24, 14), Image.BILINEAR), dtype=np.float32)
+                    bg_mean_lum = float(bg_small_arr.mean())
+                    bg_avg_col = tuple(int(v) for v in bg_small_arr.mean(axis=(0, 1)))
                     is_dark_bg = bg_mean_lum < 108.0
                     if d.get("match_bg", look.get("match_bg", True)) is not False:
-                        im = kit.match_scene_lighting(im, bg_im_lit, strength=float(d.get("match_strength", 0.28)))
+                        im = kit.match_scene_lighting(im, bg_im_lit, strength=float(d.get("match_strength", 0.30)))
             if pf:
                 im = collage.feather_to_paper(im, im.width, im.height, side=pf,
                                               start=float(d.get("fade_start", 0.16)),
                                               end=float(d.get("fade_end", 0.56)))
                 return im, im
             raw_for_contour = im
-            ground = d.get("ground", look.get("ground", False))
+            ground = d.get("ground", look.get("ground", True if frame == "cinema_blend" else False))
             off_col = self.col(d.get("offset_color"), "accent")
             tape_c = None if d.get("tape_color") is False else self.col(d.get("tape_color"), "accent")
+            seamless_mode = bool(look.get("seamless_cutouts", False))
             framed = {
+                "cinema_blend": lambda: kit.frame_cinema_blend(im, S, look=look, dark_scene=is_dark_bg, ground=ground, bg_color=bg_avg_col),
                 "sticker": lambda: kit.frame_sticker(im, S, dark_scene=is_dark_bg),
                 "paper": lambda: kit.frame_paper(im, S),
                 "card": lambda: kit.frame_card(im.convert("RGBA"), S, look),
                 "cinema_plate": lambda: kit.frame_cinema_plate(im, S, look, caption=d.get("caption", "")),
                 "polaroid": lambda: kit.frame_polaroid(im, S, tilt=tilt),
                 "flat": lambda: collage.frame_flat(im, S),
-                "cutout": lambda: collage.frame_cutout(im, S, ground=ground, tilt=tilt),
+                "cutout": lambda: (
+                    kit.frame_cinema_blend(im, S, look=look, dark_scene=is_dark_bg, ground=True, bg_color=bg_avg_col)
+                    if seamless_mode else collage.frame_cutout(im, S, ground=ground, tilt=tilt)
+                ),
                 "retro": lambda: collage.frame_cutout(im, S, border=0.032, tilt=tilt),
                 "torn": lambda: collage.frame_torn(im, S, seed=seed, tilt=tilt),
                 "torn_strip": lambda: collage.frame_torn(im, S, seed=seed, tilt=tilt),
                 "gilt": lambda: collage.frame_gilt(im, S),
-                "vox_cutout": lambda: collage.frame_vox_cutout(im, S, offset_color=off_col, tilt=tilt),
+                "vox_cutout": lambda: (
+                    kit.frame_cinema_blend(im, S, look=look, dark_scene=is_dark_bg, ground=True, bg_color=bg_avg_col)
+                    if seamless_mode else collage.frame_vox_cutout(im, S, offset_color=off_col, tilt=tilt)
+                ),
                 "archival_photo": lambda: collage.frame_archival_photo(im, S, tilt=tilt, tape_color=tape_c, seed=seed),
                 "medal": lambda: _frame_medal(im, S, apply_bw=(d.get("bw", True) is not False)),
-            }.get(frame, lambda: kit.frame_clean(im, S))()
+            }.get(
+                frame,
+                lambda: (
+                    kit.frame_cinema_blend(im, S, look=look, dark_scene=is_dark_bg, ground=ground, bg_color=bg_avg_col)
+                    if seamless_mode else kit.frame_clean(im, S)
+                ),
+            )()
             if tilt and frame == "sticker":
                 framed = framed.rotate(tilt, expand=True, resample=Image.BICUBIC)
             return framed, raw_for_contour
@@ -3301,12 +3318,59 @@ class Engine:
                     sc["_stage"].track(tr)
                     for o in chars:
                         o.camx = sc["_stage"].cam_at
+        self._audit_vox_quality(scenes)
         return scenes
+
+    def _audit_vox_quality(self, scenes):
+        """Hard Vox Dummy-Void Quality Gate: catch banned legacy shapes, empty floating-cutout voids,
+        and deprecated `box` captions before rendering."""
+        if styles.canonical(self.style_name) not in ("documentary", "vox", "box"):
+            return
+        void_bgs = {"vox_sky_white", "vox_sky_dark", "archival_linen", "dark", "paper"}
+        cutout_types = {"asset", "state_swap", "color_wipe"}
+        rich_data_types = {"chart", "spline_chart", "bar_chart", "bar_race", "timeline"}
+        for sc in scenes:
+            sid = sc.get("id", "?")
+            raw_items = [d for d in (sc.get("raw_items") or []) if isinstance(d, dict)]
+            has_depth = bool(sc.get("_is_depth25d") or sc.get("_depth") is not None)
+            bg_low = str(sc.get("bg") or "").strip().lower()
+            for it in raw_items:
+                itype = str(it.get("type") or "").strip().lower()
+                shape = str(it.get("shape") or "").strip().lower()
+                frame = str(it.get("frame") or "").strip().lower()
+                if itype == "block" and shape in ("cone", "ring"):
+                    self.warnings.append(
+                        f"VOX QUALITY VIOLATION [scene {sid}]: banned legacy dummy shape block(shape={shape!r}) "
+                        "-- replace arch_orb/light_cone with a full-bleed multi-plane diorama_3d world"
+                    )
+                if frame in ("paper_fade", "torn"):
+                    self.warnings.append(
+                        f"VOX QUALITY VIOLATION [scene {sid}]: banned legacy frame={frame!r} on {itype or 'item'} "
+                        "-- ground photorealistic layers inside diorama_3d instead of cropped/torn boxes"
+                    )
+            if bg_low in void_bgs and not sc.get("bg_is_image") and not has_depth:
+                itypes = [str(it.get("type") or "").strip().lower() for it in raw_items]
+                has_cutout = any(t in cutout_types for t in itypes)
+                has_data = any(t in rich_data_types for t in itypes)
+                if has_cutout and not has_data:
+                    self.warnings.append(
+                        f"VOX QUALITY VIOLATION [scene {sid}]: bare empty procedural void bg={sc.get('bg')!r} "
+                        "without diorama_3d/depth25d and with floating cutout(s) "
+                        "-- wrap scene in multi-plane diorama_3d (clouds + horizon + landmark + hero + fg bokeh)"
+                    )
 
     def _init_captions(self):
         self.cap_keys = [w for w in self.spec.get("highlight_words", []) if w]
         mode = self.spec.get("captions", "auto")
         self.cap_style = self.look["caption"] if mode in ("auto", True, "on") else mode
+        if styles.canonical(self.style_name) in ("documentary", "vox", "box"):
+            raw_cap = str(mode or "").strip().lower()
+            eff_cap = str(self.cap_style or "").strip().lower()
+            if raw_cap == "box" or eff_cap == "box":
+                self.warnings.append(
+                    "VOX QUALITY VIOLATION: captions='box' is banned for Vox 3D Diorama "
+                    "-- set \"captions\": \"vox_pill\" (recommended) or \"off\""
+                )
         if mode in ("off", False, "none") or self.cap_style in ("off", False, "none", None):
             self.phrases = []
             self._cap_cache = {}
@@ -5192,6 +5256,12 @@ def check(edit):
     print()
     for w in e.warnings:
         print("⚠", w)
+    vox_viols = [w for w in e.warnings if "VOX QUALITY VIOLATION" in str(w)]
+    if vox_viols:
+        print(f"\n⚠ VOX QUALITY GATE FAILED: {len(vox_viols)} violation(s) detected in {e.style_name!r} edit!")
+        print("  Fix: Use full-bleed multi-plane `diorama_3d` scenes (clouds + horizon + landmark + hero + fg bokeh),")
+        print("       set `\"captions\": \"vox_pill\"` (or `\"off\"`), and remove all legacy `cone`/`ring`/`paper_fade`/`torn`/void cutouts.")
+        print("       Tip: Re-generate via `python3 core/story_director.py --project <dir> --style vox --mode mix`.")
     print(f"{'✓ edit OK' if not e.warnings else f'{len(e.warnings)} warning(s)'}; {gaps} long static stretch(es)")
     return e
 

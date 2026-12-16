@@ -5,7 +5,7 @@
 | # | Style | Use in SHOTS.json / EDIT.json | Aliases |
 |---|---|---|---|
 | 1 | **High-Detail 2D Cartoon Finance & Mixed Cinema MG** | `"style": "finance"` | `economics`, `finance_editorial`, `fintech`, `investing`, `money`, `pov_finance`, `wealth` |
-| 2 | **Vox 3D Cinema Diorama** | `"style": "vox"` | `collage`, `diorama`, `documentary`, `paper`, `vox_documentary` |
+| 2 | **Vox 3D Cinema Diorama** | `"style": "vox"` | `box_paper`, `box_style`, `collage`, `diorama`, `documentary`, `paper`, `vox_3d`, `vox_documentary` |
 | 3 | **Stickman Hybrid Documentary** | `"style": "stickman"` | `explainer`, `stick_figure`, `stickman_hybrid` |
 | 4 | **Cinematic & Documentary / Crime** | `"style": "noir"` | `cinematic_doc`, `crime`, `documentary_cinema`, `geopolitics`, `history_doc`, `investigative`, `mystery`, `suspense`, `suspense_crime`, `thriller`, `truecrime` |
 | 5 | **Hand-Drawn Doodle Studio** | `"style": "doodle"` | `crayon`, `hand_drawn`, `hand_drawn_doodle`, `sketchbook`, `whiteboard` |
@@ -121,58 +121,52 @@ IDENTITY
 ## Vox 3D Cinema Diorama  (`vox`)
 
 ```text
-Vox 3D Cinema Diorama — photorealistic multi-plane documentary & cinema collage engine (V4.1).
+Vox / Box Pure 3-Mode 3D Camera Diorama Engine (V5.0).
 
 IDENTITY
-  A feature-grade 3D camera parallax diorama and editorial documentary cinema engine for `vox`.
-  Ultra-detailed photorealistic Nano Banana 3 architectural landmarks, weathered vintage vehicles,
-  misty mountain horizons, painted road signboards, and botanical foliage are composited in genuine multi-plane
-  3D depth with realistic grounded contact shadows (ZERO ugly thick cartoon outlines!) and restrained minimal
-  typography (clean dates like `1960`, diegetic road signboards like `बंबई` / `दिल्ली` / `आगरा`, or 1-3 word
-  anchors — NEVER paragraph walls or cluttered boxes!).
+  A pure, full-bleed 3D camera parallax diorama documentary engine for `vox` (and its `box` alias).
+  Every single 3-4s scene is a living, multi-plane 3D camera world ("making images feel like a real
+  cinematic video"): sunlit warm cream-to-teal-gold sky (`white`), obsidian amber-glow night (`dark`),
+  or seamless daylight-to-night crossfade (`mix`), layered with drifting volumetric clouds (`z: 0.22`),
+  mirror-seamless tiled panoramic mountain/city horizons (`z: 0.40`, `tile_x: True`, soft mist ground fade),
+  grounded architectural landmarks (`z: 0.68`, `ground_shadow: True`), swaying road signboards (`z: 0.84`),
+  rolling/grounded hero vehicles or full-world hero portraits (`z: 1.00`, `auto_wheel` spinning wheels +
+  suspension bob), bokeh foreground foliage framing (`z: 1.48`, `blur: 2.5+`), and restrained Z-sandwiched
+  editorial years/stats (`bigtext`, `z_plane: "behind"`) rising behind the monuments.
 
-THREE OFFICIAL VOX VISUAL MODES (`LOOK_PRESETS`)
-  1. `vox_white` (Pure White / Light Mode — Flagship Reference Look):
-     Luminous sunlit warm cream parchment floor (#F4ECD8 / `vox_sky_white`) grading seamlessly into cinema
-     teal-gold sky, drifting clouds, misty snow-capped mountains, photorealistic Nano Banana 3 landmark &
-     vehicle cutouts with realistic ground shadows, foreground foliage parallax, and crisp dark charcoal
-     (#181614) minimal dates and diegetic road signboards.
-  2. `vox_dark` (Dark Mode):
-     Deep cinematic charcoal-obsidian canvas (#0E1117 / `vox_sky_dark`), moody amber/teal cinema lighting,
-     photorealistic cutouts with grounded contact shadows, warm off-white (#F4F1EA) minimal dates/labels,
-     and crimson (#D9483B) / warm gold (#E8B84B) accents.
-  3. `vox_mix` (Dark + White Mix):
-     Alternates seamlessly between luminous warm parchment (`vox_sky_white` #F4ECD8) and deep obsidian
-     chambers (`vox_sky_dark` #0E1117) across story beats for high emotional and visual contrast.
-  4. `vox_linen` (Classic Archival Linen — Preserved):
-     Warm archival linen paper (#EAE2D3 / `archival_linen`) with `+` registration marks, silver-gelatin B&W
-     torn photography, selective-color `vox_cutout` crimson-rimmed heroes, and `kraft_tape` spreads.
+THREE OFFICIAL VOX/BOX 3D DIORAMA MODES (`LOOK_PRESETS`)
+  1. `vox_white` (Pure White / Sunlit Daylight — Flagship Reference Look):
+     Sunlit warm cream parchment floor (#F4ECD8 / `vox_sky_white`) grading seamlessly into cinema
+     teal-gold sky, drifting clouds, mirror-seamless misty horizons, grounded photorealistic landmarks
+     and rolling hero vehicles with ambient-occlusion contact shadows, foreground bokeh foliage, crisp
+     charcoal (#181614) Z-sandwiched years, and locked `vox_pill` captions.
+  2. `vox_dark` (Obsidian Night Cinema Mode):
+     Deep cinematic charcoal-obsidian chamber (#0E1117 / `vox_sky_dark`) with warm amber horizon glow,
+     drifting night clouds, `match_mode`-lit landmarks and grounded subjects, bokeh foreground framing,
+     luminous warm gold (#E8B84B) Z-sandwiched years, and locked `vox_pill` captions.
+  3. `vox_mix` (Seamless White <-> Dark 3D Transition Mode):
+     Continuous 3D camera glide transitioning seamlessly from sunlit daylight (`white`) through twilight
+     into obsidian night (`dark`) via `mix_stops` and `grade: "match_mode"` across every layer.
+  4. `vox_linen` (Warm Archival Tone Preset — 3D Diorama Compatible):
+     Warm linen ground (#EAE2D3 / `archival_linen`) with locked `vox_pill` captions.
 
-SIGNATURE MOVES (20 CINEMA DIORAMA & EDITORIAL RECIPES, 16:9 + 9:16 VERIFIED)
-  * `diorama_journey_white`  3D camera truck-dolly across sunlit `vox_sky_white`, mountains, landmark, hero vehicle & date
-  * `diorama_journey_dark`   3D dolly-in across moody `vox_sky_dark` obsidian sky, amber-teal hero & minimal gold year
-  * `diorama_mix_reveal`     light-to-dark `vox_mix` 3D crane reveal with seamless `state_swap` hero transformation
-  * `monument_parallax`      3D hero-orbit parallax around photorealistic sandstone monument & foreground foliage
-  * `date_milestone_minimal` giant minimal editorial year (`1960`) + single photorealistic landmark/object hero
-  * `color_wipe_archive`     smooth archival B&W-to-photorealistic-color `color_wipe` restoration reveal on `vox_linen`
-  * `hook_strip_hero`        tilted torn B&W archival strip + selective-color `vox_cutout` hero + crisp serif hook
-  * `archive_board`          counter-tilted B&W prints + `photo_popout` + `kraft_tape` + floating crimson numeral
-  * `map_assembly`           torn vintage map + `pin`/`rule` + modular `assembly` + `color_wipe` payoff
-  * `diorama_pan`            horizon backdrop + 3 photorealistic heroes + minimal `micro_label` row
-  * `polaroid_stack`         counter-tilted torn prints bridged by `kraft_tape` + `pull_quote` + crimson `loops`
-  * `manifesto_finale`       `paper_fade` horizon + `manifesto_stack` + `state_swap` hero
-  * `bar_chart`              clean serif title + textured editorial horizontal bars on `grid`
-  * `spline_data`            clean serif title + archival `spline_chart` trend curve
-  * `light_cone`             halftone `cone` beam expanding behind hero cutout + minimal title
-  * `arch_orb`               editorial crimson `ring` orb behind architectural hero cutout
-  * `seesaw_compare`         side-by-side photorealistic cutout pair + minimal `micro_label` anchors + arrow
-  * `highlight_sweep`        chisel-tip yellow marker sweep over primary-source quote + archival document
-  * `blueprint_breakdown`    technical cyan-navy `blueprint` canvas + patent drafting cutout + spec anchor
-  * `framed_portrait`        archival torn portrait + clean `lower_third` + minimal location anchor
+PURE 3D CAMERA DIORAMA RECIPES (8 FULL-BLEED RECIPES, 16:9 + 9:16 VERIFIED)
+  Every recipe uses a REAL `diorama_3d: {"mode": ..., "stops": [...], "layers": [...]}` configuration:
+  * `diorama_journey_white`  3-stop AE S-curve road journey across sunlit sky, tiled horizon, landmarks, sign, rolling hero & bokeh trees
+  * `diorama_journey_dark`   obsidian night 3D camera glide with amber horizon glow, drifting clouds, illuminated landmark & golden year
+  * `diorama_mix_reveal`     seamless daylight (`white`) -> twilight -> obsidian night (`dark`) 3D camera reveal with bokeh FG whip tree
+  * `diorama_portrait_world` biographical full-world 3D diorama (grounded hero standing before iconic building & skyline — NEVER a floating head!)
+  * `diorama_vehicle_drive`  continuous 3D camera road tracking shot with `auto_wheel` spinning wheels, suspension bob & passing landmarks
+  * `diorama_industry_scale` milestone/scale 3D push-in with giant Z-sandwiched year/stat towering behind grounded landmark architecture
+  * `diorama_compare_pan`    continuous horizontal 3D whip-pan from World A (`x: 0.0`) to World B (`x: 1.3`) along one unified tiled horizon
+  * `diorama_finale_orbit`   cinematic 3D yaw orbit + dolly-in (`yaw: -4.0 -> +3.8`, `z: 0.96 -> 1.14`) over monument, legacy hero & glowing year
 
-AVOID
-  thick cartoon sticker outlines on photorealistic cutouts, flat clipart vectors, paragraph text walls,
-  forced yellow title boxes, muddy corner vignettes, chunky polka-dot faces, neon cyber glow, cluttered frames.
+STRICTLY FORBIDDEN (HARD ARCHITECTURAL BAN)
+  NEVER use lone floating cutouts on empty voids, yellow/red geometric circles (`arch_orb`), dotted
+  light cones (`light_cone`), floating cropped `paper_fade` rectangles, torn chin/portrait strips,
+  flat white `box` captions, clipart vectors, thick cartoon outlines, static frozen frames, or
+  paragraph text walls. Every single 3-4s scene MUST be a full-bleed animated 3D camera diorama with
+  locked `vox_pill` captions.
 ```
 
 ### Palette
@@ -180,67 +174,55 @@ AVOID
 | Role | Hex | Use |
 |---|---|---|
 | canvas | `#F4ECD8` | sunlit warm cream parchment floor (#F4ECD8 / vox_sky_white) grading into cinema teal-gold sky |
-| ink | `#181614` | crisp editorial charcoal ink for minimal dates, diegetic signboards and serif headlines (15.6:1) |
+| ink | `#181614` | crisp editorial charcoal ink for minimal Z-sandwiched years and serif headlines (15.6:1) |
 | muted | `#635B52` | subtle dates, place anchors and archival attributions (5.9:1) |
-| accent1 | `#D9483B` | cinema crimson: floating dates, key emphasis numerals, route lines and map pins |
-| accent2 | `#E8B84B` | sunlit cinema gold: warm light accents, highlighter sweeps and active caption pill |
-| accent3 | `#2E6F7E` | atmospheric cinema teal: sky horizon harmony, charts and depth accents |
-| stamp | `#D9483B` | crimson editorial emphasis seals and map pins |
-| string | `#D9483B` | crimson route paths, narrative loops and leader lines |
-| panel | `#FBF7EE` | luminous parchment cards & high-contrast box captions (16.4:1 contrast) |
+| accent1 | `#D9483B` | cinema crimson: milestone dates, key emphasis numerals and focal accents |
+| accent2 | `#E8B84B` | sunlit cinema gold: dark-mode Z-sandwiched years and active vox_pill caption highlight |
+| accent3 | `#2E6F7E` | atmospheric cinema teal: sky horizon harmony and depth accents |
+| stamp | `#D9483B` | crimson editorial emphasis seals |
+| string | `#D9483B` | crimson route accents |
+| panel | `#FBF7EE` | luminous parchment surface for vox_pill captions (16.4:1 contrast) |
 
-**Colour rule:** 3 official modes: vox_white (#F4ECD8 sunlit diorama), vox_dark (#0E1117 obsidian cinema), vox_mix (light+dark contrast) + vox_linen (#EAE2D3 archival B&W); photorealistic Nano Banana 3 cutouts with grounded shadows and minimal 1-3 word typography
+**Colour rule:** Pure 3-mode 3D camera diorama: vox_white (#F4ECD8 sunlit), vox_dark (#0E1117 obsidian), vox_mix (white->dark live crossfade); locked vox_pill captions; zero flat voids or dummy shapes
 
 ### Typography
 
 - Font roles: title `serif`, label `body`, number `serif`, caption `caption`
-- Max words: title 5, label 3, keyword 3, note 4
-- Keyword treatments: `micro_label`, `editorial_numeral`, `kraft_tape`, `pull_quote`, `note`
+- Max words: title 4, label 3, keyword 2, note 3
+- Keyword treatments: `editorial_numeral`, `micro_label`
 
 ### Motion
 
-- Entrances: rise, slide, snap, wipe, fade
-- Camera: truck_right_dolly, dolly_in_hero, hero_orbit_3d, crane_reveal, pan_spread, drift
-- Transitions: whip_paper, paper_slide, smooth_zoom, luma_wipe
-- Never: shake, jitter, flash, neon glow, vhs_glitch
+- Entrances: fade, rise, slide
+- Camera: diorama_3d, diorama_pan, camera_3d_track, truck_right_dolly, dolly_in_hero, hero_orbit_3d
+- Transitions: smooth_zoom, smooth_glide, whip_paper, luma_wipe
+- Never: static_still, flat_void, shake, jitter, flash, neon glow, vhs_glitch, arch_orb, light_cone
 
 ### Image prompt contract (added to every Flow prompt)
 
-- **Style lock:** ultra-detailed photorealistic 3D diorama matte-painting and editorial documentary photography crafted for multi-plane 3D camera parallax: authentic physical surface textures (weathered hand-painted patina, carved sandstone and aged masonry, brushed brass and oxidized metal, natural sunlit botanical foliage, atmospheric drifting mist and layered mountain ridges); clean edge isolation tailored for depth-layer compositing (sky, mountains, landmark, hero_vehicle, wheel, signboard, fg_tree) with realistic directional sunlight or moody amber-teal cinema rim light; strictly photorealistic tactile detail across every asset
-- **Scenes:** photorealistic 3D diorama matte-painting plate and medium-format editorial documentary photography with rich weathered real-world textures (carved sandstone, sun-faded paint, metallic patina, natural foliage), OR silver-gelatin archival monochrome photography for vintage linen spreads, OR crisp patent technical drafting diagrams for engineering breakdowns; ONE unmistakable photorealistic historical landmark, weathered vintage vehicle, atmospheric mountain plane, painted road signpost, or tactile documentary artifact cleanly composed for 3D camera parallax depth layering, with generous uncluttered negative space for a single minimal date or 1-3 word anchor
-- **Cut-outs:** ultra-detailed photorealistic isolated single 3D diorama plane or subject (architectural landmark, weathered vintage vehicle, spoked wheel assembly, rustic painted road signpost, misty mountain ridge, or foreground botanical tree foliage branch) photographed in natural directional studio light with authentic physical surface patina, centred with generous margin on solid flat pure chroma-key magenta #FF00FF filling every background pixel and inner gap, razor-clean natural silhouette edge with zero white outline and zero magenta spill, single clean subject ready for 3D parallax extraction
-- **Avoid:** no cartoon, no flat clipart, no vector illustration, no thick outline, no comic ink outline, no plastic CGI gloss, no neon glow, no watermark, no logo, no text, no letters, no numbers, no UI, no frames, no borders, no drop shadow, no cast shadow, no heavy vignette, no split screen, no multi-pose lineup
+- **Style lock:** ultra-detailed photorealistic 3D diorama matte-painting and editorial documentary photography crafted for multi-plane 3D camera parallax: authentic physical surface textures (weathered hand-painted patina, carved sandstone and aged masonry, brushed brass and oxidized metal, natural sunlit botanical foliage, atmospheric drifting mist and layered mountain or city skyline ridges); clean edge isolation tailored for depth-layer compositing (horizon, landmark, hero_subject, vehicle, wheel, signboard, fg_tree) with realistic directional sunlight or moody amber-teal cinema rim light; strictly photorealistic tactile detail across every plane
+- **Scenes:** photorealistic 3D diorama matte-painting plane and medium-format editorial documentary photography with rich weathered real-world textures (carved sandstone, industrial steel, sun-faded paint, metallic patina, natural botanical leaves and atmospheric haze); ONE unmistakable photorealistic architectural landmark, weathered vintage or modern vehicle, full-body biographical portrait, panoramic mountain or city skyline horizon plane, painted road signpost, or foreground botanical foliage cluster cleanly composed for genuine multi-plane 3D camera parallax
+- **Cut-outs:** ultra-detailed photorealistic isolated single 3D diorama plane or subject (architectural landmark, weathered vehicle side profile, spoked wheel assembly, rustic road signpost, panoramic mountain or skyline horizon strip, full-body grounded historical figure, or foreground botanical foliage branch) photographed in natural directional studio light with authentic physical surface patina, centred with generous margin on solid flat pure chroma-key magenta #FF00FF filling every background pixel and inner gap, razor-clean natural silhouette edge with zero white outline and zero magenta spill, single clean subject ready for 3D parallax extraction
+- **Avoid:** no cartoon, no flat clipart, no vector illustration, no thick outline, no comic ink outline, no plastic CGI gloss, no neon glow, no watermark, no logo, no text, no letters, no numbers, no UI, no frames, no borders, no drop shadow, no cast shadow, no heavy vignette, no split screen, no multi-pose lineup, no floating disembodied head, no empty void background
 
 ### Asset plan
 
-- One visual beat every 1.2s; mix: scene 35%, asset 50%, reuse 5%, text 10%
-- Scene menu: sunlit cinema teal-gold sky with drifting cumulus clouds and distant snow-capped mountain peaks; historic carved sandstone monument avenue bathed in warm golden-hour atmospheric haze; moody obsidian-teal dusk highway stretching toward distant illuminated city towers; silver-gelatin archival monochrome bustling street panorama with rich 35mm film detail; vintage hand-engraved topographic cartography spread with subtle weathered paper texture; panoramic mountain pass and coastal harbor horizon matte painting for 3D parallax
-- Cut-out menu: photorealistic weathered vintage hero vehicle side profile with authentic painted patina, isolated on magenta; photorealistic carved sandstone architectural landmark or monument facade, isolated on magenta, no people; photorealistic misty layered mountain ridge plane for background 3D parallax, isolated on magenta; photorealistic weathered metal road signboard post on clean wooden pole, isolated on magenta, no people; photorealistic foreground botanical tree branch or tropical palm foliage cluster for 3D parallax, isolated on magenta; photorealistic detailed spoked wheel or mechanical brass assembly with metallic patina, isolated on magenta, no people; patent technical blueprint ink diagram of a mechanical assembly, isolated on magenta, no people; photorealistic historical artifact, brass compass, or vintage luggage trunk, isolated on magenta, no people
+- One visual beat every 1.4s; mix: scene 35%, asset 55%, reuse 5%, text 5%
+- Scene menu: panoramic snow-capped mountain ridge or historic city skyline horizon matte-painting plane for 3D parallax; sunlit golden-hour heritage avenue and monumental civic architecture horizon for 3D diorama; moody obsidian-teal dusk industrial skyline and illuminated towers for dark-mode 3D diorama; sweeping coastal harbor and bridge horizon matte-painting strip designed for seamless horizontal tiling
+- Cut-out menu: photorealistic weathered vintage or modern hero vehicle side profile with authentic patina, isolated on magenta; photorealistic carved sandstone architectural landmark, headquarters facade, or steel plant, isolated on magenta, no people; photorealistic full-body grounded biographical hero figure standing naturally, isolated on magenta; photorealistic weathered metal road signboard post on clean wooden pole, isolated on magenta, no people; photorealistic foreground botanical tree branch or tropical foliage cluster for bokeh 3D parallax, isolated on magenta; photorealistic detailed spoked wheel or alloy wheel assembly for auto_wheel rotation, isolated on magenta, no people
 
 ### Recipes (scene templates; autopilot fills them from each voice line)
 
 | Recipe | Use for | Layout |
 |---|---|---|
 | `diorama_journey_white` | hook, place, object | `diorama_stage` |
-| `diorama_journey_dark` | hook, place, reveal | `diorama_stage` |
+| `diorama_journey_dark` | hook, reveal, place | `diorama_stage` |
 | `diorama_mix_reveal` | reveal, compare, hook | `diorama_stage` |
-| `monument_parallax` | place, person, object | `diorama_stage` |
-| `date_milestone_minimal` | number, reveal, outro | `date_milestone` |
-| `color_wipe_archive` | reveal, quote, outro | `date_milestone` |
-| `hook_strip_hero` | hook, object | `hook_strip` |
-| `archive_board` | place, person, number | `archive_board` |
-| `map_assembly` | place, reveal, object | `map_assembly` |
-| `diorama_pan` | list, place, object | `diorama_pan` |
-| `polaroid_stack` | person, quote, reveal | `polaroid_stack` |
-| `manifesto_finale` | outro, quote | `manifesto_finale` |
-| `bar_chart` | number | `chart_grid` |
-| `spline_data` | number, reveal | `chart_grid` |
-| `light_cone` | object, reveal | `light_cone` |
-| `arch_orb` | place, hook | `strip_hero` |
-| `seesaw_compare` | compare | `split_compare` |
-| `highlight_sweep` | quote, outro | `doc_highlight` |
-| `blueprint_breakdown` | object, list, reveal | `wide_cutout` |
-| `framed_portrait` | person, quote | `framed_portrait` |
+| `diorama_portrait_world` | person, quote | `diorama_stage` |
+| `diorama_vehicle_drive` | object, list | `diorama_stage` |
+| `diorama_industry_scale` | number | `diorama_stage` |
+| `diorama_compare_pan` | compare | `diorama_stage` |
+| `diorama_finale_orbit` | outro | `diorama_stage` |
 
 ---
 
@@ -376,56 +358,58 @@ AVOID
 ## Cinematic & Documentary / Crime  (`noir`)
 
 ```text
-Suspense Noir / Crime Thriller — true-crime noir engine (V4.0).
+Cinematic Documentary & Crime Noir — Film-Level 35mm Cinema Engine (V4.1).
 
 IDENTITY
-  A prestige true-crime documentary. Full-bleed cinematic chiaroscuro photography carries most beats; the case
-  is assembled on top of it with legible evidence tags, frosted glass dossier pills, redaction reveals that slide
-  away on the reveal word, polaroids pinned on a real tactile corkboard (`cork`), architectural crime-scene
-  schematics (`blueprint`), and dark studio interrogation chambers (`studio_glow`). Slow, tense, investigative.
+  A feature-film / Netflix Original documentary & true-crime thriller. 80% pure full-bleed animated 35mm
+  chiaroscuro footage carries the story with relentless dolly push-ins and light theatrical movie subtitles
+  (`movie_sub`, strictly OFF on Intro, Chapter Openers, Quotes, and Verdict). Highlighted proof beats pull
+  the background into creamy shallow-DoF anamorphic bokeh (`bg_blur: 13.0–14.0`), harmonize foreground
+  evidence/portraits to the exact scene lighting (`match_bg: True`), float dark-velvet `cinema_plate` frames
+  in 2.5D parallax (`depth_focus`), and finish rare theatrical titles with sculpted 3D metallic glow +
+  diagonal `light_sweep` + 35mm `light_leak` (`mg_text_fx`). ZERO white Polaroid sticker boxes, ZERO AI
+  underlines, ZERO `//` slashes, ZERO text walls.
 
 WHAT MAKES IT WORK
-  * cinema-wide letterbox (7.5%) so every frame reads as "footage, not image"
-  * tactile genre surfaces: `studio_glow` dark chambers, `cork` detective pinboard, `blueprint` crime-scene plans
-  * cold cyan shadows + warm amber highlights, with WCAG-safe blood-red (#E63946) ONLY on stamps/strings/one title word
-  * crisp, legible forensic boxes (`evidence_tag`, `glass_pill`, `cctv`, `label`, `tape`) — NEVER blank black boxes
-  * redactions (`redact` item type) slide away on the reveal cue to uncover the hidden name
-  * the rubber stamp SLAMS with a subtle settle — STRICTLY MAX 2x per video (the reveal, the verdict);
-    other emphasis beats rotate across tabs, tape, seals, and scrawls (core/engine/variety.py enforces it)
-  * every photo is a polaroid with hand-written caption and a red/amber pushpin on corkboard evidence spreads
-  * CCTV-framed photos get a timestamp overlay like "03:14:22 // CAM 04"
+  * cinema-wide letterbox (7.5%) so every frame reads as "35mm cinema footage, not a slide"
+  * cold cyan shadows + warm amber highlights, with blood-red (#E63946) ONLY on rare reveals/REC dots
+  * Netflix opening & chapter titles (`era_card`): `era_title` (`ae_glow_reveal` + `light_sweep: True`) +
+    `float_name` (`ae_slide_up` + `glow: 0.35`) + `fx: ["iris_spotlight", "light_leak"]` + `captions: False`
+  * 2.5D rack-focus motion graphic highlights (`intel_brief` / `interrogation`): `bg_blur: 13.0–14.0` +
+    `match_bg: True` + dark-velvet `cinema_plate` + `depth_focus` parallax (ZERO white sticker Polaroids!)
+  * light theatrical movie subtitles (`movie_sub`): warm off-white, zero loud karaoke, OFF on Intro/Chapters/Outro
+  * redactions (`redact` item type) slide away on the exact spoken reveal word
+  * rubber stamps strictly capped at MAX 2x per video (>= 3 scenes apart); other emphasis rotates cleanly
 
 ESSENTIAL ELEMENTS
-  kicker        case-file tag: "CASE FILE #4092-A // EVIDENCE 03"
-  title         bold claim with one *word* in blood-red
-  redact        sliding reveal bar that uncovers hidden text on a named cue
-  stamp         CLASSIFIED / COLD CASE / PRIME SUSPECT -- design rubber (max 2) | tab | tape | seal | scrawl
-  photo         polaroid frame with handwritten caption (default)
-  callout       forensic tag "EXHIBIT A -- 9mm shell" pointing to a detail
-  string        red yarn connecting two board items (evidence connections)
+  era_title     massive theatrical serif (`PlayfairDisplay-Bold`) + sculpted sheen + `light_sweep` (ZERO lines)
+  float_name    wide-tracked Netflix whisper subtitle under opening/chapter titles
+  cinema_plate  dark-velvet film frame with inner lens vignette & 1px rim (replaces white Polaroids!)
+  redact        sliding reveal bar that uncovers hidden truth on a named word cue
+  stamp         CLASSIFIED / COLD CASE / EXPOSED -- max 2 rubber stamps per video
   lower_third   witness statement with role under the name
-  timeline      case chronology with timestamps
+  camcorder_hud live ticking surveillance viewfinder inside letterbox safe zone
 
 LAYOUTS unique to this style (100% 16:9 and 9:16 parity)
-  evidence_board     cork-pin photos + central stamp + strings between slots
-  interrogation      centred face, left/right call-outs
-  cctv_grid          four CCTV photo panels with timestamps
-  dossier            open folder spread: documents left, photo stack right, legible stamp zone
-  cold_open          giant redacted title + case kicker + stamp
-  cinematic_full     edge-to-edge photography + discreet CCTV tag
-  redacted_statement full-screen reveal statement
-  era_card           box-free chapter / era opener over cinema plate
-  intel_brief        frosted optical-glass dossier briefing + hero forensic cutout
+  era_card           box-free theatrical Netflix intro / chapter opener (`captions: False`)
+  cinematic_full     pure full-bleed 35mm animated footage (ZERO text clutter!)
+  intel_brief        2.5D rack-focus bokeh (`bg_blur: 13.0`) + sculpted 3D highlight + color-matched prop
+  interrogation      2.5D rack-focus bokeh (`bg_blur: 14.0`) + dark-velvet `cinema_plate` portrait reveal
+  redacted_statement full-screen theatrical verdict / redaction reveal (`captions: False`)
+  evidence_board     dark-velvet cinema_plate evidence wall + red yarn strings
+  cctv_grid          four surveillance frames with clean timestamps
+  dossier            open investigative spread on dark studio chamber
+  cold_open          giant redacted hook + clean eyebrow (`captions: False`)
 
 AVOID
-  * stickers, cartoon illustrations, doodle accents, bright primary colours, speech bubbles, blank redaction boxes
-  * clean/soft pastel caption plates (use `cinema_glow` with amber highlight)
-  * fast whip transitions (dip-to-black, `film_burn`, `iris`, and slow fades sell the genre)
+  * white Polaroid sticker boxes over dark cinema scenes, cartoon illustrations, AI underlines (`~...~`),
+    decorative lines above/below titles, `//` slashes, SaaS pills, chunky karaoke captions on intros
+  * fast bouncy pops or cartoon whips (use `film_burn`, `smooth_zoom`, `iris_wipe`, `dip`, `luma_wipe`)
 
-IMAGE PROMPTS (Nano Banana 3 chiaroscuro lock)
-  Low-key chiaroscuro 35mm anamorphic cinema photography: single hard practical light source (desk lamp,
-  interrogation bulb, headlights, torch), desaturated teal shadows, warm amber highlights, deep crushed blacks,
-  volumetric haze, 35mm grain, zero cartoon or sticker artifacts.
+IMAGE PROMPTS (Nano Banana 3 35mm chiaroscuro lock)
+  35mm anamorphic film still, low-key chiaroscuro from a single hard practical light source (desk lamp,
+  interrogation bulb, headlights, sodium streetlamp), desaturated teal shadows, warm amber highlights,
+  deep crushed blacks, volumetric haze, 35mm grain, zero cartoon or sticker artifacts.
 ```
 
 ### Palette
@@ -466,7 +450,7 @@ IMAGE PROMPTS (Nano Banana 3 chiaroscuro lock)
 
 ### Asset plan
 
-- One visual beat every 1.2s; mix: scene 50%, asset 40%, reuse 5%, text 5%
+- One visual beat every 1.6s; mix: scene 72%, asset 24%, reuse 2%, text 2%
 - Scene menu: wide establishing shot of the location at night; medium shot of the key person in shadow; extreme close-up of eyes / hands / a detail; over-the-shoulder looking at evidence; high-angle surveillance view; low-angle looming figure; silhouette against a light source; empty room after the event; reflection in glass / water / metal; through a keyhole / doorway / window
 - Cut-out menu: evidence photograph (polaroid portrait); weapon / tool; document / letter / report page; newspaper clipping; map with a marked location; key / lock / seal; clock / calendar page; personal item (watch, ring, shoe); recording device (tape, radio, camera); coin / money / jewel; emblem / insignia / flag; vehicle
 
@@ -474,22 +458,20 @@ IMAGE PROMPTS (Nano Banana 3 chiaroscuro lock)
 
 | Recipe | Use for | Layout |
 |---|---|---|
-| `cold_open` | hook, reveal | `cold_open` |
-| `evidence_board` | list, person | `evidence_board` |
-| `crime_dossier` | list, object, reveal | `dossier` |
-| `crime_blueprint` | place, object | `intel_brief` |
-| `prime_suspect` | person, reveal | `interrogation` |
-| `witness_quote` | quote | `quote` |
-| `cinematic_scene` | place, hook, object | `cinematic_full` |
-| `cctv_grid` | list, place | `cctv_grid` |
-| `two_suspects` | compare | `duo` |
-| `case_number` | number | `focus` |
-| `verdict` | outro, reveal, quote | `redacted_statement` |
 | `era_opener` | hook, place | `era_card` |
-| `dossier_glass` | object, list, number | `intel_brief` |
+| `cinematic_scene` | place, hook, object, person | `cinematic_full` |
 | `camcorder_tape` | place, person | `cinematic_full` |
+| `dossier_glass` | object, list, number | `intel_brief` |
 | `breaking_intel` | number, reveal | `intel_brief` |
 | `twist_reveal` | reveal, hook, person | `interrogation` |
+| `cold_open` | hook, reveal | `cold_open` |
+| `prime_suspect` | person, reveal | `interrogation` |
+| `witness_quote` | quote | `quote` |
+| `two_suspects` | compare | `duo` |
+| `evidence_board` | list | `evidence_board` |
+| `cctv_grid` | list, place | `cctv_grid` |
+| `case_number` | number | `focus` |
+| `verdict` | outro, reveal, quote | `redacted_statement` |
 
 ---
 

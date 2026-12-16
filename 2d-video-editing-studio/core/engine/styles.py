@@ -539,10 +539,14 @@ def list_styles(include_deprecated=False):
         canon.setdefault(id(s), []).append(n)
     out = []
     for names in canon.values():
-        head = next((n for n in names if _CANON.get(n) == n), min(names, key=len))
-        if not include_deprecated and (head in DEPRECATED or any(n in DEPRECATED for n in names)):
+        head = next(
+            (n for n in names if n in OFFICIAL and _CANON.get(n) == n),
+            next((n for n in names if _CANON.get(n) == n), min(names, key=len)),
+        )
+        if not include_deprecated and head not in OFFICIAL and (head in DEPRECATED or any(n in DEPRECATED for n in names)):
             continue
-        out.append((head, sorted(x for x in names if x != head)))
+        aliases = sorted(x for x in names if x != head and (include_deprecated or x not in DEPRECATED))
+        out.append((head, aliases))
     return sorted(out)
 
 

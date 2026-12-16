@@ -20,14 +20,75 @@ import sys
 LAYOUT_ROTATION = ["hero", "hero_r", "duo", "focus", "split", "hero", "duo", "focus"]
 TRANSITION_ROTATION = {
     "finance": ["smooth_glide", "smooth_zoom", "whip_pan_blur", "smooth_morph", "swish_wipe"],
-    "box": ["smooth_glide", "smooth_zoom", "smooth_morph", "swish_wipe"],
-    "documentary": ["smooth_glide", "whip_paper", "smooth_morph", "smooth_zoom", "swish_wipe"],
-    "vox": ["smooth_glide", "whip_paper", "smooth_morph", "smooth_zoom", "swish_wipe"],
+    "box": ["rack_dissolve", "whip_paper", "smooth_zoom"],
+    "documentary": ["rack_dissolve", "whip_paper", "smooth_zoom"],
+    "vox": ["rack_dissolve", "whip_paper", "smooth_zoom"],
     "stickman": ["cut", "smooth_glide", "cut", "smooth_zoom", "whip_pan_blur", "iris_reveal", "smooth_morph"],
     "noir": ["smooth_morph", "dip", "film_burn", "iris_reveal", "smooth_zoom"],
     "doodle": ["smooth_glide", "swish_wipe", "smooth_zoom", "fade"],
     "arcade": ["crt_power", "vhs_glitch", "whip_pan_blur", "flash", "cut"],
     "default": ["smooth_glide", "smooth_zoom", "smooth_morph", "swish_wipe"],
+}
+VOX_DIORAMA_RECIPES = (
+    "diorama_journey_white",
+    "diorama_journey_dark",
+    "diorama_mix_reveal",
+    "diorama_portrait_world",
+    "diorama_vehicle_drive",
+    "diorama_industry_scale",
+    "diorama_compare_pan",
+    "diorama_finale_orbit",
+)
+_VOX_DIORAMA_RECIPE_SET = frozenset(VOX_DIORAMA_RECIPES)
+_VOX_PURE_DIORAMA_SPECS = {
+    "diorama_journey_white": {
+        "use_for": ["hook", "place", "object"],
+        "layout": "diorama_stage", "bg": "vox_sky_white", "look_preset": "vox_white",
+        "diorama_mode": "white", "camera_move": "pan_2stop", "camera": "diorama_3d",
+        "transition": "rack_dissolve", "items": [],
+    },
+    "diorama_journey_dark": {
+        "use_for": ["reveal", "place", "hook"],
+        "layout": "date_milestone", "bg": "vox_sky_dark", "look_preset": "vox_dark",
+        "diorama_mode": "dark", "camera_move": "dolly_in", "camera": "diorama_3d",
+        "transition": "whip_paper", "items": [],
+    },
+    "diorama_mix_reveal": {
+        "use_for": ["reveal", "compare", "hook"],
+        "layout": "free", "bg": "vox_sky_white", "look_preset": "vox_mix",
+        "diorama_mode": "mix", "camera_move": "yaw_orbit", "camera": "diorama_3d",
+        "transition": "smooth_zoom", "items": [],
+    },
+    "diorama_portrait_world": {
+        "use_for": ["person", "quote", "reveal"],
+        "layout": "diorama_stage", "bg": "vox_sky_white", "look_preset": "vox_white",
+        "diorama_mode": "white", "camera_move": "dolly_in", "camera": "diorama_3d",
+        "transition": "rack_dissolve", "items": [],
+    },
+    "diorama_vehicle_drive": {
+        "use_for": ["object", "place", "hook"],
+        "layout": "date_milestone", "bg": "vox_sky_white", "look_preset": "vox_white",
+        "diorama_mode": "white", "camera_move": "pan_2stop", "camera": "diorama_3d",
+        "transition": "whip_paper", "items": [],
+    },
+    "diorama_industry_scale": {
+        "use_for": ["number", "list", "object"],
+        "layout": "free", "bg": "vox_sky_dark", "look_preset": "vox_dark",
+        "diorama_mode": "dark", "camera_move": "dolly_in", "camera": "diorama_3d",
+        "transition": "smooth_zoom", "items": [],
+    },
+    "diorama_compare_pan": {
+        "use_for": ["compare", "list", "reveal"],
+        "layout": "diorama_stage", "bg": "vox_sky_white", "look_preset": "vox_mix",
+        "diorama_mode": "mix", "camera_move": "pan_2stop", "camera": "diorama_3d",
+        "transition": "whip_paper", "items": [],
+    },
+    "diorama_finale_orbit": {
+        "use_for": ["outro", "quote", "reveal"],
+        "layout": "date_milestone", "bg": "vox_sky_white", "look_preset": "vox_white",
+        "diorama_mode": "white", "camera_move": "yaw_orbit", "camera": "diorama_3d",
+        "transition": "rack_dissolve", "items": [],
+    },
 }
 CAMERA_ROTATION = ["breath", "dolly_drift", "push_in", "pan_right", "pull_out", "pan_left"]
 AUTO_MARK = "auto_edit"          # EDIT.json files we generated carry "generator": AUTO_MARK
@@ -42,6 +103,7 @@ _ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engine")
 _BASE_PROC_BGS = {
     "paper", "grid", "mat", "chalk", "auto", "stage", "board", "dark", "night",
     "noir", "plain", "cream", "white", "crumple", "kraft",
+    "procedural_clouds", "procedural_mountains",
 }
 
 
@@ -131,6 +193,13 @@ def _edit_refs(ed):
     for sc in ed.get("scenes", []):
         if sc.get("bg") and str(sc["bg"]).lower() not in PROC_BGS:
             refs.append(str(sc["bg"]))
+        d3 = sc.get("diorama_3d")
+        if isinstance(d3, dict):
+            for ly in (d3.get("layers") or d3.get("diorama_layers") or []):
+                if isinstance(ly, dict):
+                    nm = ly.get("src") or ly.get("name")
+                    if nm and str(nm).lower() not in PROC_BGS:
+                        refs.append(str(nm))
         for it in sc.get("items", []):
             itype = it.get("type")
             if itype in ("asset", "photo", "color_wipe"):
@@ -1243,6 +1312,233 @@ def choose_scene(styles, layouts, style, aspect, recipes, tags, ctx_args, histor
     return best
 
 
+def _is_vox_style(style: str, canon_style: str) -> bool:
+    return (
+        canon_style in ("vox", "documentary", "box")
+        or str(style or "").strip().lower() in (
+            "vox", "documentary", "box", "vox_documentary", "vox_3d",
+            "box_paper", "box_style", "paper", "collage", "diorama",
+        )
+    )
+
+
+def _vox_diorama_recipes(raw_recipes: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+    """Restrict Vox/Box strictly to the 8 pure `diorama_3d` recipes (NEVER legacy dummy/void recipes)."""
+    by_name = {k: r for k, r in raw_recipes if k in _VOX_DIORAMA_RECIPE_SET}
+    out: list[tuple[str, dict]] = []
+    for k in VOX_DIORAMA_RECIPES:
+        base = dict(_VOX_PURE_DIORAMA_SPECS[k])
+        if k in by_name:
+            src_r = by_name[k]
+            if src_r.get("use_for"):
+                base["use_for"] = list(src_r["use_for"])
+            if src_r.get("transition"):
+                base["transition"] = src_r["transition"]
+            if src_r.get("look_preset") or src_r.get("preset"):
+                base["look_preset"] = src_r.get("look_preset") or src_r.get("preset")
+            if isinstance(src_r.get("diorama_3d"), dict):
+                base["diorama_3d"] = json.loads(json.dumps(src_r["diorama_3d"], ensure_ascii=False))
+        out.append((k, base))
+    return out
+
+
+def _pick_vox_diorama_recipe(
+    vox_recipes: list[tuple[str, dict]],
+    tags: list[str],
+    history: list[tuple],
+    vox_mode: str,
+    idx: int,
+) -> tuple[str, dict]:
+    """Choose the best pure `diorama_3d` recipe for this Vox/Box beat (zero consecutive recipe repeats)."""
+    best = None
+    for rank, (name, rec) in enumerate(vox_recipes):
+        r_tags = rec.get("use_for") or []
+        tag_rank = min((tags.index(t) for t in r_tags if t in tags), default=len(tags) + 1)
+        rec_mode = str(rec.get("diorama_mode") or "white")
+        mode_pen = 0 if (vox_mode == "mix" or rec_mode == vox_mode) else 1
+        same_prev = bool(history and history[-1][0] == name)
+        used = sum(1 for h in history if h[0] == name)
+        score = (mode_pen, tag_rank, same_prev, used, (rank + idx) % len(vox_recipes))
+        if best is None or score < best[0]:
+            best = (score, name, rec)
+    assert best is not None
+    return best[1], best[2]
+
+
+def _build_vox_diorama_scene(
+    idx: int,
+    lid: str,
+    ltext: str,
+    recipe_name: str,
+    recipe: dict,
+    vox_mode: str,
+    line_scenes: list[dict],
+    line_assets: list[dict],
+    all_shots: list[dict],
+) -> dict:
+    """Build a 100% full-bleed multi-plane `diorama_3d` scene for Vox/Box (zero dummy shapes or voids)."""
+    # Resolve scene mode respecting project-level vox_mode (white | dark | mix)
+    if vox_mode in ("white", "dark"):
+        sc_mode = vox_mode
+    else:
+        sc_mode = str(recipe.get("diorama_mode") or ("dark" if idx % 3 == 2 else ("mix" if idx % 3 == 1 else "white")))
+
+    # Partition available shots cleanly into horizon / landmark / signboard / hero / foreground planes
+    pool = [s for s in (line_assets + line_scenes) if str(s.get("ref_type") or "") not in ("style", "character")]
+    shared_pool = [s for s in all_shots if str(s.get("ref_type") or "") not in ("style", "character")]
+
+    def _find_by(shots_list: list[dict], pat: str, used_names: set[str]) -> dict | None:
+        rx = re.compile(pat, re.I)
+        for s in shots_list:
+            nm = str(s.get("name") or "")
+            if not nm or nm in used_names:
+                continue
+            blob = f"{nm} {s.get('archetype', '')} {s.get('subject', '')}"
+            if rx.search(blob):
+                used_names.add(nm)
+                return s
+        return None
+
+    used_names: set[str] = set()
+    horizon_s = (
+        _find_by(pool, r"horizon|skyline|mountain|ridge", used_names)
+        or _find_by(shared_pool, r"horizon_night" if sc_mode == "dark" else r"horizon_day", used_names)
+        or _find_by(shared_pool, r"horizon|skyline|mountain|ridge", used_names)
+    )
+    fg_s = (
+        _find_by(pool, r"fg_|foliage|tree|pillar|branch", used_names)
+        or _find_by(shared_pool, r"fg_pillar" if idx % 2 == 1 else r"fg_foliage", used_names)
+        or _find_by(shared_pool, r"fg_|foliage|tree|pillar|branch", used_names)
+    )
+    sign_s = _find_by(pool, r"sign|signboard|milestone|post", used_names)
+    landmark_s = (
+        _find_by(pool, r"landmark|building|facade|factory|tower|pavilion|palace|hall|monument", used_names)
+        or next((s for s in line_scenes if s.get("name") and s["name"] not in used_names and str(s.get("ref_type") or "") != "style"), None)
+    )
+    if landmark_s and landmark_s.get("name"):
+        used_names.add(str(landmark_s["name"]))
+    hero_s = (
+        _find_by(pool, r"hero|vehicle|portrait|car|engineer|artifact", used_names)
+        or next((s for s in pool if s.get("name") and s["name"] not in used_names), None)
+        or next((s for s in shared_pool if s.get("name") and s["name"] not in used_names), None)
+    )
+    if hero_s and hero_s.get("name"):
+        used_names.add(str(hero_s["name"]))
+
+    move_kind = str(recipe.get("camera_move") or ("dolly_in", "yaw_orbit", "pan_2stop")[idx % 3])
+    is_pan = move_kind == "pan_2stop"
+    mid = _mid_word_cue(ltext)
+    if move_kind == "dolly_in":
+        mid_st: dict = {"x": 0.01, "y": 0.0, "z": 1.06, "yaw": 0.3, "pitch": 0.1, "hold": 0.06, "ease": "ae_ease"}
+        stops = [
+            {"t": 0.0, "x": -0.04, "y": 0.01, "z": 0.98, "yaw": -1.2, "pitch": 0.4, "ease": "ae_ease"},
+            mid_st,
+            {"t": 1.0, "x": 0.04, "y": -0.01, "z": 1.13, "yaw": 1.4, "pitch": -0.3, "ease": "ae_ease"},
+        ]
+    elif move_kind == "yaw_orbit":
+        mid_st = {"x": 0.0, "y": -0.01, "z": 1.07, "yaw": 0.2, "pitch": 0.0, "hold": 0.06, "ease": "ae_ease"}
+        stops = [
+            {"t": 0.0, "x": 0.06, "y": 0.0, "z": 1.02, "yaw": -3.2, "pitch": 0.5, "ease": "ae_ease"},
+            mid_st,
+            {"t": 1.0, "x": -0.06, "y": 0.0, "z": 1.11, "yaw": 3.4, "pitch": -0.4, "ease": "ae_ease"},
+        ]
+    else:
+        mid_st = {"x": 0.04, "y": -0.01, "z": 1.06, "yaw": 0.6, "pitch": 0.0, "hold": 0.08, "ease": "ae_ease"}
+        stops = [
+            {"t": 0.0, "x": -0.22, "y": 0.0, "z": 1.02, "yaw": -1.8, "pitch": 0.2, "hold": 0.05, "ease": "ae_ease"},
+            mid_st,
+            {"t": 1.0, "x": 0.22, "y": 0.0, "z": 1.09, "yaw": 2.0, "pitch": -0.2, "ease": "ae_ease"},
+        ]
+    if mid:
+        mid_st["at"] = mid
+    else:
+        mid_st["t"] = 0.54
+
+    layers: list[dict] = [
+        {"src": "procedural_clouds", "z": 0.22, "drift_vx": 0.022, "y": 0.22, "h": 0.30},
+    ]
+    if horizon_s:
+        layers.append({
+            "src": horizon_s["name"], "z": 0.40, "x": 0.0, "y": 0.74, "h": 0.48,
+            "tile_x": True, "tile": True, "ground_fade": True, "grade": "match_mode",
+        })
+    else:
+        layers.append({"src": "procedural_mountains", "z": 0.40, "y": 0.74, "h": 0.36})
+
+    if landmark_s:
+        layers.append({
+            "src": landmark_s["name"], "z": 0.68,
+            "x": 0.14 if is_pan else (-0.05 if idx % 2 == 1 else 0.05),
+            "y": 0.86, "h": 0.62, "ground_shadow": True, "grade": "match_mode",
+        })
+    if sign_s:
+        layers.append({
+            "src": sign_s["name"], "z": 0.84, "x": -0.34, "y": 0.88, "h": 0.26,
+            "ground_shadow": True, "sway_deg": 0.7, "grade": "match_mode",
+        })
+    if hero_s:
+        is_veh = bool(re.search(r"vehicle|car|truck|bus|train|ship|plane|car|कार|गाड़ी|वाहन", f"{hero_s.get('name', '')} {hero_s.get('subject', '')} {ltext}", re.I))
+        h_layer: dict = {
+            "src": hero_s["name"], "z": 1.00,
+            "x": "track" if is_pan else (0.08 if sign_s else 0.0),
+            "y": 0.90, "h": 0.44 if is_veh else 0.48,
+            "hero": True, "ground_shadow": True, "grade": "match_mode",
+        }
+        if is_veh:
+            h_layer["bob_px"] = 1.8
+            h_layer["bob_hz"] = 3.0
+        layers.append(h_layer)
+    if fg_s:
+        layers.append({
+            "src": fg_s["name"], "z": 1.48, "x": -0.44 if idx % 2 == 1 else 0.44,
+            "y": 0.98, "h": 0.58, "blur": 2.6, "sway_deg": 1.5, "grade": "match_mode",
+        })
+
+    # Strict minimal typography ONLY: at most ONE Z-sandwiched giant year/number/1-3 word anchor behind landmark/hero
+    items: list[dict] = []
+    nums = _numbers(ltext)
+    yr = next((n for n in nums if isinstance(n["value"], int) and 1800 <= n["value"] <= 2099 and not n.get("pct") and not n.get("prefix")), None)
+    anchor_txt = str(yr["value"]) if yr else (
+        f"{nums[0].get('prefix', '')}{nums[0]['raw']}{'%' if nums[0].get('pct') else nums[0].get('suffix', '')}" if nums
+        else (_phrase(ltext, 3, accent=False) or "")
+    )
+    if anchor_txt:
+        items.append({
+            "type": "bigtext",
+            "text": anchor_txt,
+            "z_plane": "behind",
+            "slot": "back",
+            "color": "accent2" if sc_mode == "dark" else "ink",
+        })
+
+    layout = ("diorama_stage", "date_milestone", "free")[idx % 3]
+    vox_trans = TRANSITION_ROTATION["vox"]
+    tr = "cut" if idx == 0 else vox_trans[idx % len(vox_trans)]
+    d3_cfg: dict = {
+        "enabled": True,
+        "diorama": True,
+        "mode": sc_mode,
+        "camera_move": move_kind,
+        "stops": stops,
+        "layers": layers,
+    }
+    if sc_mode == "mix":
+        d3_cfg["mix_at"] = 0.50
+        d3_cfg["mix_span"] = 0.28
+    return {
+        "id": lid,
+        "at": "@01" if idx == 0 else f"@{lid}",
+        "bg": "vox_sky_dark" if sc_mode == "dark" else "vox_sky_white",
+        "layout": layout,
+        "look_preset": "vox_dark" if sc_mode == "dark" else ("vox_mix" if sc_mode == "mix" else "vox_white"),
+        "camera": "diorama_3d",
+        "transition": tr,
+        "recipe": recipe_name,
+        "diorama_3d": d3_cfg,
+        "items": items,
+    }
+
+
 def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
     if not os.path.exists(shots_path):
         raise SystemExit(f"missing {shots_path}")
@@ -1258,9 +1554,13 @@ def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
     if style not in styles.STYLES:
         raise SystemExit(f"unknown style {style!r} in {shots_path}")
     canon_style = styles.canonical(style)
+    is_vox = _is_vox_style(style, canon_style)
+    vox_mode = str(spec.get("vox_mode") or (spec.get("world") or {}).get("vox_mode") or "white").strip().lower()
+    if vox_mode not in ("white", "dark", "mix"):
+        vox_mode = "white"
     look = styles.get(style)["look"]
     motion = (styles.SPECS.get(style) or styles.SPECS.get(canon_style) or {}).get("MOTION", {})
-    recipes = styles.recipes_for(style)
+    recipes = _vox_diorama_recipes(styles.recipes_for(style)) if is_vox else styles.recipes_for(style)
 
     final = _final_names()
     bg_shots, asset_shots = [], []
@@ -1328,6 +1628,22 @@ def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
         prev_bg = next((bg_by_line[l][-1] for l in reversed(line_order[:idx]) if bg_by_line.get(l)), None)
         next_bg = next((bg_by_line[l][0] for l in line_order[idx + 1:] if bg_by_line.get(l)), None)
         tags = classify(idx, n, ltext, line_assets, line_scenes)
+        if is_vox:
+            rname, recipe = _pick_vox_diorama_recipe(recipes, tags, history, vox_mode, idx)
+            scene = _build_vox_diorama_scene(
+                idx=idx,
+                lid=lid,
+                ltext=ltext,
+                recipe_name=rname,
+                recipe=recipe,
+                vox_mode=vox_mode,
+                line_scenes=line_scenes,
+                line_assets=line_assets,
+                all_shots=bg_shots + asset_shots,
+            )
+            history.append((rname, scene["layout"]))
+            scenes.append(scene)
+            continue
         if "hook" in tags or idx % 6 == 0:
             chapter += 1
         kicker = None
@@ -1457,11 +1773,17 @@ def build_auto_edit(shots_path="SHOTS.json", out_path="EDIT.json"):
         "style": style,
         "aspect": aspect,
         "fps": 30,
+        "cue_lead": 0.0,
         "font_pack": chosen_font_pack,
-        "captions": "movie_sub" if canon_style == "noir" else "auto",
+        "captions": (
+            "vox_pill" if is_vox
+            else ("movie_sub" if canon_style == "noir" else ("off" if canon_style == "stickman" else "auto"))
+        ),
         "generator": AUTO_MARK,
         "scenes": scenes,
     }
+    if is_vox:
+        edit_doc["vox_mode"] = vox_mode
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(edit_doc, f, ensure_ascii=False, indent=2)
     used = {}

@@ -1283,6 +1283,132 @@ def rounded(w, h, r, fill, outline=None, width=0):
 
 
 # ------------------------------------------------------------------ frames for assets & photos
+def frame_cinema_blend(im, S, look=None, dark_scene=False, ground=True, bg_color=None):
+    """Feature-film VFX optical compositor (NEVER looks like a pasted cutout sticker!):
+    1) Sub-pixel alpha edge anti-aliasing & fringe cleanup (eliminates hard scissor/keyed edges),
+    2) Environmental color-temperature & shadow-depth harmonization with the scene surface,
+    3) True VFX 3px atmospheric light-wrap around the silhouette rim so scene light kisses the subject,
+    4) Grounded 2-tier 3D perspective floor contact shadow pool directly beneath the object's base.
+    """
+    if im.mode != "RGBA":
+        im = im.convert("RGBA")
+    look = look or {}
+    w, h = im.size
+    if w < 4 or h < 4:
+        return im
+
+    # Resolve scene ambient color & luminance
+    if bg_color is None:
+        raw_bg = look.get("bg", (14, 18, 28) if dark_scene else (244, 236, 216))
+        bg_rgb = tuple(int(c) for c in raw_bg[:3]) if isinstance(raw_bg, (tuple, list)) and len(raw_bg) >= 3 else (
+            (14, 18, 28) if dark_scene else (244, 236, 216)
+        )
+    else:
+        bg_rgb = tuple(int(c) for c in bg_color[:3])
+    bg_lum = (0.299 * bg_rgb[0] + 0.587 * bg_rgb[1] + 0.114 * bg_rgb[2]) / 255.0
+    is_dark = bool(dark_scene) or (bg_lum < 0.42)
+
+    arr = np.asarray(im, dtype=np.float32).copy()
+    alpha = arr[..., 3]
+
+    # 1. Sub-pixel alpha feathering (softens harsh 1px cutout edge without blurring interior detail)
+    a_img = Image.fromarray(np.clip(alpha, 0, 255).astype(np.uint8), "L")
+    a_soft = np.asarray(a_img.filter(ImageFilter.GaussianBlur(radius=max(0.65, 0.85 * S))), dtype=np.float32)
+    # Keep interior 100% opaque, only smooth the outer fringe
+    smooth_alpha = np.where(alpha > 235.0, np.maximum(alpha, a_soft), np.minimum(alpha, a_soft * 1.06))
+    smooth_alpha = np.clip(smooth_alpha, 0.0, 255.0)
+    arr[..., 3] = smooth_alpha
+
+    # 2. Environmental color-temperature & atmospheric exposure harmonization
+    bg_vec = np.array(bg_rgb, dtype=np.float32)
+    tint = bg_vec / max(18.0, float(bg_vec.mean()))
+    tint = np.clip(tint, 0.86, 1.16)
+    grade_k = 0.22 if is_dark else 0.16
+    exp_scale = (0.94 if is_dark else 0.99)
+    mask_vis = smooth_alpha > 6.0
+    graded = arr[..., :3] * ((1.0 - grade_k) + grade_k * tint[None, None, :]) * exp_scale
+    # Subtle warm/cool ambient lift in deepest shadows so blacks match the scene's black floor
+    if is_dark:
+        shadow_lift = bg_vec[None, None, :] * 0.28
+        graded = np.maximum(graded, shadow_lift * (1.0 - np.clip(graded / 90.0, 0.0, 1.0)))
+    arr[..., :3] = np.where(mask_vis[..., None], np.clip(graded, 0.0, 255.0), arr[..., :3])
+
+    # 3. Real VFX optical light-wrap (background atmosphere softly kisses the outer ~3px rim)
+    erode_r = max(1, int(round(2.4 * S)))
+    a_eroded = np.asarray(
+        a_img.filter(ImageFilter.MinFilter(size=erode_r * 2 + 1)).filter(
+            ImageFilter.GaussianBlur(radius=max(1.4, 2.2 * S))
+        ),
+        dtype=np.float32,
+    )
+    rim_band = np.clip((smooth_alpha - a_eroded) / 255.0, 0.0, 1.0) * (smooth_alpha / 255.0)
+    # Mix scene background light with subtle accent rim warmth/coolness
+    raw_acc = look.get("accent2") or look.get("accent") or (245, 200, 95)
+    acc_vec = np.array(raw_acc[:3], dtype=np.float32) if isinstance(raw_acc, (tuple, list)) and len(raw_acc) >= 3 else np.array([245.0, 200.0, 95.0])
+    wrap_col = (bg_vec * 0.62 + acc_vec * 0.38) if is_dark else (bg_vec * 0.85 + np.array([255.0, 250.0, 240.0]) * 0.15)
+    wrap_strength = 0.28 if is_dark else 0.22
+    arr[..., :3] = np.clip(
+        arr[..., :3] * (1.0 - rim_band[..., None] * wrap_strength) + wrap_col[None, None, :] * (rim_band[..., None] * wrap_strength),
+        0.0, 255.0,
+    )
+
+    blended = Image.fromarray(arr.astype(np.uint8), "RGBA")
+
+    # 4. Grounded 2-tier 3D perspective floor contact shadow pool beneath the object's physical base
+    pad_x = max(18, int(34 * S))
+    pad_t = max(10, int(18 * S))
+    pad_b = max(24, int(44 * S)) if ground else max(14, int(22 * S))
+    cw, ch = w + pad_x * 2, h + pad_t + pad_b
+    canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+
+    if ground:
+        # Measure actual opaque bottom footprint to anchor contact shadow realistically
+        ys, xs = np.where(smooth_alpha > 40.0)
+        if len(xs) > 0:
+            y_bot = int(ys.max())
+            bottom_band = xs[ys >= max(0, y_bot - max(4, int(h * 0.12)))]
+            if len(bottom_band) >= 4:
+                bx0, bx1 = int(bottom_band.min()), int(bottom_band.max())
+            else:
+                bx0, bx1 = int(xs.min()), int(xs.max())
+            foot_w = max(int(w * 0.34), bx1 - bx0)
+            cx = pad_x + (bx0 + bx1) * 0.5
+            cy = pad_t + y_bot + max(2, int(3 * S))
+
+            sh_col = (4, 7, 14) if is_dark else (28, 22, 16)
+            # Layer A: Wide soft ambient floor occlusion pool
+            wide_sh = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            gd_w = ImageDraw.Draw(wide_sh)
+            rx_w = foot_w * 0.62
+            ry_w = max(8.0, min(foot_w * 0.14, 24.0 * S))
+            gd_w.ellipse(
+                [cx - rx_w, cy - ry_w * 0.55, cx + rx_w, cy + ry_w * 1.15],
+                fill=sh_col + (int(255 * (0.42 if is_dark else 0.24)),),
+            )
+            wide_sh = wide_sh.filter(ImageFilter.GaussianBlur(radius=max(6.0, 14.0 * S)))
+            canvas.alpha_composite(wide_sh)
+
+            # Layer B: Tight dark contact shadow directly kissing the base
+            tight_sh = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            gd_t = ImageDraw.Draw(tight_sh)
+            rx_t = foot_w * 0.44
+            ry_t = max(3.5, min(foot_w * 0.055, 9.0 * S))
+            gd_t.ellipse(
+                [cx - rx_t, cy - ry_t * 0.6, cx + rx_t, cy + ry_t * 0.8],
+                fill=sh_col + (int(255 * (0.58 if is_dark else 0.36)),),
+            )
+            tight_sh = tight_sh.filter(ImageFilter.GaussianBlur(radius=max(2.0, 4.5 * S)))
+            canvas.alpha_composite(tight_sh)
+
+    # Very subtle atmospheric depth drop (never a harsh sticker halo)
+    soft_depth = shadow(blended, blur=max(10, int(18 * S)), dy=max(4, int(7 * S)), alpha=0.18 if is_dark else 0.12)
+    dx_s = (cw - soft_depth.width) // 2
+    dy_s = pad_t - (soft_depth.height - h) // 2 + max(1, int(2 * S))
+    canvas.alpha_composite(soft_depth, (dx_s, dy_s))
+    canvas.alpha_composite(blended, (pad_x, pad_t))
+    return trim(canvas)
+
+
 def frame_clean(im, S, shadow_a=0.18, dy=6, blur=14):
     """Senior editor clean cutout: pristine anti-aliased edge (NO cartoon white border)
     with a two-tier natural physical shadow (contact + soft ambient depth shadow)."""
