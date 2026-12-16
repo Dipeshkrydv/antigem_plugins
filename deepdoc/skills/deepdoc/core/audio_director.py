@@ -696,14 +696,15 @@ def build_ffmpeg_audio_master_cmd(
 
     mix_in.extend(sfx_labels)
     std = audio_plan["standards"]
-    tail_trim = f"apad=whole_dur={max(1.0, total_duration_sec):.3f},atrim=0:{max(1.0, total_duration_sec):.3f}"
+    exact_dur = max(1.0, float(total_duration_sec))
+    tail_trim = f"apad=whole_dur={exact_dur:.3f},atrim=0:{exact_dur:.3f},asetpts=PTS-STARTPTS"
+    post_ln = f"loudnorm=I={std['target_lufs']}:TP={std['true_peak_dbtp']}:LRA=11,aresample=48000,atrim=0:{exact_dur:.3f},asetpts=PTS-STARTPTS"
     if len(mix_in) > 1:
         filters.append(
-            f"{''.join(mix_in)}amix=inputs={len(mix_in)}:duration=longest:normalize=0,{tail_trim},"
-            f"loudnorm=I={std['target_lufs']}:TP={std['true_peak_dbtp']}:LRA=11[a_master]"
+            f"{''.join(mix_in)}amix=inputs={len(mix_in)}:duration=longest:normalize=0,{tail_trim},{post_ln}[a_master]"
         )
     else:
-        filters.append(f"{mix_in[0]}{tail_trim},loudnorm=I={std['target_lufs']}:TP={std['true_peak_dbtp']}:LRA=11[a_master]")
+        filters.append(f"{mix_in[0]}{tail_trim},{post_ln}[a_master]")
 
     cmd.extend([
         "-filter_complex", ";".join(filters),

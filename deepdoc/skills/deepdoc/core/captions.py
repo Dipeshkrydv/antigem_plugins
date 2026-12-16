@@ -542,9 +542,13 @@ def generate_documentary_captions(
         p_start = float(group[0]["start"])
         raw_end = float(group[-1]["end"])
         next_start = float(phrases[p_idx][0]["start"]) if p_idx < len(phrases) else total_dur
-        p_end = min(next_start, max(p_start + 0.36, raw_end + 0.14))
+        beat_meta = beat_by_idx.get(int(group[0]["beat_index"]), {})
+        beat_end_cap = float(beat_meta.get("end_sec") or total_dur)
+        next_is_same_beat = (p_idx < len(phrases)) and (int(phrases[p_idx][0]["beat_index"]) == int(group[0]["beat_index"]))
+        hard_end = next_start if next_is_same_beat else min(next_start, beat_end_cap)
+        p_end = min(hard_end, max(p_start + 0.36, raw_end + 0.14))
         if p_end <= p_start + 0.08:
-            p_end = max(p_start + 0.20, raw_end)
+            p_end = min(hard_end, max(p_start + 0.16, raw_end)) if hard_end >= p_start + 0.05 else max(p_start + 0.08, hard_end)
         plain_text = " ".join(g["word"] for g in group)
         has_intro_collision = any(g.get("overlay_placement") == "intro_center" for g in group)
         y_target = (height - int(round((110 if is_vert else 58) * scale))) if has_intro_collision else pos_y
@@ -554,12 +558,12 @@ def generate_documentary_captions(
         box_cy = y_target - int(round(font_sz * 0.44))
         rise_px = int(round(14 * scale))
 
-        beat_meta = beat_by_idx.get(int(group[0]["beat_index"]), {})
         eff_style = _choose_mixed_phrase_anim(p_idx, beat_meta) if style_key == "mixed" else style_key
 
         srt_blocks.append(f"{p_idx}\n{_srt_ts(p_start)} --> {_srt_ts(p_end)}\n{plain_text}\n")
         caption_events.append({
             "index": p_idx,
+            "beat_index": int(group[0]["beat_index"]),
             "start_sec": round(p_start, 3),
             "end_sec": round(p_end, 3),
             "text": plain_text,

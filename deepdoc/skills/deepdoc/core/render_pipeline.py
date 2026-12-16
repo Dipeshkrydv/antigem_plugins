@@ -649,6 +649,7 @@ def build_master_timeline(
         },
         "beat_count": len(video_track),
         "xfade_count": sum(1 for v in video_track if v.get("xfade_in_type")),
+        "xfade_chunk_max": xf_chunk_cap,
         "cutout_count": len(cutout_track),
         "typography_count": len(typography_track),
         "sfx_count": len(audio_plan["sfx_track"]),
@@ -668,7 +669,7 @@ def run_12_gate_qa(
     timeline: Dict[str, Any],
     manifest: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Strict 18-Gate Documentary, Moral Story & Commercial QA Audit (G01–G18)."""
+    """Strict 19-Gate Documentary, Moral Story & Commercial QA Audit (G01–G19)."""
     beats = script_pkg.get("beats", [])
     mode = script_pkg.get("mode", "4s")
     target_sec = float(script_pkg.get("scene_gap") or MODE_TARGET_SEC.get(mode, 4.0))
@@ -992,9 +993,58 @@ def run_12_gate_qa(
         ),
     })
 
+    # G19: Millisecond Voice-to-Asset & Zero-Gap Sync Lock (Phone & Desktop Parity)
+    vt = timeline.get("video_track") or []
+    tl_fps = int((timeline.get("canvas") or {}).get("fps") or 30)
+    tl_total_dur = float(timeline.get("total_duration_sec") or 0.0)
+    first_start = float(vt[0]["start_sec"]) if vt else 999.0
+    max_inter_gap = max(
+        [abs(float(vt[i]["start_sec"]) - float(vt[i - 1]["end_sec"])) for i in range(1, len(vt))] or [0.0]
+    )
+    end_lock_delta = abs(float(vt[-1]["end_sec"]) - tl_total_dur) if vt else 999.0
+    zero_gap_ok = bool(vt) and (first_start <= 0.02) and (max_inter_gap <= 0.008) and (end_lock_delta <= 0.05)
+
+    beat_video_1to1 = (
+        len(beats) == len(vt)
+        and all(int(b["beat_index"]) == int(v["beat_index"]) for b, v in zip(beats, vt))
+    )
+
+    total_render_frames = 0
+    for i_v, v in enumerate(vt):
+        rf = int(v.get("render_frames") or round(float(v.get("duration_sec", 0.0)) * tl_fps))
+        total_render_frames += rf
+        if i_v > 0 and v.get("xfade_in_type") and int(v.get("pad_in_frames", 0)) > 0:
+            ov_f = int(vt[i_v - 1].get("pad_out_frames", 0)) + int(v.get("pad_in_frames", 0))
+            total_render_frames -= ov_f
+    rendered_dur_sec = total_render_frames / float(max(1, tl_fps))
+    frame_drift_sec = round(abs(rendered_dur_sec - tl_total_dur), 4)
+    frame_lock_ok = frame_drift_sec <= max(0.08, 2.5 / float(max(1, tl_fps)))
+
+    cap_block = timeline.get("captions") or {}
+    bleed_events = 0
+    if cap_block.get("enabled"):
+        vt_end_map = {int(v["beat_index"]): float(v["end_sec"]) for v in vt}
+        for ev in (cap_block.get("events") or []):
+            bi_ev = ev.get("beat_index")
+            if bi_ev is not None and int(bi_ev) in vt_end_map:
+                if float(ev.get("end_sec", 0.0)) > vt_end_map[int(bi_ev)] + 0.045:
+                    bleed_events += 1
+
+    g19 = zero_gap_ok and beat_video_1to1 and frame_lock_ok and (bleed_events == 0)
+    gates.append({
+        "id": "G19",
+        "name": "Millisecond Voice-to-Asset & Zero-Gap Sync Lock",
+        "passed": g19,
+        "detail": (
+            f"start={first_start:.3f}s, max_gap={max_inter_gap:.4f}s, end_delta={end_lock_delta:.4f}s, "
+            f"beat_video_1to1={beat_video_1to1}, frame_drift={frame_drift_sec:.4f}s, "
+            f"caption_bleed={bleed_events}"
+        ),
+    })
+
     passed = sum(1 for g in gates if g["passed"])
     return {
-        "schema": "video-project-qa-report/v3.3",
+        "schema": "video-project-qa-report/v3.4",
         "project_id": timeline["project_id"],
         "niche": timeline["niche"],
         "mode": mode,
@@ -1009,6 +1059,7 @@ run_15_gate_qa = run_12_gate_qa
 run_16_gate_qa = run_12_gate_qa
 run_17_gate_qa = run_12_gate_qa
 run_18_gate_qa = run_12_gate_qa
+run_19_gate_qa = run_12_gate_qa
 
 
 def _build_ass_burn_filter(timeline: Dict[str, Any], assets_root: Optional[Path] = None) -> Optional[str]:
@@ -1509,8 +1560,39 @@ def execute_render(
 
     work_dir = output_path.parent / f".chunks_{timeline['project_id']}"
     work_dir.mkdir(parents=True, exist_ok=True)
-    clips = timeline["video_track"]
+    # Deep-copy clips list so mobile chunk-limit boundary adjustments never mutate caller's timeline dict
+    clips = [dict(c) for c in timeline["video_track"]]
     uses_xfade = timeline.get("transition_mode", "mixed") != "cuts" and any(c.get("xfade_in_type") for c in clips)
+
+    # Pre-group xfade sub-chains BEFORE segment rendering so if xfade_limit < planned chunk cap (e.g. Desktop->Mobile),
+    # any forced chain break trims the un-applied pad_out_frames/pad_in_frames cleanly -> ZERO cumulative A/V drift!
+    subchain_indices: List[List[int]] = []
+    cur_idx_chain: List[int] = []
+    for idx, clip in enumerate(clips):
+        has_xf = bool(clip.get("xfade_in_type")) and (int(clip.get("pad_in_frames", 0)) > 0)
+        joins_prev = bool(cur_idx_chain) and has_xf and len(cur_idx_chain) < xfade_limit
+        if not joins_prev and cur_idx_chain:
+            if has_xf:
+                # Forced split at xfade_limit: strip un-applied overlap padding from both sides to preserve exact audio sync!
+                prev_c = clips[cur_idx_chain[-1]]
+                pout = int(prev_c.get("pad_out_frames", 0))
+                pin = int(clip.get("pad_in_frames", 0))
+                if pout > 0:
+                    prev_c["pad_out_frames"] = 0
+                    prev_c["render_frames"] = max(8, int(prev_c.get("render_frames", 0)) - pout)
+                    prev_c["render_duration_sec"] = round(prev_c["render_frames"] / fps, 4)
+                if pin > 0:
+                    clip["pad_in_frames"] = 0
+                    clip["xfade_in_type"] = None
+                    clip["xfade_in_frames"] = 0
+                    clip["render_frames"] = max(8, int(clip.get("render_frames", 0)) - pin)
+                    clip["render_duration_sec"] = round(clip["render_frames"] / fps, 4)
+            subchain_indices.append(cur_idx_chain)
+            cur_idx_chain = []
+        cur_idx_chain.append(idx)
+    if cur_idx_chain:
+        subchain_indices.append(cur_idx_chain)
+
     seg_slots: List[Optional[Path]] = [None] * len(clips)
     cached_hits = 0
 
@@ -1534,18 +1616,10 @@ def execute_render(
                 gc.collect()
 
     rendered_segs = [p for p in seg_slots if p is not None]
-
-    # Group clips into contiguous xfade sub-chains (split on clean cuts & XFADE_CHUNK_MAX)
-    subchains: List[List[Tuple[Dict[str, Any], Path]]] = []
-    cur_chain: List[Tuple[Dict[str, Any], Path]] = []
-    for clip, seg_p in zip(clips, rendered_segs):
-        joins_prev = bool(cur_chain) and bool(clip.get("xfade_in_type")) and (int(clip.get("pad_in_frames", 0)) > 0) and len(cur_chain) < xfade_limit
-        if not joins_prev and cur_chain:
-            subchains.append(cur_chain)
-            cur_chain = []
-        cur_chain.append((clip, seg_p))
-    if cur_chain:
-        subchains.append(cur_chain)
+    subchains: List[List[Tuple[Dict[str, Any], Path]]] = [
+        [(clips[i], rendered_segs[i]) for i in chain_idxs]
+        for chain_idxs in subchain_indices
+    ]
 
     joined_parts: List[Optional[Path]] = [None] * len(subchains)
     with ThreadPoolExecutor(max_workers=min(worker_count, max(1, len(subchains)))) as pool:
@@ -1594,7 +1668,8 @@ def execute_render(
         master_video_src = captioned_mp4
         captions_burned = True
 
-    audio_cmd = build_ffmpeg_audio_master_cmd(timeline["audio_plan"], timeline["total_duration_sec"], master_video_src, output_path, assets_root)
+    actual_vid_dur = _probe_video_duration(master_video_src) or float(timeline["total_duration_sec"])
+    audio_cmd = build_ffmpeg_audio_master_cmd(timeline["audio_plan"], actual_vid_dur, master_video_src, output_path, assets_root)
     r_aud = subprocess.run(audio_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if r_aud.returncode != 0:
         raise RuntimeError(f"FFmpeg audio master failed: {r_aud.stderr[-400:]}")

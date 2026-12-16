@@ -188,7 +188,7 @@ def get_mobile_render_profile(preset_name: str = "1080p", requested_workers: int
             "oversample": oversample,
             "x264_preset_override": x264_preset,
             "xfade_chunk_max": xfade_max,
-            "whisper_models": ("tiny", "base"),
+            "whisper_models": ("base", "tiny"),
             "whisper_threads": 2,
             "ram_gb": ram_gb,
         }
@@ -202,7 +202,7 @@ def get_mobile_render_profile(preset_name: str = "1080p", requested_workers: int
         "oversample": oversample_map.get(preset_name, 1.6),
         "x264_preset_override": None,
         "xfade_chunk_max": 8,
-        "whisper_models": ("base", "tiny", "small"),
+        "whisper_models": ("base", "small", "tiny"),
         "whisper_threads": max(2, min(6, cpu_cnt // 2)),
         "ram_gb": ram_gb,
     }

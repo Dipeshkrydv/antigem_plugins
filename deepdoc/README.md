@@ -104,8 +104,8 @@ And in `_transcribe_faster_whisper()` (around line 798):
     }
 ```
 And in `core/platform_env.py` `get_mobile_render_profile()`:
-- Desktop `whisper_models`: `("base", "tiny", "small")` (4× faster than starting with `small`!)
-- Android `whisper_models`: `("tiny", "base")` (prevents 90s CPU stalls & RAM spikes on 4–6GB phones!)
+- Desktop `whisper_models`: `("base", "small", "tiny")` — `base` runs in **~2s** with **90–97% Hindi/Hinglish/English match** via the unified Devanagari + Urdu/Perso-Arabic + Latin phonetic skeleton & banded DP, escalating to `small` (`beam_size=2`) if needed before ever touching `tiny`!
+- Android `whisper_models`: `("base", "tiny")` — `base` (`int8`, ~140 MB RAM) avoids `tiny`'s Hindi→English hallucination trap while staying crash-free on 4–6GB phones!
 
 ---
 
@@ -438,9 +438,9 @@ Android reports 8 CPU cores even on 4–6GB RAM phones. Spawning 4–6 concurren
 
 | Phone RAM | `DEEPDOC_MOBILE` | FFmpeg Workers | `x264` Threads | Oversample | `xfade_chunk_max` | Recommended Preset | Whisper Model | Est. 60s Render |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **4 GB** | `1` (auto) | `1` | `2` | `1.22` | `4` | `fast` (720p) or `1080p` | `acoustic` / `tiny` | ~2.0–3.0 min |
-| **6 GB** | `1` (auto) | `1` | `2` | `1.28` | `5` | `1080p` | `tiny` (`beam_size=1`) | ~1.5–2.2 min |
-| **8–12 GB+** | `1` (auto) | `2` | `2` | `1.35` | `5` | `1080p` | `tiny` / `base` | ~55–95 sec |
+| **4 GB** | `1` (auto) | `1` | `2` | `1.22` | `4` | `fast` (720p) or `1080p` | `base` / `acoustic` | ~2.0–3.0 min |
+| **6 GB** | `1` (auto) | `1` | `2` | `1.28` | `5` | `1080p` | `base` (`beam_size=1`) | ~1.5–2.2 min |
+| **8–12 GB+** | `1` (auto) | `2` | `2` | `1.35` | `5` | `1080p` | `base` / `small` | ~55–95 sec |
 
 **Recommended Android Phone Finalize Command:**
 ```bash

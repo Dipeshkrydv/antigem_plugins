@@ -662,14 +662,25 @@ def slice_words_zero_loss(words: List[str], target_words: int) -> List[List[str]
     return chunks
 
 
+_DANGLING_NEXT_TOKENS = {
+    "का", "के", "की", "में", "पर", "से", "को", "ने", "है", "हैं", "था", "थे", "थी", "हूँ", "हो", "गया", "गई", "गए", "दिया", "लिया",
+    "ka", "ke", "ki", "mein", "me", "par", "se", "ko", "ne", "hai", "hain", "tha", "the", "thi",
+    "of", "in", "on", "to", "for", "with", "at", "by", "is", "are", "was", "were",
+}
+_DANGLING_END_TOKENS = {
+    "a", "an", "the", "of", "in", "on", "to", "for", "with", "and", "or", "but", "my", "his", "her", "their", "our",
+    "एक", "अपना", "अपनी", "अपने", "उसका", "उसकी", "उसके", "ये", "यह", "वह", "वो", "और", "पर", "कि",
+}
+
+
 def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], clip_sec: float) -> List[List[str]]:
-    """Slice words using real VO word timestamps so every visual beat stays within pause-safe G02 bounds."""
+    """Slice words using real VO word timestamps so every visual beat locks to clean sentence/clause boundaries."""
     chunks: List[List[str]] = []
     n = len(words)
     i = 0
     min_vis = max(0.32, clip_sec * (0.60 if clip_sec < 1.5 else 0.66))
-    hard_cap = clip_sec * (2.00 if clip_sec < 1.5 else 1.42)
-    max_d = max(min_vis + 0.15, clip_sec * 1.36)
+    min_punct_vis = max(0.32, clip_sec * (0.48 if clip_sec >= 1.5 else 0.50))
+    hard_cap = clip_sec * (2.00 if clip_sec < 1.5 else 1.48)
     total_end = float(vo_words[min(n, len(vo_words)) - 1].get("end", clip_sec))
     prev_cut = 0.0
 
@@ -706,19 +717,29 @@ def slice_words_time_synced(words: List[str], vo_words: List[Dict[str, Any]], cl
                     fallback_diff = diff
                     fallback_end = end
                     fallback_cut = cut_t
-            if min_vis <= dur_vis <= hard_cap:
-                if 0 < rem_after < min_vis:
+            if min_punct_vis <= dur_vis <= hard_cap:
+                if 0 < rem_after < min_punct_vis:
                     continue
                 w = words[end - 1]
-                if w.endswith((".", "!", "?", "।", ";", "—")):
+                w_stripped = w.rstrip("\"'”’)]")
+                w_clean = re.sub(r"^[\"'“‘(\[]+|[\"'”’.,!?;:।—–)\]]+$", "", w).lower()
+                nxt_w = words[end] if end < n else ""
+                nxt_clean = re.sub(r"^[\"'“‘(\[]+|[\"'”’.,!?;:।—–)\]]+$", "", nxt_w).lower()
+                if nxt_w in ("—", "–"):
+                    punct_rank = 4
+                elif w_stripped.endswith((".", "!", "?", "।", ";")) or w.endswith("..."):
                     punct_rank = 0
-                elif w.endswith((",", ":")) or next_gap >= 0.18:
+                elif w in ("—", "–") or w_stripped.endswith((",", ":", "—", "–")) or next_gap >= 0.22:
                     punct_rank = 1
-                elif next_gap >= 0.10:
+                elif dur_vis >= min_vis and next_gap >= 0.12 and nxt_clean not in _DANGLING_NEXT_TOKENS and w_clean not in _DANGLING_END_TOKENS:
                     punct_rank = 2
-                else:
+                elif dur_vis >= min_vis and (nxt_clean in _DANGLING_NEXT_TOKENS or w_clean in _DANGLING_END_TOKENS or w.startswith(('"', "“"))):
+                    punct_rank = 4
+                elif dur_vis >= min_vis:
                     punct_rank = 3
-                candidates.append((punct_rank, diff - (0.28 if next_gap >= 0.16 else 0.0), end, cut_t))
+                else:
+                    continue
+                candidates.append((punct_rank, diff - (0.35 if next_gap >= 0.18 else 0.0), end, cut_t))
             elif dur_vis > hard_cap:
                 break
 
@@ -1304,8 +1325,8 @@ def compute_beat_windows_from_slices(
             nxt_st, _ = spoken_bounds[idx + 1]
             gap = nxt_st - sp_en
             if gap >= 0.02:
-                # Hold slightly through decay and cut ~80ms before next beat's vocal attack.
-                lead_in = min(0.08, gap * 0.35)
+                # Sharp millisecond-exact cut (~1 frame / <=33ms before next spoken syllable — zero premature drift!).
+                lead_in = min(0.033, gap * 0.25)
                 cut_t = nxt_st - lead_in
             else:
                 cut_t = (sp_en + nxt_st) * 0.5
@@ -1484,6 +1505,45 @@ def _slice_words_into_beat_sync(
     return slices, windows
 
 
+def _extract_storyboard_word_slices(
+    raw_words: List[str],
+    sb_beats_by_idx: Dict[int, Dict[str, Any]],
+) -> Optional[List[List[str]]]:
+    """If visual_storyboard.json explicitly provides beat-by-beat narration matching raw_words, honor those exact 1:1 slices!"""
+    if not raw_words or not sb_beats_by_idx:
+        return None
+    ordered_keys = sorted(sb_beats_by_idx.keys())
+    if ordered_keys != list(range(1, len(ordered_keys) + 1)):
+        return None
+    cand_slices: List[List[str]] = []
+    for k in ordered_keys:
+        b = sb_beats_by_idx[k]
+        narr = str(b.get("narration") or b.get("vo_text") or b.get("spoken_text") or "").strip()
+        if not narr or narr.startswith("["):
+            return None
+        toks = normalize_tokens(strip_expression_tags(narr) or narr)
+        if not toks:
+            return None
+        cand_slices.append(toks)
+    flat_sb = [w for s in cand_slices for w in s]
+    if flat_sb == raw_words:
+        return cand_slices
+    # Also accept if punctuation/quote style differs slightly while exact word count & normalized words match!
+    def _clean_w(w: str) -> str:
+        return re.sub(r"[\"'“”‘’.,!?;:।—–\-()\[\]]+", "", w).lower()
+    if len(flat_sb) == len(raw_words):
+        matches = sum(1 for a, b in zip(flat_sb, raw_words) if _clean_w(a) == _clean_w(b))
+        if matches / max(1, len(raw_words)) >= 0.90:
+            # Partition exact raw_words using storyboard slice lengths (100% zero narration loss!)
+            out_slices: List[List[str]] = []
+            cur = 0
+            for s in cand_slices:
+                out_slices.append(raw_words[cur : cur + len(s)])
+                cur += len(s)
+            return out_slices
+    return None
+
+
 def run_script_agent(
     script_text: str,
     topic: str = "Untitled Documentary",
@@ -1603,11 +1663,28 @@ def run_script_agent(
     aligned_vo_words = _align_vo_words_to_tokens(raw_words, vo_words, total_audio_dur=vo_duration_sec)
     bs_entries = _parse_beat_sync_entries(beat_sync)
     has_custom_beat_sync = bool(bs_entries)
+    sb_locked_slices = None if has_custom_beat_sync else _extract_storyboard_word_slices(raw_words, sb_beats_by_idx)
     if has_custom_beat_sync:
         word_slices, beat_windows = _slice_words_into_beat_sync(raw_words, bs_entries, aligned_vo_words)
         avg_bs_dur = sum(e["duration_sec"] for e in bs_entries) / max(1, len(bs_entries))
         clip_sec = round(avg_bs_dur, 3)
         target_words = max(1, int(round(len(raw_words) / max(1, len(bs_entries)))))
+    elif sb_locked_slices is not None:
+        # Honor authored visual_storyboard.json beat narration slices 1:1 so assets NEVER drift from spoken words!
+        word_slices = sb_locked_slices
+        target_words = max(1, int(round(len(raw_words) / max(1, len(word_slices)))))
+        if aligned_vo_words and len(aligned_vo_words) == len(raw_words):
+            vo_span = max(
+                1.0,
+                float(aligned_vo_words[-1].get("end", clip_sec)) - float(aligned_vo_words[0].get("start", 0.0)),
+            )
+            wpm = round((len(raw_words) / vo_span) * 60.0, 1)
+            min_vo_dur = max(0.35, round(clip_sec * 0.50, 3)) if clip_sec < 2.0 else 0.75
+            beat_windows = compute_beat_windows_from_slices(
+                word_slices, aligned_vo_words, total_audio_dur=vo_duration_sec, min_beat_dur=min_vo_dur
+            )
+        else:
+            beat_windows = []
     elif aligned_vo_words and len(aligned_vo_words) == len(raw_words):
         vo_span = max(
             1.0,

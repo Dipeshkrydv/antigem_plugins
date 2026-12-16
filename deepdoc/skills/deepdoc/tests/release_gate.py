@@ -48,7 +48,17 @@ from core.render_pipeline import (
     verify_rendered_output,
 )
 from core.script_agent import audit_story_script, run_script_agent
-from core.voice_director import _resolve_cartesia_voice_id, format_google_ai_studio_script
+from core.voice_director import (
+    _align_clauses_to_spans,
+    _align_tokens_dp_detailed,
+    _clean_asr_hallucinations,
+    _parse_cartesia_sse_stream,
+    _parse_vtt_word_tuples,
+    _remap_time_after_cuts,
+    _resolve_cartesia_voice_id,
+    _tighten_internal_pauses_inplace,
+    format_google_ai_studio_script,
+)
 
 BANNED_DEEPX_KEYS = {
     "strict_reference_lock",
@@ -179,8 +189,8 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             and int(mob_prof["workers"]) <= 2
             and float(mob_prof["oversample"]) <= 1.35
             and int(mob_prof["xfade_chunk_max"]) <= 5
-            and tuple(mob_prof["whisper_models"]) == ("tiny", "base")
-            and tuple(desk_prof["whisper_models"]) == ("base", "tiny", "small")
+            and tuple(mob_prof["whisper_models"]) == ("base", "tiny")
+            and tuple(desk_prof["whisper_models"]) == ("base", "small", "tiny")
             and "yuv444p" in vf_desk
             and "yuv444p" not in vf_mob
             and "fast_bilinear" in vf_mob
@@ -214,17 +224,74 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             resolved_cloned = _resolve_cartesia_voice_id("deepx", "sk_test_dummy")
         finally:
             _ur.urlopen = orig_urlopen  # type: ignore[assignment]
+        # Verify Urdu/Arabic->Devanagari cross-script DP alignment, repetition stripper, and banded DP (>4200 cells)
+        urdu_asr = [
+            ("ارغف", 0.0, 0.25), ("نے", 0.25, 0.36), ("college", 0.36, 0.66), ("canteen", 0.66, 1.14),
+            ("میں", 1.14, 1.34), ("سب", 1.34, 1.64), ("کے", 1.64, 1.78), ("سامنے", 1.78, 2.18),
+            ("بھا", 2.20, 2.22), ("بھا", 2.22, 2.24), ("بھا", 2.24, 2.26), ("بھا", 2.26, 2.28), ("بھا", 2.28, 2.30),
+        ]
+        cleaned_asr = _clean_asr_hallucinations(urdu_asr)
+        hi_toks = ["आरव", "ने", "कॉलेज", "कैंटीन", "में", "सब", "के", "सामने"]
+        _, urdu_ratio, urdu_q = _align_tokens_dp_detailed(hi_toks, cleaned_asr, 2.30)
+        # Long unanchored gap (>80 words -> >6400 cells, previously bailed out at 4200!)
+        long_ref = [f"kahaani{k}" for k in range(85)]
+        long_asr = [(f"khani{k}", k * 0.25, (k + 1) * 0.25) for k in range(85)]
+        _, long_ratio, long_q = _align_tokens_dp_detailed(long_ref, long_asr, 21.5)
+        whisper_sync_ok = (
+            len(cleaned_asr) == 9
+            and urdu_ratio >= 0.85
+            and long_ratio >= 0.90
+            and min(long_q) >= 0.85
+        )
+        # Verify Cartesia SSE native word_timestamps parser (zero-Whisper phone sync!)
+        import base64 as _b64
+        mock_pcm = b"\x01\x02" * 64
+        mock_sse = (
+            f'data: {{"type":"chunk","data":"{_b64.b64encode(mock_pcm).decode("ascii")}"}}\n\n'
+            'data: {"type":"timestamps","word_timestamps":{"words":["Aarav","bhaaga","station"],"start":[0.05,0.38,0.82],"end":[0.34,0.78,1.25]}}\n\n'
+            'data: [DONE]\n'
+        )
+        sse_pcm, sse_words = _parse_cartesia_sse_stream(mock_sse)
+        sse_ok = (
+            sse_pcm == mock_pcm
+            and len(sse_words) == 3
+            and sse_words[1]["word"] == "bhaaga"
+            and sse_words[1]["start"] == 0.38
+        )
+        # Verify Acoustic Pause-Energy DP handles mismatched clause/span counts monotonically (4GB phones without Whisper!)
+        toks_4c = [
+            "Ek", "din", "sab", "badla.",
+            "Usne", "gate", "khola.",
+            "Andar", "andhera", "tha.",
+            "Tabhi", "roshni", "hui.",
+        ]
+        spans_7 = [(0.0, 0.9), (1.1, 1.8), (2.3, 3.2), (3.4, 4.1), (4.6, 5.5), (5.7, 6.4), (6.9, 7.9)]
+        dp_4v7 = _align_clauses_to_spans(toks_4c, spans_7)
+        spans_2 = [(0.0, 3.6), (4.1, 7.8)]
+        dp_4v2 = _align_clauses_to_spans(toks_4c, spans_2)
+        remap_t = _remap_time_after_cuts(2.50, 0.15, [(1.00, 1.80)], 5.0)
+        clause_dp_ok = (
+            len(dp_4v7) == len(toks_4c)
+            and all(dp_4v7[i]["start"] >= dp_4v7[i - 1]["start"] for i in range(1, len(dp_4v7)))
+            and dp_4v7[4]["start"] >= 2.25
+            and len(dp_4v2) == len(toks_4c)
+            and all(dp_4v2[i]["start"] >= dp_4v2[i - 1]["start"] for i in range(1, len(dp_4v2)))
+            and abs(remap_t - 1.55) <= 0.002
+        )
         c2_ok = (
             "[" not in fmt["script_box_text"]
             and "====" not in fmt["script_box_text"]
             and bool(fmt["style_instructions"])
             and '["formatted_script"]' not in vd_src
             and resolved_cloned == "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+            and whisper_sync_ok
+            and sse_ok
+            and clause_dp_ok
         )
         checks.append({
-            "id": "T2_GEMINI_AISTUDIO_AND_CARTESIA_V2025_GUARD",
+            "id": "T2_GEMINI_AISTUDIO_CARTESIA_AND_WHISPER_SYNC_GUARD",
             "passed": c2_ok,
-            "detail": f"no_square_brackets={'[' not in fmt['script_box_text']}, cartesia_v2025_cloned_ok={resolved_cloned == 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}",
+            "detail": f"no_square_brackets={'[' not in fmt['script_box_text']}, cartesia_v2025_ok={resolved_cloned == 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}, sse_ok={sse_ok}, clause_dp_ok={clause_dp_ok}, urdu_dp={urdu_ratio:.2f}, banded_85w={long_ratio:.2f}",
         })
 
         with tempfile.TemporaryDirectory(prefix="deepdoc_selftest_") as tmp_root:
@@ -299,6 +366,31 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             with Image.open(prescaled) as im_ps:
                 ps_ok = prescaled != big_2k and im_ps.width <= 1400 and im_ps.height <= 2500
 
+            # Verify edge-tts WebVTT word parser + live internal dead-air pause tightening via FFmpeg
+            vtt_sample = root_p / "edge_sample.vtt"
+            vtt_sample.write_text(
+                "WEBVTT\n\n00:00:00.120 --> 00:00:00.520\nAarav\n\n00:00:00.540 --> 00:00:01.140\nstation par pahuncha\n",
+                encoding="utf-8",
+            )
+            vtt_tuples = _parse_vtt_word_tuples(vtt_sample)
+            vtt_ok = len(vtt_tuples) == 4 and vtt_tuples[0][0] == "Aarav" and abs(vtt_tuples[0][1] - 0.12) <= 0.01
+
+            gapped_mp3 = root_p / "gapped_vo.mp3"
+            ffmpeg_bin = shutil.which("ffmpeg") or "ffmpeg"
+            subprocess.run(
+                [
+                    ffmpeg_bin, "-y", "-v", "error",
+                    "-f", "lavfi", "-i", "sine=frequency=240:sample_rate=44100:duration=1.2",
+                    "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono:d=1.0",
+                    "-f", "lavfi", "-i", "sine=frequency=260:sample_rate=44100:duration=1.2",
+                    "-filter_complex", "[0:a]volume=-14dB[a0];[1:a]acopy[a1];[2:a]volume=-14dB[a2];[a0][a1][a2]concat=n=3:v=0:a=1[out]",
+                    "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "160k", str(gapped_mp3),
+                ],
+                check=True,
+            )
+            new_gap_dur, removed_ivs = _tighten_internal_pauses_inplace(gapped_mp3, max_pause_sec=0.32, keep_pause_sec=0.16)
+            tighten_ok = len(removed_ivs) == 1 and 2.35 <= new_gap_dur <= 2.80
+
             c3_ok = (
                 bool(pal.get("custom_palette_cli"))
                 and pal.get("shadow_hex", "").startswith("#")
@@ -308,11 +400,13 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 and g18_preserved
                 and ps_ok
                 and night_ok
+                and vtt_ok
+                and tighten_ok
             )
             checks.append({
                 "id": "T3_PURE_PIL_PALETTE_G18_PRESCALE_AND_AUDIT",
                 "passed": c3_ok,
-                "detail": f"palette={pal.get('shadow_hex')}/{pal.get('key_highlight_hex')}, pure_pil_score={sc_pil}, g18_preserved={g18_preserved}, prescale_2k_ok={ps_ok}, night_flashback_ok={night_ok}",
+                "detail": f"palette={pal.get('shadow_hex')}/{pal.get('key_highlight_hex')}, pure_pil_score={sc_pil}, g18_preserved={g18_preserved}, prescale_2k_ok={ps_ok}, night_flashback_ok={night_ok}, vtt_ok={vtt_ok}, pause_tighten={new_gap_dur:.2f}s(cuts={len(removed_ivs)})",
             })
 
             # 4. Scenario A: Android Mobile + Spaces in Path + 9:16 Hindi + sunlit_2d_illustrated + cinema_story + pure-VO + CTA + Real Render + Verify-Output
@@ -389,8 +483,10 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 and bool(vm_a.get("ready_for_render"))
                 and bool(cs_a.get("created"))
                 and bool(qa_a.get("all_passed"))
+                and int(qa_a.get("total_gates", 0)) == 19
                 and bool(ren_a.get("captions_burned"))
                 and bool(ver_a.get("passed"))
+                and float((ver_a.get("checks") or {}).get("av_delta_sec", 9.9)) <= 0.08
                 and bool((ver_a.get("checks") or {}).get("qa_strip_created"))
             )
             checks.append({
@@ -440,9 +536,11 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             ver_b = verify_rendered_output(proj_b, out_b, num_frames=4)
             c5_ok = (
                 bool(qa_b.get("all_passed"))
+                and int(qa_b.get("total_gates", 0)) == 19
                 and ren_b.get("video_encoder") == "libx264"
                 and len(tl_b["audio_plan"]["bgm_track"]) >= 1
                 and bool(ver_b.get("passed"))
+                and float((ver_b.get("checks") or {}).get("av_delta_sec", 9.9)) <= 0.08
             )
             checks.append({
                 "id": "T5_CPU_16x9_EDITORIAL_BGM_SFX_RENDER",
@@ -484,7 +582,7 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 caption_style="apple_blur_focus",
             )
             qa_c = run_12_gate_qa(pkg_c, pack_c, tl_c, manifest)
-            c6_ok = (not errs_c) and bool(qa_c.get("all_passed"))
+            c6_ok = (not errs_c) and bool(qa_c.get("all_passed")) and int(qa_c.get("total_gates", 0)) == 19
             checks.append({
                 "id": "T6_PHOTOREAL_VIDEO_AGENT_AND_STANDARD_QA",
                 "passed": c6_ok,
@@ -536,6 +634,36 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
             ver_d = verify_rendered_output(proj_d, out_d, num_frames=4)
             sfx_evts = tl_d["audio_plan"]["sfx_track"]
             sfx_cues_used = sorted({e["cue"] for e in sfx_evts})
+            # Verify 1:1 storyboard beat narration locking (prevents 1-2 beat VO-to-asset offset shift!)
+            sb_lock_test = {
+                "beats": [
+                    {"beat_index": 1, "narration": "गुस्से में छोटे बेटे ने सिरेमिक प्लेट ज़मीन पर पटक दी — और एक ही सेकंड में वह चकनाचूर हो गई!"},
+                    {"beat_index": 2, "narration": "लेकिन बुज़ुर्ग पिता चिल्लाए नहीं... वे चुपचाप उठे और कमरे से एक पुराना लकड़ी का बक्सा ले आए।"},
+                    {"beat_index": 3, "narration": "जैसे ही बक्सा खुला, तीनों भाइयों के चेहरे सन्न रह गए — अंदर दर्जनों गोंद से जुड़ी पुरानी प्लेटें रखी थीं।"},
+                    {"beat_index": 4, "narration": "पिता की आँखों में आँसू थे, उन्होंने कहा — माफ़ी से रिश्ते जुड़ तो जाते हैं, पर दरारें हमेशा रह जाती हैं।"},
+                    {"beat_index": 5, "narration": "बहस जीतने से ज़्यादा ज़रूरी है अपनों को बचाना।"},
+                ]
+            }
+            pkg_sb_locked = run_script_agent(
+                script_text=strong_script,
+                topic="The Broken Plate — Family Drama",
+                niche="auto",
+                mode="4s",
+                language="hindi",
+                aspect_ratio="9:16",
+                video_ratio=0.0,
+                visual_style="sunlit_2d_illustrated",
+                visual_storyboard=sb_lock_test,
+                generation_pipeline="image_only",
+                scene_gap=2.2,
+                vo_duration_sec=16.0,
+            )
+            sb_locked_ok = (
+                pkg_sb_locked["total_beats"] == 5
+                and pkg_sb_locked["beats"][0]["narration"].startswith("गुस्से में")
+                and pkg_sb_locked["beats"][4]["narration"] == "बहस जीतने से ज़्यादा ज़रूरी है अपनों को बचाना।"
+            )
+
             c7_ok = (
                 (not audit_weak["passed"])
                 and bool(audit_strong["passed"])
@@ -545,13 +673,16 @@ def run_release_self_test(manifest: Dict[str, Any], assets_root: Path | None = N
                 and len(sfx_evts) >= 4
                 and len(sfx_cues_used) >= 2
                 and bool(qa_d.get("all_passed"))
+                and int(qa_d.get("total_gates", 0)) == 19
                 and bool(ver_d.get("passed"))
+                and float((ver_d.get("checks") or {}).get("av_delta_sec", 9.9)) <= 0.08
                 and all(bool(c.get("character_dna_fingerprint")) for c in pkg_d.get("character_bible", []))
+                and sb_locked_ok
             )
             checks.append({
                 "id": "T7_VIRAL_SCRIPT_AUDIT_14_GENRES_AND_CINEMA_SFX_RENDER",
                 "passed": c7_ok,
-                "detail": f"weak_pass={audit_weak['passed']}({audit_weak['score']}), strong_pass={audit_strong['passed']}({audit_strong['score']}), niches={len(list_niches())}, styles={len(list_visual_styles())}, sfx={len(sfx_evts)}({','.join(sfx_cues_used[:4])}), qa={qa_d['passed_gates']}/{qa_d['total_gates']}, verify={ver_d.get('passed')}",
+                "detail": f"weak_pass={audit_weak['passed']}({audit_weak['score']}), strong_pass={audit_strong['passed']}({audit_strong['score']}), sb_1to1_lock={sb_locked_ok}, sfx={len(sfx_evts)}({','.join(sfx_cues_used[:4])}), qa={qa_d['passed_gates']}/{qa_d['total_gates']}, verify={ver_d.get('passed')}",
             })
 
             # 8. Windows Filter Path Escaping + Chrome Bridge Recovery + 1-Command `engine.py finalize` End-to-End Test

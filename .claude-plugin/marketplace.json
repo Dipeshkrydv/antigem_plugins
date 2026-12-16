@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.4.0), Cutaway 3D Studio (v1.1.0), 2D Video Editing Studio (v3.6.0), Facebook Automation & SEO Studio (v1.9.0), Meta Suite Page Management (v3.0.0), DeepX Google Flow Studio (v1.3.0), DeepDoc (v3.1.1), YouTube Automation (v3.2.1), and Instagram Automation, Cover & SEO Studio (v1.1.1).",
+  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.4.0), Cutaway 3D Studio (v1.1.0), 2D Video Editing Studio (v3.6.0), Facebook Automation & SEO Studio (v1.9.0), Meta Suite Page Management (v3.0.0), DeepX Google Flow Studio (v1.3.0), DeepDoc (v3.1.2), YouTube Automation (v3.2.1), and Instagram Automation, Cover & SEO Studio (v1.1.1).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -107,8 +107,8 @@
       "name": "deepdoc",
       "source": "./deepdoc",
       "displayName": "DeepDoc · Universal Cinema & Story Video Studio",
-      "description": "DeepDoc v3.1.1 (Super-Fast 4-5 Min Production, Android Anti-OOM Shield, Universal Cinema & Beat-Mapped SFX Studio): standalone cross-platform video studio (Android Phone Termux/proot, Windows, macOS, Linux) across 14 universal genres and 10 visual styles (incl. sunlit_2d_illustrated & anime_cinema). Adds 1-command engine.py finalize, fast <=20 single-session Wave-2 Flow Agent batching (character_names=[], 1-shot =s0 2K harvest, --strict-micro-batch opt-in), Cartesia v2025 cloned-voice auto-resolution + beam_size=1 fast Whisper alignment, unconditional Gate G18/G06 palette & style preservation, motivated night/rain flashback consistency awareness (54% threshold), Pillow 2K pre-scale cache + -framerate before -loop 1 + live 256x256 HW encoder probing + Android yuv420p RAM-safe motion, viral hook script-audit, 5-Lock Consistency across Tier-1/2/3 backends, 28 bundled SFX + 8 BGM beds, 14 flat static-bold fonts, 18-Gate Strict QA, Lock-5 verify-output, and 8-check self-test.",
-      "version": "3.1.1",
+      "description": "DeepDoc v3.1.2 (Phone-First Millisecond Zero-Gap VO-to-Asset Sync, 19-Gate Strict QA & Android Anti-OOM Shield): standalone cross-platform video studio (Android Phone Termux/proot, Windows, macOS, Linux) across 14 universal genres and 10 visual styles. Eliminates mobile/desktop voice-to-asset mismatch and silent gaps via Cartesia /tts/sse native millisecond word_timestamps + edge-tts WebVTT word DP (zero Whisper needed on phones!), Urdu/Devanagari/Latin cross-script Banded DP Whisper (base -> small -> tiny Desktop / base -> tiny Android) with strict 4-quarter sync gates, Monotonic Acoustic Pause-Energy Clause DP zero-Whisper fallback, automatic internal dead-air tightening (--max-pause-sec 0.32), 1:1 visual_storyboard.json beat narration locking, exact video-probed loudnorm+atrim A/V frame lock (av_delta <= 0.05s), 1-command engine.py finalize, fast <=20 Wave-2 Flow Agent batching, Pillow 2K pre-scale + Android yuv420p RAM-safe motion, 28 bundled SFX + 8 BGM beds, 14 flat static-bold fonts, 19-Gate Strict QA (G01-G19), Lock-5 verify-output, and 8-check self-test.",
+      "version": "3.1.2",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"

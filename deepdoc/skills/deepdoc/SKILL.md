@@ -9,9 +9,11 @@ description: >-
   across `extension_deepx-google-flow`, exact `deepx-flow` Chrome Bridge schemas, AND
   Reference-Locked `image-generator` zero-manual fallback, 28 bundled studio SFX + 8 genre
   BGM beds with Beat-Mapped Cinema SFX (`--sfx-intensity cinema`), 14 bundled FLAT static-bold
-  fonts, Windows/Android-safe sub-pixel `yuv444p` crop+lanczos rendering, 18-Gate Strict QA,
+  fonts, Windows/Android-safe sub-pixel `yuv444p`/`yuv420p` crop+lanczos rendering, millisecond
+  VO-to-asset zero-gap sync (Cartesia `/tts/sse` word_timestamps, `edge-tts` VTT word DP, cross-script
+  Whisper Banded DP, acoustic pause-energy DP, `--max-pause-sec 0.32`), 19-Gate Strict QA (`G01–G19`),
   Lock-5 `verify-output`, and 8-check `self-test`.
-version: 3.1.1
+version: 3.1.2
 plugin_id: deepdoc
 allowed-tools:
   - deepx_check_login
@@ -61,7 +63,8 @@ Standalone autonomous studio for **ANY story, documentary, reel, anime/mythology
 ### Law 0 — 100% Parity Across Windows, Android Phone (Termux / AntiGem Mobile), macOS & Linux
 - **Zero Windows Path/Encoding Bugs**: `engine.py` normalizes backslashes to forward slashes before escaping `:` for FFmpeg `ass=`/`fontsdir=`/`drawtext`, writes POSIX paths in `concat.txt`, uses UTF-8 subprocess pipes, and automatically runs `python -m edge_tts` whenever `edge-tts.exe` is not on PATH!
 - **Zero Font Fallback or Hindi Tofu**: DeepDoc bundles **14 authentic static Bold/SemiBold `.ttf` fonts FLAT inside `skills/deepdoc/fonts/`** (`NotoSansDevanagari-Bold`, `Baloo2-Bold/ExtraBold`, `Manrope-Bold/SemiBold`, `Montserrat-Bold/ExtraBold`, `Khand-Bold`, `Kalam-Bold`, `PlayfairDisplay-Bold`, `Lora-Bold`, `SpaceMono-Bold`). Captions render pixel-identical (`76px`, `margin_v=325px` Reels/Shorts safe zone, beat-locked zero cross-cut bleed, lookahead soft-visible gold active word, Hindi+English power words, optional `--cta` pill).
-- **Sub-Pixel Crop+Lanczos Motion + Pillow 2K Pre-Scale + Android Anti-LMK OOM Shield**: Replaces slow/jittery `zoompan` (~3x faster, ~60% less RAM, zero jitter!). Pre-scales large 2K/4K stills ONCE via Pillow + passes `-framerate` before `-loop 1` + live-probes HW encoders (`h264_videotoolbox` / `h264_nvenc` / `h264_mediacodec` at 256x256 so broken Android proot MediaCodec falls back cleanly to ARM64 NEON `libx264`). Auto-detects Termux/Android/proot/`<= 6GB` RAM (`DEEPDOC_MOBILE=1`), runs RAM-safe `yuv420p` + `fast_bilinear`/`bicubic` on phones (vs `yuv444p` + `lanczos` on Desktop), adapts workers (`1`–`2`), caps `oversample` (`1.22`–`1.35`), `xfade_chunk_max` (`4`–`5`), Whisper `tiny -> base` (`beam_size=1`), and auto-retries on OOM!
+- **Phone-First Millisecond VO-to-Asset Zero-Gap Sync (`G19`)**: Guarantees zero asset drift & zero silent dead-air gaps on 4–6 GB Android phones AND desktops: (1) Cartesia uses `POST /tts/sse` (`add_timestamps: true`) for native millisecond word timestamps and free `edge-tts` uses WebVTT word-level DP (zero Whisper RAM needed!), (2) custom/Gemini audio uses Urdu+Devanagari+Latin cross-script Whisper Banded DP (`base -> tiny` on Android, `base -> small -> tiny` on Desktop) with strict 4-quarter sync gates + Monotonic Acoustic Pause-Energy Clause DP fallback when Whisper is absent, (3) `--max-pause-sec 0.32` tightens internal dead-air silences down to crisp ~0.16s breaths and remaps timestamps cleanly, (4) `visual_storyboard.json` locks beats 1:1 to spoken narration (`lead_in <= 33ms`), (5) `execute_render()` strips un-applied xfade pads on mobile `xfade_chunk_max` splits and locks audio post-`loudnorm` via `atrim` to the probed master video duration (`av_delta ~ 0.006s`), verified by **19-Gate Strict QA (`G01–G19`)**!
+- **Sub-Pixel Crop+Lanczos Motion + Pillow 2K Pre-Scale + Android Anti-LMK OOM Shield**: Replaces slow/jittery `zoompan` (~3x faster, ~60% less RAM, zero jitter!). Pre-scales large 2K/4K stills ONCE via Pillow + passes `-framerate` before `-loop 1` + live-probes HW encoders (`h264_videotoolbox` / `h264_nvenc` / `h264_mediacodec` at 256x256 so broken Android proot MediaCodec falls back cleanly to ARM64 NEON `libx264`). Auto-detects Termux/Android/proot/`<= 6GB` RAM (`DEEPDOC_MOBILE=1`), runs RAM-safe `yuv420p` + `fast_bilinear`/`bicubic` on phones (vs `yuv444p` + `lanczos` on Desktop), adapts workers (`1`–`2`), caps `oversample` (`1.22`–`1.35`), `xfade_chunk_max` (`4`–`5`), and auto-retries on OOM!
 
 ### Law 1 — Viral Hook, Crazy Story & Retention Scripting (`STORY_ENGINE.md` + `engine.py script-audit`)
 - **NEVER write boring 6-sentence cliché scripts with 5-second static slides!** Read [STORY_ENGINE.md](STORY_ENGINE.md) before drafting ANY script.

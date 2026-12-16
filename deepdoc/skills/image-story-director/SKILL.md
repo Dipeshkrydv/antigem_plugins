@@ -1,7 +1,7 @@
 ---
 name: image-story-director
 description: Create universal crazy-quality stories, Reels, documentaries, and explainers on Windows, Android Phones (Termux/AntiGem Mobile), macOS, and Linux using ONLY AI still-image models (Tier-1 Flow, Tier-2 deepx-flow Chrome Bridge, or Tier-3 Reference-Locked image-generator auto-fallback — zero manual pasting!) with viral hook script-audit, pure-PIL palette-extract, immutable Character DNA Fingerprints + Single-Frame Master Anchors, Wave-1 Pilot + Signature-Grouped <=5 Micro-Batches, Quantitative Consistency Proof Audit, Beat-Mapped Cinema SFX (28 bundled SFX + 8 genre BGM beds), 14 bundled flat static-bold studio fonts, sub-pixel crop+lanczos motion, and Lock-5 verify-output visual proof.
-version: 3.1.1
+version: 3.1.2
 ---
 
 # Image Story Director (v3.1.0 — Universal Character Consistency, Viral Scripting & Cinema SFX)
@@ -19,7 +19,7 @@ Read [FAST_WORKFLOW.md](FAST_WORKFLOW.md), [STORY_ENGINE.md](../deepdoc/STORY_EN
 - **Smart Image-Only Scene Pacing**:
   - **Short-Form Reels/Shorts (`30s–90s`)**: Default to **`2.2s–2.5s` crisp dynamic beats** (`12–26` visual scenes per reel — NEVER boring 5-second static slides!).
   - **Long-Form Stories/Documentaries (`2–30 min`)**: Default to **`3.0s` clause-synced beats** (`~18–22` scenes/min).
-- **Voiceover Authority**: Ingest user audio read-only via `engine.py voice --input-audio <path> --align match`, OR synthesize via Cartesia / ElevenLabs / Gemini / OpenAI / `edge-tts` (`python -m edge_tts` works automatically on Windows!).
+- **Voiceover Authority & Phone-First Millisecond Zero-Gap Sync (`G19`)**: Ingest user audio read-only via `engine.py voice --input-audio <path> --align auto --max-pause-sec 0.32`, OR synthesize via Cartesia (`/tts/sse` native millisecond word timestamps!), ElevenLabs (`/with-timestamps`), Gemini, OpenAI, or `edge-tts` (WebVTT word-level DP — zero Whisper RAM needed on phones!). Internal pauses `>0.32s` tighten cleanly to natural ~0.16s breaths, `visual_storyboard.json` locks beats 1:1 to exact spoken words, and Gate `G19` guarantees zero inter-beat gaps, zero cross-cut caption bleed, and exact A/V frame lock (`av_delta <= 0.05s`).
 
 ---
 
@@ -84,7 +84,7 @@ Why do ordinary image-only AI stories look inconsistent (changing faces, shiftin
 
 ---
 
-## 4. End-to-End Video Assembly (Android Phone & Desktop), 18-Gate QA & Fast Render
+## 4. End-to-End Video Assembly (Android Phone & Desktop), 19-Gate QA & Fast Render
 
 Once `verify-media` passes and `consistency_contact_sheet.jpg` is visually approved, assemble the broadcast master directly with DeepDoc's native `image_only` engine (**ZERO bespoke `render_*.py` scripts needed!**). DeepDoc automatically detects Android phones (`python3 engine.py doctor`), loads its **14 bundled flat static-bold studio fonts** (`NotoSansDevanagari-Bold`, `Baloo2-Bold`, `Manrope-Bold`, `Montserrat-Bold`, `Khand-Bold`, `Kalam-Bold`, `PlayfairDisplay-Bold`, `Lora-Bold`, `SpaceMono-Bold`) + **bundled BGM/SFX kit** (or pure-VO `--no-bgm --no-sfx`), preserves exact sunlit/custom palettes (`--preserve-palette` / `cinema_story`), and uses ultra-fast sub-pixel `yuv444p` crop+lanczos motion with the **Android Anti-LMK OOM Shield** (`1–2` workers, `1.35x` oversample, `xfade_chunk_max=5`, OOM auto-retry) for pixel-identical 1080p Sparrow/Train quality on phones AND Macs:
 

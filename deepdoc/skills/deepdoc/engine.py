@@ -149,11 +149,17 @@ def cmd_voice(args: argparse.Namespace) -> int:
         align_mode=getattr(args, "align", "auto"),
         input_audio=in_audio,
         trim_silence=not getattr(args, "no_trim_silence", False),
+        max_pause_sec=getattr(args, "max_pause_sec", 0.32),
     )
+    m_ratio = res.get("alignment_match_ratio")
+    m_cov = res.get("alignment_coverage")
+    sync_tag = f"(match={m_ratio:.0%},cov={m_cov:.0%})" if isinstance(m_ratio, (int, float)) and isinstance(m_cov, (int, float)) else ""
     print(
         f"[voice] OK: provider={res['provider']} model={res.get('provider_model', res['provider'])} "
-        f"emotion={res.get('emotion', 'neutral')} align={res.get('alignment_method', 'syllable_weighted')} "
-        f"trim_silence={res.get('trim_silence', True)} duration={res['duration_sec']}s words={res['word_count']} audio={res['audio_path']}"
+        f"emotion={res.get('emotion', 'neutral')} align={res.get('alignment_method', 'syllable_weighted')}{sync_tag} "
+        f"sync_ok={res.get('alignment_sync_passed', False)} "
+        f"trim_silence={res.get('trim_silence', True)} pauses_tightened={res.get('pauses_tightened_count', 0)} "
+        f"duration={res['duration_sec']}s words={res['word_count']} audio={res['audio_path']}"
     )
     return 0
 
@@ -370,6 +376,24 @@ def cmd_timeline(args: argparse.Namespace) -> int:
     )
     out = proj / "plans" / "master_timeline.json"
     save_json(out, timeline)
+    # Keep plans/script_package.json beat timings in 100% sync with master_timeline.json (so QA & downstream tools never read stale WPM estimates!)
+    vt_by_bi = {int(v["beat_index"]): v for v in timeline.get("video_track", [])}
+    pkg_changed = False
+    for b in pkg.get("beats", []):
+        v = vt_by_bi.get(int(b["beat_index"]))
+        if v and (
+            b.get("start_sec") != v.get("start_sec")
+            or b.get("end_sec") != v.get("end_sec")
+            or b.get("duration_sec") != v.get("duration_sec")
+        ):
+            b["start_sec"] = v["start_sec"]
+            b["end_sec"] = v["end_sec"]
+            b["duration_sec"] = v["duration_sec"]
+            pkg_changed = True
+    if pkg_changed or pkg.get("estimated_runtime_sec") != timeline.get("total_duration_sec"):
+        pkg["estimated_runtime_sec"] = timeline["total_duration_sec"]
+        pkg["estimated_runtime_min"] = round(float(timeline["total_duration_sec"]) / 60.0, 2)
+        save_json(proj / "plans" / "script_package.json", pkg)
     print(
         f"[timeline] OK: niche={timeline['niche']} style={timeline.get('visual_style', 'cinematic_2d')} "
         f"captions={timeline.get('caption_style', 'none')}({len(timeline.get('captions', {}).get('events', []))}) "
@@ -612,6 +636,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_voice.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
     sp_voice.add_argument("--input-audio", default=None, help="Existing Google AI Studio or custom voiceover MP3/WAV")
     sp_voice.add_argument("--no-trim-silence", action="store_true", help="Keep original silences (default trims dead-air)")
+    sp_voice.add_argument("--max-pause-sec", type=float, default=0.32, help="Tighten internal dead-air silences > N sec down to natural breaths (0 disables)")
     sp_voice.set_defaults(func=cmd_voice)
 
     sp_script = sub.add_parser("script")
@@ -736,6 +761,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--with-voice", action="store_true")
     sp_auto.add_argument("--input-audio", default=None)
     sp_auto.add_argument("--no-trim-silence", action="store_true")
+    sp_auto.add_argument("--max-pause-sec", type=float, default=0.32)
     sp_auto.add_argument("--voice", default="anuj")
     sp_auto.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_auto.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
