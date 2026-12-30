@@ -1,7 +1,7 @@
 {
   "name": "antigem-plugins",
   "displayName": "Antigem Official Plugins",
-  "description": "Official Antigem plugins repository: Trendy 3D Animation (v1.4.0), Cutaway 3D Studio (v1.1.0), 2D Video Editing Studio (v4.6.0), Facebook Automation & SEO Studio (v1.9.1), Meta Suite Page Management (v3.0.1), DeepX Google Flow Studio (v1.3.1), DeepDoc (v3.1.3), YouTube Automation (v3.2.2), and Instagram Automation, Cover & SEO Studio (v1.1.2).",
+  "description": "Official Antigem plugins repository: 2D Video Editing Studio (v4.6.0), Facebook Automation & SEO Studio (v1.9.1), Meta Suite Page Management (v3.0.1), DeepX Google Flow Studio (v1.3.1), DeepDoc (v3.1.3), YouTube Automation (v3.2.2), and Instagram Automation, Cover & SEO Studio (v1.1.2).",
   "owner": {
     "name": "Dipesh Kr Yadav",
     "url": "https://github.com/Dipeshkrydv"
@@ -207,74 +207,6 @@
         "scheduler"
       ],
       "toolCount": 62
-    },
-    {
-      "name": "trendy-3d-animation",
-      "source": "./trendy-3d-animation",
-      "displayName": "Trendy 3D Animation",
-      "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Precision Voice-to-Asset Sync & Zero-NumPy Broadcast QC/Publish Suite for Android + Desktop): Adds Official 17th Style `cutaway_3d` (zero-hardcoding `film.json`, zero-Boolean 2D carver, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, calm smootherstep Frame-0 loop-back, 180° motion blur) + Sample-Locked Per-Shot TTS & Monotonic DP Voice-to-Asset Sync (`studio.py sync --fix --lock-cues` with word-level `cue:`/`highlight` triggers, hyphen/Hindi Devanagari caption lock, stale-timing refresh, 0ms SW==WebGL shot parity & multilingual semantic prop matching) + Zero-NumPy `studio.py qc --fix`, `sheet`, `sync-check`, `pace --clamp`, `copy-lint` & `repurpose` (SRT/VTT + 16:9/1:1 Publish Kit). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Worlds, 62 Props, 9 Action FX, 15-Gate Critique QA & 11-Gate Release Verification.",
-      "version": "1.4.0",
-      "logo": "icon.png",
-      "icon": "icon.svg",
-      "author": {
-        "name": "Dipesh Kr Yadav"
-      },
-      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
-      "keywords": [
-        "trendy-3d-animation",
-        "3d-animation",
-        "animated-shorts",
-        "hand-inked-3d",
-        "world-ink-pass",
-        "threejs-cinema",
-        "shot-director",
-        "still-to-film",
-        "boom-camera-3d",
-        "anatomy-3d",
-        "psychology-3d",
-        "documentary-3d",
-        "anime-scenes",
-        "mythology-3d",
-        "stickman-3d",
-        "blender-glb",
-        "cutaway-3d",
-        "3d-if-you",
-        "video-qc",
-        "sync-check",
-        "google-flow-router",
-        "critique-qa-agent",
-        "voice-sync"
-      ],
-      "toolCount": 10
-    },
-    {
-      "name": "cutaway-3d-studio",
-      "source": "./cutaway-3d-studio",
-      "displayName": "Cutaway 3D Studio",
-      "description": "Cutaway 3D Studio (v1.1.0 — Universal Desktop Blender 4.x + Android Phone Three.js Web3D One-Take Cutaway Studio & Broadcast QC Suite): Turn ANY concept into a calm, silky-smooth vertical 9:16 one-take 3D cutaway video (underground shelters, submarines, castles, pyramids, dams, rockets, 'If you..., you have built...' shorts). Zero hardcoding via film.json, pure-math 2D cutaway carver (zero Booleans), 40+ world-space PBR materials, calm smootherstep camera with exact Frame-0 loop-back, rigged 7-head characters (MPFB 163-bone + procedural fallback), 180° shutter motion blur, live-drawing 3D cream outlines & block arrows, 4 caption styles, frame-synced -14 LUFS SFX, PLUS zero-numpy Visual/Loudness QC (--fix 2-pass loudnorm), Contact-Sheet Director, SFX-to-Movement sync-check, calm WPM Voice Pace Guard (atempo), Audio-Anchored cue: binding, AI-slop Copy Linter, SRT/VTT export, 16:9/1:1 cutdowns & Publish Kit.",
-      "version": "1.1.0",
-      "logo": "icon.png",
-      "icon": "icon.svg",
-      "author": {
-        "name": "Dipesh Kr Yadav"
-      },
-      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
-      "keywords": [
-        "cutaway-3d-studio",
-        "3d-cutaway",
-        "3d-if-you",
-        "one-take-3d",
-        "blender-eevee-next",
-        "threejs-mobile",
-        "android-3d",
-        "motion-blur",
-        "video-qc",
-        "loudnorm",
-        "sync-check",
-        "contact-sheet",
-        "youtube-shorts"
-      ],
-      "toolCount": 7
     }
   ]
 }

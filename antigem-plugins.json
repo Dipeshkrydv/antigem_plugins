@@ -68,26 +68,6 @@
       "icon": "icon.png",
       "logo": "assets/logo.png",
       "toolCount": 62
-    },
-    {
-      "path": "trendy-3d-animation",
-      "id": "trendy-3d-animation",
-      "name": "Trendy 3D Animation",
-      "version": "1.4.0",
-      "description": "Trendy 3D Animation (v1.4.0 — Universal Cutaway 3D One-Take Engine, Precision Voice-to-Asset Sync & Zero-NumPy Broadcast QC/Publish Suite for Android + Desktop): Adds Official 17th Style `cutaway_3d` (zero-hardcoding `film.json`, zero-Boolean 2D carver, Desktop Blender 4.x EEVEE Next/Cycles + Android Phone Three.js Web3D player, calm smootherstep Frame-0 loop-back, 180° motion blur) + Sample-Locked Per-Shot TTS & Monotonic DP Voice-to-Asset Sync (`studio.py sync --fix --lock-cues` with word-level `cue:`/`highlight` triggers, hyphen/Hindi Devanagari caption lock, stale-timing refresh, 0ms SW==WebGL shot parity & multilingual semantic prop matching) + Zero-NumPy `studio.py qc --fix`, `sheet`, `sync-check`, `pace --clamp`, `copy-lint` & `repurpose` (SRT/VTT + 16:9/1:1 Publish Kit). Retains <55 MB RAM Eco Mode, ZERO numpy/Chrome/API keys required, 17 Pure Volumetric 3D/2.5D Styles, 8 Rigs, 33 Worlds, 62 Props, 9 Action FX, 15-Gate Critique QA & 11-Gate Release Verification.",
-      "icon": "icon.svg",
-      "logo": "icon.png",
-      "toolCount": 10
-    },
-    {
-      "path": "cutaway-3d-studio",
-      "id": "cutaway-3d-studio",
-      "name": "Cutaway 3D Studio",
-      "version": "1.1.0",
-      "description": "Cutaway 3D Studio (v1.1.0 — Universal Desktop Blender 4.x + Android Phone Three.js Web3D One-Take Cutaway Studio & Broadcast QC Suite): Turn ANY concept into a calm, silky-smooth vertical 9:16 one-take 3D cutaway video (underground shelters, submarines, castles, pyramids, dams, rockets, 'If you..., you have built...' shorts). Zero hardcoding via film.json, pure-math 2D cutaway carver (zero Booleans), 40+ world-space PBR materials, calm smootherstep camera with exact Frame-0 loop-back, rigged 7-head characters (MPFB 163-bone + procedural fallback), 180° shutter motion blur, live-drawing 3D cream outlines & block arrows, 4 caption styles, frame-synced -14 LUFS SFX, PLUS zero-numpy Visual/Loudness QC (--fix 2-pass loudnorm), Contact-Sheet Director, SFX-to-Movement sync-check, calm WPM Voice Pace Guard (atempo), Audio-Anchored cue: binding, AI-slop Copy Linter, SRT/VTT export, 16:9/1:1 cutdowns & Publish Kit.",
-      "icon": "icon.svg",
-      "logo": "icon.png",
-      "toolCount": 7
     }
   ]
 }
