@@ -205,8 +205,8 @@
       "name": "cartoonx",
       "source": "./cartoonx",
       "displayName": "CartoonX · 3D Pixar, Clay & Cinema Story Engine (Google Vids Native)",
-      "description": "Standalone AntiGem plugin & skill (v3.1.0) — built from real frame-by-frame audits of Quack, Le Mal-Aimé 2, One Brave Trunk, Grizzy & the Lemmings, and Miniature Whale Rescue, powered by DeepDoc's full bundled kit (14 flat static-bold fonts, 28 SFX, 8 BGM beds, 19-Gate QA, Lock-5 verify-output) on 100% Google Vids ONLY (vids_* MCP). Adds 18-section ~3-to-4-page-per-scene Deep Scene Director's Bible compiler (`engine.py deep-scene-pack` + compact Google Vids dispatch JSON), Playful Cinema Typography & Character Name Intros (sky title, 'Polly'/'Kulu' pop callouts, 'THE END' outro), fixed multi-window cadence detector, 10 3D styles across 14 genres, and 8/8 + 12/12 self-tests.",
-      "version": "3.1.0",
+      "description": "Standalone AntiGem plugin & skill (v3.2.0) — built from 6 real audited 3D films (Quack, Le Mal-Aimé 2 / Unloved 2, One Brave Trunk, Grizzy & the Lemmings, Big Buck Bunny LRA 22.2 LU, and Miniature Whale Rescue) on DeepDoc's bundled kit (14 static-bold fonts, 28 SFX, 8 BGM, 19-Gate QA, Lock-5 verify-output) + 100% Google Vids ONLY (vids_* MCP). Adds the 3-Mode Audio & Zero-Collision Turn-Taking System (`hybrid` VO+Char strict non-overlap / `ambient` no-VO + 48kHz foley / `dialogue` full char-spoken inside Google Vids, `engine.py validate-turns`), 18-section ~2,500-word (3-4 page) Deep Scene Director's Bible compiler (`deep-scene-pack`), cartoon sky-title & 'Polly'/'Kulu' name callouts, 10 3D styles across 14 genres, and 8/8 + 12/12 self-tests.",
+      "version": "3.2.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"

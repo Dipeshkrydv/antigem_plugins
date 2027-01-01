@@ -39,6 +39,7 @@ from typing import Any, Dict
 from core.captions import CAPTION_STYLES, resolve_caption_style
 from core.consistency_audit import generate_consistency_contact_sheet
 from core.credentials import clear_saved_credentials, get_credentials_status, save_api_key
+from core.audio_turn_taking import validate_turn_taking
 from core.deep_scene_compiler import build_deep_scene_pack
 from core.vids_bridge import build_vids_batch_plan, build_vids_setup_checklist, verify_downloaded_media
 from core.niches import list_niches, list_visual_styles
@@ -352,9 +353,18 @@ def cmd_deep_scene_pack(args: argparse.Namespace) -> int:
         prompt_pack=pack,
         film_title=args.title or pkg.get("topic", ""),
         char_names_raw=args.char_names,
+        audio_mode=getattr(args, "audio_mode", "hybrid"),
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
+
+
+def cmd_validate_turns(args: argparse.Namespace) -> int:
+    raw = load_json(Path(args.manifest))
+    segs = raw.get("turns", raw) if isinstance(raw, dict) else raw
+    res = validate_turn_taking(list(segs), audio_mode=args.mode)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res["passed"] else 1
 
 def cmd_verify_media(args: argparse.Namespace) -> int:
     proj = Path(args.project)
@@ -734,7 +744,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp_dsp)
     sp_dsp.add_argument("--title", default="", help="Film title for sky-layered intro title card (e.g. 'One Brave Trunk')")
     sp_dsp.add_argument("--char-names", default="", help="First-appearance name callouts (e.g. 'CHAR_01=Polly,CHAR_02=Kulu,CHAR_03=Hunter')")
+    sp_dsp.add_argument("--audio-mode", default="hybrid", choices=["hybrid", "ambient", "dialogue"], help="hybrid=VO+Char strict turn-taking | ambient=No VO + env + micro-sounds | dialogue=Full char-spoken")
     sp_dsp.set_defaults(func=cmd_deep_scene_pack)
+
+    sp_vt = sub.add_parser("validate-turns", help="Verify 0%% narrator-vs-character voice collision across timed audio turns")
+    sp_vt.add_argument("--manifest", required=True, help="JSON file containing list of {start_sec, end_sec, owner, speaker?} turns")
+    sp_vt.add_argument("--mode", default="hybrid", choices=["hybrid", "ambient", "dialogue"])
+    sp_vt.set_defaults(func=cmd_validate_turns)
 
     sp_vm = sub.add_parser("verify-media")
     add_common(sp_vm)

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .niches import get_niche_bible, get_visual_style
+from .audio_turn_taking import build_turn_audio_directive, normalize_audio_mode
 from .vids_bridge import infer_vids_mode, pack_three_slot_ingredients
 
 # Exact playful-cartoon & clean-cinema font routing (all 14 fonts bundled in skills/cartoonx/fonts/)
@@ -249,6 +250,7 @@ def _render_scene_markdown(
     seen_chars: set,
     film_title: str,
     prev_state: str,
+    audio_mode: str = 'hybrid',
 ) -> Dict[str, Any]:
     bi = int(beat.get("beat_index", idx + 1))
     start_s = float(beat.get("start_sec", idx * 3.0))
@@ -282,6 +284,9 @@ def _render_scene_markdown(
     cam = _pick_lens_and_camera(idx, total, is_eating, is_silence, has_multi)
     typo = _pick_typography_event(idx, total, scene_chars, seen_chars, char_names, film_title, narration)
     cur_state = str(beat.get("continuity_state") or prev_state or "clean_default_warm_dry").strip()
+    amode = normalize_audio_mode(audio_mode)
+    raw_owner = str(beat.get('turn_owner') or ('CHARACTER' if amode == 'dialogue' else ('AMBIENCE_SILENCE' if is_silence else 'NARRATOR')))
+    turn_dir = build_turn_audio_directive(amode, raw_owner, is_silence=is_silence)
     tension = 3 if idx == 0 else (2 if idx == total - 1 else (9 if is_silence and idx > total // 2 else (6 if has_multi else 5)))
 
     # Build full verbatim DNA blocks for every character present in this scene
@@ -326,8 +331,7 @@ def _render_scene_markdown(
         f"[ANIMATE 24fps | {dur_s:.2f}s | {n_frames}f | mode={vids_mode}] From locked start frame: "
         f"{cam['move']}. Acting arc: blink/anticipation -> {emotion} micro-expression (eyes lead head by 3f, planted feet, "
         f"{'realistic chewing/utensil/steam eating physics' if is_eating else 'natural chest breathing & ear/hair/cloth follow-through'}) -> clean settle hold. "
-        f"Embedded 48kHz audio: {'delicate -36..-41dB silence drop with soft breathing/room tone' if is_silence else 'rich organic diegetic foley (footsteps, cloth rustle, prop contact, natural ambience)'}; "
-        f"NO background music inside clip, NO narrator voice, lips closed unless non-verbal gasp/sigh/chuckle."
+        f"{turn_dir['vids_audio_clause']}"
     )
     vids_edit_delta = (
         f"[EDIT DELTA | preserve exact camera, pose, face & wardrobe geometry] "
@@ -439,7 +443,8 @@ def _render_scene_markdown(
 ## 11. Voiceover / Narration Script & Vocal Delivery Spec (Voice 1)
 - **Exact Spoken Line (this scene):** `{narration if narration else '(SILENT BEAT — let acting, eyes, music & 48kHz foley tell the story!)'}`
 - **Delivery Emotion & Pace:** `{emotion}` · Target gentle storytelling cadence (`145–165 WPM` English / `165–185 WPM` Hindi/Hinglish) — leave natural breathing pauses at sentence ends (`<short pause>`, `<breath>`, `<sigh>`, **ZERO `[square brackets]`!**).
-- **Voice Sync & Lip-Sync Rule:** Off-screen narrator = **lips softly closed** with empathetic blinking/listening reactions! Spoken character line = route via `vids_avatar_to_video` or exact 1–2 word beat reaction.
+- **Active Audio Mode:** **`{amode}`** · **Turn Owner:** **`{turn_dir['turn_owner']}`** *(0% narrator-vs-character collision!)*
+- **Voice Sync & Lip-Sync Rule:** {turn_dir['lip_sync_rule']}
 - **Mix Target:** Integrated film `-16.5 LUFS` (accept `-17.5..-15.5`), shorts `-14.5 LUFS`, True Peak `<= -1.0 dBTP`.
 
 ## 12. Native Google Vids Character Sound (Voice 2 — Embedded `48 kHz`)
@@ -514,6 +519,8 @@ def _render_scene_markdown(
         "ingredients_3_slots": packed["slots"],
         "continuity_state": cur_state,
         "is_eating_or_prop": is_eating,
+        "audio_mode": amode,
+        "turn_owner": turn_dir["turn_owner"],
         "is_silence_drop": is_silence,
         "start_frame_prompt": vids_start_frame,
         "motion_audio_prompt": vids_motion_audio,
@@ -528,6 +535,7 @@ def build_deep_scene_pack(
     prompt_pack: Optional[Dict[str, Any]] = None,
     film_title: str = "",
     char_names_raw: str | Dict[str, str] | None = None,
+    audio_mode: str = "hybrid",
 ) -> Dict[str, Any]:
     """Compile 18-section ~3-page Director Bibles for every beat + combined screenplay + Google Vids JSON."""
     beats = list(script_pkg.get("beats") or [])
@@ -564,7 +572,7 @@ def build_deep_scene_pack(
             idx=idx, total=len(beats), beat=beat, prompt_item=p_item,
             script_pkg=script_pkg, char_map=char_map, loc_map=loc_map,
             char_names=char_names, seen_chars=seen_chars,
-            film_title=film_title, prev_state=prev_state,
+            film_title=film_title, prev_state=prev_state, audio_mode=audio_mode,
         )
         prev_state = res["continuity_state"]
         out_md = scenes_dir / res["filename"]
@@ -593,6 +601,7 @@ def build_deep_scene_pack(
         "schema": "cartoonx-deep-scene-dispatch/v3.1",
         "backend": "google_vids_only",
         "film_title": film_title or script_pkg.get("topic", ""),
+        "audio_mode": normalize_audio_mode(audio_mode),
         "scene_count": len(scene_docs),
         "avg_words_per_scene_bible": avg_words,
         "master_screenplay_path": str(master_md.name),
@@ -609,6 +618,7 @@ def build_deep_scene_pack(
         "scenes_dir": str(scenes_dir),
         "master_screenplay": str(master_md),
         "dispatch_json": str(dispatch_json),
+        "audio_mode": normalize_audio_mode(audio_mode),
         "typography_events": [
             {"scene": d["beat_index"], "mode": d["typography_mode"], "text": d["typography_text"]}
             for d in scene_docs
