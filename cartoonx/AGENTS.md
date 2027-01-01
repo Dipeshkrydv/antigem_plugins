@@ -1,14 +1,16 @@
 ---
 name: cartoonx
-description: Standalone AntiGem plugin & skill (v2.0.0) for deeply emotional, meaning-rich, character-consistent 3D cartoon shorts & films built 100% natively on Google Vids (`vids_*` MCP tools — never Google Flow). Synthesizes the prompting, consistency, and frame-by-frame analysis craft of `2d-video-editing-studio`, `deepdoc`, and `deepx-google-flow` with measured 24fps acting psychology (*Quack* `JB3gUW9mS-c`), Google Vids 3-Slot Ingredients + `create`/`animate`/`edit` modes, 5-archetype Dual-Voice Scripting Engine, 12-Factor Prompt Compiler, pure-stdlib Frame-by-Frame Video Analyzer (`analyze-video`), Consistency & Split-Panel Seam Auditor (`audit-consistency`), Dual-Voice 48kHz native audio + per-act Lyria music (`mix-check`), and 12-check `self-test`.
-version: 2.0.0
+description: Standalone AntiGem plugin & skill (v2.1.0) — complete Google Vids filmmaking textbook & automation suite for deeply emotional, character-consistent 3D/clay cartoon films (`vids_*` MCP tools ONLY). Includes in-depth Camera Movement & Staging Bible (8 moves, lenses, 180° axis, 3-plane depth, warm-vs-cool separation), Step-by-Step End-to-End How-To-Make Manual (dual-lane Google Vids, supporting-cast lock, FFmpeg 48kHz conform/mix recipes, troubleshooting), real forensic audits of *Quack* (`JB3gUW9mS-c`) AND *Miniature Whale Rescue* (all 6 real drift bugs fixed!), 7-Lock Consistency + 3-Slot Ingredients + `create`/`animate`/`edit`, Dual-Voice Script & 12-Factor Prompt Compiler, pure-stdlib Frame-by-Frame Video Analyzer (`analyze-video`), Split-Panel Seam Auditor (`audit-consistency`), and 12-check `self-test`.
+version: 2.1.0
 ---
 
-# CartoonX — Master Rule (v2.0.0 · Google Vids Native)
+# CartoonX — Master Rule (v2.1.0 · Complete Google Vids Filmmaking Studio)
 
 > **100% Google Vids ONLY (`vids_*` MCP tools).** Distills the best prompting, scripting, consistency-auditing, and frame-by-frame reverse-engineering architecture from `2d-video-editing-studio`, `deepdoc`, and `deepx-google-flow` — **re-engineered specifically for Google Vids** (`3-Slot Ingredients`, `create`/`animate`/`edit`, `vids_lock_reference`, `vids_generate`, `vids_music_master`, native `48 kHz` diegetic audio + character voices).
 
-## Core Reference Books
+## Core Reference Books (In-Depth Craft — Everything Explained)
+- **Complete How-To-Make Production Manual (Step 0→6 + FFmpeg Recipes):** [`END_TO_END_HOW_TO_MAKE_GUIDE.md`](./END_TO_END_HOW_TO_MAKE_GUIDE.md)
+- **Camera Movement, Lenses, 180° Axis & 3-Plane Depth Bible:** [`CAMERA_MOVEMENT_AND_STAGING_BIBLE.md`](./CAMERA_MOVEMENT_AND_STAGING_BIBLE.md)
 - **Google Vids Execution Engine (Flow → Vids Twist):** [`GOOGLE_VIDS_ENGINE.md`](./GOOGLE_VIDS_ENGINE.md)
 - **Frame-by-Frame Video Analyzer & Seam Auditor:** [`FRAME_BY_FRAME_ANALYZER.md`](./FRAME_BY_FRAME_ANALYZER.md)
 - **Storytelling & Dual-Voice Script Engine:** [`STORYTELLING_AND_SCRIPT_ENGINE.md`](./STORYTELLING_AND_SCRIPT_ENGINE.md)
@@ -16,7 +18,7 @@ version: 2.0.0
 - **24fps Psychology & 7-Lock Consistency Bible:** [`CHARACTER_PSYCHOLOGY_BIBLE.md`](./CHARACTER_PSYCHOLOGY_BIBLE.md)
 - **Dual-Voice + Google Vids Lyria Music Bus:** [`AUDIO_DUAL_VOICE_STANDARD.md`](./AUDIO_DUAL_VOICE_STANDARD.md)
 - **Emotional Variety & Silence Budgets:** [`CREATIVE_DIRECTOR.md`](./CREATIVE_DIRECTOR.md)
-- **Intake / Prompt Templates / QC / Proof:** [`references/project-intake.md`](./references/project-intake.md) · [`references/prompt-templates.md`](./references/prompt-templates.md) · [`references/quality-control.md`](./references/quality-control.md) · [`references/quack-analysis.md`](./references/quack-analysis.md)
+- **Real Film Audits & Guides:** [`references/whale-rescue-audit.md`](./references/whale-rescue-audit.md) · [`references/quack-analysis.md`](./references/quack-analysis.md) · [`references/project-intake.md`](./references/project-intake.md) · [`references/prompt-templates.md`](./references/prompt-templates.md) · [`references/quality-control.md`](./references/quality-control.md)
 
 ---
 

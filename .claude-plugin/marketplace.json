@@ -205,8 +205,8 @@
       "name": "cartoonx",
       "source": "./cartoonx",
       "displayName": "CartoonX · Google Vids Character-Consistent Emotional Studio",
-      "description": "Standalone AntiGem plugin & skill (v2.0.0) built 100% natively for Google Vids (`vids_*` MCP tools — never Google Flow). Synthesizes the prompting, consistency, and frame-by-frame analysis architecture of 2d-video-editing-studio, deepdoc, and deepx-google-flow with 24fps acting psychology (Quack JB3gUW9mS-c): 7-Lock Character Consistency + 3-Slot Ingredients + `create`/`animate`/`edit` modes, 5-archetype Dual-Voice Storytelling & Scripting Engine, 12-Factor Prompt Compiler (`compile-prompts`), pure-stdlib Frame-by-Frame Video Analyzer (`analyze-video`), Split-Panel Seam & Drift Consistency Auditor (`audit-consistency`), Dual-Voice 48kHz native audio + per-act Lyria music (`mix-check`, LRA 10-18 LU film / 8-14 LU short), and 12-check `self-test`.",
-      "version": "2.0.0",
+      "description": "Standalone AntiGem plugin & skill (v2.1.0) — complete Google Vids filmmaking textbook & automation suite (vids_* MCP tools ONLY): in-depth Camera Movement & Staging Bible (8 moves, lenses, 180-deg axis, 3-plane depth), Step-by-Step End-to-End How-To-Make Manual (dual-lane Google Vids, supporting-cast lock, 48kHz conform/mix recipes), real forensic audits of Quack (JB3gUW9mS-c) + Miniature Whale Rescue (6 real drift fixes), 7-Lock Consistency + 3-Slot Ingredients + create/animate/edit, Dual-Voice Script & 12-Factor Prompt Compiler, pure-stdlib analyze-video & audit-consistency, and 12-check self-test.",
+      "version": "2.1.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"
