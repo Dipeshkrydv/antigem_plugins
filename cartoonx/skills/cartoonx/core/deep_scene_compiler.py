@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional
 
 from .niches import get_niche_bible, get_visual_style
 from .audio_turn_taking import build_turn_audio_directive, normalize_audio_mode
+from .sound_vfx_engine import detect_scene_mood, get_mood_sound_vfx_spec
 from .vids_bridge import infer_vids_mode, pack_three_slot_ingredients
 
 # Exact playful-cartoon & clean-cinema font routing (all 14 fonts bundled in skills/cartoonx/fonts/)
@@ -284,6 +285,8 @@ def _render_scene_markdown(
     cam = _pick_lens_and_camera(idx, total, is_eating, is_silence, has_multi)
     typo = _pick_typography_event(idx, total, scene_chars, seen_chars, char_names, film_title, narration)
     cur_state = str(beat.get("continuity_state") or prev_state or "clean_default_warm_dry").strip()
+    mood_id = detect_scene_mood(narration + ' ' + visual_action + ' ' + emotion, idx, total, is_silence=is_silence, is_eating=is_eating)
+    mood_spec = get_mood_sound_vfx_spec(mood_id)
     amode = normalize_audio_mode(audio_mode)
     raw_owner = str(beat.get('turn_owner') or ('CHARACTER' if amode == 'dialogue' else ('AMBIENCE_SILENCE' if is_silence else 'NARRATOR')))
     turn_dir = build_turn_audio_directive(amode, raw_owner, is_silence=is_silence)
@@ -461,9 +464,14 @@ def _render_scene_markdown(
 - **Dynamic Silence Drop Target:** **`{'ACTIVE (-32 dB to -41 dB quiet floor! Drop score & narration so ONE breath/drip hits the heart — mirroring One Brave Trunk -41.2dB opening & Quack -38.1dB cave!)' if is_silence else 'Balanced dynamic floor (-26 dB to -18 dB) saving peak loudness strictly for Act 3/4 climax (+14–20 dB swing!)'}`**
 - **Whole-Film Dynamic Range Goal:** **`LRA 10.0–18.0 LU`** (aim `14–17 LU` — NEVER over-compress to flat `6–7 LU`!).
 
-## 15. Per-Act Lyria Music Stem Direction (`vids_music_master`)
-- **Act Music Role:** `{'Near-silent sub-breath drone / fragile solo harp harmonics' if is_silence else ('Sparse warm acoustic/celesta motif entering under sky title' if idx == 0 else ('Tender resolved piano + soft string pad fading cleanly to natural ambience' if idx == total - 1 else 'Story-driven organic orchestral/acoustic underscore synced to emotional arc'))}`
-- **Rule:** NEVER loop one single external MP3 across the entire film! Generate distinct per-act stems via `vids_music_master` (sidechain-ducked `-24 dB` under Voice 1 VO, swelling naturally during pauses).
+## 15. Lyria 3.5 Mood-Matched Music Stem (`vids_music_master`)
+- **Detected Mood Mode:** **`{mood_spec['label']}` (`{mood_id}`)** · **Tempo / Key:** **`{mood_spec['bpm']} BPM · {mood_spec['key']}`**
+- **Mix Levels & EQ Pocket:** Under Voice `{mood_spec['music_db_under_vo']} dB` · Pauses `{mood_spec['music_db_pause']} dB` · Vocal Pocket EQ `-2.5 dB @ 1.8 kHz (Q=1.2)`
+- **Exact Lyria 3.5 Prompt (`vids_music_master`):**
+  > {mood_spec['lyria_35_prompt']}
+- **Bundled Fallback Bed & SFX Pair:** `{mood_spec['bgm_fallback']}` · `{mood_spec['sfx_primary']}` + `{mood_spec['sfx_secondary']}`
+- **J-Cut / L-Cut Smoothness Bridge:** {mood_spec['transition_bridge']}
+- **Rule:** NEVER loop one flat MP3 across the whole film! Generate a distinct Lyria 3.5 stem for every emotional shift (`wonder`, `comedy`, `action_fight`, `emotional`, `suspense`, `reunion_joy`, `silence_drop`, `warm_outro`).
 
 ## 16. Strict "MUST FIX / KEEP CONSISTENT" Lock Checklist
 **Must Keep 100% Consistent From Scene `{max(1, bi - 1):02d}`:**
@@ -506,6 +514,17 @@ def _render_scene_markdown(
 - [ ] Any visible prop/chalkboard text spells correctly (zero typos!).
 - [ ] No Gemini/Google Vids corner watermark remaining after clean pass.
 - [ ] Native `48 kHz` stereo foley audible, zero clipping (`TP <= -1.0 dBTP`), and timing fits `±15%` (`0.83×–1.20×` max speed tweak).
+
+## 19. 3D VFX Polish, Hit-Stop & Optical Smoothness Plan
+- **Motivated 3D VFX Layers:** {mood_spec['vfx_3d']}
+- **Hit-Stop & Micro-Recoil:** `{mood_spec['hit_stop']}`
+- **Smoothness Guarantee:** True `24 fps` with cosine camera easing (`0.5*(1-cos(pi*p))`), `4–6f` anticipation, `2–4f` secondary ear/fur/cloth drag, `J-cut` audio pre-lap, and `ZERO` rainbow glare / RGB glitch / eye-blocking particles!
+
+## 20. Kid-Psychology Anti-Scroll Engagement Check
+- **Why Kids Won't Scroll On This Shot:** {mood_spec['kid_hook']}
+- **Pattern Reset:** Shifts camera scale, facial micro-expression, ear-candy SFX, or physical gag/surprise relative to Scene `{max(1, bi - 1):02d}`!
+- **Tactile Ear-Candy Pair:** `{mood_spec['sfx_primary']}` + native `48 kHz` contact foley.
+- **Relatability & Wholesome Payoff Check:** One unmistakable primary emotion (`{emotion}`) readable at `160×90` phone scale — builds empathy, curiosity, laughter, or wonder leading safely toward the heartwarming ending!
 """
 
     return {
@@ -519,6 +538,9 @@ def _render_scene_markdown(
         "ingredients_3_slots": packed["slots"],
         "continuity_state": cur_state,
         "is_eating_or_prop": is_eating,
+        "mood_id": mood_id,
+        "bpm": mood_spec["bpm"],
+        "musical_key": mood_spec["key"],
         "audio_mode": amode,
         "turn_owner": turn_dir["turn_owner"],
         "is_silence_drop": is_silence,

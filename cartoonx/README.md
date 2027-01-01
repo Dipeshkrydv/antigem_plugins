@@ -1,4 +1,4 @@
-# CartoonX `v3.2.0` — 3D Pixar, Clay & Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
+# CartoonX `v3.3.0` — 3D Pixar, Clay & Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
 
 Complete standalone **AntiGem plugin & skill** combining:
 1. **The Full DeepDoc Studio Kit Ported 2D → 3D (`skills/cartoonx/`)**:

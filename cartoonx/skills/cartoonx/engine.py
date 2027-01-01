@@ -12,7 +12,8 @@ Subcommands:
   script           Run 14-Genre Universal Story Script, Character DNA Bible & Zero-Loss Slicer (supports cinema_story & vo_beat_sync)
   prompts          Run Detailed Cinema Video/Image Prompt Architect + Anti-Dummy-Error Sanitizer
   vids-plan        Build Dual-Lane 2-Wave Google Vids Production Plan (`vids_*` ONLY, 3-Slot Ingredients, create/animate/edit, per-act Lyria)
-  deep-scene-pack  Compile 18-section ~3-page Director Bible per scene + MASTER_DIRECTOR_SCREENPLAY.md + google_vids_dispatch.json
+  deep-scene-pack  Compile 20-section ~3-4 page Director Bible per scene (incl. Lyria 3.5, 3D VFX & Kid-Engagement)
+  sound-plan       Generate per-mood Lyria 3.5 score sheet + JSON cue list for `vids_music_master`
   verify-media     Verify all downloaded media files + run quantitative Consistency Proof Contact Sheet
   timeline         Generate Captions (bold static TTF + optional CTA pill) + Sub-Pixel Motion + Beat-Mapped Cinema SFX/BGM (or pure VO)
   preview          Export interactive HTML storyboard & pacing preview
@@ -41,6 +42,7 @@ from core.consistency_audit import generate_consistency_contact_sheet
 from core.credentials import clear_saved_credentials, get_credentials_status, save_api_key
 from core.audio_turn_taking import validate_turn_taking
 from core.deep_scene_compiler import build_deep_scene_pack
+from core.sound_vfx_engine import build_lyria_35_sound_plan
 from core.vids_bridge import build_vids_batch_plan, build_vids_setup_checklist, verify_downloaded_media
 from core.niches import list_niches, list_visual_styles
 from core.platform_env import BUNDLED_ROOT, extract_reference_palette, run_environment_doctor
@@ -365,6 +367,19 @@ def cmd_validate_turns(args: argparse.Namespace) -> int:
     res = validate_turn_taking(list(segs), audio_mode=args.mode)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res["passed"] else 1
+
+
+def cmd_sound_plan(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pkg = load_json(proj / "plans" / "script_package.json")
+    res = build_lyria_35_sound_plan(
+        project_dir=proj,
+        script_pkg=pkg,
+        film_title=args.title or pkg.get("topic", ""),
+        audio_mode=getattr(args, "audio_mode", "hybrid"),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
 
 def cmd_verify_media(args: argparse.Namespace) -> int:
     proj = Path(args.project)
@@ -751,6 +766,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp_vt.add_argument("--manifest", required=True, help="JSON file containing list of {start_sec, end_sec, owner, speaker?} turns")
     sp_vt.add_argument("--mode", default="hybrid", choices=["hybrid", "ambient", "dialogue"])
     sp_vt.set_defaults(func=cmd_validate_turns)
+
+    sp_snd = sub.add_parser("sound-plan", help="Generate per-mood Lyria 3.5 sound-design & 3D VFX sheet for vids_music_master")
+    add_common(sp_snd)
+    sp_snd.add_argument("--title", default="")
+    sp_snd.add_argument("--audio-mode", default="hybrid", choices=["hybrid", "ambient", "dialogue"])
+    sp_snd.set_defaults(func=cmd_sound_plan)
 
     sp_vm = sub.add_parser("verify-media")
     add_common(sp_vm)
