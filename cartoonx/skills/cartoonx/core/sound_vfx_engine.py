@@ -98,7 +98,7 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Soft diagonal rain streaks catching rim light, concentric puddle ripples, tiny breath mist, single glistening tear catchlight.",
         "hit_stop": "0 frames — hold calm stillness 18–54 frames so feeling lands!",
         "kid_hook": "Deeply empathetic eyes + fragile piano chord makes kids genuinely care & lean closer!",
-        "keywords": ("sad", "cry", "tear", "alone", "lost", "rain", "miss", "hurt", "sorry", "tired", "weak", "cold", "afraid", "dark", "रो", "आँसू", "अकेला", "बारिश", "डर", "दुख"),
+        "keywords": ("sad", "cry", "tear", "alone", "lost", "rain", "miss", "hurt", "sorry", "tired", "weak", "cold", "afraid", "frightened", "scared", "lonely", "tremble", "dark", "रो", "आँसू", "अकेला", "बारिश", "डर", "दुख"),
     },
     "suspense": {
         "label": "Mystery, Sneak & Tension Build",
@@ -198,7 +198,7 @@ def detect_scene_mood(
     low = (text or "").lower()
     best_mood = ""
     best_score = 0
-    for mood_id in ("action_fight", "comedy", "reunion_joy", "suspense", "emotional", "wonder", "warm_outro"):
+    for mood_id in ("action_fight", "emotional", "suspense", "comedy", "reunion_joy", "wonder", "warm_outro"):
         hits = sum(1 for kw in MOOD_SOUND_VFX_PRESETS[mood_id]["keywords"] if (re.search(rf"\b{re.escape(kw)}\b", low) if kw.isascii() else (kw in low)))
         if hits > best_score:
             best_score = hits
