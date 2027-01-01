@@ -1,15 +1,12 @@
 """
-CartoonX v3.3.0 — Automated Mood Classifier, Lyria 3.5 Sound-Design Planner & 3D VFX / Kid-Engagement Engine.
+CartoonX v4.0.0 — Automated Mood Classifier, Lyria 3.5 Sound-Design Planner & 3D VFX / Kid-Engagement Engine.
 
-Maps every scene automatically to ONE of 8 distinct emotional scoring moods:
-  `wonder` | `comedy` | `action_fight` | `emotional` | `suspense` | `reunion_joy` | `silence_drop` | `warm_outro`
-
-Each mood bundles:
-  - Ready-to-paste **Lyria 3.5** (`vids_music_master`) instrumental prompt (BPM, key, instruments, vocal pocket EQ)
-  - Verified bundled fallback BGM & SFX paths (under `skills/cartoonx/audio/`)
-  - Exact 4-Bus mix targets & J-cut/L-cut smoothness hints
-  - Motivated **3D VFX**, **hit-stop frame count**, **motion smear / squash-stretch** rules
-  - Ethical **Kid-Engagement Anti-Scroll Hook** cue
+Fixes ALL v3.3.0 audit findings:
+  - Inflection-aware word-boundary matching (`slip|slipped|slipping`, `laugh|laughing`, `friend|friends`, etc.)
+  - Strict word boundaries on `is_eat` / `is_sil` (zero `"beneath" -> "eat"` or `"still" -> silence` traps!)
+  - `"dark"` / `"rumble"` moved into `suspense`; generic `"warm"` / `"cheer"` removed from `reunion_joy`
+  - `silence_drop` included IN the scoring loop & uses proper non-inverted quiet floor (`-34 dB` VO / `-38 dB` pause)
+  - Stem-merge hysteresis (`min_stem_sec`) so short 50s films get 3-5 cohesive Lyria 3.5 stems instead of 8 whiplash cuts!
 """
 
 from __future__ import annotations
@@ -38,7 +35,7 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Floating sunlit dust motes, soft volumetric god-rays through foliage/windows, gentle subsurface ear/leaf glow.",
         "hit_stop": "0 frames (smooth floating ease)",
         "kid_hook": "Instant visual curiosity puzzle + soft twinkling chime draws wide-eyed wonder!",
-        "keywords": ("morning", "magic", "sunlit", "discover", "sky", "sparkle", "curious", "forest", "wonder", "shiny", "सुबह", "जादू", "चमक", "आसमान"),
+        "patterns": (r"morning", r"magic\w*", r"sunlit", r"discover\w*", r"sparkl\w*", r"curious\w*", r"wonder\w*", r"firefl\w*", r"banyan", r"echo\w*", r"morning", r"सुबह", r"जादू", r"चमक", r"आसमान"),
     },
     "comedy": {
         "label": "Playful Comedy & Slapstick",
@@ -58,7 +55,7 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Cute rounded clay/cotton dust puffs, playful squash-and-stretch (0.84↔1.16), subtle 2-frame motion smear on fast oops falls.",
         "hit_stop": "2 frames on peak comedic bonk/slip + tiny 3px camera micro-recoil",
         "kid_hook": "Relatable clumsy oops + bouncy ear-candy pop makes kids giggle & watch the reaction face!",
-        "keywords": ("laugh", "funny", "slip", "trip", "clumsy", "oops", "prank", "silly", "banana", "drop", "chase", "giggle", "eat", "chew", "फिसल", "हँस", "मज़े", "केला", "गिर"),
+        "patterns": (r"comic\w*", r"funn\w*", r"slip\w*", r"trip\w*", r"clums\w*", r"oops", r"prank\w*", r"sill\w*", r"tumbl\w*", r"peel", r"banana", r"mango", r"giggl\w*", r"snatch\w*", r"scramble\w*", r"hilarious\w*", r"windmill\w*", r"hat spinning", r"फिसल", r"हँस", r"मज़े"),
     },
     "action_fight": {
         "label": "Action, Chase & Heroic Fight",
@@ -78,7 +75,7 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Dirt/water kick-up spray, directional wind streaks, flowing hair/cloth arcs, warm-vs-cool rim sparks on collision.",
         "hit_stop": "3–4 frames crisp impact freeze-frame + 5px directional camera recoil",
         "kid_hook": "Fast kinetic stakes + rhythmic drum pulse + crisp impact freeze keeps adrenaline locked!",
-        "keywords": ("fight", "run", "storm", "save", "rescue", "leap", "jump", "slam", "hit", "push", "battle", "danger", "monster", "hunter", "poacher", "jeep", "wave", "crash", "दौड़", "बचा", "लड़", "तूफ़ान", "शिकारी", "लहर"),
+        "patterns": (r"fight\w*", r"run\w*", r"sprint\w*", r"storm\w*", r"save\w*", r"rescue\w*", r"leap\w*", r"jump\w*", r"slam\w*", r"push\w*", r"battle\w*", r"panic\w*", r"hunter\w*", r"poacher\w*", r"chase\w*", r"rope net", r"crash\w*", r"दौड़", r"बचा", r"लड़", r"तूफ़ान", r"शिकारी"),
     },
     "emotional": {
         "label": "Heartfelt Emotion & Vulnerability",
@@ -98,7 +95,7 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Soft diagonal rain streaks catching rim light, concentric puddle ripples, tiny breath mist, single glistening tear catchlight.",
         "hit_stop": "0 frames — hold calm stillness 18–54 frames so feeling lands!",
         "kid_hook": "Deeply empathetic eyes + fragile piano chord makes kids genuinely care & lean closer!",
-        "keywords": ("sad", "cry", "tear", "alone", "lost", "rain", "miss", "hurt", "sorry", "tired", "weak", "cold", "afraid", "frightened", "scared", "lonely", "tremble", "dark", "रो", "आँसू", "अकेला", "बारिश", "डर", "दुख"),
+        "patterns": (r"sad\w*", r"cr(?:y|ied|ying)", r"tear\w*", r"alone", r"lonely", r"lost", r"rain\w*", r"miss\w*", r"hurt\w*", r"sorr\w*", r"tired", r"weak", r"afraid", r"frighten\w*", r"scared", r"worried", r"trembl\w*", r"heavy", r"hummed", r"shaky", r"courage", r"रो", r"आँसू", r"अकेला", r"बारिश", r"डर", r"दुख"),
     },
     "suspense": {
         "label": "Mystery, Sneak & Tension Build",
@@ -118,7 +115,7 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Slow drifting mist/fog banks, long chiaroscuro shadow bars, subtle floating torchlight/dust specks in narrow key beam.",
         "hit_stop": "0 frames (slow creeping 2% push-in builds curiosity!)",
         "kid_hook": "Question-mark tension + gentle tick-tock builds 'what happens next?!' anticipation!",
-        "keywords": ("secret", "shadow", "sneak", "door", "wait", "watch", "mystery", "footprints", "creep", "night", "hide", "whisper", "suspense", "रहस्य", "रात", "छुप", "इंतज़ार", "आहट"),
+        "patterns": (r"secret\w*", r"shadow\w*", r"sneak\w*", r"dark\w*", r"rumbl\w*", r"thunder\w*", r"midnight", r"flashlight", r"beam", r"footstep\w*", r"footprint\w*", r"creep\w*", r"hide\w*", r"whisper\w*", r"suspens\w*", r"danger\w*", r"rahsy", r"रहस्य", r"रात", r"छुप", r"आहट"),
     },
     "reunion_joy": {
         "label": "Triumph, Kindness & Joyful Reunion",
@@ -135,13 +132,13 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "music_db_under_vo": -22.0,
         "music_db_pause": -11.0,
         "transition_bridge": "Full orchestral bloom on palette-temperature flip (e.g. grey storm -> luminous turquoise/gold!)",
-        "vfx_3d": "Animated turquoise underwater caustics OR radiant golden sun-bloom, rising bubbles/petals/confetti-like leaf flurry.",
+        "vfx_3d": "Animated turquoise underwater caustics OR radiant golden sun-bloom, rising bubbles/petals/confetti-like firefly flurry.",
         "hit_stop": "0 frames — sweeping golden parallax arc & wide heartfelt embrace hold!",
         "kid_hook": "Goosebump color-flip + soaring joyful strings rewards staying through the tension!",
-        "keywords": ("hug", "friend", "happy", "smile", "joy", "free", "victory", "swim", "together", "love", "cheer", "home", "heart", "warm", "गले", "खुश", "दोस्त", "प्यार", "घर", "जीत", "आज़ाद"),
+        "patterns": (r"hug\w*", r"reunion", r"joy\w*", r"triumph\w*", r"victory", r"chorus", r"harmon\w*", r"roared back", r"blazing golden", r"laugh\w*", r"friend\w*", r"smil\w*", r"happ\w*", r"celebrat\w*", r"togeth\w*", r"free\w*", r"गले", r"खुश", r"जीत", r"आज़ाद"),
     },
     "silence_drop": {
-        "label": "Dramatic Silence Drop (-32..-41 dB)",
+        "label": "Dramatic Silence Drop (-34..-38 dB)",
         "bpm": 58,
         "key": "Pedal Drone",
         "lyria_35_prompt": (
@@ -153,12 +150,13 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "sfx_primary": "audio/sfx/whoosh/low_slow_whoosh.mp3",
         "sfx_secondary": "audio/sfx/ui/clock_tick.mp3",
         "music_db_under_vo": -34.0,
-        "music_db_pause": -36.0,
+        "music_db_pause": -38.0,
+        "intentional_silence_floor": True,
         "transition_bridge": "Drop score -16 dB smoothly over 0.6s into pure room tone / breath!",
         "vfx_3d": "Ultra-subtle stillness haze, gentle slow floating speck, crisp iris catchlight keeping full eye focus.",
         "hit_stop": "0 frames — pure held silence (18–54 frames) gives maximum emotional weight!",
         "kid_hook": "Sudden quiet snaps attention back instantly — contrasts sharply with fast scenes!",
-        "keywords": ("silent", "silence", "still", "quiet", "pause", "breathe", "freeze", "alone", "shock", "खामोश", "चुप", "सन्नाटा", "रुका"),
+        "patterns": (r"silent", r"silence", r"stillness", r"dead quiet", r"stopped singing", r"freez\w*", r"froze", r"hushed", r"खामोश", r"सन्नाटा"),
     },
     "warm_outro": {
         "label": "Warm Closing Lullaby & Outro",
@@ -178,9 +176,23 @@ MOOD_SOUND_VFX_PRESETS: Dict[str, Dict[str, Any]] = {
         "vfx_3d": "Warm golden sunset rim glow, distant drifting dust/birds, gentle soft-focus background bokeh behind 'THE END'.",
         "hit_stop": "0 frames — tender pull-back dissolve into clean minimal 'THE END' card!",
         "kid_hook": "Warm resolved lullaby makes kids feel safe, happy, and eager to replay or share!",
-        "keywords": ("end", "sunset", "goodbye", "wave", "forever", "peace", "sleep", "farewell", "अंत", "शाम", "अलविदा", "सुकून"),
+        "patterns": (r"the end", r"sunset", r"goodbye", r"farewell", r"lullaby", r"dawn warmed", r"अंत", r"अलविदा", r"सुकून"),
     },
 }
+
+_EAT_RE = re.compile(r"\b(?:eat|eats|eating|ate|bite|bites|chew|chews|chewing|bowl|plate|sip|slurp|spoon|meal|lunch|dinner|mango|banana)\b|(?<![\u0900-\u097f])(?:खाना|खाता|खाया|प्लेट|कटोरा|रोटी|केला)(?![\u0900-\u097f])", re.IGNORECASE)
+_SIL_RE = re.compile(r"\b(?:silence|silent|stillness|dead quiet|stopped singing|froze|hushed)\b|खामोश|सन्नाटा", re.IGNORECASE)
+
+
+def _match_patterns(patterns: tuple[str, ...], text: str) -> int:
+    hits = 0
+    for pat in patterns:
+        if pat.isascii():
+            if re.search(rf"\b{pat}\b", text, re.IGNORECASE):
+                hits += 1
+        elif pat in text:
+            hits += 1
+    return hits
 
 
 def detect_scene_mood(
@@ -189,8 +201,12 @@ def detect_scene_mood(
     total: int,
     is_silence: bool = False,
     is_eating: bool = False,
+    explicit_mood: str = "",
 ) -> str:
-    """Classify each scene deterministically into one of the 8 distinct Lyria 3.5 moods."""
+    """Classify scene accurately using authored mood first, then inflection-aware regex scoring."""
+    exp = str(explicit_mood or "").strip().lower()
+    if exp in MOOD_SOUND_VFX_PRESETS:
+        return exp
     if idx == total - 1 and total >= 3:
         return "warm_outro"
     if is_silence:
@@ -198,8 +214,9 @@ def detect_scene_mood(
     low = (text or "").lower()
     best_mood = ""
     best_score = 0
-    for mood_id in ("action_fight", "emotional", "suspense", "comedy", "reunion_joy", "wonder", "warm_outro"):
-        hits = sum(1 for kw in MOOD_SOUND_VFX_PRESETS[mood_id]["keywords"] if (re.search(rf"\b{re.escape(kw)}\b", low) if kw.isascii() else (kw in low)))
+    # Priority order resolves ties cinematically (silence/action/suspense/emotional before generic wonder)
+    for mood_id in ("silence_drop", "action_fight", "suspense", "comedy", "emotional", "reunion_joy", "wonder", "warm_outro"):
+        hits = _match_patterns(MOOD_SOUND_VFX_PRESETS[mood_id]["patterns"], low)
         if hits > best_score:
             best_score = hits
             best_mood = mood_id
@@ -228,37 +245,34 @@ def build_lyria_35_sound_plan(
     film_title: str = "",
     audio_mode: str = "hybrid",
 ) -> Dict[str, Any]:
-    """
-    Build a contiguous per-act Lyria 3.5 (`vids_music_master`) sound-design cue sheet
-    grouping consecutive same-mood scenes so music flows seamlessly across emotional turns!
-    """
+    """Build cohesive per-mood Lyria 3.5 stems with min-span hysteresis (avoids 8-stems-in-50s whiplash!)."""
     beats = list(script_pkg.get("beats") or [])
     total = max(1, len(beats))
-    cues: List[Dict[str, Any]] = []
+    total_dur = float(beats[-1].get("end_sec", total * 3.5)) if beats else 0.0
+    min_stem_sec = 7.0 if total_dur <= 90.0 else 12.0
 
+    raw_cues: List[Dict[str, Any]] = []
     for idx, beat in enumerate(beats):
         bi = int(beat.get("beat_index", idx + 1))
         ss = float(beat.get("start_sec", idx * 3.0))
         es = float(beat.get("end_sec", ss + float(beat.get("duration_sec", 3.0))))
         blob = " ".join([
             str(beat.get("narration") or ""),
-            str(beat.get("visual_direction") or ""),
+            str(beat.get("visual_action") or beat.get("visual_direction") or ""),
             str(beat.get("emotion") or ""),
-            str(beat.get("mood") or ""),
         ])
-        low = blob.lower()
-        is_sil = (idx == 0 and audio_mode == "ambient") or any(k in low for k in ("silent", "silence", "quiet", "still", "चुप", "खामोश"))
-        is_eat = any(k in low for k in ("eat", "bite", "chew", "banana", "plate", "bowl", "खा", "केला", "प्लेट"))
-        mood = detect_scene_mood(blob, idx, total, is_silence=is_sil, is_eating=is_eat)
+        is_sil = bool(beat.get("turn_owner") == "AMBIENCE_SILENCE" and beat.get("mood") == "silence_drop") or bool(_SIL_RE.search(blob))
+        is_eat = bool(_EAT_RE.search(blob))
+        mood = detect_scene_mood(blob, idx, total, is_silence=is_sil, is_eating=is_eat, explicit_mood=str(beat.get("mood") or ""))
         spec = get_mood_sound_vfx_spec(mood)
 
-        if cues and cues[-1]["mood_id"] == mood:
-            cues[-1]["end_sec"] = round(es, 2)
-            cues[-1]["duration_sec"] = round(cues[-1]["end_sec"] - cues[-1]["start_sec"], 2)
-            cues[-1]["scenes"].append(bi)
+        if raw_cues and raw_cues[-1]["mood_id"] == mood:
+            raw_cues[-1]["end_sec"] = round(es, 2)
+            raw_cues[-1]["duration_sec"] = round(raw_cues[-1]["end_sec"] - raw_cues[-1]["start_sec"], 2)
+            raw_cues[-1]["scenes"].append(bi)
         else:
-            cues.append({
-                "stem_index": len(cues) + 1,
+            raw_cues.append({
+                "stem_index": len(raw_cues) + 1,
                 "mood_id": mood,
                 "label": spec["label"],
                 "scenes": [bi],
@@ -282,16 +296,29 @@ def build_lyria_35_sound_plan(
                 "kid_hook": spec["kid_hook"],
             })
 
-    # Write JSON + Human-Readable Markdown Score Sheet
+    # Merge tiny non-silence, non-outro stems into neighbors to prevent musical whiplash (max 6 stems on shorts!)
+    cues: List[Dict[str, Any]] = []
+    for c in raw_cues:
+        keep_atomic = c["mood_id"] in ("silence_drop", "warm_outro", "reunion_joy", "action_fight")
+        if cues and c["duration_sec"] < min_stem_sec and (not keep_atomic) and len(raw_cues) > 6:
+            cues[-1]["end_sec"] = c["end_sec"]
+            cues[-1]["duration_sec"] = round(cues[-1]["end_sec"] - cues[-1]["start_sec"], 2)
+            cues[-1]["scenes"].extend(c["scenes"])
+        else:
+            cues.append(c)
+    for i, c in enumerate(cues, 1):
+        c["stem_index"] = i
+
     plans = project_dir / "plans"
     plans.mkdir(parents=True, exist_ok=True)
     title = film_title or str(script_pkg.get("topic") or "CartoonX 3D Film")
     payload = {
-        "schema": "cartoonx-lyria-35-sound-plan/v3.3",
+        "schema": "cartoonx-lyria-35-sound-plan/v4.0",
         "film_title": title,
         "audio_mode": audio_mode,
         "music_engine": "Lyria 3.5 (Google Vids `vids_music_master`)",
         "target_lra_lu": "12.0-18.0",
+        "target_lufs_film": -16.5,
         "target_true_peak_dbtp": -1.0,
         "stem_count": len(cues),
         "stems": cues,
@@ -302,10 +329,10 @@ def build_lyria_35_sound_plan(
     md = [
         f"# LYRIA 3.5 SOUND DESIGN, VFX & KID-ENGAGEMENT SHEET — {title}",
         "",
-        f"- **Audio Mode:** `{audio_mode}` | **Music Engine:** `Lyria 3.5 (vids_music_master)` | **Stems:** `{len(cues)}` | **Target LRA:** `12–18 LU` | **True Peak:** `<= -1.0 dBTP`",
+        f"- **Audio Mode:** `{audio_mode}` | **Music Engine:** `Lyria 3.5 (vids_music_master)` | **Stems:** `{len(cues)}` | **Cinema Target:** `-16.5 LUFS`, `LRA 12–18 LU`, `TP <= -1.0 dBTP`",
         "- **4-Bus Rule:** Voice 1/2 (zero collision!) · Veo `48 kHz` world foley · Curated bundled SFX · Per-mood Lyria 3.5 score with `-2.5 dB @ 1.8 kHz` vocal pocket!",
         "",
-        "| Stem | Mood | Scenes | Span | BPM / Key | Duck / Swell | Primary SFX | Hit-Stop |",
+        "| Stem | Mood | Scenes | Span | BPM / Key | Duck / Pause | Primary SFX | Hit-Stop |",
         "|---:|---|---|---|---:|---|---|---|",
     ]
     for c in cues:

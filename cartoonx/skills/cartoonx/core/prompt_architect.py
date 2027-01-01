@@ -1038,7 +1038,8 @@ def sanitize_prompt_anti_dummy_error(
         head = (before + (" " if before and after else "") + after).strip()
         head = re.sub(r"\s{2,}", " ", head)
 
-    budget = max(950, 2200 - len(suffix) - len(lip_clause) - len(pal_clause))
+    reserve_tail = (len(style_marker) + 18 if had_style_marker else 0) + (22 if had_style_ref else 0)
+    budget = max(450, 2200 - len(suffix) - len(lip_clause) - len(pal_clause) - reserve_tail)
     if len(head) > budget:
         for opt_sec in (
             r"\.\s*(?:Depth Layers|Depth):\s*[^.]*",
@@ -1070,6 +1071,15 @@ def sanitize_prompt_anti_dummy_error(
         head = head.rstrip(" .") + lip_clause
 
     cleaned = head.strip() + suffix
+    if len(cleaned) > 2200:
+        overflow = len(cleaned) - 2200
+        # Trim the core head (never suffix or Camera/Lighting guards) to guarantee strict <=2200 chars
+        trim_to = max(320, len(head) - overflow - 4)
+        cut = head[:trim_to]
+        last_sp = cut.rfind(" ")
+        head = (cut[:last_sp] if last_sp > 200 else cut).rstrip(" ,.;") + "."
+        cleaned = head.strip() + suffix
+        fixes.append("strict_2200_final_cap")
     return cleaned.strip(), fixes
 
 
@@ -1235,7 +1245,7 @@ def build_prompt_pack(
         sb_b = sb_by_beat.get(int(beat["beat_index"]), {})
         shot_type = sb_b.get("camera_shot") or beat["shot_type"]
         staging = LENS_AND_STAGING.get(shot_type, LENS_AND_STAGING["medium_action"])
-        loc_id = str(sb_b.get("location_id") or beat["location_id"]).upper()
+        loc_id = str(sb_b.get("location_id") or sb_b.get("location_ref") or beat.get("location_id") or beat.get("location_ref") or "LOC_01").upper()
         loc = loc_by_id.get(
             loc_id,
             {
@@ -1267,14 +1277,15 @@ def build_prompt_pack(
         if has_char:
             char_parts = []
             safe_parts = []
-            for cid in char_refs[:2]:
+            per_char_cap = 360 if len(char_refs) <= 1 else (230 if len(char_refs) == 2 else 160)
+            for cid in char_refs:
                 ch = char_by_id.get(cid)
                 if ch:
                     raw_dna = str(ch.get("character_dna_fingerprint") or ch["safe_physical_descriptor"])
                     short_desc = re.sub(r",\s*era\s+[^,)]+", "", raw_dna).strip()
                     short_desc = re.sub(r"^(?:South Asian / Indian|United States|European|East Asian|region-authentic documentary subject)\s+protagonist\s*/\s*central figure,\s*", "", short_desc, flags=re.IGNORECASE)
-                    if len(short_desc) > 185:
-                        short_desc = short_desc[:185].rsplit(" ", 1)[0]
+                    if len(short_desc) > per_char_cap:
+                        short_desc = short_desc[:per_char_cap].rsplit(" ", 1)[0]
                     short_desc = short_desc.rstrip(".,;: ")
                     if short_desc:
                         char_parts.append(f"@{ch['id']} ({short_desc})")
@@ -1285,11 +1296,11 @@ def build_prompt_pack(
                 safe_char_clause = f"Subject: {'; '.join(safe_parts)}.{lip_rule} "
 
         # Resolve bespoke storyboard fields vs intelligent VO-matched director defaults
-        bespoke_action = str(sb_b.get("visual_action") or sb_b.get("visual_direction") or beat.get("visual_direction") or "").strip()
+        bespoke_action = str(sb_b.get("visual_action") or sb_b.get("action") or sb_b.get("prompt") or sb_b.get("visual_direction") or beat.get("visual_action") or beat.get("visual_direction") or "").strip()
         if bespoke_action.startswith("[WRITE CONCRETE") or bespoke_action.startswith("[DESCRIBE EXACT"):
             bespoke_action = ""
 
-        bespoke_bridge = str(sb_b.get("vo_visual_bridge") or "").strip()
+        bespoke_bridge = str(sb_b.get("vo_visual_bridge") or beat.get("vo_visual_bridge") or "").strip()
         if bespoke_bridge.startswith("[EXPLAIN IN 1 LINE"):
             bespoke_bridge = ""
 
@@ -1381,7 +1392,7 @@ def build_prompt_pack(
             if same_scene_cont and same_scene_beat
             else ""
         )
-        short_region = loc["region_era"].split("(")[0].strip()
+        short_region = str(loc.get("region_era") or script_pkg.get("region_lock") or "").split("(")[0].strip()
         if "historically and geographically authentic" in short_region.lower():
             short_region = ""
         loc_base = str(loc.get("name") or "").split(" in ")[0].strip()
@@ -1477,7 +1488,12 @@ def build_prompt_pack(
             "time_range": f"{_fmt_ts(beat['start_sec'])}-{_fmt_ts(beat['end_sec'])}",
             "start_sec": beat["start_sec"],
             "end_sec": beat["end_sec"],
+            "tag": beat["prompt_tag"],
             "prompt_tag": beat["prompt_tag"],
+            "duration_sec": beat.get("duration_sec", 3.0),
+            "continuity_state": beat.get("continuity_state", ""),
+            "vids_mode": beat.get("vids_mode", ""),
+            "edit_source_ref": beat.get("edit_source_ref", ""),
             "shot_title": shot_title,
             "narration": beat["narration"],
             "vo_visual_bridge": vo_visual_bridge,

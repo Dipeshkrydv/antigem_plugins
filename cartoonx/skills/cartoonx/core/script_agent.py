@@ -1855,7 +1855,7 @@ def run_script_agent(
                     mentioned_chars.append(ch["id"])
             if mentioned_chars:
                 char_refs = mentioned_chars[:2]
-            elif shot_type not in ("illustrated_map", "object_insert", "aerial_establishing"):
+            elif shot_type not in ("illustrated_map", "object_insert", "aerial_establishing", "wide_world_macro", "establishing"):
                 char_refs = [characters[1]["id"] if (dialogue and len(characters) > 1 and idx % 2 == 1) else characters[0]["id"]]
             else:
                 char_refs = []

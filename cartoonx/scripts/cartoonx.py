@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CartoonX CLI v3.3.0 - Google Vids native project, analyzer, consistency auditor, validator, prompt compiler & self-test.
+"""CartoonX CLI v4.0.0 - Google Vids native project, analyzer, consistency auditor, validator, prompt compiler & self-test.
 
 Pure Python 3.9+ stdlib + ffmpeg/ffprobe (zero OpenCV/NumPy/Pillow dependencies; runs on macOS, Linux, Windows & Android Termux).
 """
@@ -761,7 +761,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
         )
         return 0 if not errors else 1
 
-    print(f"=== CartoonX Validate (v3.3.0): {proj.name} ===")
+    print(f"=== CartoonX Validate (v4.0.0): {proj.name} ===")
     if summary:
         print(
             f"Shots: {summary['shots']} | Cast: {summary['cast']} | "
@@ -1476,7 +1476,7 @@ def cmd_self_test(_: argparse.Namespace) -> int:
         m = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
         for tn in ("CAST.template.json", "STORY_BIBLE.template.json", "project_state.template.json"):
             json.loads((TEMPLATES / tn).read_text(encoding="utf-8"))
-        check("01_manifest_and_templates_json", m.get("id") == "cartoonx" and m.get("version") == "3.3.0" and (ROOT / m.get("icon", "")).exists(), m.get("version", ""))
+        check("01_manifest_and_templates_json", m.get("id") == "cartoonx" and m.get("version") == "4.0.0" and (ROOT / m.get("icon", "")).exists(), m.get("version", ""))
     except Exception as exc:
         check("01_manifest_and_templates_json", False, str(exc))
 
@@ -1675,7 +1675,7 @@ def cmd_self_test(_: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="CartoonX v3.3.0 - Google Vids Character-Consistent Emotional Studio CLI")
+    p = argparse.ArgumentParser(description="CartoonX v4.0.0 - Google Vids Character-Consistent Emotional Studio CLI")
     sp = p.add_subparsers(dest="cmd", required=True)
 
     p_new = sp.add_parser("new", help="Create a new CartoonX Google Vids project scaffold")

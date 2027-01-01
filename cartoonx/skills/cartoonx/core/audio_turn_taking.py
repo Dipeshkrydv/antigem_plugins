@@ -1,43 +1,33 @@
 """
-CartoonX v3.2.0 — 3-Mode Audio & Zero-Collision Turn-Taking Validator.
+CartoonX v4.0.0 — 3-Mode Audio & Zero-Collision Turn-Taking Validator.
 
 Modes:
   - `hybrid`   : User/TTS Narrator (Voice 1) + Google Vids Character Speech (Voice 2) + 48kHz Environment.
-                 STRICT MUTUAL EXCLUSION: Narrator and Character NEVER speak at the same time (>=0.25s handoff gap!).
-  - `ambient`  : Pure visual + rich 48kHz environment ambience + non-verbal character micro-sounds ONLY (0% VO, 0% spoken dialogue).
-  - `dialogue` : Characters speak 100% of the story inside Google Vids + 48kHz environment ambience (0% narrator VO, 1 speaker per shot!).
+                 STRICT MUTUAL EXCLUSION: Narrator & Character NEVER overlap (>=0.25s handoff gap!).
+  - `ambient`  : Pure visual + rich 48kHz environment ambience + non-verbal character micro-sounds ONLY.
+  - `dialogue` : Characters speak 100% of the story inside Google Vids + 48kHz environment ambience (1 speaker/shot!).
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 VALID_AUDIO_MODES = ("hybrid", "ambient", "dialogue")
+ALLOWED_OWNERS = ("NARRATOR", "CHARACTER", "CHARACTER_NONVERBAL", "AMBIENCE_SILENCE")
 MIN_HANDOFF_GAP_SEC = 0.25
 
 
 def normalize_audio_mode(mode: str | None) -> str:
     cleaned = str(mode or "hybrid").strip().lower().replace("-", "_")
     aliases = {
-        "hybrid": "hybrid",
-        "hybrid_turn_taking": "hybrid",
-        "with_vo": "hybrid",
-        "vo_and_char": "hybrid",
-        "ambient": "ambient",
-        "pure_visual_ambient": "ambient",
-        "no_vo": "ambient",
-        "silent": "ambient",
-        "sfx_only": "ambient",
-        "dialogue": "dialogue",
-        "full_character_dialogue": "dialogue",
-        "char_only": "dialogue",
-        "character_driven": "dialogue",
+        "hybrid": "hybrid", "hybrid_turn_taking": "hybrid", "with_vo": "hybrid", "vo_and_char": "hybrid",
+        "ambient": "ambient", "pure_visual_ambient": "ambient", "no_vo": "ambient", "silent": "ambient", "sfx_only": "ambient",
+        "dialogue": "dialogue", "full_character_dialogue": "dialogue", "char_only": "dialogue", "character_driven": "dialogue",
     }
     return aliases.get(cleaned, "hybrid")
 
 
 def build_turn_audio_directive(audio_mode: str, turn_owner: str, is_silence: bool = False) -> Dict[str, str]:
-    """Return exact lip-sync + Google Vids 48kHz audio prompt clauses for a scene."""
     mode = normalize_audio_mode(audio_mode)
     owner = str(turn_owner or "").strip().upper()
     if mode == "ambient":
@@ -51,7 +41,7 @@ def build_turn_audio_directive(audio_mode: str, turn_owner: str, is_silence: boo
             ),
         }
     if mode == "dialogue":
-        if is_silence:
+        if is_silence or owner == "AMBIENCE_SILENCE":
             return {
                 "turn_owner": "AMBIENCE_SILENCE",
                 "lip_sync_rule": "Lips gently closed; emotional listening/reaction stillness.",
@@ -62,11 +52,10 @@ def build_turn_audio_directive(audio_mode: str, turn_owner: str, is_silence: boo
             "lip_sync_rule": "Natural accurate lip-sync for ONE speaking character per shot (other characters keep mouths closed listening!).",
             "vids_audio_clause": (
                 "48kHz embedded audio: character speaks their line clearly in their locked CAST.json voice profile with natural "
-                "lip-sync, authentic room/outdoor reverb, and continuous environment foley (footsteps, cloth, wind, kitchen/nature bed). "
+                "lip-sync, authentic room/outdoor reverb, and continuous environment foley (footsteps, cloth, wind, nature bed). "
                 "STRICTLY ZERO off-screen narrator voice, ZERO overlapping second speaker, ZERO baked music."
             ),
         }
-    # hybrid turn-taking (strict mutual exclusion!)
     if is_silence or owner == "AMBIENCE_SILENCE":
         return {
             "turn_owner": "AMBIENCE_SILENCE",
@@ -92,29 +81,52 @@ def build_turn_audio_directive(audio_mode: str, turn_owner: str, is_silence: boo
     }
 
 
-def validate_turn_taking(segments: List[Dict[str, Any]], audio_mode: str = "hybrid") -> Dict[str, Any]:
+def validate_turn_taking(
+    segments: List[Dict[str, Any]],
+    audio_mode: str = "hybrid",
+    total_duration_sec: Optional[float] = None,
+    strict_handoff: bool = False,
+) -> Dict[str, Any]:
     """
-    Validate a list of timed audio segments `{start_sec, end_sec, owner, speaker?, text?}`
-    for zero narrator-vs-character speech collisions & clean >=0.25s breath handoffs.
+    Strictly validate timed audio turns:
+      - owner allowlist (catches typos like 'NARATOR' / 'CHAR')
+      - no negative timestamps or invalid spans
+      - speaker required on CHARACTER turns
+      - zero speech-vs-speech collision AND zero speech-vs-AMBIENCE_SILENCE collision
+      - >= 0.25s cross-speaker handoff gap (warning or hard error when strict_handoff=True)
+      - optional full timeline duration coverage (when total_duration_sec is supplied)
     """
     mode = normalize_audio_mode(audio_mode)
     errors: List[str] = []
     warnings: List[str] = []
     speech_items: List[Dict[str, Any]] = []
+    silence_items: List[Dict[str, Any]] = []
+    max_end = 0.0
 
     for i, seg in enumerate(segments):
         owner = str(seg.get("owner") or "").strip().upper()
+        if owner not in ALLOWED_OWNERS:
+            errors.append(f"seg[{i}] invalid owner '{owner}' (allowed: {', '.join(ALLOWED_OWNERS)})")
+            continue
         ss = float(seg.get("start_sec", 0.0))
         es = float(seg.get("end_sec", ss))
+        if ss < 0.0:
+            errors.append(f"seg[{i}] negative start_sec: {ss:.2f}")
+            continue
         if es <= ss:
             errors.append(f"seg[{i}] invalid span: {ss:.2f} -> {es:.2f}")
             continue
+        max_end = max(max_end, es)
         if mode == "ambient" and owner in ("NARRATOR", "CHARACTER"):
-            errors.append(f"seg[{i}] ambient mode forbids spoken {owner} speech ({ss:.2f}-{es:.2f}s); use NONVERBAL or AMBIENCE_SILENCE")
+            errors.append(f"seg[{i}] ambient mode forbids spoken {owner} speech ({ss:.2f}-{es:.2f}s)")
         if mode == "dialogue" and owner == "NARRATOR":
-            errors.append(f"seg[{i}] dialogue mode forbids NARRATOR speech ({ss:.2f}-{es:.2f}s); characters must carry the story")
+            errors.append(f"seg[{i}] dialogue mode forbids NARRATOR speech ({ss:.2f}-{es:.2f}s)")
+        if owner == "CHARACTER" and not str(seg.get("speaker") or "").strip():
+            errors.append(f"seg[{i}] CHARACTER turn missing required speaker id/name ({ss:.2f}-{es:.2f}s)")
         if owner in ("NARRATOR", "CHARACTER"):
             speech_items.append({"idx": i, "owner": owner, "speaker": str(seg.get("speaker") or owner), "start": ss, "end": es})
+        elif owner == "AMBIENCE_SILENCE":
+            silence_items.append({"idx": i, "start": ss, "end": es})
 
     speech_items.sort(key=lambda x: (x["start"], x["end"]))
     for a_i in range(len(speech_items)):
@@ -130,17 +142,33 @@ def validate_turn_taking(segments: List[Dict[str, Any]], audio_mode: str = "hybr
             elif b_i == a_i + 1 and a["speaker"] != b["speaker"]:
                 gap = round(b["start"] - a["end"], 3)
                 if gap < MIN_HANDOFF_GAP_SEC:
-                    warnings.append(
-                        f"TIGHT HANDOFF ({gap:.3f}s < {MIN_HANDOFF_GAP_SEC:.2f}s): seg[{a['idx']}] {a['owner']}/{a['speaker']} -> seg[{b['idx']}] {b['owner']}/{b['speaker']}"
+                    msg = (
+                        f"TIGHT HANDOFF ({gap:.3f}s < {MIN_HANDOFF_GAP_SEC:.2f}s): "
+                        f"seg[{a['idx']}] {a['owner']}/{a['speaker']} -> seg[{b['idx']}] {b['owner']}/{b['speaker']}"
                     )
+                    (errors if strict_handoff else warnings).append(msg)
             else:
                 break
 
+    for sp in speech_items:
+        for sil in silence_items:
+            if sp["start"] < sil["end"] - 0.001 and sil["start"] < sp["end"] - 0.001:
+                errors.append(
+                    f"SILENCE_COLLISION: seg[{sp['idx']}] {sp['owner']}/{sp['speaker']} ({sp['start']:.2f}-{sp['end']:.2f}s) "
+                    f"intrudes on AMBIENCE_SILENCE seg[{sil['idx']}] ({sil['start']:.2f}-{sil['end']:.2f}s)"
+                )
+
+    if total_duration_sec is not None and total_duration_sec > 0.0:
+        if max_end < total_duration_sec - 0.50:
+            errors.append(f"COVERAGE_GAP: turns end at {max_end:.2f}s but film runs {total_duration_sec:.2f}s ({total_duration_sec - max_end:.2f}s uncovered)")
+
     return {
-        "schema": "cartoonx-audio-turn-audit/v1",
+        "schema": "cartoonx-audio-turn-audit/v2",
         "mode": mode,
         "segments_checked": len(segments),
         "spoken_segments": len(speech_items),
+        "silence_segments": len(silence_items),
+        "max_end_sec": round(max_end, 2),
         "errors": errors,
         "warnings": warnings,
         "passed": len(errors) == 0,

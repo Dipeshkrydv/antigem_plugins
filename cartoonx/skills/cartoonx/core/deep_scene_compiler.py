@@ -2,7 +2,7 @@
 CartoonX v3.1.0 — Deep 3-to-4-Page-Per-Scene Director's Bible & Google Vids Prompt Compiler.
 
 Produces two synchronized artifacts per scene from `script_package.json` + optional `prompt_pack.json`:
-  1. `plans/scenes/SCENE_XX_DEEP_SPEC.md` (18 mandatory production sections, ~1,300–1,900 words =
+  1. `plans/scenes/SCENE_XX_DEEP_SPEC.md` (20 mandatory production sections, ~1,300–1,900 words =
      3–4 printed pages PER SCENE covering world continuity, 3-Slot Ingredients, verbatim Character DNA,
      frame-by-frame 24fps expression choreography, physical movement & eating/prop physics, 3-plane
      location & set dressing, Kelvin lighting & 5-hex color script, camera lens/180-deg axis,
@@ -106,17 +106,16 @@ def _parse_char_names(raw: str | Dict[str, str] | None) -> Dict[str, str]:
 
 
 def _detect_eating_or_prop_action(text: str) -> bool:
-    low = (text or "").lower()
-    return any(kw in low for kw in EATING_KEYWORDS)
+    return bool(re.search(r"\b(?:eat|eats|eating|ate|bite|bites|chew|chews|chewing|bowl|plate|sip|slurp|spoon|meal|lunch|dinner|mango|banana|fruit)\b|(?<![\u0900-\u097f])(?:खाना|खाता|खाया|प्लेट|कटोरा|रोटी|केला)(?![\u0900-\u097f])", text or "", re.IGNORECASE))
 
 
-def _detect_silence_drop(act_label: str, idx: int, total: int, text: str) -> bool:
-    low = (text or "").lower() + " " + (act_label or "").lower()
-    if any(k in low for k in ("silent", "silence", "still", "quiet", "alone", "lost", "sad", "pause", "whisper", "tear", "cry", "गया", "चुप", "आँसू", "अकेला", "खामोश")):
+def _detect_silence_drop(act_label: str, idx: int, total: int, text: str, explicit_mood: str = "", explicit_owner: str = "") -> bool:
+    if str(explicit_mood or "").strip().lower() == "silence_drop" or str(explicit_owner or "").strip().upper() == "AMBIENCE_SILENCE":
         return True
-    # Mirror One Brave Trunk (opening quiet) & Quack (pre-climax cave drop ~65-75%)
-    pos = idx / max(1, total - 1) if total > 1 else 0.0
-    return (idx == 0) or (0.62 <= pos <= 0.78)
+    if str(explicit_mood or "").strip().lower() in ("action_fight", "comedy", "reunion_joy", "wonder", "warm_outro"):
+        return False
+    blob = (text or "") + " " + (act_label or "")
+    return bool(re.search(r"\b(?:silence|silent|stillness|dead quiet|stopped singing|froze|hushed|whisper)\b|खामोश|सन्नाटा", blob, re.IGNORECASE))
 
 
 def _pick_typography_event(
@@ -259,9 +258,10 @@ def _render_scene_markdown(
     dur_s = max(0.5, round(end_s - start_s, 2))
     n_frames = int(round(dur_s * 24))
     narration = str(beat.get("narration") or "").strip()
-    act_label = str(beat.get("act_name") or beat.get("act") or f"Act {1 + min(3, idx * 4 // max(1, total))}")
+    act_label = str(beat.get("act_label") or beat.get("act_name") or beat.get("act") or f"Act {1 + min(3, idx * 4 // max(1, total))}")
     emotion = str(beat.get("emotion") or beat.get("mood") or "warm fragile empathy").strip()
-    visual_action = str(prompt_item.get("visual_action") or beat.get("visual_direction") or narration or "Expressive 3D character beat").strip()
+    raw_va = str(prompt_item.get("visual_action") or beat.get("visual_action") or beat.get("visual_direction") or "").strip()
+    visual_action = raw_va if (raw_va and not re.search(r"[\u0900-\u097f]", raw_va)) else "Expressive 3D character beat matching the spoken moment."
     niche_key = str(script_pkg.get("niche") or "drama_emotional")
     style_key = str(script_pkg.get("visual_style") or "pixar_3d_cartoon")
     niche = get_niche_bible(niche_key)
@@ -277,20 +277,24 @@ def _render_scene_markdown(
         scene_locs = [next(iter(loc_map.keys()))]
     media_role = str(prompt_item.get("media_role") or beat.get("media_role") or "hero_video")
     vids_mode = infer_vids_mode(prompt_item, media_role)
-    lane = "lane_a_hero" if lead_id in scene_chars else "lane_b_world_macro"
+    lane = "lane_a_hero" if lead_id in scene_chars else ("lane_b_world_macro" if not scene_chars else "lane_c_supporting_cast")
 
     is_eating = _detect_eating_or_prop_action(narration + " " + visual_action)
-    is_silence = _detect_silence_drop(act_label, idx, total, narration)
+    is_silence = _detect_silence_drop(act_label, idx, total, narration + ' ' + visual_action, explicit_mood=str(beat.get('mood') or ''), explicit_owner=str(beat.get('turn_owner') or ''))
     has_multi = len(scene_chars) >= 2
     cam = _pick_lens_and_camera(idx, total, is_eating, is_silence, has_multi)
+    if prompt_item.get("lens") or beat.get("lens"):
+        cam["lens"] = str(prompt_item.get("lens") or beat.get("lens"))
+    if prompt_item.get("camera_behavior") or beat.get("camera_behavior"):
+        cam["move"] = str(prompt_item.get("camera_behavior") or beat.get("camera_behavior"))
     typo = _pick_typography_event(idx, total, scene_chars, seen_chars, char_names, film_title, narration)
     cur_state = str(beat.get("continuity_state") or prev_state or "clean_default_warm_dry").strip()
-    mood_id = detect_scene_mood(narration + ' ' + visual_action + ' ' + emotion, idx, total, is_silence=is_silence, is_eating=is_eating)
+    mood_id = detect_scene_mood(narration + ' ' + visual_action + ' ' + emotion, idx, total, is_silence=is_silence, is_eating=is_eating, explicit_mood=str(beat.get('mood') or ''))
     mood_spec = get_mood_sound_vfx_spec(mood_id)
     amode = normalize_audio_mode(audio_mode)
-    raw_owner = str(beat.get('turn_owner') or ('CHARACTER' if amode == 'dialogue' else ('AMBIENCE_SILENCE' if is_silence else 'NARRATOR')))
+    raw_owner = str(beat.get('turn_owner') or ('CHARACTER' if (amode == 'dialogue' or beat.get('lip_sync')) else ('AMBIENCE_SILENCE' if is_silence else 'NARRATOR')))
     turn_dir = build_turn_audio_directive(amode, raw_owner, is_silence=is_silence)
-    tension = 3 if idx == 0 else (2 if idx == total - 1 else (9 if is_silence and idx > total // 2 else (6 if has_multi else 5)))
+    tension = int(beat["tension"]) if beat.get("tension") is not None else (3 if idx == 0 else (2 if idx == total - 1 else (9 if is_silence and idx > total // 2 else (6 if has_multi else 5))))
 
     # Build full verbatim DNA blocks for every character present in this scene
     char_blocks: List[str] = []
@@ -302,7 +306,7 @@ def _render_scene_markdown(
             char_blocks.append(
                 f"### `{cid}` — **{display}** *(Locked Ingredient)*\n"
                 f"- **Full Verbatim Character DNA (NEVER abbreviate on wide/action shots!):** {dna}\n"
-                f"- **Identity Anchors:** Distinct silhouette outline readable at `160×90`, consistent iris hex with dual crisp catchlights, consistent brow shape, muzzle/jaw proportion, hair/fur groom direction, exact garment seam/stripe/thread colors, and ONE signature prop anchor (e.g. medallion, Kalava thread, satchel, oversized peach-pink ears).\n"
+                f"- **Identity Anchors:** Distinct silhouette outline readable at `160×90`, consistent iris hex with dual crisp catchlights, consistent brow shape, muzzle/jaw proportion, hair/fur groom direction, exact garment seam/stripe/thread colors, and locked signature prop anchor (`{c.get('signature_prop') or 'consistent wardrobe prop'}`), eye color `{c.get('eye_color_hex') or 'locked'}`, height ratio `{c.get('height_ratio') or 'locked'}`.\n"
                 f"- **Surface Shader Rule:** Soft subsurface-scattered matte skin/ears/fur/clay micro-texture — **ZERO glossy plastic toy sheen**, **ZERO rubbery AI face morphing**, **ZERO eye-color drift across warm/cool light flips**.\n"
                 f"- **Single-Frame Reference Rule:** Bound strictly to single continuous 3/4 portrait `@{cid}` (NEVER a 4-panel turnaround split collage!)."
             )
@@ -313,11 +317,11 @@ def _render_scene_markdown(
 
     loc_id = scene_locs[0] if scene_locs else "LOC_01"
     loc_info = loc_map.get(loc_id, {})
-    loc_desc = loc_info.get("visual_description") or loc_info.get("plate_prompt") or f"Consistent 3D establishing set matching {niche['aerial_landmarks']}."
+    loc_desc = loc_info.get("visual_description") or loc_info.get("establishing_prompt") or loc_info.get("plate_prompt") or f"Consistent 3D establishing set matching {niche['aerial_landmarks']}."
 
     # Compact ready-to-paste Google Vids prompts (Start-Frame / Motion+Audio / Edit Delta)
     char_inline = "; ".join(
-        f"@{cid} ({(char_map.get(cid, {}).get('character_dna_fingerprint') or char_map.get(cid, {}).get('safe_physical_descriptor') or cid)[:220]})"
+        f"@{cid} ({(char_map.get(cid, {}).get('character_dna_fingerprint') or char_map.get(cid, {}).get('safe_physical_descriptor') or cid)})"
         for cid in scene_chars
     ) or "pure world/macro shot (no human characters)"
     vids_start_frame = (
@@ -485,7 +489,7 @@ def _render_scene_markdown(
 8. Real `48 kHz` native foley continuity across the straight cut.
 
 **Top 5 AI Errors to Catch & Re-Roll Immediately:**
-1. **Diegetic text typo** on signs/chalkboards/jars (e.g., `"Save Swhale"` → re-roll with `vids_mode = edit`!).
+1. **Diegetic text typo** on signs/chalkboards/jars (re-roll cleanly with `vids_mode = edit`!).
 2. **4-panel turnaround split grid** leaking border lines into the frame (flagged automatically by `verify-media`).
 3. **Glossy plastic toy shine** or uncanny live-action skin pores replacing stylized 3D feature softness.
 4. **Unrelated human ref bleed** on pure animal/prop/food shots (prevented by `lane_b_world_macro`!).
@@ -559,7 +563,7 @@ def build_deep_scene_pack(
     char_names_raw: str | Dict[str, str] | None = None,
     audio_mode: str = "hybrid",
 ) -> Dict[str, Any]:
-    """Compile 18-section ~3-page Director Bibles for every beat + combined screenplay + Google Vids JSON."""
+    """Compile 20-section ~3-4 page Director Bibles for every beat + combined screenplay + Google Vids JSON."""
     beats = list(script_pkg.get("beats") or [])
     p_by_idx = {int(p.get("beat_index", i + 1)): p for i, p in enumerate((prompt_pack or {}).get("prompts") or [])}
     char_map = {str(c.get("id") or f"CHAR_{i+1:02d}").upper(): c for i, c in enumerate(script_pkg.get("character_bible") or [])}
@@ -611,6 +615,13 @@ def build_deep_scene_pack(
             "typography_text": res["typography_text"],
             "start_frame_prompt": res["start_frame_prompt"],
             "motion_audio_prompt": res["motion_audio_prompt"],
+            "mood_id": res["mood_id"],
+            "bpm": res["bpm"],
+            "musical_key": res["musical_key"],
+            "audio_mode": res["audio_mode"],
+            "turn_owner": res["turn_owner"],
+            "is_silence_drop": res["is_silence_drop"],
+            "continuity_state": res["continuity_state"],
             "edit_delta_prompt": res["edit_delta_prompt"],
         })
 

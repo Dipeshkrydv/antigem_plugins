@@ -1,16 +1,16 @@
 ---
 name: cartoonx
 description: >-
-  CartoonX v3.3.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Engine & Textbook
+  CartoonX v4.0.0 — 6-Agent Idea-to-Cinema 3D Pixar / Clay / Miniature Storybook Engine & Textbook
   built on the full DeepDoc architecture (fonts, SFX, BGM, hook/intro/editing playbooks,
-  19-Gate Strict QA, Lock-5 verify-output, Android anti-LMK shield, Windows-safe paths)
+  21-Gate Strict QA G01–G21, Lock-5 verify-output, Android anti-LMK shield, Windows-safe paths)
   re-engineered 100% for 3D Animation + Google Vids (`vids_*` MCP tools ONLY — zero Google Flow).
-  Includes 14 flat static-bold fonts, 28 bundled studio SFX, 8 genre BGM beds, 14 universal
-  genres, 10 3D visual styles (`pixar_3d_cartoon` default), Dual-Voice 48kHz native foley +
-  per-act Lyria music stems, viral hook `script-audit` (0–100), pure-PIL `palette-extract`,
-  private save-once API key vault (`~/.cartoonx/credentials.json`), 1-command `engine.py finalize`,
-  and 8-check live FFmpeg `self-test`.
-version: 3.3.0
+  Adds `engine.py feel-and-build` (Theme/Feeling, Anti-Cliché & Twist, Distinct Cast CAST.json,
+  Plant-and-Payoff Ledger, 4-Pillar 12-beat screenplay, 10-check Critic), 3-Lane Dual-Wave routing,
+  word-boundary SFX/mood scoring with hysteresis-merged Lyria 3.5 stems & -34/-38 dB silence drop,
+  strict audio turn-taking validator, 14 flat static-bold fonts, 28 SFX, 8 BGM beds, 10 3D styles,
+  private save-once API vault, 1-command `engine.py finalize`, and 8-check live FFmpeg `self-test`.
+version: 4.0.0
 plugin_id: cartoonx
 allowed-tools:
   - vids_instant_handshake
@@ -33,13 +33,13 @@ allowed-tools:
   - vids_cinema_save_project
 ---
 
-# CartoonX v3.3.0 — Universal 3D Pixar / Clay / Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
+# CartoonX v4.0.0 — 6-Agent Story Architect & Universal 3D Pixar / Clay / Miniature Storybook Cinema Studio (Google Vids ONLY)
 
 > **100% Standalone 3D Cinema Backend + Complete Craft Textbook**: Every proven asset, script, hook formula, intro design, editing rule, font pairing, SFX map, caption safe zone, QA gate, and Android/Windows hardening from DeepDoc — converted completely from **2D + Google Flow** to **3D Pixar / Clay / Miniature Storybook / 3D Cinema + Google Vids (`vids_*` MCP tools ONLY)**!
 
 ---
 
-## UNBREAKABLE v3.3.0 PRODUCTION LAWS
+## UNBREAKABLE v4.0.0 PRODUCTION LAWS
 
 ### Law -1 — Always Use `engine.py` (ZERO Amateur `build_reel.py` Slideshows!)
 - **NEVER** bypass `<cartoonx_dir>/skills/cartoonx/engine.py` with ad-hoc `concat.txt` slideshow scripts.

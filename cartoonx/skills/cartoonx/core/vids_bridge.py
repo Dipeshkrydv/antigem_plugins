@@ -225,14 +225,15 @@ def build_vids_batch_plan(
 
     # Pass 1A & 1B: Style anchor + single-frame 3D character portraits + empty location plates
     pass1_master_items: List[Dict[str, Any]] = []
-    if style_anchor.get("anchor_prompt"):
+    style_anchor_prompt = style_anchor.get("prompt") or style_anchor.get("anchor_prompt") or ""
+    if style_anchor_prompt:
         pass1_master_items.append({
             "id": "STYLE_REF_01",
             "role": "style_anchor",
             "tool": "vids_generate",
             "vids_mode": "create",
             "aspect_ratio": aspect_ratio,
-            "prompt": style_anchor["anchor_prompt"],
+            "prompt": style_anchor_prompt,
             "lock_after_generate": {"tool": "vids_lock_reference", "handle": "@STYLE_REF_01"},
             "expected_path": "media/masters/STYLE_REF_01.png",
         })
@@ -250,39 +251,50 @@ def build_vids_batch_plan(
         })
     for loc in locs:
         lid = str(loc.get("id") or "LOC_01").upper()
+        loc_prompt = loc.get("establishing_prompt") or loc.get("plate_prompt") or loc.get("visual_description", "")
         pass1_master_items.append({
             "id": lid,
             "role": "location_empty_plate",
             "tool": "vids_generate",
             "vids_mode": "create",
             "aspect_ratio": aspect_ratio,
-            "prompt": loc.get("plate_prompt") or loc.get("visual_description", ""),
+            "prompt": loc_prompt,
             "lock_after_generate": {"tool": "vids_lock_reference", "handle": f"@{lid}"},
             "expected_path": f"media/environments/{lid}.png",
         })
 
-    # Pass 2: Normalize every scene prompt into 3-Slot Ingredients + Dual Lane + Wave 1/2
+    # Pass 2: Normalize every scene prompt into 3-Slot Ingredients + True 3-Lane (hero / pure world / supporting cast)
+    beat_by_idx = {int(b.get("beat_index", i + 1)): b for i, b in enumerate(script_pkg.get("beats") or [])}
     scene_items: List[Dict[str, Any]] = []
     for p in prompts:
         bi = int(p.get("beat_index", len(scene_items) + 1))
-        role = str(p.get("media_role") or "vzoom_image")
-        raw_refs = list(p.get("scene_refs") or p.get("character_refs") or [])
+        b_src = beat_by_idx.get(bi, {})
+        role = str(p.get("media_role") or b_src.get("media_role") or "vzoom_image")
+        raw_refs = list(p.get("scene_refs") or b_src.get("scene_refs") or p.get("character_refs") or [])
         packed = pack_three_slot_ingredients(raw_refs, lead_char=lead_char)
-        vids_mode = infer_vids_mode(p, role)
-        has_lead = lead_char in packed["ingredients_list"]
-        lane = "lane_a_hero" if has_lead else "lane_b_world_macro"
+        vids_mode = infer_vids_mode({**b_src, **p}, role)
+        ing_chars = [r for r in packed["ingredients_list"] if r.startswith("CHAR_")]
+        has_lead = lead_char in ing_chars
+        if has_lead:
+            lane = "lane_a_hero"
+        elif not ing_chars:
+            lane = "lane_b_world_macro"
+        else:
+            lane = "lane_c_supporting_cast"
         scene_items.append({
             "beat_index": bi,
-            "tag": p.get("tag") or f"#{bi:03d}_scene_{bi:03d}",
+            "tag": p.get("tag") or p.get("prompt_tag") or f"#{bi:03d}_scene_{bi:03d}",
             "media_role": role,
             "vids_mode": vids_mode,
             "lane": lane,
             "tool": "vids_generate",
             "aspect_ratio": aspect_ratio,
-            "duration_sec": p.get("duration_sec", 3.0),
+            "duration_sec": p.get("duration_sec") or b_src.get("duration_sec") or 3.0,
+            "continuity_state": p.get("continuity_state") or b_src.get("continuity_state") or "",
             "expected_filename": p.get("expected_filename") or f"{bi:03d}_scene_{bi:03d}.{'mp4' if role == 'hero_video' else 'png'}",
             "ingredients_3_slots": packed["slots"],
             "ingredients_list": packed["ingredients_list"],
+            "character_refs": ing_chars,
             "style_anchors_in_prompt": packed["style_anchors_in_prompt"],
             "overflow_refs_warning": packed["overflow_refs"],
             "prompt": p.get("keyframe_prompt") if role == "hero_video" else p.get("final_prompt", ""),
@@ -294,10 +306,12 @@ def build_vids_batch_plan(
     wave2_all = [it for i, it in enumerate(scene_items) if i not in pilot_idx]
     lane_a_items = [it for it in wave2_all if it["lane"] == "lane_a_hero"]
     lane_b_items = [it for it in wave2_all if it["lane"] == "lane_b_world_macro"]
+    lane_c_items = [it for it in wave2_all if it["lane"] == "lane_c_supporting_cast"]
 
     batch_cap = 5 if strict_micro_batch else max(1, min(24, int(agent_batch_size)))
     lane_a_batches = chunk_list(lane_a_items, batch_cap)
     lane_b_batches = chunk_list(lane_b_items, batch_cap)
+    lane_c_batches = chunk_list(lane_c_items, batch_cap)
 
     # Pass 3: Hero Video animate queue (image+video pipeline)
     video_items = [it for it in scene_items if it["media_role"] == "hero_video"]
@@ -326,7 +340,7 @@ def build_vids_batch_plan(
     ]
 
     return {
-        "schema": "cartoonx-google-vids-plan/v3.0",
+        "schema": "cartoonx-google-vids-plan/v4.0",
         "backend": "google_vids_only",
         "project_id": project_id,
         "aspect_ratio": aspect_ratio,
@@ -339,8 +353,10 @@ def build_vids_batch_plan(
             "wave1_pilot": len(wave1_pilot),
             "wave2_lane_a_hero": len(lane_a_items),
             "wave2_lane_b_world_macro": len(lane_b_items),
+            "wave2_lane_c_supporting_cast": len(lane_c_items),
             "lane_a_batches": len(lane_a_batches),
             "lane_b_batches": len(lane_b_batches),
+            "lane_c_batches": len(lane_c_batches),
             "video_animate_beats": len(video_items),
             "lyria_music_stems": len(act_music_stems),
             "thumbnails": len(thumb_items),
@@ -352,6 +368,7 @@ def build_vids_batch_plan(
             "pass_2_wave1_pilot": wave1_pilot,
             "pass_2_wave2_lane_a_hero_batches": lane_a_batches,
             "pass_2_wave2_lane_b_world_macro_batches": lane_b_batches,
+            "pass_2_wave2_lane_c_supporting_cast_batches": lane_c_batches,
             "pass_3_video_animate": video_items,
             "pass_4_lyria_music_stems": act_music_stems,
             "pass_5_thumbnails": thumb_items,

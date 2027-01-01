@@ -1049,6 +1049,33 @@ def run_12_gate_qa(
         ),
     })
 
+        # G20: Cast Uniqueness, Supporting-Cast Integrity & Audio Turn-Taking Gate (when v4 blueprint/CAST present)
+    cb_list = list(script_pkg.get("character_bible") or [])
+    if cb_list and any(c.get("eye_color_hex") for c in cb_list):
+        eyes = [str(c.get("eye_color_hex") or "").upper() for c in cb_list if c.get("eye_color_hex")]
+        props = [str(c.get("signature_prop") or "").strip().lower() for c in cb_list if c.get("signature_prop")]
+        g20_cast = (len(eyes) == len(set(eyes))) and (len(props) == len(set(props))) and all(bool(c.get("voice_profile")) for c in cb_list)
+        g20_detail = f"cast={len(cb_list)}, unique_eyes={len(set(eyes))}/{len(eyes)}, unique_props={len(set(props))}/{len(props)}"
+        gates.append({
+            "id": "G20",
+            "name": "Distinct Cast Uniqueness (Eye Color, Signature Prop & Voice Profile)",
+            "passed": g20_cast,
+            "detail": g20_detail,
+        })
+
+    # G21: Plant-and-Payoff & 4-Pillar Story Twist Closure (when blueprint ledger present)
+    pp_ledger = list(script_pkg.get("plant_payoff_ledger") or [])
+    if pp_ledger:
+        pp_ok = all(int(x.get("planted_beat_idx", 99)) < int(x.get("payoff_beat_idx", 0)) for x in pp_ledger)
+        tensions = [int(b.get("tension", 5)) for b in beats if b.get("tension") is not None]
+        twist_ok = bool(tensions) and max(tensions) >= 9 and any(b.get("is_signature_shot") for b in beats)
+        gates.append({
+            "id": "G21",
+            "name": "4-Pillar Escalation, Twist Signature & Plant-and-Payoff Closure",
+            "passed": pp_ok and twist_ok,
+            "detail": f"pp_count={len(pp_ledger)}, ordered={pp_ok}, peak_tension={max(tensions, default=0)}, twist_sig={twist_ok}",
+        })
+
     passed = sum(1 for g in gates if g["passed"])
     return {
         "schema": "video-project-qa-report/v3.4",

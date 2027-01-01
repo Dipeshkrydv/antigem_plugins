@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CartoonX v3.0.0 — 3D Pixar / Clay / Miniature Storybook Cinema Backend CLI Orchestrator (Google Vids `vids_*` ONLY + DeepDoc Architecture).
+CartoonX v4.0.0 — 6-Agent Story Architect & 3D Pixar / Clay / Miniature Storybook Cinema CLI Orchestrator (Google Vids `vids_*` ONLY).
 
 Subcommands:
   doctor           1-second readiness check for Android Phone (Termux/proot), macOS, Linux & Windows
@@ -14,10 +14,11 @@ Subcommands:
   vids-plan        Build Dual-Lane 2-Wave Google Vids Production Plan (`vids_*` ONLY, 3-Slot Ingredients, create/animate/edit, per-act Lyria)
   deep-scene-pack  Compile 20-section ~3-4 page Director Bible per scene (incl. Lyria 3.5, 3D VFX & Kid-Engagement)
   sound-plan       Generate per-mood Lyria 3.5 score sheet + JSON cue list for `vids_music_master`
+  feel-and-build   6-Agent 1-line-idea -> Story/CAST/Twist -> Prompts -> 3-Lane Vids Plan -> Lyria 3.5 -> 20-Sec Bibles -> Turn Audit!
   verify-media     Verify all downloaded media files + run quantitative Consistency Proof Contact Sheet
   timeline         Generate Captions (bold static TTF + optional CTA pill) + Sub-Pixel Motion + Beat-Mapped Cinema SFX/BGM (or pure VO)
   preview          Export interactive HTML storyboard & pacing preview
-  qa               Execute strict 19-Gate Quality Assurance Audit (G01–G19)
+  qa               Execute strict 21-Gate Quality Assurance Audit (G01–G21)
   render           Hardware-Accelerated Parallel FFmpeg Autopilot (VideoToolbox/MediaCodec/x264 + Mobile Anti-LMK Shield + Windows Path Fix)
   verify-output    Lock-5 Post-Render QA Proof: ffprobe A/V sync + -14 LUFS ebur128 + blackdetect + 6-frame qa_frames_strip.jpg
   finalize         1-shot post-generation autopilot: stage downloads -> prompts -> verify-media -> timeline -> preview -> qa --strict -> render -> verify-output
@@ -43,6 +44,7 @@ from core.credentials import clear_saved_credentials, get_credentials_status, sa
 from core.audio_turn_taking import validate_turn_taking
 from core.deep_scene_compiler import build_deep_scene_pack
 from core.sound_vfx_engine import build_lyria_35_sound_plan
+from core.story_architect import run_story_architect
 from core.vids_bridge import build_vids_batch_plan, build_vids_setup_checklist, verify_downloaded_media
 from core.niches import list_niches, list_visual_styles
 from core.platform_env import BUNDLED_ROOT, extract_reference_palette, run_environment_doctor
@@ -381,6 +383,75 @@ def cmd_sound_plan(args: argparse.Namespace) -> int:
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
 
+
+def cmd_feel_and_build(args: argparse.Namespace) -> int:
+    proj = Path(args.project)
+    pid = args.project_id or proj.name
+    # Step 1: Setup workspace (Google Vids ONLY)
+    build_vids_setup_checklist(proj, project_id=pid, aspect_ratio=args.aspect)
+    # Step 2: 6-Agent Idea-to-Cinema Story Architect
+    arch = run_story_architect(
+        project_dir=proj,
+        idea=args.idea,
+        duration_sec=float(args.duration_sec),
+        language=args.language,
+        aspect_ratio=args.aspect,
+        visual_style=args.style,
+        audio_mode=args.audio_mode,
+    )
+    pkg = load_json(proj / "plans" / "script_package.json")
+    sb = load_json(proj / "plans" / "visual_storyboard.json")
+    # Step 3: Prompt Pack (100% storyboard_directed & vo_bridges!)
+    pack = build_prompt_pack(pkg, visual_storyboard=sb)
+    save_json(proj / "plans" / "prompt_pack.json", pack)
+    # Step 4: True 3-Lane Google Vids Plan (STYLE_REF_01 + LOC establishing prompts!)
+    vplan = build_vids_batch_plan(
+        script_pkg=pkg,
+        prompt_pack=pack,
+        project_id=pid,
+        aspect_ratio=args.aspect,
+        generation_mode="dual_lane",
+        agent_batch_size=12,
+    )
+    save_json(proj / "plans" / "vids_batch_plan.json", vplan)
+    # Step 5: 20-Section Deep Scene Director Bibles (~2,700 words/scene!)
+    char_names = ",".join(f"{c['id']}={c['name']}" for c in pkg.get("character_bible") or [])
+    dsp = build_deep_scene_pack(
+        project_dir=proj,
+        script_pkg=pkg,
+        prompt_pack=pack,
+        film_title=arch["film_title"],
+        char_names_raw=char_names,
+        audio_mode=args.audio_mode,
+    )
+    # Step 6: Cohesive Lyria 3.5 Sound Design & 3D VFX Plan
+    snd = build_lyria_35_sound_plan(proj, pkg, film_title=arch["film_title"], audio_mode=args.audio_mode)
+    # Step 7: Strict Zero-Collision Audio Turn-Taking Audit (full duration!)
+    turns = load_json(proj / "plans" / "audio_turns.json").get("turns") or []
+    vt = validate_turn_taking(turns, audio_mode=args.audio_mode, total_duration_sec=arch["total_duration_sec"], strict_handoff=True)
+
+    summary = {
+        "schema": "cartoonx-feel-and-build/v4.0",
+        "film_title": arch["film_title"],
+        "critic_score": arch["critic_score"],
+        "critic_passed": arch["critic_passed"],
+        "characters": arch["characters"],
+        "locations": arch["locations"],
+        "plant_payoff_count": arch["plant_payoff_count"],
+        "prompt_directed": f"{pack['storyboard_directed_beats']}/{pack['total_prompts']}",
+        "vo_bridges_authored": f"{pack['vo_bridge_authored_beats']}/{pack['total_prompts']}",
+        "zero_dummy_errors": pack["zero_dummy_errors_verified"],
+        "vids_plan_summary": vplan["summary"],
+        "deep_scene_avg_words": dsp["avg_words_per_scene_bible"],
+        "typography_events": dsp["typography_events"],
+        "lyria_35_stems": snd["stem_count"],
+        "lyria_35_moods": snd["moods_used"],
+        "audio_turn_audit_passed": vt["passed"],
+        "audio_turn_errors": vt["errors"],
+    }
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0 if (arch["critic_passed"] and vt["passed"]) else 1
+
 def cmd_verify_media(args: argparse.Namespace) -> int:
     proj = Path(args.project)
     pkg = load_json(proj / "plans" / "script_package.json")
@@ -688,7 +759,7 @@ TRANSITION_MODE_CHOICES = ["mixed", "cuts"]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="DeepDoc Multi-Niche Autopilot Engine Backend CLI (v3.1.0 — Universal Crazy Cinema, Character Consistency & SFX Studio)")
+    p = argparse.ArgumentParser(description="CartoonX v4.0.0 — 6-Agent Story Architect & 3D Cinema Backend CLI (Google Vids vids_* ONLY)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp: argparse.ArgumentParser) -> None:
@@ -755,7 +826,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_vp.add_argument("--strict-micro-batch", action="store_true", help="Cap Wave-2 lane batches to <=5 shots")
     sp_vp.set_defaults(func=cmd_vids_plan)
 
-    sp_dsp = sub.add_parser("deep-scene-pack", help="Compile 18-section ~3-page Director Bible per scene + compact Google Vids dispatch JSON")
+    sp_dsp = sub.add_parser("deep-scene-pack", help="Compile 20-section ~3-4 page Director Bible per scene + compact Google Vids dispatch JSON")
     add_common(sp_dsp)
     sp_dsp.add_argument("--title", default="", help="Film title for sky-layered intro title card (e.g. 'One Brave Trunk')")
     sp_dsp.add_argument("--char-names", default="", help="First-appearance name callouts (e.g. 'CHAR_01=Polly,CHAR_02=Kulu,CHAR_03=Hunter')")
@@ -772,6 +843,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp_snd.add_argument("--title", default="")
     sp_snd.add_argument("--audio-mode", default="hybrid", choices=["hybrid", "ambient", "dialogue"])
     sp_snd.set_defaults(func=cmd_sound_plan)
+
+    sp_fab = sub.add_parser("feel-and-build", aliases=["story-architect"], help="6-Agent 1-line idea -> Story/CAST/Twist -> Prompts -> 3-Lane Vids -> Lyria 3.5 -> 20-Sec Bibles")
+    add_common(sp_fab)
+    sp_fab.add_argument("--idea", required=True, help="Short 1-line story idea (CartoonX feels & builds the whole original story!)")
+    sp_fab.add_argument("--duration-sec", type=float, default=60.0)
+    sp_fab.add_argument("--language", default="english", choices=["hindi", "hinglish", "english", "nepali"])
+    sp_fab.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
+    sp_fab.add_argument("--style", default="pixar_3d_cartoon")
+    sp_fab.add_argument("--audio-mode", default="hybrid", choices=["hybrid", "ambient", "dialogue"])
+    sp_fab.set_defaults(func=cmd_feel_and_build)
 
     sp_vm = sub.add_parser("verify-media")
     add_common(sp_vm)
@@ -863,8 +944,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_auto.add_argument("--provider", default="auto", choices=PROVIDER_CHOICES)
     sp_auto.add_argument("--emotion", default="neutral", choices=EMOTION_CHOICES)
     sp_auto.add_argument("--align", default="auto", choices=ALIGN_CHOICES)
-    sp_auto.add_argument("--generation-mode", default="standard", choices=["agent", "standard"])
-    sp_auto.add_argument("--flow-project-id", default=None)
+    sp_auto.add_argument("--generation-mode", default="dual_lane", choices=["dual_lane", "single_lane"])
     sp_auto.add_argument("--agent-batch-size", type=int, default=20)
     sp_auto.add_argument("--strict-micro-batch", action="store_true")
     sp_auto.add_argument("--manifest", default=None)

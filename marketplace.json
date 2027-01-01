@@ -212,8 +212,8 @@
       "name": "cartoonx",
       "source": "./cartoonx",
       "displayName": "CartoonX · 3D Pixar, Clay & Cinema Story Engine (Google Vids Native)",
-      "description": "Standalone AntiGem plugin & skill (v3.3.0) — complete 3D Pixar/Clay/Cinema studio built from 6 audited real films (Quack, Le Mal-Aimé 2 / Unloved 2, One Brave Trunk, Grizzy, Big Buck Bunny LRA 22.2 LU, Miniature Whale Rescue) on DeepDoc's bundled kit (14 static-bold fonts, 28 SFX, 8 BGM, 19-Gate QA, Lock-5 verify-output) + 100% Google Vids ONLY (vids_* MCP). Adds the 4-Bus Cinema Sound Design & Lyria 3.5 8-Mood Scoring Engine (`engine.py sound-plan`), 3D VFX / Hit-Stop / Smoothness & Ethical Kid-Engagement Bible, 20-section ~2,750-word (3-4 page) Deep Scene Bibles (`deep-scene-pack`), 3-mode zero-collision audio turn-taking (`validate-turns`), cartoon sky/name typography, 10 3D styles across 14 genres, and 8/8 + 12/12 self-tests.",
-      "version": "3.3.0",
+      "description": "Standalone AntiGem plugin & skill (v4.0.0) — complete 6-Agent Idea-to-Cinema 3D Pixar/Clay/Cinema studio built from 6 audited real films (Quack, Le Mal-Aimé 2 / Unloved 2, One Brave Trunk, Grizzy, Big Buck Bunny LRA 22.2 LU, Miniature Whale Rescue) on DeepDoc's bundled kit (14 static-bold fonts, 28 SFX, 8 BGM, 21-Gate Strict QA G01–G21, Lock-5 verify-output) + 100% Google Vids ONLY (vids_* MCP). New in v4.0: `engine.py feel-and-build` (6-Agent Story Architect: Theme/Feeling, Anti-Cliché & Twist, Distinct Cast CAST.json, Plant-and-Payoff Ledger, 4-Pillar 12-beat screenplay, 10-check Critic), true 3-Lane Google Vids routing (hero / world-macro / supporting-cast), word-boundary SFX/mood scoring with hysteresis-merged Lyria 3.5 stems & -34/-38 dB silence drop, strict audio turn-taking validator, and 8/8 + 12/12 self-tests.",
+      "version": "4.0.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"

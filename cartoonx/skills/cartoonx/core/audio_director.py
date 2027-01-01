@@ -27,6 +27,8 @@ Built for Hollywood/Netflix/Viral Reel storytelling across ALL 14 genres (30s Re
 
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -256,13 +258,23 @@ MAX_CINEMA_SFX_GAIN_DB = -13.5
 ALLOWED_SPARSE_SFX_CUES = tuple(CINEMA_SFX_PROFILE.keys())
 
 
+def _kw_match(keywords: tuple, text_low: str) -> bool:
+    for kw in keywords:
+        if kw.isascii():
+            if re.search(rf"\b{re.escape(kw)}\b", text_low):
+                return True
+        elif kw in text_low:
+            return True
+    return False
+
+
 def resolve_sfx_intensity(sfx_intensity: str, niche: str, total_dur: float) -> str:
     req = str(sfx_intensity or "auto").strip().lower()
     if req in ("cinema", "dynamic", "subtle"):
         return req
     if total_dur <= 125.0 or niche in CINEMA_STORY_NICHES:
         return "cinema"
-    return "cinema"
+    return "subtle"
 
 
 def collect_valid_manifest_files(manifest: Dict[str, Any]) -> set:
@@ -315,7 +327,11 @@ def _detect_narrative_sfx_cue(
     """
     explicit = str(beat.get("sfx_cue") or "").strip().lower()
     if explicit and explicit in CINEMA_SFX_PROFILE:
-        pool = explicit if explicit in SFX_ROTATION_POOLS else "dramatic_hit"
+        explicit_pool_map = {
+            "story_foley": "foley_chime",
+            "cutout_highlight_soft": "cutout_paper",
+        }
+        pool = explicit if explicit in SFX_ROTATION_POOLS else explicit_pool_map.get(explicit, "scene_change_soft")
         return explicit, pool, 0.0
 
     text = str(beat.get("narration") or "")
@@ -342,33 +358,33 @@ def _detect_narrative_sfx_cue(
 
     if intensity != "subtle":
         # 3. High-Impact Story Shocks, Shatters, Crashes, Anger, Plot Twists
-        if role == "climax_surge" or any(k in low for k in _IMPACT_KEYWORDS):
+        if role == "climax_surge" or _kw_match(_IMPACT_KEYWORDS, low):
             return "dramatic_hit", "dramatic_hit", 0.05
 
         # 4. Specific Story Foley (Phone Ping, Camera Flash, Typing, Realization Chime)
-        if any(k in low for k in _FOLEY_ALERT_KEYWORDS):
+        if _kw_match(_FOLEY_ALERT_KEYWORDS, low):
             return "story_foley", "foley_alert", 0.12
-        if any(k in low for k in _FOLEY_CAMERA_KEYWORDS):
+        if _kw_match(_FOLEY_CAMERA_KEYWORDS, low):
             return "story_foley", "foley_camera", 0.12
-        if any(k in low for k in _FOLEY_TYPING_KEYWORDS):
+        if _kw_match(_FOLEY_TYPING_KEYWORDS, low):
             return "story_foley", "foley_typing", 0.12
 
         # 5. Ticking Clock / Time Pressure
-        if any(k in low for k in _CLOCK_KEYWORDS):
+        if _kw_match(_CLOCK_KEYWORDS, low):
             return "clock_tick", "clock_tick", 0.08
 
         # 6. Emotional Payoff / Heart-Touching Climax or Finale
-        if (idx >= total_beats - 2 or role == "circular_aftermath") and any(k in low for k in _EMOTIONAL_KEYWORDS):
+        if (idx >= total_beats - 2 or role == "circular_aftermath") and _kw_match(_EMOTIONAL_KEYWORDS, low):
             return "emotional_swell", "emotional_swell", 0.05
-        if any(k in low for k in _EMOTIONAL_KEYWORDS) and act >= 4:
+        if _kw_match(_EMOTIONAL_KEYWORDS, low) and act >= 4:
             return "emotional_swell", "emotional_swell", 0.05
 
         # 7. Suspense / Mystery / Diary / Secret Riser
-        if role == "revelation_twist" or any(k in low for k in _TENSION_KEYWORDS):
+        if role == "revelation_twist" or _kw_match(_TENSION_KEYWORDS, low):
             return "tension_riser", "tension_riser", 0.0
 
         # 8. Realization / Victory Chime
-        if any(k in low for k in _FOLEY_CHIME_KEYWORDS):
+        if _kw_match(_FOLEY_CHIME_KEYWORDS, low):
             return "story_foley", "foley_chime", 0.14
 
         # 9. Seamless Transition Whoosh bridged right across visual xfade / whip / zoom cuts!
@@ -666,7 +682,7 @@ def build_ffmpeg_audio_master_cmd(
         lbl = f"bgm_{bi}"
         filters.append(
             f"[{in_idx}:a]{norm_fmt},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,"
-            f"volume={float(bed['pause_swell_db'])}dB,"
+            f"volume={float(bed['pause_swell_db'])}dB,equalizer=f=1800:t=q:w=1.2:g=-2.5,"
             f"afade=t=in:st=0:d={fi:.2f},afade=t=out:st={fo_st:.3f}:d={fo:.2f},"
             f"adelay={delay_ms}|{delay_ms}[{lbl}]"
         )
@@ -718,7 +734,8 @@ def build_ffmpeg_audio_master_cmd(
     std = audio_plan["standards"]
     exact_dur = max(1.0, float(total_duration_sec))
     tail_trim = f"apad=whole_dur={exact_dur:.3f},atrim=0:{exact_dur:.3f},asetpts=PTS-STARTPTS"
-    post_ln = f"loudnorm=I={std['target_lufs']}:TP={std['true_peak_dbtp']}:LRA=11,aresample=48000,atrim=0:{exact_dur:.3f},asetpts=PTS-STARTPTS"
+    target_lra = float(std.get("target_lra", 14.0 if std.get("target_lufs", -14.0) <= -15.5 else 11.0))
+    post_ln = f"loudnorm=I={std['target_lufs']}:TP={std['true_peak_dbtp']}:LRA={target_lra:.1f},aresample=48000,atrim=0:{exact_dur:.3f},asetpts=PTS-STARTPTS"
     if len(mix_in) > 1:
         filters.append(
             f"{''.join(mix_in)}amix=inputs={len(mix_in)}:duration=longest:normalize=0,{tail_trim},{post_ln}[a_master]"
