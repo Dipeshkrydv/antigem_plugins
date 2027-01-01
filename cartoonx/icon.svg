@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="cxBg" x1="10" y1="8" x2="118" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1E1824"/>
+      <stop offset="0.55" stop-color="#4B251B"/>
+      <stop offset="1" stop-color="#A64D14"/>
+    </linearGradient>
+    <linearGradient id="cxSun" x1="30" y1="22" x2="98" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FDE6A8"/>
+      <stop offset="1" stop-color="#EEA032"/>
+    </linearGradient>
+    <linearGradient id="cxAcorn" x1="40" y1="54" x2="88" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22B8D6"/>
+      <stop offset="1" stop-color="#0C7696"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#cxBg)" stroke="#F5C98B" stroke-opacity="0.5" stroke-width="3"/>
+  <circle cx="64" cy="54" r="30" fill="url(#cxSun)" fill-opacity="0.22"/>
+  <circle cx="64" cy="54" r="20" fill="url(#cxSun)" fill-opacity="0.9"/>
+  <path d="M36 62C36 45 48 34 64 34C80 34 92 45 92 62C82 67 46 67 36 62Z" fill="#5A3322"/>
+  <path d="M62 34C62 28 65 24 69 22" stroke="#5A3322" stroke-width="5" stroke-linecap="round"/>
+  <rect x="43" y="61" width="42" height="34" rx="17" fill="url(#cxAcorn)"/>
+  <circle cx="55" cy="77" r="3.5" fill="#181216"/>
+  <circle cx="73" cy="77" r="3.5" fill="#181216"/>
+  <circle cx="56.2" cy="75.8" r="1.2" fill="#FFFFFF"/>
+  <circle cx="74.2" cy="75.8" r="1.2" fill="#FFFFFF"/>
+  <path d="M59 85C61.5 87.5 66.5 87.5 69 85" stroke="#181216" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M22 100C34 92 49 102 64 97C79 92 94 102 106 95" stroke="#FDE6A8" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round"/>
+</svg>

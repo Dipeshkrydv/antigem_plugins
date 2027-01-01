@@ -207,6 +207,34 @@
         "scheduler"
       ],
       "toolCount": 62
+    },
+    {
+      "name": "cartoonx",
+      "source": "./cartoonx",
+      "displayName": "CartoonX · Character-Consistent Emotional Storytelling Studio",
+      "description": "Standalone AntiGem plugin & skill for deeply emotional, meaning-rich 3D cartoon shorts & films built natively with Google Vids / Veo / Gemini video generation: 7-Lock Character Consistency + measured 24fps acting psychology (Quack JB3gUW9mS-c), 5-archetype Dual-Voice Storytelling & Scripting Engine, 4-Section Prompting Engine & 7-Slot Clip Compiler (`cartoonx.py compile-prompts`), Dual-Voice Cinema Audio Bus (Voice 1 your narrator + Voice 2 Google Vids native 48kHz water/foley/character vocalizations + Layer 3 per-act Google Vids music, LRA 10-18 LU), 12-gate validator, mix-check, native-aspect contact sheet, and 10-check self-test.",
+      "version": "1.1.0",
+      "icon": "icon.svg",
+      "author": {
+        "name": "Dipesh Kr Yadav"
+      },
+      "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
+      "keywords": [
+        "cartoonx",
+        "character-consistency",
+        "emotional-storytelling",
+        "story-engine",
+        "prompt-engine",
+        "google-vids",
+        "veo",
+        "dual-voice",
+        "3d-cartoon",
+        "miniature-storybook",
+        "moral-story",
+        "cinematic-audio",
+        "native-foley",
+        "antigem-skill"
+      ]
     }
   ]
 }

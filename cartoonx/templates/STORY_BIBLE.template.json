@@ -1,0 +1,102 @@
+{
+  "schema": "cartoonx.story_bible.v1",
+  "title": "Untitled CartoonX Story",
+  "format": {
+    "aspect_ratio": "2.39:1",
+    "fps": 24,
+    "target_duration_sec": 180,
+    "mode": "film"
+  },
+  "soul_thesis": "True love is holding someone else above the rising water \u2014 and knowing when to let them swim home.",
+  "narrator": {
+    "owner": "user",
+    "language": "Hindi/Hinglish/English",
+    "target_wpm": 135,
+    "tone": "warm, intimate, close-mic storyteller with gentle pauses"
+  },
+  "audio_bus": {
+    "voice1_source": "user_narration",
+    "voice2_source": "google_vids_native_48khz_diegetic",
+    "music_source": "google_vids_native_per_act_stems",
+    "target_lufs": -16.5,
+    "target_lra_lu": [
+      10.0,
+      18.0
+    ],
+    "max_true_peak_dbtp": -1.0
+  },
+  "acts": [
+    {
+      "act": 1,
+      "name": "Dawn Atmosphere & Spark",
+      "share_pct": 13,
+      "palette_hex": [
+        "#C06839",
+        "#6D301B",
+        "#F8B8BA"
+      ],
+      "music_cue": "ACT1_DAWN_HARP",
+      "music_prompt": "Delicate cinematic animated film score, warm soft ambient pad, gentle solo harp arpeggios and crystalline celesta notes evoking misty sunrise over a quiet forest stream, spacious midrange, 72 BPM, no drums, no vocals."
+    },
+    {
+      "act": 2,
+      "name": "Discovery & Bonding",
+      "share_pct": 19,
+      "palette_hex": [
+        "#444C12",
+        "#A88932",
+        "#E0C18E"
+      ],
+      "music_cue": "ACT2_PLAYFUL_WOODWINDS",
+      "music_prompt": "Whimsical animated short film underscore, playful light pizzicato strings, warm bassoon and clarinet motifs, delicate xylophone accents for gentle innocent comedy, bright acoustic chamber feel, 108 BPM, no vocals."
+    },
+    {
+      "act": 3,
+      "name": "The Journey & Wonder",
+      "share_pct": 18,
+      "palette_hex": [
+        "#1C3322",
+        "#3A694B",
+        "#57B895"
+      ],
+      "music_cue": "ACT3_JOURNEY_STRINGS",
+      "music_prompt": "Sweeping heartwarming orchestral journey theme, lush legato violins, warm noble French horn melody, flowing harp ripples and gentle wooden flute countermelody, hopeful cinema wonder, wide dynamic swells, 96 BPM, no vocals."
+    },
+    {
+      "act": 4,
+      "name": "The Fall, Silence & Rescue",
+      "share_pct": 26,
+      "palette_hex": [
+        "#0F0D12",
+        "#3A2E2F",
+        "#62D4E1"
+      ],
+      "music_cue": "ACT4_SILENCE_PIANO_RESCUE",
+      "music_prompt": "Intimate fragile solo piano over very soft low cello sustain with long quiet pauses transitioning into dramatic trembling strings and muted timpani heroic rescue swell, no harsh synths, no vocals."
+    },
+    {
+      "act": 5,
+      "name": "Golden Reunion & Farewell",
+      "share_pct": 14,
+      "palette_hex": [
+        "#A64D14",
+        "#53210F",
+        "#EEA032"
+      ],
+      "music_cue": "ACT5_GOLDEN_FLUTE",
+      "music_prompt": "Emotional golden-hour cinema finale, tender solo wooden flute carrying a nostalgic bittersweet melody over soft swelling warm strings and delicate harp, peaceful love and letting go, warm major-key resolution, 74 BPM, no vocals."
+    },
+    {
+      "act": 6,
+      "name": "Playful Epilogue",
+      "share_pct": 10,
+      "palette_hex": [
+        "#75C7FA",
+        "#5D7C4C",
+        "#E3C3CC"
+      ],
+      "music_cue": "ACT6_EPILOGUE_REPRISE",
+      "music_prompt": "Joyful light orchestral credits reprise echoing a warm sweet flute and string theme with gentle bouncing pizzicato, bright hopeful storybook ending fading into a clean warm reverb tail, 112 BPM, no vocals."
+    }
+  ]
+}

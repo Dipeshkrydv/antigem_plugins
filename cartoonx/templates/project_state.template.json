@@ -1,0 +1,25 @@
+{
+  "schema": "cartoonx.project_state.v1",
+  "project_name": "",
+  "stage": "intake",
+  "confirmed": {
+    "soul_thesis": null,
+    "aspect_ratio": null,
+    "target_duration_sec": null,
+    "language": null,
+    "voice1_source": null,
+    "world_mood": null
+  },
+  "working_assumptions": {
+    "fps": 24,
+    "voice2_native_google_vids_audio": true,
+    "layer3_google_vids_music": true
+  },
+  "pending_questions": [],
+  "references": {
+    "characters": {},
+    "locations": {}
+  },
+  "completed_batches": [],
+  "notes": "NEVER store API keys or tokens in this file."
+}

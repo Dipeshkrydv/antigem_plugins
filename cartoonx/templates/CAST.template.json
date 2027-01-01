@@ -1,0 +1,93 @@
+{
+  "schema": "cartoonx.cast.v1",
+  "project_id": "sample_story",
+  "style_lock": "tactile 3D miniature storybook, hand-painted matte clay skin with warm subsurface cheek blush, natural woven organic textures, zero glossy plastic AI sheen, 24fps smooth motion on ones",
+  "characters": [
+    {
+      "id": "CHAR_01",
+      "name": "Hero Older Sibling",
+      "role": "protective_leader",
+      "height_ratio": 1.0,
+      "silhouette": "tall slim twig limbs, pointed chestnut-dome cap with center bangs notch, scalloped fresh-green leafy collar",
+      "palette_hex": {
+        "headgear": "#601F23",
+        "headgear_sun": "#F68E51",
+        "skin": "#9F4833",
+        "collar": "#4B703D"
+      },
+      "material_lock": "hand-painted matte clay skin with soft cheek blush, subtle vertical striations on nut dome, translucent backlit leaf collar, zero glossy plastic",
+      "face_lock": "matte dark round dot eyes with pinprick white catchlights, thin dark floating eyebrows, tiny triangular nose, small restrained mouth",
+      "voice_tag": "soft gentle high-pitched curious 'hmm?', tiny gasps, warm relieved sighs",
+      "continuity_prop": "dewdrop leaf bowl",
+      "single_frame_ref": "refs/CHAR_01.png",
+      "state_progression": ["clean", "dusty", "wet", "warm_dry"]
+    },
+    {
+      "id": "CHAR_02",
+      "name": "Innocent Younger Sibling",
+      "role": "heart_and_comedy",
+      "height_ratio": 0.75,
+      "silhouette": "short plump rounded body, wide diamond-scale woven dark brown acorn cap beret with curved twig stem, brown lower shorts rim",
+      "palette_hex": {
+        "headgear": "#251417",
+        "headgear_sun": "#656333",
+        "skin": "#0C87AC",
+        "accent": "#6E4025"
+      },
+      "material_lock": "powdery matte clay body that visibly holds dust smudges in crisis scenes, embossed woven acorn scales, zero glossy plastic",
+      "face_lock": "wide-set dark round dot eyes with bright catchlights, expressive worried brow tilt, cheerful small open grin",
+      "voice_tag": "innocent giggles, tiny 'eh!' chirps, soft worried sniffle, joyful squeaks",
+      "continuity_prop": "pink earthworm / keepsake",
+      "single_frame_ref": "refs/CHAR_02.png",
+      "state_progression": ["clean", "dusty_cheek", "wet", "warm_dry"]
+    },
+    {
+      "id": "CHAR_03",
+      "name": "Giant Gentle Companion",
+      "role": "innocent_giant",
+      "height_ratio": 5.0,
+      "silhouette": "giant fluffy round golden-yellow body relative to tiny heroes, tufted crown feathers, webbed orange feet, curved beak",
+      "palette_hex": {
+        "coat": "#DB8734",
+        "beak_feet": "#D87B1F",
+        "eyes": "#111014"
+      },
+      "material_lock": "soft groomed golden down fur that flattens and darkens realistically when wet, zero plastic sheen",
+      "face_lock": "giant glossy dark eyes with crisp sky catchlights, expressive feathered brows turning fear into pure gentleness",
+      "voice_tag": "delicate baby 'peep!', soft wobble coo, joyful 'quack!'",
+      "continuity_prop": "cracked eggshell",
+      "single_frame_ref": "refs/CHAR_03.png",
+      "state_progression": ["dry_fluffy", "wet_pond", "soaked_cave", "golden_dry"]
+    }
+  ],
+  "locations": [
+    {
+      "id": "LOC_01",
+      "name": "Dawn Forest Brook",
+      "act": 1,
+      "palette_hex": ["#C06839", "#6D301B", "#F8B8BA", "#657E26"],
+      "single_frame_ref": "refs/LOC_01.png"
+    },
+    {
+      "id": "LOC_02",
+      "name": "Sunlit Mossy Clearing",
+      "act": 2,
+      "palette_hex": ["#444C12", "#A88932", "#E0C18E"],
+      "single_frame_ref": "refs/LOC_02.png"
+    },
+    {
+      "id": "LOC_03",
+      "name": "Dark Root Cave",
+      "act": 4,
+      "palette_hex": ["#0F0D12", "#3A2E2F", "#62D4E1", "#1A88AC"],
+      "single_frame_ref": "refs/LOC_03.png"
+    },
+    {
+      "id": "LOC_04",
+      "name": "Golden Sunset Lake",
+      "act": 5,
+      "palette_hex": ["#A64D14", "#53210F", "#EEA032", "#FAD7C2"],
+      "single_frame_ref": "refs/LOC_04.png"
+    }
+  ]
+}
