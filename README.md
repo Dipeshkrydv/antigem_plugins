@@ -5,22 +5,21 @@
 [![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.9.1-blue.svg)](./facebook-automation)
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v3.0.1-purple.svg)](./meta-suite-automation)
 [![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.3.1_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
-[![CartoonX](https://img.shields.io/badge/CartoonX-v1.1.0_(Character--Consistent_%2B_Dual--Voice)-D97706.svg)](./cartoonx)
+[![CartoonX](https://img.shields.io/badge/CartoonX-v2.0.0_(Google_Vids_Native_%2B_FBF_Analyzer)-D97706.svg)](./cartoonx)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v3.1.3_(Save--Once_Vault_%2B_BGM_%2B_19--Gate_Sync)-gold.svg)](./deepdoc)
 [![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v3.2.2-red.svg)](./youtube-automation)
 [![Instagram Automation](https://img.shields.io/badge/Instagram_Automation-v1.1.2_(Meta--Safe_%26_Pro_Reels_SEO)-E1306C.svg)](./instagram-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **CartoonX (`v1.1.0`)**, **DeepDoc (`v3.1.3`)**, **Instagram Automation, Cover & SEO Studio (v1.1.2)**, **YouTube Automation (v3.2.2)**, **2D Video Editing Studio (v4.6.0)**, **Facebook Automation & SEO Studio (v1.9.1)**, **Meta Suite Page Management (v3.0.1)**, and **DeepX Google Flow Studio (v1.3.1)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **CartoonX (`v2.0.0`)**, **DeepDoc (`v3.1.3`)**, **Instagram Automation, Cover & SEO Studio (v1.1.2)**, **YouTube Automation (v3.2.2)**, **2D Video Editing Studio (v4.6.0)**, **Facebook Automation & SEO Studio (v1.9.1)**, **Meta Suite Page Management (v3.0.1)**, and **DeepX Google Flow Studio (v1.3.1)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. CartoonX (`cartoonx v1.1.0`) — Character-Consistent Emotional Storytelling Studio (Google Vids Native)
-- **7-Lock Character Consistency + Measured 24fps Acting Psychology (`CHARACTER_PSYCHOLOGY_BIBLE.md`, `references/quack-analysis.md`):** Reverse-engineered from *Quack* (`JB3gUW9mS-c`, 60 shots + `seqA–seqF` @ 24fps): silhouette/height ratio lock, color-split hue anchoring, minimalist dot-eye face rig, tactile matte clay/fur shader lock, single-frame `CHAR_XX` portraits (zero split-grid turnarounds), forward-only per-character wear (`clean → dusty_cheek → wet → soaked → warm_dry`), 5f blinks, 12f consent pauses, 24–30f stunned hug lag, and 54f stillness holds.
-- **5-Archetype Dual-Voice Storytelling & Scripting Engine (`STORYTELLING_AND_SCRIPT_ENGINE.md`):** Soul-thesis-first scripts across *Found Family*, *Quiet Sacrifice*, *Misunderstanding → Reconciliation*, *Letting Go*, and *Unseen Kindness* (`125–145 WPM` with 25–40% breathing silence pockets).
-- **4-Section Prompting Engine & 7-Slot Compiler (`PROMPT_ENGINE_AGENT.md`, `scripts/cartoonx.py`):** Zero-dependency CLI (`new`, `validate`, `compile-prompts`, `mix-check`, `sheet`, `self-test` 10/10 PASS) emitting `plans/director_prompt_blueprint.md` and `plans/google_vids_prompts.json` for Google Vids native `48 kHz` Voice 2 (water/foley/character vocalizations) + Layer 3 per-act orchestral music (`-16.5 LUFS`, `LRA 10–18 LU`, `<= -1.0 dBTP`).
+### NEW. CartoonX (`cartoonx v2.0.0`) — 100% Google Vids Native Character-Consistent Studio & FBF Analyzer
+- **Google Vids Twist (`GOOGLE_VIDS_ENGINE.md`):** Extracts the best prompting, consistency, and analysis craft from `2d-video-editing-studio`, `deepdoc`, and `deepx-google-flow` and re-engineers it strictly for **Google Vids (`vids_*` MCP tools)**: 3-Slot Ingredients Lock (`Slot 1 CHAR_01, Slot 2 CHAR_02/PROP_01, Slot 3 LOC_01`), `create`/`animate`/`edit` state-delta modes, `vids_lock_reference` `@handle` registry, `vids_music_master` per-act Lyria stems, and preserved `48 kHz` native foley + character voices.
+- **Pure-Stdlib Frame-by-Frame Analyzer & Consistency Auditor (`FRAME_BY_FRAME_ANALYZER.md`, `scripts/cartoonx.py`):** Zero OpenCV/NumPy/Pillow dependencies! Includes `analyze-video` (luma + RGB-MAD color-flip cut detection, cadence check, EBU R128 + 15s RMS silence curve, native-aspect `contact_sheet.jpg`, `REFERENCE_BREAKDOWN.md`), `audit-consistency` (36-bin RGB hist/warmth/luma/sat + 4-panel split-grid seam detector), `validate`, `compile-prompts`, `mix-check`, `sheet`, and `self-test` (`12/12 PASS`).
 
 ### NEW. 2D Video Editing Studio (`2d-video-editing-studio v4.6.0`) — Global Zero-Repetition Anti-Boring Engine, Vox V4.6/V5.1 3D Ground Plane & Auto-Wheel, Noir V4.2 Image-First 35mm, Cutout Edge Gate, 14-Archetype Characters & 1-Command `install-skill`
 - **Global Zero-Repetition Anti-Boring Engine (`variety.py`, `story_director.py`, `auto_edit.py`, `render.py`, `CREATIVE_DIRECTOR.md`):** Enforces strictly ZERO back-to-back repeated transitions (and zero A→B→A ping-pong), ZERO back-to-back repeated 2D camera moves or 3D diorama camera trajectories (rotates across all 6 moves: `dolly_in`, `yaw_orbit`, `road_pan`, `pull_reveal`, `low_sweep`, `horizon_drift`), and ZERO back-to-back repeated layouts, hero placement sides, or item entrances across ALL 6 official styles (`ANTI-REPETITION VIOLATION` gate).

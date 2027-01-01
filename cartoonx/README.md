@@ -1,39 +1,21 @@
-# CartoonX — Character-Consistent Emotional Storytelling Studio (`v1.1.0`)
+# CartoonX (`v2.0.0`) — Google Vids Character-Consistent Emotional Storytelling Studio
 
-Standalone **AntiGem plugin & skill** following the repository standard of `Dipeshkrydv/antigem_plugins`.
+Standalone **AntiGem plugin & skill** following the repository standard of `Dipeshkrydv/antigem_plugins`, engineered **100% natively for Google Vids (`vids_*` MCP tools)** by twisting the best prompting, consistency, and frame-by-frame analysis ideas from `2d-video-editing-studio`, `deepdoc`, and `deepx-google-flow` onto Google Vids' native Gemini Omni / Veo / Lyria stack.
 
-CartoonX focuses **100% on one craft**: deeply emotional, meaning-rich 3D cartoon shorts & films powered natively by **Google Vids / Veo / Gemini video generation**:
-- **7-Lock Character Consistency + 24fps Psychology** (measured frame-by-frame from *Quack*, `JB3gUW9mS-c`)
-- **Dual-Voice Storytelling & Scripting Engine** (`STORYTELLING_AND_SCRIPT_ENGINE.md` — 5 proven emotional archetypes, breathing gaps, 125–145 WPM)
-- **4-Section Prompting Engine & 7-Slot Compiler** (`PROMPT_ENGINE_AGENT.md` + `cartoonx.py compile-prompts`)
-- **Dual-Voice Cinema Audio Bus** (`AUDIO_DUAL_VOICE_STANDARD.md`):
-  1. **Voice 1 (You):** Your storyteller narration
-  2. **Voice 2 (Google Vids Native `48 kHz` Audio):** Water, ambience, foley & expressive character vocalizations
-  3. **Layer 3 (Google Vids Native Music):** Distinct per-act orchestral/acoustic stems (`LRA 10–18 LU` film / `8–14 LU` short)
+## Key Capabilities
+- **100% Google Vids Native (`GOOGLE_VIDS_ENGINE.md`)**: 3-Slot Ingredients Lock (`Slot 1 CHAR_01, Slot 2 CHAR_02/PROP_01, Slot 3 LOC_01`), `create` / `animate` / `edit` state-delta modes, `vids_lock_reference` `@handle` registry, `vids_music_master` per-act Lyria stems, and preserved `48 kHz` native foley + character voices.
+- **Pure-Stdlib Frame-by-Frame Analyzer (`cartoonx.py analyze-video`)**: Feed ANY local MP4 to extract scene cuts, cadence (`on_ones`/`on_twos`/`static`), per-shot luma/sat/hex, EBU R128 loudness, 15s RMS silence drops, split-panel seam warnings, `contact_sheet.jpg`, `analysis_report.json`, and `REFERENCE_BREAKDOWN.md` — zero OpenCV/NumPy required!
+- **Split-Panel Seam & Consistency Auditor (`cartoonx.py audit-consistency`)**: Pure-stdlib RGB-histogram, warmth, luma, saturation & center-seam 4-panel detector scoring every generated frame/anchor against `STYLE_REF` / median baseline.
+- **7-Lock Consistency + 24fps Psychology (`CHARACTER_PSYCHOLOGY_BIBLE.md`)** + **5-Archetype Dual-Voice Scripting (`STORYTELLING_AND_SCRIPT_ENGINE.md`)** + **12-Factor 7-Slot Prompt Compiler (`PROMPT_ENGINE_AGENT.md`)**.
 
 ## Quickstart
 ```bash
 python3 scripts/cartoonx.py new projects/my_film
+python3 scripts/cartoonx.py analyze-video ref.mp4 --out analysis_ref
+python3 scripts/cartoonx.py audit-consistency projects/my_film --frames-dir qa_frames
 python3 scripts/cartoonx.py validate projects/my_film
 python3 scripts/cartoonx.py compile-prompts projects/my_film
 python3 scripts/cartoonx.py sheet final.mp4 -o qa_sheet.jpg --count 12 --cols 4
 python3 scripts/cartoonx.py mix-check final.mp4 --mode film
 python3 scripts/cartoonx.py self-test
-```
-
-## Directory Structure
-```text
-cartoonx/
-├── manifest.json                         # AntiGem plugin manifest v3 (v1.1.0)
-├── icon.svg                              # Warm-clay sunset cinema icon
-├── SKILL.md                              # Master rule (synced to AGENT/AGENTS/CLAUDE/GEMINI.md)
-├── CREATIVE_DIRECTOR.md                  # Emotional variety, 4-shot scale rotation, silence budgets
-├── STORYTELLING_AND_SCRIPT_ENGINE.md     # Soul thesis, 5 archetypes, Dual-Voice script engine
-├── PROMPT_ENGINE_AGENT.md                # 4-section blueprint & 7-slot clip prompt compiler
-├── CHARACTER_PSYCHOLOGY_BIBLE.md         # Measured 24fps FBF psychology & 7-Lock consistency
-├── AUDIO_DUAL_VOICE_STANDARD.md          # Dual-voice & Google Vids music bus
-├── references/                           # Quack 60-shot + seqA-seqF proof, intake, prompts, QC
-├── templates/                            # CAST, STORY_BIBLE, SHOT_LIST, project_state templates
-├── scripts/cartoonx.py                   # Zero-dep CLI (new, validate, compile-prompts, mix-check, sheet, self-test)
-└── skills/cartoonx.md & skills/cartoonx/SKILL.md
 ```
