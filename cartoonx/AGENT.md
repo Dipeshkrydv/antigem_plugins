@@ -1,20 +1,20 @@
 ---
 name: cartoonx
 description: >-
-  CartoonX v3.0.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Studio & Textbook
+  CartoonX v3.1.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Studio & Textbook
   combining DeepDoc's entire standalone studio kit (14 flat static-bold fonts, 28 studio SFX,
   8 BGM beds, hook/intro/editing/font/thumbnail/commercial playbooks, 19-Gate Strict QA,
   Lock-5 verify-output, Android anti-LMK shield, Windows-safe paths, save-once API vault)
   with 100% Google Vids native generation (`vids_*` MCP tools ONLY — zero Google Flow),
   real forensic audits (Quack + Miniature Whale Rescue), Dual-Voice 48kHz native audio +
   per-act Lyria music stems, and pure-stdlib analyze-video / audit-consistency.
-version: 3.0.0
+version: 3.1.0
 plugin_id: cartoonx
 ---
 
-# CartoonX `v3.0.0` — 3D Pixar, Clay & Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
+# CartoonX `v3.1.0` — 3D Pixar, Clay & Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
 
-> **What's New in `v3.0.0`:** Full DeepDoc 2D → 3D conversion bundled directly inside [`skills/cartoonx/`](skills/cartoonx/SKILL.md) — **14 flat static-bold `.ttf` fonts**, **28 bundled studio SFX**, **8 genre BGM beds**, runnable **`engine.py`** (19-Gate Strict QA, viral hook `script-audit`, `finalize`, `verify-output`, `self-test` `8/8 PASS`), **10 3D visual styles** (`pixar_3d_cartoon` default, `clay_stop_motion_3d`, `miniature_storybook_3d`, `cinematic_3d_doc`, `painterly_3d_arcane`, `anime_3d_cel`, `noir_3d_thriller`, `diorama_editorial_3d`, `minimal_3d_clay_edu`, `photoreal_3d_commercial`), and **100% Google Vids (`vids_*` MCP tools ONLY — ZERO Google Flow)**!
+> **What's New in `v3.1.0`:** Full DeepDoc 2D → 3D conversion bundled directly inside [`skills/cartoonx/`](skills/cartoonx/SKILL.md) — **14 flat static-bold `.ttf` fonts**, **28 bundled studio SFX**, **8 genre BGM beds**, runnable **`engine.py`** (19-Gate Strict QA, viral hook `script-audit`, `finalize`, `verify-output`, `self-test` `8/8 PASS`), **10 3D visual styles** (`pixar_3d_cartoon` default, `clay_stop_motion_3d`, `miniature_storybook_3d`, `cinematic_3d_doc`, `painterly_3d_arcane`, `anime_3d_cel`, `noir_3d_thriller`, `diorama_editorial_3d`, `minimal_3d_clay_edu`, `photoreal_3d_commercial`), and **100% Google Vids (`vids_*` MCP tools ONLY — ZERO Google Flow)**!
 
 ---
 
@@ -30,6 +30,12 @@ plugin_id: cartoonx
    - `python3 scripts/cartoonx.py analyze-video <video.mp4> --out <dir>`
    - `python3 scripts/cartoonx.py audit-consistency <project_dir>`
    - `python3 scripts/cartoonx.py self-test`
+
+## New in `v3.1.0` (Strictly Matched to Your 4 Real Reference Films!)
+- **`engine.py deep-scene-pack --project <dir> --title "..." --char-names "CHAR_01=Polly,CHAR_02=Kulu"`** (`skills/cartoonx/core/deep_scene_compiler.py`) — compiles an **18-section, ~2,500-word (3–4 page) Director's Bible PER SCENE** (world continuity, 3-Slot Ingredients, verbatim DNA, 24 fps frame-by-frame expression table, eating/prop micro-physics, lighting/5-hex color script, 180° camera axis, typography, VO, Voice-2 `48 kHz` audio, spot SFX, ambience & `-32..-41 dB` silence drop, Lyria stem, MUST-FIX checklist, QA criteria) **plus** distilled ready-to-paste Google Vids `CREATE`/`ANIMATE`/`EDIT` prompts!
+- [`CINEMA_TYPOGRAPHY_AND_NAME_CALLOUTS.md`](CINEMA_TYPOGRAPHY_AND_NAME_CALLOUTS.md) — clean sky title hook (`One Brave Trunk`, `Weightless Bear`), playful `"Polly"` / `"Kulu"` first-appearance name pops, rare 1–3 mid-story whisper accents, optional letterbox dialogue lines, minimal `"THE END"` outro!
+- [`REAL_FILMS_REFERENCE_BIBLE.md`](REAL_FILMS_REFERENCE_BIBLE.md) — measured ground truth across *Quack*, *Le Mal-Aimé 2*, *One Brave Trunk*, *Grizzy & the Lemmings*, and *Miniature Whale Rescue*!
+- Fixed multi-window cadence detector in `scripts/cartoonx.py` (`Grizzy` → `on_ones_smooth dup=2.7%`, `Le Mal-Aimé 2` → `on_ones_smooth dup=32.4%`).
 
 ## Complete Library Index
 ### A. DeepDoc-Cloned 3D Production Engine & Strategy (`skills/cartoonx/`)

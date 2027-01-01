@@ -1,7 +1,7 @@
 ---
 name: cartoonx
 description: >-
-  CartoonX v3.0.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Engine & Textbook
+  CartoonX v3.1.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Engine & Textbook
   built on the full DeepDoc architecture (fonts, SFX, BGM, hook/intro/editing playbooks,
   19-Gate Strict QA, Lock-5 verify-output, Android anti-LMK shield, Windows-safe paths)
   re-engineered 100% for 3D Animation + Google Vids (`vids_*` MCP tools ONLY — zero Google Flow).
@@ -10,7 +10,7 @@ description: >-
   per-act Lyria music stems, viral hook `script-audit` (0–100), pure-PIL `palette-extract`,
   private save-once API key vault (`~/.cartoonx/credentials.json`), 1-command `engine.py finalize`,
   and 8-check live FFmpeg `self-test`.
-version: 3.0.0
+version: 3.1.0
 plugin_id: cartoonx
 allowed-tools:
   - vids_instant_handshake
@@ -33,13 +33,13 @@ allowed-tools:
   - vids_cinema_save_project
 ---
 
-# CartoonX v3.0.0 — Universal 3D Pixar / Clay / Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
+# CartoonX v3.1.0 — Universal 3D Pixar / Clay / Miniature Storybook Cinema Studio (DeepDoc 3D Edition + Google Vids ONLY)
 
 > **100% Standalone 3D Cinema Backend + Complete Craft Textbook**: Every proven asset, script, hook formula, intro design, editing rule, font pairing, SFX map, caption safe zone, QA gate, and Android/Windows hardening from DeepDoc — converted completely from **2D + Google Flow** to **3D Pixar / Clay / Miniature Storybook / 3D Cinema + Google Vids (`vids_*` MCP tools ONLY)**!
 
 ---
 
-## UNBREAKABLE v3.0.0 PRODUCTION LAWS
+## UNBREAKABLE v3.1.0 PRODUCTION LAWS
 
 ### Law -1 — Always Use `engine.py` (ZERO Amateur `build_reel.py` Slideshows!)
 - **NEVER** bypass `<cartoonx_dir>/skills/cartoonx/engine.py` with ad-hoc `concat.txt` slideshow scripts.
@@ -111,6 +111,9 @@ python3 engine.py prompts --project "<project_dir>" --storyboard "<project_dir>/
 
 # 4. Dual-Lane 2-Wave Google Vids Plan (3-Slot Ingredients, create/animate/edit, per-act Lyria!)
 python3 engine.py vids-plan --project "<project_dir>" --generation-mode dual_lane --agent-batch-size 12
+
+# 4B. Compile 18-Section ~3-4 Page Director Bible Per Scene + Distilled Google Vids Prompts!
+python3 engine.py deep-scene-pack --project "<project_dir>" --title "One Brave Trunk" --char-names "CHAR_01=Polly,CHAR_02=Kulu"
 
 # 5. Execute Pass 1 Masters -> Wave 1 Pilot -> Wave 2 Dual-Lane -> Per-Act Lyria via vids_* MCP tools
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CartoonX CLI v3.0.0 - Google Vids native project, analyzer, consistency auditor, validator, prompt compiler & self-test.
+"""CartoonX CLI v3.1.0 - Google Vids native project, analyzer, consistency auditor, validator, prompt compiler & self-test.
 
 Pure Python 3.9+ stdlib + ffmpeg/ffprobe (zero OpenCV/NumPy/Pillow dependencies; runs on macOS, Linux, Windows & Android Termux).
 """
@@ -761,7 +761,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
         )
         return 0 if not errors else 1
 
-    print(f"=== CartoonX Validate (v3.0.0): {proj.name} ===")
+    print(f"=== CartoonX Validate (v3.1.0): {proj.name} ===")
     if summary:
         print(
             f"Shots: {summary['shots']} | Cast: {summary['cast']} | "
@@ -1094,24 +1094,30 @@ def cmd_analyze_video(args: argparse.Namespace) -> int:
             }
         )
 
-    # 2. Cadence check across first ~4s (up to 96 consecutive frames)
-    cw, ch = 48, 27
-    cad_dur = min(4.0, dur)
-    p_cad = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-t", f"{cad_dur:.2f}", "-i", str(media), "-vf", f"scale={cw}:{ch}", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
-        capture_output=True,
-    )
+    # 2. Multi-window cadence check (0%, 33%, 66%) at 96x54 so locked wide animated shots aren't mislabeled static
+    cw, ch = 96, 54
     frame_bytes = cw * ch
-    n_cad = len(p_cad.stdout) // frame_bytes
+    sample_starts = [0.0] if dur <= 8.0 else [0.0, round(dur * 0.33, 2), round(dur * 0.66, 2)]
+    win_dur = min(2.0, dur)
     diffs = []
     dup_count = 0
-    for fi in range(1, n_cad):
-        a = p_cad.stdout[(fi - 1) * frame_bytes : fi * frame_bytes]
-        b = p_cad.stdout[fi * frame_bytes : (fi + 1) * frame_bytes]
-        d = sum(abs(x - y) for x, y in zip(a, b)) / float(frame_bytes)
-        diffs.append(d)
-        if d < 0.6:
-            dup_count += 1
+    n_cad = 0
+    for ss in sample_starts:
+        p_cad = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{ss:.2f}", "-t", f"{win_dur:.2f}", "-i", str(media), "-vf", f"scale={cw}:{ch}", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+            capture_output=True,
+        )
+        nf = len(p_cad.stdout) // frame_bytes
+        n_cad += nf
+        for fi in range(1, nf):
+            a = p_cad.stdout[(fi - 1) * frame_bytes : fi * frame_bytes]
+            b = p_cad.stdout[fi * frame_bytes : (fi + 1) * frame_bytes]
+            abs_d = [abs(x - y) for x, y in zip(a, b)]
+            d = sum(abs_d) / float(frame_bytes)
+            active_px = sum(1 for v in abs_d if v >= 8) / float(frame_bytes)
+            diffs.append(d)
+            if d < 0.20 and active_px < 0.008:
+                dup_count += 1
     dup_pct = (100.0 * dup_count / len(diffs)) if diffs else 0.0
     if dup_pct >= 80.0:
         cadence = "static_slideshow"
@@ -1470,7 +1476,7 @@ def cmd_self_test(_: argparse.Namespace) -> int:
         m = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
         for tn in ("CAST.template.json", "STORY_BIBLE.template.json", "project_state.template.json"):
             json.loads((TEMPLATES / tn).read_text(encoding="utf-8"))
-        check("01_manifest_and_templates_json", m.get("id") == "cartoonx" and m.get("version") == "3.0.0" and (ROOT / m.get("icon", "")).exists(), m.get("version", ""))
+        check("01_manifest_and_templates_json", m.get("id") == "cartoonx" and m.get("version") == "3.1.0" and (ROOT / m.get("icon", "")).exists(), m.get("version", ""))
     except Exception as exc:
         check("01_manifest_and_templates_json", False, str(exc))
 
@@ -1669,7 +1675,7 @@ def cmd_self_test(_: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="CartoonX v3.0.0 - Google Vids Character-Consistent Emotional Studio CLI")
+    p = argparse.ArgumentParser(description="CartoonX v3.1.0 - Google Vids Character-Consistent Emotional Studio CLI")
     sp = p.add_subparsers(dest="cmd", required=True)
 
     p_new = sp.add_parser("new", help="Create a new CartoonX Google Vids project scaffold")

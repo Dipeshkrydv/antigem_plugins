@@ -1,10 +1,10 @@
 ---
 name: cartoonx
-description: CartoonX v3.0.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Studio & Engine (DeepDoc 2D→3D port + Google Vids vids_* ONLY). Includes 14 bundled flat static-bold fonts, 28 studio SFX, 8 BGM beds, 10 3D styles across 14 genres, viral hook/intro/editing/font playbooks, Dual-Lane 3-Slot Ingredients Lock, per-act Lyria stems, 19-Gate Strict QA, Lock-5 verify-output, save-once ~/.cartoonx vault, and Quack + Whale Rescue forensic audits.
-version: 3.0.0
+description: CartoonX v3.1.0 — Complete 3D Pixar / Clay / Miniature Storybook Cinema Studio & Engine (DeepDoc 2D→3D port + Google Vids vids_* ONLY). Includes 14 bundled flat static-bold fonts, 28 studio SFX, 8 BGM beds, 10 3D styles across 14 genres, viral hook/intro/editing/font playbooks, Dual-Lane 3-Slot Ingredients Lock, per-act Lyria stems, 19-Gate Strict QA, Lock-5 verify-output, save-once ~/.cartoonx vault, and Quack + Whale Rescue forensic audits.
+version: 3.1.0
 ---
 
-# CartoonX `v3.0.0` (DeepDoc 3D Edition + Google Vids Native)
+# CartoonX `v3.1.0` (DeepDoc 3D Edition + Google Vids Native)
 
 Read [skills/cartoonx/SKILL.md](cartoonx/SKILL.md) for the full runnable 3D backend (`engine.py`, `fonts/`, `audio/`, `core/`, `scripts/`, `tests/`), hook/intro/editing/font strategy docs, and 19-Gate QA workflow.
 
