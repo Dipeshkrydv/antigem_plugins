@@ -5,19 +5,20 @@
 [![Facebook Engine](https://img.shields.io/badge/Facebook_Automation-v1.9.1-blue.svg)](./facebook-automation)
 [![Meta Suite](https://img.shields.io/badge/Meta_Suite_Page_Management-v3.0.1-purple.svg)](./meta-suite-automation)
 [![DeepX Flow](https://img.shields.io/badge/DeepX_Google_Flow_Studio-v1.3.1_(Dec_2026_Flow_UI)-orange.svg)](./deepx-google-flow)
-[![CartoonX](https://img.shields.io/badge/CartoonX-v2.1.0_(Textbook_%2B_Google_Vids_%2B_FBF)-D97706.svg)](./cartoonx)
+[![CartoonX](https://img.shields.io/badge/CartoonX-v3.0.0_(DeepDoc_3D_%2B_Fonts_%2B_SFX_%2B_Google_Vids)-D97706.svg)](./cartoonx)
 [![DeepDoc Skill](https://img.shields.io/badge/DeepDoc_Skill-v3.1.3_(Save--Once_Vault_%2B_BGM_%2B_19--Gate_Sync)-gold.svg)](./deepdoc)
 [![YouTube Automation](https://img.shields.io/badge/YouTube_Automation-v3.2.2-red.svg)](./youtube-automation)
 [![Instagram Automation](https://img.shields.io/badge/Instagram_Automation-v1.1.2_(Meta--Safe_%26_Pro_Reels_SEO)-E1306C.svg)](./instagram-automation)
 [![Platform](https://img.shields.io/badge/Platform-Android_(Termux)_%7C_Linux_%7C_macOS_%7C_Windows-purple.svg)]()
 
-> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **CartoonX (`v2.1.0`)**, **DeepDoc (`v3.1.3`)**, **Instagram Automation, Cover & SEO Studio (v1.1.2)**, **YouTube Automation (v3.2.2)**, **2D Video Editing Studio (v4.6.0)**, **Facebook Automation & SEO Studio (v1.9.1)**, **Meta Suite Page Management (v3.0.1)**, and **DeepX Google Flow Studio (v1.3.1)**.
+> Official production-grade plugin suite for **AntiGem**, **Android (Termux)**, and **Desktop**. Includes **CartoonX (`v3.0.0`)**, **DeepDoc (`v3.1.3`)**, **Instagram Automation, Cover & SEO Studio (v1.1.2)**, **YouTube Automation (v3.2.2)**, **2D Video Editing Studio (v4.6.0)**, **Facebook Automation & SEO Studio (v1.9.1)**, **Meta Suite Page Management (v3.0.1)**, and **DeepX Google Flow Studio (v1.3.1)**.
 
 ---
 
 ## 🚀 What's New in This Universal Update
 
-### NEW. CartoonX (`cartoonx v2.1.0`) — Complete Google Vids Filmmaking Textbook & FBF Analyzer
+### NEW. CartoonX (`cartoonx v3.0.0`) — Full DeepDoc 3D Edition (Fonts, SFX, BGM, Hooks & Google Vids Native)
+- **Full DeepDoc Assets & Runnable 3D Studio Engine (`skills/cartoonx/`):** Bundles **14 flat static-bold `.ttf` fonts**, **28 studio SFX**, **8 genre BGM beds**, **10 3D visual styles** (`pixar_3d_cartoon` default, `clay_stop_motion_3d`, `miniature_storybook_3d`, `cinematic_3d_doc`, `painterly_3d_arcane`, `anime_3d_cel`, `noir_3d_thriller`, `diorama_editorial_3d`, `minimal_3d_clay_edu`, `photoreal_3d_commercial`), **14 universal genres**, `engine.py` (`script-audit`, `vids-plan`, `finalize`, `verify-output`, 19-Gate Strict QA, **`8/8 PASS`**), save-once `~/.cartoonx/credentials.json` vault, and all hook/intro/editing/font/thumbnail/commercial playbooks converted 2D → 3D.
 - **In-Depth Craft Manuals (`CAMERA_MOVEMENT_AND_STAGING_BIBLE.md`, `END_TO_END_HOW_TO_MAKE_GUIDE.md`):** Deep textbook covering 8 core camera moves, lens emotional ladder, 180° axis blocking, 3-plane depth stacking, warm-vs-cool contrast, `160×90` mobile readability checks, dual-lane Google Vids workflow, supporting-cast & animal Ingredient locks, and exact FFmpeg `48 kHz` conform/mix recipes.
 - **Real Production Forensic Audit (`references/whale-rescue-audit.md`):** Measured 16-shot teardown of *Miniature Whale Rescue* (`1920×1080`, `24 fps`, `66.67 s`, `-14.4 LUFS`, `LRA 7.1 LU`, `-1.8 dBFS`) documenting verified dual-lane wins and all 6 real drift/craft fixes (teacher/snail locks, chalkboard typo re-roll, action wardrobe DNA, `LRA 10–18 LU` silence drop, per-act Lyria stems).
 - **Google Vids Twist (`GOOGLE_VIDS_ENGINE.md`):** Extracts the best prompting, consistency, and analysis craft from `2d-video-editing-studio`, `deepdoc`, and `deepx-google-flow` and re-engineers it strictly for **Google Vids (`vids_*` MCP tools)**: 3-Slot Ingredients Lock (`Slot 1 CHAR_01, Slot 2 CHAR_02/PROP_01, Slot 3 LOC_01`), `create`/`animate`/`edit` state-delta modes, `vids_lock_reference` `@handle` registry, `vids_music_master` per-act Lyria stems, and preserved `48 kHz` native foley + character voices.

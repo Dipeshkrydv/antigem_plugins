@@ -204,9 +204,9 @@
     {
       "name": "cartoonx",
       "source": "./cartoonx",
-      "displayName": "CartoonX · Google Vids Character-Consistent Emotional Studio",
-      "description": "Standalone AntiGem plugin & skill (v2.1.0) — complete Google Vids filmmaking textbook & automation suite (vids_* MCP tools ONLY): in-depth Camera Movement & Staging Bible (8 moves, lenses, 180-deg axis, 3-plane depth), Step-by-Step End-to-End How-To-Make Manual (dual-lane Google Vids, supporting-cast lock, 48kHz conform/mix recipes), real forensic audits of Quack (JB3gUW9mS-c) + Miniature Whale Rescue (6 real drift fixes), 7-Lock Consistency + 3-Slot Ingredients + create/animate/edit, Dual-Voice Script & 12-Factor Prompt Compiler, pure-stdlib analyze-video & audit-consistency, and 12-check self-test.",
-      "version": "2.1.0",
+      "displayName": "CartoonX · 3D Pixar, Clay & Story Studio (Google Vids Native)",
+      "description": "Standalone AntiGem plugin & skill (v3.0.0) — complete 3D port of the DeepDoc production engine & assets (14 flat static-bold fonts, 28 bundled studio SFX, 8 genre BGM beds, hook/intro/editing/font/thumbnail/commercial playbooks, 19-Gate Strict QA, Lock-5 verify-output, Android anti-LMK shield, Windows-safe paths, save-once API vault) re-engineered 100% for 3D Pixar / Clay / Miniature Storybook / 3D Cinema + Google Vids (vids_* MCP tools ONLY — zero Google Flow). Includes 10 3D visual styles, 14 universal genres, Dual-Lane 2-Wave 3-Slot Ingredients Lock, per-act Lyria music stems, 48kHz native foley, pure-stdlib analyze-video/audit-consistency, real Quack + Whale Rescue audits, and 8/8 + 12/12 self-tests.",
+      "version": "3.0.0",
       "icon": "icon.svg",
       "author": {
         "name": "Dipesh Kr Yadav"
@@ -214,19 +214,22 @@
       "homepage": "https://github.com/Dipeshkrydv/antigem_plugins",
       "keywords": [
         "cartoonx",
+        "3d-cartoon",
+        "pixar-style",
+        "clay-animation",
+        "miniature-storybook",
         "google-vids",
         "vids-mcp",
         "character-consistency",
-        "frame-by-frame-analysis",
-        "emotional-storytelling",
-        "story-engine",
-        "prompt-engine",
-        "veo",
+        "deepdoc-3d",
+        "sfx-sound-design",
+        "viral-hooks",
         "lyria-music",
         "dual-voice",
-        "3d-cartoon",
-        "miniature-storybook",
-        "native-foley",
+        "19-gate-qa",
+        "ffmpeg",
+        "captions",
+        "android-termux",
         "antigem-skill"
       ]
     }
